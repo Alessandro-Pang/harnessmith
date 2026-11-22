@@ -26,7 +26,7 @@ test('runtime dispatch list matches the Harness registered top-level commands ex
   // A command added to the Harness but missing from the dispatch list (or vice versa)
   // must fail here, so the installer can never silently drop a Runtime command.
   assert.deepEqual(dispatched, registered);
-  assert.equal(dispatched.length, 15);
+  assert.equal(dispatched.length, 16);
   assert.equal(new Set(dispatched).size, dispatched.length, 'no duplicate dispatch entries');
 });
 

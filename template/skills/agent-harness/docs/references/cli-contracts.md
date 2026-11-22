@@ -51,6 +51,15 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 - required topic 与 supporting topic 各有最多四个的独立预算；required 超出时列入 `omittedRequiredTopics` 并返回非零，可选 topic 与 reference 的省略只表示延迟加载。
 - 任何会写入托管状态的命令都必须经过 owning store/transaction、SafePath、锁、原子写和结果校验。
 
+## 项目 Memory Bundle 与身份关联
+
+- `backup export <project> --output <new-directory>` 创建目录型 `harnessmith-project-backup`；默认选择 distilled、合法归档和 active Task transfer brief，不包含原始 inputs/sessions/evidence、core、索引、锁、凭据或 active Task ledger。`--profile full` 还必须同时提供 `--include-sensitive` 才能选择原始历史。
+- `backup inspect <bundle>` 只读校验 manifest schema、资源全集、普通文件身份、路径碰撞、逐文件 digest 和 bundle digest，不初始化 state 或 Memory。
+- `backup restore <bundle> --project <path>` 默认只生成本地 proposal；apply 必须同时提供同一个 `--proposal <id> --yes`，并在锁内重新 inspect 与计算目标。内容或身份冲突、目标 drift、未知 schema、非法路径和 digest 篡改全部 fail closed。
+- active Task 只通过 transfer brief 恢复：新 Task 使用不同 ID，所有 acceptance 为 pending、evidence 为空，旧 ledger/evidence 不支持完成。正文、归档、新 Task progress 与 core 由同一个 `writeValidated` 事务提交；幂等重放需要匹配设备本地 restore journal 与未变化的目标内容。
+- `project list/status` 只读本机 binding；`project bind <projectId>` 只能显式绑定已知身份。`project reconcile --roots <paths...>` 对指定 roots 做有界发现，只有唯一 remote 候选进入 apply，未命中和多候选保持未关联。apply 仍需成对的 proposalId 与 yes。
+- projectId 是 Memory 关联身份，workspaceId 是具体 checkout 的执行实例，二者都不替代 `projectRoot + HEAD + workspaceDigest + scopeDigest` 的验收新鲜度。绝对路径 binding、registry、restore journal 和索引只写 per-device state，不能进入 bundle 或共享正文。
+
 ## 搜索与索引
 
 - auto 只有在 index format、backend、analyzer、ICU、policy、scope 和源文件 identity 全部有效时使用全文索引，

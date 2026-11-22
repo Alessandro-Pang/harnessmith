@@ -30,7 +30,8 @@ harnessmith --help
 | --- | --- | --- |
 | Find rules relevant to the current task | `route`, `explain`, `search` | Read-only |
 | Check the install and local state | `doctor`, `health`, `validate`, `version` | Read-only |
-| Initialize memory scaffolding or inspect project context | `init`, `project` | `init` writes explicitly; `project inspect` is read-only |
+| Initialize memory scaffolding or inspect project context | `init`, `project` | `init` writes explicitly; `project inspect` is read-only; identity bind/reconcile apply writes explicitly |
+| Back up, inspect, and restore project Memory | `backup` | export/restore apply writes explicitly; inspect/proposal is read-only |
 | Find or maintain historical leads | `memory` | Queries read-only; writes explicitly executed |
 | Continue a long-running task and verify acceptance items | `task` | Modifies the Task ledger |
 | Verify a Host signal replay | `replay` | Read-only; returns non-zero when evidence is insufficient |
@@ -134,6 +135,30 @@ harnessmith project inspect /path/to/project --json
 - `init project [path]` initializes the project's `.agent-docs/` Memory scaffolding and in-project ignore files;
   the current directory is used when the path is omitted.
 - `project inspect [path] --json` inspects project context read-only.
+
+## Project identity and Memory bundles
+
+`project list/status` reads local associations. `project bind <projectId>` explicitly binds a known identity; `project reconcile --roots <paths...>` scans only explicitly authorized roots. A unique remote match may be included in a bulk proposal, while missing remotes, multiple candidates, and existing conflicts are never silently selected. A binding is written only when the same `--proposal <id> --yes` is supplied. Bindings and search indexes remain in device-local state, not project Memory content.
+
+```bash
+harnessmith project list --json
+harnessmith project status --project /path/to/project --json
+harnessmith project reconcile --roots /path/to/work --json
+harnessmith project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
+```
+
+`backup export` creates a non-overwriting directory bundle containing `manifest.json` and ordinary resource files. By default it selects only `distilled/`, valid archives, and active-Task transfer briefs. It excludes original `inputs/`, `sessions/`, `evidence/`, the current `core.md`, indexes, locks, credentials, and active Task ledgers. Original history enters a bundle only with explicit `--profile full --include-sensitive`, and becomes archived documents on restore. Inspect revalidates the manifest, exact resource set, path types, and all digests without writing state.
+
+```bash
+harnessmith backup export /path/to/project --output /path/to/new-backup --json
+harnessmith backup inspect /path/to/new-backup --json
+harnessmith backup restore /path/to/new-backup --project /path/to/target --json
+harnessmith backup restore /path/to/new-backup --project /path/to/target --proposal <proposalId> --yes --json
+```
+
+Restore creates a proposal by default and writes only when the same `--proposal <id> --yes` is supplied. A changed bundle or target, content conflicts, invalid paths, unknown schemas, and digest mismatches fail closed. Active Tasks are restored only through their objective, acceptance definitions, checkpoints, and nextAction: a new Task is created with every criterion `pending`, no imported evidence, and mandatory verification in the target workspace. Distilled documents and core references are committed in the same Memory transaction. Repeated apply is idempotent only when it matches the successful local restore journal and target content has not changed.
+
+This stage provides local bundles and restore only. It does not provide automatic Git push, a global live store, or multi-device synchronization of active Tasks/Handoffs. Global live storage and durable synchronization require separate approval.
 
 ## Host signal replay: read-only idempotent determination
 

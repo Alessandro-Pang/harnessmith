@@ -100,6 +100,8 @@ harnessmith import --input ./harness-config.json --proposal <proposalId> --yes -
 ```bash
 harnessmith health --json
 harnessmith repository-map check --json
+harnessmith backup export /path/to/project --output ./project-backup --json
+harnessmith backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
 ```
 
 新建宿主会话后，规则入口会自动参与任务路由。长任务用 `task checkpoint` 保存进度，用 `task verify` 绑定机械证据；只有验收门禁通过后，才能运行 `task close --status complete`。`search` 和 `memory search` 默认使用 `--mode auto`：有可用索引时走全文检索，否则退回有界扫描。`--mode fulltext` 在索引不可用时直接失败，`--mode scan` 强制扫描。只有显式传入 `--refresh-index` 才会写入索引，而且索引只是可重建缓存。

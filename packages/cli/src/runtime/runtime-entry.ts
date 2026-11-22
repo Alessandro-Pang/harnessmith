@@ -5,6 +5,7 @@ import type { Io } from '../shared/types.js';
 
 const runtimeCommands = new Set([
   'audit',
+  'backup',
   'bootstrap',
   'doctor',
   'explain',

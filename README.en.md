@@ -107,6 +107,8 @@ harnessmith import --input ./harness-config.json --proposal <proposalId> --yes -
 ```bash
 harnessmith health --json
 harnessmith repository-map check --json
+harnessmith backup export /path/to/project --output ./project-backup --json
+harnessmith backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
 ```
 
 In a new host session, the rule entry participates in task routing automatically. For long-running work, use `task checkpoint` to save progress and `task verify` to bind mechanical evidence. Only the acceptance gate allows `task close --status complete`. `search` and `memory search` default to `--mode auto`: they use full-text search when a valid index exists and fall back to a bounded scan otherwise. `--mode fulltext` fails when the index is unavailable; `--mode scan` always scans. The index is written only with explicit `--refresh-index` and remains a rebuildable cache.

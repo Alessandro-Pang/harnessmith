@@ -23,7 +23,8 @@ harnessmith --help
 | --- | --- | --- |
 | 找到当前任务相关规则 | `route`、`explain`、`search` | 只读 |
 | 检查安装与本地状态 | `doctor`、`health`、`validate`、`version` | 只读 |
-| 初始化 Memory 脚手架或查看项目上下文 | `init`、`project` | `init` 显式写入；`project inspect` 只读 |
+| 初始化 Memory 脚手架或查看项目上下文 | `init`、`project` | `init` 显式写入；`project inspect` 只读；身份 bind/reconcile apply 显式写入 |
+| 备份、校验和恢复项目 Memory | `backup` | export/restore apply 显式写入；inspect/proposal 只读 |
 | 查找或维护历史线索 | `memory` | 查询只读；写操作显式执行 |
 | 续接长任务并验证验收项 | `task` | 修改 Task ledger |
 | 核验 Host signal replay | `replay` | 只读，证据不足返回非零 |
@@ -91,6 +92,30 @@ harnessmith project inspect /path/to/project --json
 - `init personal` 初始化个人 overlay（README、AGENTS.md、Repository Map 的 canonical YAML 与生成视图），只创建缺失文件。唯一的窄例外是旧指针修复：把既有文件中指向 pre-hub `~/.agent-harness/projects/repository-map.md` 的指针原位替换为当前指针，其他用户正文不覆盖。
 - `init project [path]` 初始化项目 `.agent-docs/` Memory 脚手架与项目内 ignore 文件；省略路径时使用当前目录。
 - `project inspect [path] --json` 只读检查项目上下文。
+
+## 项目身份与 Memory Bundle
+
+`project list/status` 只读查看本机项目关联。`project bind <projectId>` 显式绑定一个已知身份；`project reconcile --roots <paths...>` 只扫描明确授权的 roots，唯一 remote 候选可以批量形成一个 proposal，缺 remote、多候选或既有冲突不会被静默选中。只有同时传入同一个 `--proposal <id> --yes` 才写入 binding。binding 与搜索索引只存本机 state，不是项目 Memory 正文。
+
+```bash
+harnessmith project list --json
+harnessmith project status --project /path/to/project --json
+harnessmith project reconcile --roots /path/to/work --json
+harnessmith project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
+```
+
+`backup export` 生成一个不可覆盖的目录型 bundle：`manifest.json` 和普通资源文件。默认只选择 `distilled/`、合法归档与 active Task 的 transfer brief，不包含原始 `inputs/`、`sessions/`、`evidence/`、当前 `core.md`、索引、锁、凭据或 active Task 账本。原始历史只有显式选择 `--profile full --include-sensitive` 才会进入 bundle，并在恢复时转为归档文档。inspect 会重算 manifest、资源集合、路径类型与全部 digest，不写出状态。
+
+```bash
+harnessmith backup export /path/to/project --output /path/to/new-backup --json
+harnessmith backup inspect /path/to/new-backup --json
+harnessmith backup restore /path/to/new-backup --project /path/to/target --json
+harnessmith backup restore /path/to/new-backup --project /path/to/target --proposal <proposalId> --yes --json
+```
+
+restore 默认只生成 proposal，必须复用同一个 `--proposal <id> --yes` 才写入。bundle 或目标状态变化、目标内容冲突、无效路径、未知 schema 或 digest 不符均 fail closed。active Task 只恢复 objective、acceptance、checkpoint 和 nextAction，并创建新的 Task：所有验收重新为 `pending`、旧 evidence 不参与完成判定，必须在目标工作区重新执行验证。`distilled` 文档和 core 引用在同一 Memory 事务中提交。重复 apply 只允许与上次成功 journal 一致且目标内容未变化的幂等结果。
+
+当前阶段只提供本地 bundle 与恢复：没有 Git remote 自动推送、没有全局 live store，也没有 active Task/Handoff 的多设备自动同步。未来全局 live store 与 durable 同步仍需独立批准。
 
 ## Host signal replay：只读幂等判定
 

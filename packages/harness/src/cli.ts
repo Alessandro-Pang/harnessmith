@@ -9,9 +9,11 @@ import { contextSearch } from './commands/search/search.js';
 import { validate } from './commands/validate.js';
 import { containsHighConfidenceSecret } from './lib/security/secret-hygiene.js';
 import { registerAuditCommands } from './program/audit/audit.js';
+import { registerBackupCommands } from './program/backup.js';
 import { registerBootstrapCommand } from './program/bootstrap/bootstrap.js';
 import { registerDocumentationCommands } from './program/documentation/documentation.js';
 import { registerMemoryCommands } from './program/memory/memory.js';
+import { registerProjectIdentityCommands } from './program/project-identity.js';
 import { registerReplayCommands } from './program/replay/replay.js';
 import { registerRepositoryMapCommands } from './program/repository-map/repository-map.js';
 import { addSearchOptions, type SearchCommandOptions } from './program/search/search-options.js';
@@ -129,6 +131,7 @@ function registerCoreCommands(
         inspectProject(path, options, io),
       ),
     );
+  registerProjectIdentityCommands(project, runtime, io, run);
 
   const init = program.command('init').description('initialize memory scaffolding');
   addCoordinationOption(
@@ -184,6 +187,7 @@ export function createHarnessProgram(
 
   registerCoreCommands(program, runtime, io, run, manifest);
 
+  registerBackupCommands(program, runtime, io, run);
   registerAuditCommands(program, runtime, io, run);
   registerTaskCommands(program, runtime, io, run);
   registerMemoryCommands(program, runtime, io, run);

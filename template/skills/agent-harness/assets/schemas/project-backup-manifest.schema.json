@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:harnessmith:schema:project-backup-manifest:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "schemaVersion",
+    "bundleId",
+    "project",
+    "contentClasses",
+    "sourceDigest",
+    "resources",
+    "bundleDigest"
+  ],
+  "properties": {
+    "format": { "const": "harnessmith-project-backup" },
+    "schemaVersion": { "const": 1 },
+    "bundleId": { "type": "string", "pattern": "^backup_[a-f0-9-]{36}$" },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectId", "displayName", "remoteAliases"],
+      "properties": {
+        "projectId": { "type": "string", "pattern": "^prj_[a-f0-9-]{36}$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "remoteAliases": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 32,
+          "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        }
+      }
+    },
+    "contentClasses": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 4,
+      "items": {
+        "enum": ["durable", "closed-history", "transfer-brief", "sensitive-history"]
+      }
+    },
+    "sourceDigest": { "$ref": "#/$defs/digest" },
+    "bundleDigest": { "$ref": "#/$defs/digest" },
+    "resources": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/resource" }
+    }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "role", "encoding", "bytes", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "role": {
+          "enum": ["durable", "closed-history", "transfer-brief", "sensitive-history"]
+        },
+        "encoding": { "const": "utf8" },
+        "bytes": { "type": "integer", "minimum": 0, "maximum": 2097152 },
+        "sha256": { "$ref": "#/$defs/digest" }
+      }
+    }
+  }
+}

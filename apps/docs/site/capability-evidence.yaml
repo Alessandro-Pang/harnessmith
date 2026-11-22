@@ -206,6 +206,24 @@ claims:
       - packages/cli/src/__tests__/portable-config.test.ts
       - packages/cli/src/__tests__/args.test.ts
 
+  - id: versioned-project-memory-backup
+    status: implemented
+    owner: embedded Harness project Memory backup runtime
+    claim: Export selected project Memory into a versioned create-only bundle, inspect all resources and digests, and restore durable documents, archived history, and fresh Task transfer briefs through proposal-bound transactions without importing old acceptance evidence or providing remote synchronization.
+    implementation:
+      - packages/harness/src/lib/backup/backup-contract.ts
+      - packages/harness/src/lib/backup/backup-export.ts
+      - packages/harness/src/lib/backup/backup-restore.ts
+      - packages/harness/src/lib/backup/identity.ts
+      - packages/harness/src/lib/backup/task-restore.ts
+      - template/skills/agent-harness/assets/schemas/project-backup-manifest.schema.json
+    verification:
+      - packages/harness/src/__tests__/backup-bundle.test.ts
+      - packages/harness/src/__tests__/backup-restore.test.ts
+      - packages/harness/src/__tests__/backup-identity.test.ts
+      - packages/harness/src/__tests__/backup-cli.test.ts
+      - packages/cli/src/__tests__/runtime-command-contract.test.ts
+
   - id: first-value-loop
     status: implemented
     owner: product journey contract and local usability regression
