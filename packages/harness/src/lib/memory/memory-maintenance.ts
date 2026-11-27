@@ -142,9 +142,8 @@ function lifecycleLists(documents: MaintenanceParsedDocument[], today: string) {
   };
 }
 
-function missingSourceRefs(root: string, sourceRefs: string[]): string[] {
-  if (basename(root) !== '.agent-docs') return [];
-  const project = dirname(root);
+function missingSourceRefs(projectRoot: string | null, sourceRefs: string[]): string[] {
+  if (projectRoot === null) return [];
   return sourceRefs.filter((reference) => {
     if (
       !reference ||
@@ -154,8 +153,8 @@ function missingSourceRefs(root: string, sourceRefs: string[]): string[] {
     ) {
       return false;
     }
-    const target = resolve(project, reference);
-    return isInside(project, target) && !existsSync(target);
+    const target = resolve(projectRoot, reference);
+    return isInside(projectRoot, target) && !existsSync(target);
   });
 }
 
@@ -163,7 +162,18 @@ export function memoryMaintenanceReport(
   root: string,
   today: string,
   projectRelations: ProjectRelationsReader = emptyProjectRelations,
+  projectRoot?: string | null,
 ): MemoryMaintenanceReport {
+  // Callers with a ProjectMemoryContext pass `context.projectRoot` explicitly
+  // (null for global personal memory). The basename/dirname fallback below only
+  // serves legacy callers that still hand over a bare `.agent-docs` root (the
+  // repair path, which consumes `unindexed` but not relations/source-refs).
+  const project =
+    projectRoot === undefined
+      ? basename(root) === '.agent-docs'
+        ? dirname(root)
+        : null
+      : projectRoot;
   const files = markdownFiles(root, { archive: false });
   const documents = readDocuments(root, files);
   const lifecycle = lifecycleLists(documents, today);
@@ -191,7 +201,7 @@ export function memoryMaintenanceReport(
           )
         : [],
       missingSourceRefs: missingSourceRefs(
-        root,
+        project,
         Array.isArray(metadata.get('source-refs'))
           ? (metadata.get('source-refs') as unknown[]).filter(
               (value): value is string => typeof value === 'string' && value.trim().length > 0,
@@ -221,9 +231,7 @@ export function memoryMaintenanceReport(
       reasonCode: 'maintenance-eligibility-input-unavailable',
     },
     relations:
-      basename(root) === '.agent-docs'
-        ? projectRelations(dirname(root), root)
-        : buildWorkflowRelationReport([], []),
+      project !== null ? projectRelations(project, root) : buildWorkflowRelationReport([], []),
     ...legacy,
   };
 }

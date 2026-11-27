@@ -17,7 +17,7 @@
 
 > Harnessmith 是跨 Host 的 Personal Harness 分发与工作状态控制层：把一套宿主无关的个人 Agent Harness 分发到多个 Coding Agent，并保存跨会话、跨项目的工作状态。
 
-你只维护一份规则，Harnessmith 负责适配宿主、预检目标、备份文件，以及在升级、恢复和卸载时保护现有内容。它完全跑在本地，不依赖云端服务，也不替代 Coding Agent；模型怎么推理、工具怎么授权、沙箱怎么隔离，始终由宿主自己负责。
+你只维护一份规则，Harnessmith 负责适配宿主、预检目标、备份文件，以及在升级、恢复和卸载时保护现有内容。它默认完全跑在本地，不依赖云端服务；只有显式启用项目 Git 备份后才会写入所选 remote，也不替代 Coding Agent；模型怎么推理、工具怎么授权、沙箱怎么隔离，始终由宿主自己负责。
 
 ## ✨ 解决什么问题
 
@@ -102,6 +102,9 @@ harnessmith health --json
 harnessmith repository-map check --json
 harnessmith backup export /path/to/project --output ./project-backup --json
 harnessmith backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
+harnessmith backup remote set /path/to/backup.git --project /path/to/project --json
+harnessmith backup enable --project /path/to/project --json
+harnessmith backup run --project /path/to/project --json
 ```
 
 新建宿主会话后，规则入口会自动参与任务路由。长任务用 `task checkpoint` 保存进度，用 `task verify` 绑定机械证据；只有验收门禁通过后，才能运行 `task close --status complete`。`search` 和 `memory search` 默认使用 `--mode auto`：有可用索引时走全文检索，否则退回有界扫描。`--mode fulltext` 在索引不可用时直接失败，`--mode scan` 强制扫描。只有显式传入 `--refresh-index` 才会写入索引，而且索引只是可重建缓存。

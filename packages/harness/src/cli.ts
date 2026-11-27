@@ -7,6 +7,7 @@ import { initGlobal, initPersonal, initProject } from './commands/init.js';
 import { inspectProject } from './commands/project/project.js';
 import { contextSearch } from './commands/search/search.js';
 import { validate } from './commands/validate.js';
+import { runAutomaticGitBackupAfterCli } from './lib/backup/backup-auto.js';
 import { containsHighConfidenceSecret } from './lib/security/secret-hygiene.js';
 import { registerAuditCommands } from './program/audit/audit.js';
 import { registerBackupCommands } from './program/backup.js';
@@ -128,7 +129,7 @@ function registerCoreCommands(
     .option('--json', 'write machine-readable JSON')
     .action(
       run((path: string = process.cwd(), options: { json?: boolean }) =>
-        inspectProject(path, options, io),
+        inspectProject(path, options, io, runtime),
       ),
     );
   registerProjectIdentityCommands(project, runtime, io, run);
@@ -217,7 +218,8 @@ export function runCli(
     commandName = 'harness',
   }: { runtime?: Runtime; io?: Io; env?: NodeJS.ProcessEnv; commandName?: string } = {},
 ): number {
-  const harness = createHarnessProgram(runtime ?? createRuntime(env), io, commandName);
+  const activeRuntime = runtime ?? createRuntime(env);
+  const harness = createHarnessProgram(activeRuntime, io, commandName);
   try {
     harness.program.parse(args, { from: 'user' });
   } catch (error) {
@@ -227,5 +229,7 @@ export function runCli(
     if (commandError.code?.startsWith('commander.')) commandError.commanderHandled = true;
     throw error;
   }
-  return harness.exitCode();
+  const exitCode = harness.exitCode();
+  if (exitCode === 0) runAutomaticGitBackupAfterCli(activeRuntime, args, io);
+  return exitCode;
 }

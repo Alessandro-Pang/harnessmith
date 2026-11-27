@@ -5,6 +5,8 @@ import {
   backupRestoreCommand,
 } from '../commands/backup/backup.js';
 import type { Io, Runtime } from '../types.js';
+import { registerGitBackupCommands } from './backup-git.js';
+import { registerBackupSyncCommands } from './backup-sync.js';
 import type { CommandRunner } from './types.js';
 
 export function registerBackupCommands(
@@ -41,18 +43,34 @@ export function registerBackupCommands(
       ),
     );
   backup
-    .command('restore <bundle>')
+    .command('restore [bundle]')
     .description('create or apply a project restore proposal')
     .requiredOption('--project <path>', 'target project path')
+    .option('--from <url>', 'fetch a bundle from a Git backup remote')
+    .option('--device <id>', 'device identity for a Git backup ref')
     .option('--proposal <id>', 'proposal to apply')
     .option('-y, --yes', 'apply the proposal')
     .option('--json', 'write the proposal or restore result as JSON')
     .action(
       run(
         (
-          bundle: string,
-          options: { project: string; proposal?: string; yes?: boolean; json?: boolean },
-        ) => backupRestoreCommand(runtime, { bundle, ...options }, io),
+          bundle: string | undefined,
+          options: {
+            from?: string;
+            device?: string;
+            project: string;
+            proposal?: string;
+            yes?: boolean;
+            json?: boolean;
+          },
+        ) =>
+          backupRestoreCommand(
+            runtime,
+            { ...options, ...(bundle === undefined ? {} : { bundle }) },
+            io,
+          ),
       ),
     );
+  registerGitBackupCommands(backup, runtime, io, run);
+  registerBackupSyncCommands(backup, runtime, io, run);
 }

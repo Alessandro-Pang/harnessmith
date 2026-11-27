@@ -24,6 +24,7 @@ export function registerTaskCheckpointCommand(
           ...(status === undefined ? {} : { status: status as TaskStatus }),
         },
         io,
+        runtime,
       );
     }),
   );

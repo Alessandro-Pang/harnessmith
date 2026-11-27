@@ -209,11 +209,13 @@ claims:
   - id: versioned-project-memory-backup
     status: implemented
     owner: embedded Harness project Memory backup runtime
-    claim: Export selected project Memory into a versioned create-only bundle, inspect all resources and digests, and restore durable documents, archived history, and fresh Task transfer briefs through proposal-bound transactions without importing old acceptance evidence or providing remote synchronization.
+    claim: Export selected project Memory into a versioned create-only bundle, inspect all resources and digests, and restore durable documents, archived history, and fresh Task transfer briefs through proposal-bound transactions without importing old acceptance evidence. Optional per-project Git backup is disabled by default, reconciles current source digests, and pushes only device refs without force; durable selective sync is a separate explicit proposal/apply workflow rather than multi-primary real-time convergence.
     implementation:
       - packages/harness/src/lib/backup/backup-contract.ts
       - packages/harness/src/lib/backup/backup-export.ts
       - packages/harness/src/lib/backup/backup-restore.ts
+      - packages/harness/src/lib/backup/git-backup.ts
+      - packages/harness/src/lib/backup/git-backup-run.ts
       - packages/harness/src/lib/backup/identity.ts
       - packages/harness/src/lib/backup/task-restore.ts
       - template/skills/agent-harness/assets/schemas/project-backup-manifest.schema.json
@@ -222,7 +224,45 @@ claims:
       - packages/harness/src/__tests__/backup-restore.test.ts
       - packages/harness/src/__tests__/backup-identity.test.ts
       - packages/harness/src/__tests__/backup-cli.test.ts
+      - packages/harness/src/__tests__/backup-git.test.ts
+      - packages/harness/src/__tests__/backup-git-lifecycle.test.ts
+      - packages/harness/src/__tests__/backup-git-security.test.ts
       - packages/cli/src/__tests__/runtime-command-contract.test.ts
+
+  - id: durable-selective-sync
+    status: implemented
+    owner: embedded Harness durable selective sync runtime
+    claim: Stage and validate typed durable Memory before proposal-bound apply, enforce identity and conflict matrices, preserve pre-images and per-project journals, and never synchronize active Tasks, Handoffs, core, acceptance evidence, or deletions.
+    implementation:
+      - packages/harness/src/lib/backup/sync-plan.ts
+      - packages/harness/src/lib/backup/sync-allowlist.ts
+      - packages/harness/src/lib/backup/sync-matrix.ts
+      - packages/harness/src/lib/backup/sync-apply.ts
+      - packages/harness/src/lib/backup/sync-journal.ts
+    verification:
+      - packages/harness/src/__tests__/backup-sync-allowlist.test.ts
+      - packages/harness/src/__tests__/backup-sync-matrix.test.ts
+      - packages/harness/src/__tests__/backup-sync-apply.test.ts
+      - packages/harness/src/__tests__/backup-sync-cli.test.ts
+
+  - id: central-project-memory-store
+    status: implemented
+    owner: embedded Harness project Memory context and central store
+    claim: Preserve legacy Memory by default while supporting proposal-bound whole-root migration to an explicit central store, verified rollback, checkout moves with Task rebase, and identity-checked root projections without following unrecorded or retargeted symlinks.
+    implementation:
+      - packages/harness/src/lib/memory/project-memory-context.ts
+      - packages/harness/src/lib/memory/central-store.ts
+      - packages/harness/src/lib/project/project-memory-migration.ts
+      - packages/harness/src/lib/project/project-move.ts
+      - packages/harness/src/lib/project/project-projection.ts
+      - packages/harness/src/lib/task/task-store.ts
+    verification:
+      - packages/harness/src/__tests__/project-memory-context.test.ts
+      - packages/harness/src/__tests__/central-store.test.ts
+      - packages/harness/src/__tests__/project-move.test.ts
+      - packages/harness/src/__tests__/project-projection.test.ts
+      - packages/harness/src/__tests__/task-central-commands.test.ts
+      - packages/harness/src/__tests__/backup-restore-central.test.ts
 
   - id: first-value-loop
     status: implemented

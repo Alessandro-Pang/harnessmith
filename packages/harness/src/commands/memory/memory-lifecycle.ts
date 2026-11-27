@@ -15,23 +15,20 @@ import {
   memoryDocumentPath,
   memoryReference,
   readMemoryDocument,
-  resolveMemoryRoot,
 } from '../../lib/memory/memory-path.js';
+import { memoryRootKindForContext } from '../../lib/memory/memory-root-kind.js';
 import {
   contentMemoryReferences,
   isOpaqueMemoryContent,
   metadataReferences,
   validateMemoryRoot,
 } from '../../lib/memory/memory-validation.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 type LifecycleRootKind = 'global' | 'project';
-
-function lifecycleRootKind(runtime: Runtime, root: string): LifecycleRootKind {
-  return root === runtime.memoryHome ? 'global' : 'project';
-}
 
 function assertLifecycleSource(root: string, source: string, rootKind: LifecycleRootKind): void {
   const reference = relative(root, source).split(sep).join('/').normalize('NFC').toLowerCase();
@@ -88,13 +85,14 @@ export function supersedeMemory(
 ): string {
   assertRuntimeCanMutate(runtime);
   assertNoHighConfidenceSecret([input, sourceName, replacementName], 'Memory supersession request');
-  const root = resolveMemoryRoot(runtime, input);
+  const context = resolveProjectMemoryContext(runtime, input);
+  const root = context.memoryRoot;
   return withMemoryLock(
     root,
     () => {
       const source = memoryDocumentPath(root, sourceName);
       const replacement = memoryDocumentPath(root, replacementName);
-      const rootKind = lifecycleRootKind(runtime, root);
+      const rootKind = memoryRootKindForContext(context);
       assertLifecycleSource(root, source, rootKind);
       validateMemoryRoot(root, io, {
         quietSuccess: true,
@@ -127,12 +125,13 @@ export function archiveMemory(
 ): string {
   assertRuntimeCanMutate(runtime);
   assertNoHighConfidenceSecret([input, name], 'Memory archive request');
-  const root = resolveMemoryRoot(runtime, input);
+  const context = resolveProjectMemoryContext(runtime, input);
+  const root = context.memoryRoot;
   return withMemoryLock(
     root,
     () => {
       const source = memoryDocumentPath(root, name);
-      const rootKind = lifecycleRootKind(runtime, root);
+      const rootKind = memoryRootKindForContext(context);
       assertLifecycleSource(root, source, rootKind);
       validateMemoryRoot(root, io, {
         quietSuccess: true,

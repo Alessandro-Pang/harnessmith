@@ -1,8 +1,9 @@
 import { memoryHardBudgetPrefix } from '../../lib/memory/memory-core-budget.js';
 import type { MemoryMaintenanceReport } from '../../lib/memory/memory-maintenance.js';
 import { memoryMaintenanceReport } from '../../lib/memory/memory-maintenance.js';
-import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
+import { memoryRootKindForContext } from '../../lib/memory/memory-root-kind.js';
 import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { workflowRelationsForProject } from '../../lib/workflow/workflow-relations.js';
 import { calendarDate } from '../../runtime.js';
@@ -93,12 +94,14 @@ export function memoryMaintenance(
 ): MemoryMaintenanceReport {
   assertNoHighConfidenceSecret([input], 'Memory maintenance request');
   try {
-    const root = resolveMemoryRoot(runtime, input);
-    validateRoot(root, root === runtime.memoryHome ? 'global' : 'project', io);
+    const context = resolveProjectMemoryContext(runtime, input);
+    const root = context.memoryRoot;
+    validateRoot(root, memoryRootKindForContext(context), io);
     const report = memoryMaintenanceReport(
       root,
       calendarDate(runtime),
       workflowRelationsForProject,
+      context.projectRoot,
     );
     if (json) io.log(JSON.stringify(report, null, 2));
     else renderReport(report, io);

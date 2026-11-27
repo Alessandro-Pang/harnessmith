@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Io, Runtime } from '../../types.js';
-import { sameCanonicalPath } from '../filesystem/safe-path.js';
 import type { SearchSource } from '../search/search-source.js';
 import type { ProjectRelationsReader } from './memory-maintenance.js';
-import { resolveMemoryRoot } from './memory-path.js';
+import { memoryRootKindForContext } from './memory-root-kind.js';
 import { validateMemoryRoot } from './memory-validation.js';
+import { resolveProjectMemoryContext } from './project-memory-context.js';
 
 export type RepairAction =
   | 'initialize-missing-memory'
@@ -90,8 +90,9 @@ export function repairProposal(
 }
 
 export function repairContext(runtime: Runtime, scope: string) {
-  const root = resolveMemoryRoot(runtime, scope);
-  const rootKind = sameCanonicalPath(root, runtime.memoryHome) ? 'global' : 'project';
+  const context = resolveProjectMemoryContext(runtime, scope);
+  const root = context.memoryRoot;
+  const rootKind = memoryRootKindForContext(context);
   const required = [
     join(root, 'README.md'),
     join(root, 'core.md'),

@@ -34,6 +34,7 @@ export class GitCommandError extends Error {
 export interface RunGitOptions {
   deadline?: number;
   timeoutMs?: number;
+  env?: NodeJS.ProcessEnv;
 }
 
 export type GitRunResult =
@@ -105,8 +106,8 @@ function failedRun(result: GitFailureResult): Exclude<GitRunResult, { ok: true }
 
 type GitExecutableResolver = (command: string, options: { cwd: string }) => string | undefined;
 
-function gitEnvironment(): NodeJS.ProcessEnv {
-  return sanitizeGitEnvironment();
+function gitEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return sanitizeGitEnvironment(env);
 }
 
 /** @public */
@@ -139,7 +140,7 @@ export function runGit(args: string[], options: RunGitOptions = {}): GitRunResul
   }
   const result = execaSync(executable, args, {
     encoding: 'buffer',
-    env: gitEnvironment(),
+    env: gitEnvironment(options.env ?? process.env),
     extendEnv: false,
     maxBuffer: GIT_MAX_BUFFER,
     reject: false,

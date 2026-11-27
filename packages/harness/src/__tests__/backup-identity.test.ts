@@ -15,7 +15,7 @@ import {
   identityPath,
   readStore,
   storePath,
-} from '../lib/backup/registry-files.js';
+} from '../lib/memory/project-registry-files.js';
 
 const temporaryRoots: string[] = [];
 afterEach(() => {

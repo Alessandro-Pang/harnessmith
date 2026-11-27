@@ -40,7 +40,7 @@ test('a Handoff recovery snapshot cannot satisfy file acceptance evidence', () =
         reason: 'phase',
       },
       { sessionId: 'evidence-handoff', sessionBase: 'evidence-handoff', generation: 1 },
-      memoryRoot,
+      project,
       '2026-09-01',
       '2026-09-01',
     ),

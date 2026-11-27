@@ -1,35 +1,28 @@
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import type { Runtime } from '../../types.js';
 import { updateFrontmatter } from '../documentation/frontmatter.js';
 import { calendarDate } from '../filesystem/calendar-date.js';
-import { assertSafePath } from '../filesystem/safe-path.js';
 import { memoryReference, resolveMemoryRoot } from '../memory/memory-path.js';
+import { findIdentityByAliases, readProjectBinding } from '../memory/project-registry-files.js';
 import { resolveProjectRoot } from '../project/project.js';
 import { taskPath } from '../task/task-store.js';
 import {
   type BackupResourceContent,
-  backupArchiveYearMonth,
   type InspectedBackup,
   inspectProjectBackup,
-  isArchivedSensitiveHistoryPath,
   sha256Text,
 } from './backup-contract.js';
-import { findIdentityByAliases, readProjectBinding } from './registry-files.js';
 import { hasCompletedTransfer } from './restore-journal.js';
+import { handoffTransferFormat, planHandoffResource } from './restore-plan-handoff.js';
+import { sensitiveTargetPath } from './restore-plan-sensitive.js';
+import {
+  fileAction,
+  type PlannedResource,
+  type RestoreResourceProposal,
+  type RestoreTransferPlan,
+} from './restore-plan-shared.js';
 import { readTransferBrief, transferMatchesExisting, transferTaskId } from './task-restore.js';
-import type { TaskTransferBrief } from './task-transfer.js';
-
-type RestoreAction = 'create' | 'already-present' | 'conflict' | 'transfer';
-
-interface RestoreResourceProposal {
-  path: string;
-  role: string;
-  sourceDigest: string;
-  action: RestoreAction;
-  targetPath: string;
-  targetTaskId?: string;
-}
 
 export interface BackupRestoreProposal {
   schemaVersion: 1;
@@ -46,51 +39,13 @@ export interface BackupRestoreProposal {
   conflicts: Array<{ path: string; reasonCode: string }>;
 }
 
-interface RestoreTransferPlan {
-  brief: TaskTransferBrief;
-  taskId: string;
-  action: 'already-present' | 'transfer';
-}
-
 export interface DetailedRestorePlan {
   proposal: BackupRestoreProposal;
   inspected: InspectedBackup;
   entries: Array<{ path: string; content: string }>;
   durable: Array<{ source: BackupResourceContent; targetPath: string }>;
   transfers: RestoreTransferPlan[];
-}
-
-function sensitiveArchivePath(path: string): string {
-  if (isArchivedSensitiveHistoryPath(path)) return path;
-  const [first, second, third] = path.split('/');
-  const date =
-    first && second && third && /^\d{4}$/.test(second) && /^\d{2}$/.test(third)
-      ? { year: second, month: third }
-      : backupArchiveYearMonth('');
-  return `_archive/${date.year}/${date.month}/imports/${path}`;
-}
-
-function fileAction(
-  memoryRoot: string,
-  targetPath: string,
-  content: string,
-): { action: 'create' | 'already-present' | 'conflict'; path?: string; content?: string } {
-  assertSafePath(memoryRoot, targetPath);
-  if (!existsSync(targetPath)) return { action: 'create', path: targetPath, content };
-  const entry = lstatSync(targetPath);
-  if (!entry.isFile() || entry.isSymbolicLink() || entry.nlink !== 1) {
-    throw new Error(`Unsafe restore target: ${targetPath}`);
-  }
-  if (readFileSync(targetPath, 'utf8') === content) return { action: 'already-present' };
-  return { action: 'conflict' };
-}
-
-interface PlannedResource {
-  proposal: RestoreResourceProposal;
-  entry?: { path: string; content: string };
-  durable?: { source: BackupResourceContent; targetPath: string };
-  transfer?: RestoreTransferPlan;
-  conflict?: { path: string; reasonCode: string };
+  handoffs: Array<{ path: string; content: string; title: string; taskId: string }>;
 }
 
 function planTransferResource(
@@ -99,14 +54,27 @@ function planTransferResource(
   root: string,
   inspected: InspectedBackup,
   expiresOn: string,
+  memoryRoot: string,
 ): PlannedResource {
   const brief = readTransferBrief(source);
+  if (source.path !== `transfer/${brief.sourceTaskId}.json`) {
+    return {
+      proposal: {
+        path: source.path,
+        role: source.role,
+        sourceDigest: source.sha256,
+        action: 'conflict',
+        targetPath: join(memoryRoot, source.path),
+      },
+      conflict: { path: source.path, reasonCode: 'transfer-identity-mismatch' },
+    };
+  }
   const taskId = transferTaskId(
     inspected.manifest.bundleDigest,
     brief.sourceTaskId,
     brief.objective,
   );
-  const targetPath = taskPath(root, taskId);
+  const targetPath = taskPath(root, taskId, memoryRoot);
   const proposal: BackupRestoreProposal = {
     schemaVersion: 1,
     action: 'restore',
@@ -116,13 +84,13 @@ function planTransferResource(
     sourceDigest: inspected.manifest.sourceDigest,
     sourceProjectId: inspected.manifest.project.projectId,
     targetProjectRoot: root,
-    targetMemoryRoot: resolveMemoryRoot(runtime, root),
+    targetMemoryRoot: memoryRoot,
     expiresOn,
     resources: [],
     conflicts: [],
   };
   const action = existsSync(targetPath)
-    ? transferMatchesExisting(root, taskId, brief) &&
+    ? transferMatchesExisting(root, taskId, brief, memoryRoot) &&
       hasCompletedTransfer(runtime.stateRoot, proposal, taskId)
       ? 'already-present'
       : 'conflict'
@@ -145,7 +113,7 @@ function planTransferResource(
 function planDocumentResource(source: BackupResourceContent, memoryRoot: string): PlannedResource {
   const targetPath =
     source.role === 'sensitive-history'
-      ? join(memoryRoot, sensitiveArchivePath(source.path))
+      ? sensitiveTargetPath(source, memoryRoot)
       : join(memoryRoot, source.path);
   const content =
     source.role === 'sensitive-history'
@@ -190,6 +158,34 @@ function identityConflicts(
     : [];
 }
 
+function normalizedTargetKey(targetPath: string): string {
+  return resolve(targetPath).normalize('NFC').toLowerCase();
+}
+
+function rejectDuplicateTargets(planned: PlannedResource[]): void {
+  const byTarget = new Map<string, PlannedResource[]>();
+  for (const resource of planned) {
+    const key = normalizedTargetKey(resource.proposal.targetPath);
+    const group = byTarget.get(key) ?? [];
+    group.push(resource);
+    byTarget.set(key, group);
+  }
+  for (const group of byTarget.values()) {
+    if (group.length < 2) continue;
+    for (const resource of group) {
+      resource.proposal.action = 'conflict';
+      delete resource.entry;
+      delete resource.durable;
+      delete resource.transfer;
+      delete resource.handoff;
+      resource.conflict = {
+        path: resource.proposal.targetPath,
+        reasonCode: 'duplicate-target-path',
+      };
+    }
+  }
+}
+
 export function planProjectBackupRestoreDetailed({
   runtime,
   bundleRoot,
@@ -204,11 +200,13 @@ export function planProjectBackupRestoreDetailed({
   const memoryRoot = resolveMemoryRoot(runtime, root);
   const expiresOn = calendarDate(runtime);
   const conflicts = identityConflicts(runtime, inspected, root);
-  const planned = inspected.resources.map((source) =>
-    source.role === 'transfer-brief'
-      ? planTransferResource(runtime, source, root, inspected, expiresOn)
-      : planDocumentResource(source, memoryRoot),
-  );
+  const planned = inspected.resources.map((source) => {
+    if (source.role !== 'transfer-brief') return planDocumentResource(source, memoryRoot);
+    return handoffTransferFormat(source)
+      ? planHandoffResource(runtime, source, root, inspected, memoryRoot)
+      : planTransferResource(runtime, source, root, inspected, expiresOn, memoryRoot);
+  });
+  rejectDuplicateTargets(planned);
   const proposal: BackupRestoreProposal = {
     schemaVersion: 1,
     action: 'restore',
@@ -241,6 +239,7 @@ export function planProjectBackupRestoreDetailed({
     entries: planned.flatMap((resource) => resource.entry ?? []),
     durable: planned.flatMap((resource) => resource.durable ?? []),
     transfers: planned.flatMap((resource) => resource.transfer ?? []),
+    handoffs: planned.flatMap((resource) => resource.handoff ?? []),
   };
 }
 

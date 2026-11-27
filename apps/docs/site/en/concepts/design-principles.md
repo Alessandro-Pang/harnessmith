@@ -30,10 +30,11 @@ is your personal rules and cross-repo relationships, `~/.harnessmith/memory` is 
 `<project>/.agent-docs` is project work state — all local directories you can inspect directly with `ls`, `cat`, and
 `grep`, and pack up with `export`.
 
-**Cost.** Harnessmith provides no cross-device cloud sync, centralized team policy, or trusted remote attestation; if
-needed, those capabilities should be carried by explicitly chosen external systems, not quietly built in. Local first
-means one `export` / `import` when you change machines, instead of automatic sync. That is deliberate, not a missing
-feature.
+**Cost.** Harnessmith provides no multi-primary real-time cloud sync, centralized team policy, or trusted remote
+attestation. Project Git backup is disabled by default and enabled explicitly per project; durable sync is limited to
+explicit proposal/apply for typed durable Memory and excludes active Tasks, real-time convergence, and automatic merge.
+There is no account system or required cloud control plane, and offline Memory, Task, and acceptance workflows remain
+available.
 
 ## Host-neutral without pretending hosts are the same
 

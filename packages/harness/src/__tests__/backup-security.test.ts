@@ -19,8 +19,8 @@ import {
   planProjectBackupRestore,
 } from '../lib/backup/backup-restore.js';
 import { ensureProjectBinding } from '../lib/backup/identity.js';
-import { findIdentityByAliases } from '../lib/backup/registry-files.js';
 import { transferTaskId } from '../lib/backup/task-restore.js';
+import { findIdentityByAliases } from '../lib/memory/project-registry-files.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { readTask, taskPath, writeTask } from '../lib/task/task-store.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';

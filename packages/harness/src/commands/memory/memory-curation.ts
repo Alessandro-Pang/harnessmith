@@ -10,6 +10,7 @@ import type {
   CurationOutcome,
   MemoryCurationReport,
 } from '../../lib/memory/memory-curation-types.js';
+import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
 import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { projectRoot, readTask } from '../../lib/task/task-store.js';
@@ -187,7 +188,7 @@ export function curateMemory(
   );
   if (!options.task?.trim()) throw new Error('Memory curation requires a task id');
   const root = projectRoot(project);
-  const memoryRoot = `${root}/.agent-docs`;
+  const memoryRoot = resolveMemoryRoot(runtime, root);
   validateMemoryRoot(memoryRoot, io, { quietSuccess: true, rootKind: 'project' });
   const task = readTask(root, options.task).value;
   const outcome = options.outcome ?? defaultOutcome(task.status);

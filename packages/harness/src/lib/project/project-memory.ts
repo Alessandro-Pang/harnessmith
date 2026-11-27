@@ -17,8 +17,14 @@ import {
   restoreExactFileState,
   snapshotDirectoryIdentity,
 } from '../memory/memory-write.js';
+import {
+  assertProjectMemoryContextWritable,
+  type ProjectMemoryContext,
+  resolveProjectMemoryContext,
+} from '../memory/project-memory-context.js';
 
 export interface ProjectMemoryInitialization {
+  context: ProjectMemoryContext;
   memoryRoot: string;
   created: string[];
   updatedIgnores: string[];
@@ -95,7 +101,7 @@ function initializeUnlocked(
   ignoreFiles: string[],
   snapshots: ReadonlyMap<string, FileSnapshot>,
   attempted: Map<string, ExactFileState>,
-): ProjectMemoryInitialization {
+): Omit<ProjectMemoryInitialization, 'context'> {
   mkdirSync(memoryRoot, { recursive: true });
   const created: string[] = [];
   for (const name of ['README.md', 'core.md']) {
@@ -139,13 +145,18 @@ export function withProjectMemoryTransaction<T>(
     throw new Error(`Project path does not exist or is not a directory: ${requested}`);
   }
   const target = gitRoot(requested) || requested;
-  const memoryRoot = join(target, '.agent-docs');
+  const context = resolveProjectMemoryContext(runtime, target);
+  assertProjectMemoryContextWritable(context);
+  const memoryRoot = context.memoryRoot;
   if (sameCanonicalPath(memoryRoot, runtime.memoryHome)) {
     throw new Error(`Project memory root collides with global memory: ${memoryRoot}`);
   }
   const memoryFiles = ['README.md', 'core.md'].map((name) => join(memoryRoot, name));
-  const ignoreFiles = [join(memoryRoot, '.gitignore'), join(memoryRoot, '.ignore')];
-  assertSafePath(target, memoryRoot);
+  const ignoreFiles =
+    context.rootKind === 'central-project'
+      ? []
+      : [join(memoryRoot, '.gitignore'), join(memoryRoot, '.ignore')];
+  assertSafePath(memoryRoot, memoryRoot);
   for (const path of memoryFiles) assertSafePath(memoryRoot, path);
   for (const path of ignoreFiles) assertSafePath(memoryRoot, path);
   return withMemoryLock(memoryRoot, ({ rootExisted }) => {
@@ -171,7 +182,7 @@ export function withProjectMemoryTransaction<T>(
         allowInputIdentityDiagnostics,
         allowHandoffIdentityDiagnostics,
       });
-      return operation(initialization);
+      return operation({ ...initialization, context });
     } catch (error) {
       const rollbackErrors = restore(target, snapshots, attempted);
       if (createdRoot) {

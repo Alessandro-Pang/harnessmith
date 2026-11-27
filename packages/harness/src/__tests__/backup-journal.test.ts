@@ -10,8 +10,8 @@ import {
   planProjectBackupRestore,
 } from '../lib/backup/backup-restore.js';
 import { ensureProjectBinding } from '../lib/backup/identity.js';
-import { storePath } from '../lib/backup/registry-files.js';
 import { hasCompletedTransfer } from '../lib/backup/restore-journal.js';
+import { storePath } from '../lib/memory/project-registry-files.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];

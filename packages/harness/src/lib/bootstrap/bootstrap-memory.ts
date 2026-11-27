@@ -19,6 +19,7 @@ import {
 } from '../memory/memory-maintenance.js';
 import { MemoryPathError, markdownFiles, readMemoryDocument } from '../memory/memory-path.js';
 import { validateMemoryRoot } from '../memory/memory-validation.js';
+import { resolveProjectMemoryContext } from '../memory/project-memory-context.js';
 import { workflowRelationsForProject } from '../workflow/workflow-relations.js';
 
 export {
@@ -160,6 +161,7 @@ export function readBootstrapMemory(
       memoryRoot,
       calendarDate(runtime),
       workflowRelationsForProject,
+      resolveProjectMemoryContext(runtime, snapshot.root).projectRoot,
     );
   } catch (error) {
     reasons.push(`Memory maintenance skipped: ${String(error)}`);

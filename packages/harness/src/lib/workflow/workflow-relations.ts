@@ -28,10 +28,13 @@ export {
   type WorkflowRelationReport,
 } from '../contract/workflow-relations.js';
 
-export function assertAcceptanceEvidenceRole(projectRoot: string, file: string): void {
+export function assertAcceptanceEvidenceRole(
+  projectRoot: string,
+  file: string,
+  memoryRoot = join(projectRoot, '.agent-docs'),
+): void {
   const canonicalRoot = canonicalPath(projectRoot);
   const absolute = canonicalPath(resolve(canonicalRoot, file));
-  const memoryRoot = join(canonicalRoot, '.agent-docs');
   if (extname(absolute).toLowerCase() !== '.md' || !isInside(memoryRoot, absolute)) return;
   assertSafePath(canonicalRoot, absolute);
   if (parseFrontmatter(readMemoryDocument(absolute)).get('type') === 'session-handoff') {
@@ -60,7 +63,7 @@ export function workflowRelationsForProject(
   const tasks = existsSync(workingRoot)
     ? listFiles(workingRoot)
         .filter((path) => basename(path) === 'task.json')
-        .map((path) => readTask(projectRoot, basename(dirname(path))).value)
+        .map((path) => readTask(projectRoot, basename(dirname(path)), memoryRoot).value)
         .map(({ id, status }) => ({ id, status }))
     : [];
   return buildWorkflowRelationReport(

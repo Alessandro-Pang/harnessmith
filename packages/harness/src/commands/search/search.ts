@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 import { gitRoot } from '../../lib/filesystem/git.js';
+import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
 import { outputSearch, type SearchOptions } from '../../lib/search/search.js';
 import { searchWithIndex } from '../../lib/search/search-index.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
@@ -28,7 +29,7 @@ export function contextSearch(
         excludeDirectories: ['_archive'],
       },
       {
-        root: join(root, '.agent-docs'),
+        root: resolveMemoryRoot(runtime, root),
         label: 'project-memory',
         trust: 'untrusted',
         excludeDirectories: ['_archive', 'host-evals'],

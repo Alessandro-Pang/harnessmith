@@ -113,6 +113,9 @@ export function createRuntime(env: NodeJS.ProcessEnv = process.env): Runtime {
     docsRoot: join(harnessRoot, 'docs'),
     stateRoot: resolve(env.HARNESS_STATE_HOME || join(userDataHome, 'state')),
     memoryHome: canonicalPath(env.HARNESS_MEMORY_HOME || join(userDataHome, 'memory')),
+    projectMemoryStore: canonicalPath(
+      env.HARNESS_PROJECT_MEMORY_STORE || join(userDataHome, 'project-memory'),
+    ),
     personalHome: canonicalPath(env.HARNESS_PERSONAL_HOME || join(userDataHome, 'rules')),
     repositoryRoot: resolve(env.HARNESS_REPOSITORY_ROOT || join(home, 'git-repo')),
     owner: env.HARNESS_OWNER || username(home),

@@ -2,18 +2,18 @@
 title: ADR-0002：项目 Memory 全局化、备份与恢复实施方案
 description: 在保持本地优先和 Task 验收语义的前提下，分阶段交付项目 Memory 的备份、恢复、集中存储与选择性同步
 owner: maintainers
-updated: 2026-11-21
+updated: 2026-11-27
 ---
 
 # ADR-0002：项目 Memory 全局化、备份与恢复实施方案
 
 > 开发侧实施计划，不发布为当前产品能力说明。
 >
-> - 状态：阶段 0/1 已实施；阶段 2–5 仍为 proposal
+> - 状态：阶段 0–5 已实施
 > - 决策 owner：maintainers
 > - 调研日期：2026-11-21
-> - 适用顺序：阶段 2 起仍须分别评审并明确批准后实施
-> - 非目标：不得把阶段 2–5 描述的目标架构当成已经实现的能力
+> - 适用顺序：其他 Provider 与后续实时/多主同步仍须分别评审并明确批准后实施
+> - 非目标：不得把其他 Provider 或实时/多主同步的目标架构当成已经实现的能力
 
 ## 1. 决策问题
 
@@ -94,7 +94,7 @@ updated: 2026-11-21
 - 默认或强制的 `.agent-docs` symlink 布局；
 - CRDT、中心数据库、新的 Agent Memory ontology；
 - 将 Repository Map 直接改成设备 binding store；
-- 首期同时支持 Git、WebDAV、S3、OSS 的全部双向同步语义。
+- 本期实现 WebDAV、S3、OSS 或其他非 Git 存储 Provider；仅在架构文档中保留扩展边界，不预留未实现的公开入口。
 
 ## 4. 推荐的目标架构
 
@@ -413,16 +413,11 @@ resolution: legacy | bound | inferred | unbound | ambiguous | conflict
 
 #### 其他 provider
 
-WebDAV/坚果云/S3/OSS 先实现单向 `BackupProvider`：
-
-- create-only bundle、内容 digest、恢复和保留策略；
-- 真实能力探测：写入、覆盖保护、分页、条件请求、错误分类与限流；
-- 不假设 WebDAV 一定支持锁、S3 条件写在所有兼容实现都成立，或 listing/跨对象操作是事务；
-- 不直接同步 `.git`、工作树文件集合、锁或数据库。
+本期不实现 WebDAV、坚果云、S3、OSS 或其他非 Git 存储 Provider。后续扩展按 ADR-0004 的独立授权流程设计，复用 provider-neutral bundle、identity、digest 和恢复边界；不直接同步 `.git`、工作树文件集合、锁或数据库，不预留未经实现的公开入口。
 
 ## 8. 建议的命令与产品语义
 
-`project list/status/bind/reconcile` 与 `backup export/inspect/restore` 已在阶段 1 实现；其余命令名称与语义仍为 proposal，不改变当前命令契约。
+`project list/status/bind/reconcile` 与 `backup export/inspect/restore` 已在阶段 1 实现；`backup remote set/enable/disable/run/status` 与 Git 设备 ref 恢复已在阶段 2 实现。统一 Memory context、`project store init/migrate/verify/move` 与受控 `project projection` 已在阶段 3/5 实现；`backup sync` 已在阶段 4 实现 typed durable Memory 的 staging/proposal/apply。Git 是当前唯一具体 BackupProvider；WebDAV、OSS 等其他存储实现已按 ADR-0004 撤回，未来扩展和实时/多主同步语义不改变当前命令契约。
 
 ```bash
 # 项目发现与显式关联
@@ -612,4 +607,4 @@ npm pack --dry-run
 - Obsidian/Joplin：自动文本合并的冲突与恢复风险，<https://obsidian.md/help/sync/troubleshoot>、<https://joplinapp.org/conflict/>
 - TaskChampion/Automerge：操作同步及其冲突/失败/标量合并语义，<https://gothenburgbitfactory.org/taskchampion/http.html>、<https://automerge.org/docs/reference/documents/conflicts>
 
-本文件是一项分阶段实施提案。阶段 0/1 已完成本地实现与验证；阶段 2–5 未实施，也未因阶段 0/1 完成而获得授权。全局 live store、Git 自动备份、双向 selective sync 和 projection 必须分别通过其进入门禁。
+本文件的阶段 0–5 已完成实现与定向验证。后续其他 Provider、实时或多主同步仍须独立设计与批准；当前 durable sync 仅提供显式 proposal/apply，不表示自动收敛。

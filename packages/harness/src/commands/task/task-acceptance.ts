@@ -9,7 +9,8 @@ import {
 } from '../../lib/task/task-model.js';
 import { outputTask } from '../../lib/task/task-output.js';
 import { projectRoot, readTask, withTaskLock, writeTask } from '../../lib/task/task-store.js';
-import type { Io, TaskRecord } from '../../types.js';
+import type { Io, Runtime, TaskRecord } from '../../types.js';
+import { writableTaskMemoryRoot } from './task-context.js';
 
 export function updateAcceptance(
   {
@@ -21,6 +22,7 @@ export function updateAcceptance(
     json = false,
   }: AcceptanceOptions = {},
   io: Io = console,
+  runtime?: Runtime,
 ): TaskRecord {
   assertNoHighConfidenceSecret(
     [project, id, criterion, status, ...evidence],
@@ -36,18 +38,24 @@ export function updateAcceptance(
     );
   }
   const root = projectRoot(project);
-  return withTaskLock(root, id, () => {
-    const { path, value: task, snapshot } = readTask(root, id);
-    assertTaskMutable(task);
-    const target = task.acceptance.find((item) => item.id === criterion);
-    if (!target) throw new Error(`Acceptance criterion does not exist: ${criterion}`);
-    const time = now();
-    const capturedEvidence = captureTaskEvidence(evidence, snapshot, time, task.id, target.id);
-    target.status = status;
-    target.evidence.push(...capturedEvidence);
-    task.updated = time;
-    writeTask(path, task, io);
-    outputTask(taskSummary(task, snapshot), json, io);
-    return task;
-  });
+  const memoryRoot = writableTaskMemoryRoot(runtime, root);
+  return withTaskLock(
+    root,
+    id,
+    () => {
+      const { path, value: task, snapshot } = readTask(root, id, memoryRoot);
+      assertTaskMutable(task);
+      const target = task.acceptance.find((item) => item.id === criterion);
+      if (!target) throw new Error(`Acceptance criterion does not exist: ${criterion}`);
+      const time = now();
+      const capturedEvidence = captureTaskEvidence(evidence, snapshot, time, task.id, target.id);
+      target.status = status;
+      target.evidence.push(...capturedEvidence);
+      task.updated = time;
+      writeTask(path, task, io, memoryRoot);
+      outputTask(taskSummary(task, snapshot), json, io);
+      return task;
+    },
+    { memoryRoot },
+  );
 }

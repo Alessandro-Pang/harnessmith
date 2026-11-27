@@ -3,5 +3,5 @@ export {
   listProjectBindings,
   readProjectBinding,
   readProjectIdentity,
-} from './registry.js';
-export { normalizeRemoteAlias } from './remote-alias.js';
+} from '../memory/project-binding.js';
+export { normalizeRemoteAlias } from '../memory/remote-alias.js';

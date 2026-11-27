@@ -34,6 +34,7 @@ export function registerTaskEvidenceCommand(
             ...(options.type === undefined ? {} : { type: options.type }),
           },
           io,
+          runtime,
         );
       }),
     );

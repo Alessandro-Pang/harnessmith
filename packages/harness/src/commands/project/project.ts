@@ -1,12 +1,13 @@
 import { projectSnapshot } from '../../lib/project/project.js';
-import type { Io, ProjectSnapshot } from '../../types.js';
+import type { Io, ProjectSnapshot, Runtime } from '../../types.js';
 
 export function inspectProject(
   input = process.cwd(),
   { json = false }: { json?: boolean } = {},
   io: Io = console,
+  runtime?: Runtime,
 ): ProjectSnapshot {
-  const snapshot = projectSnapshot(input);
+  const snapshot = projectSnapshot(input, runtime ? { runtime } : {});
   if (json) {
     io.log(JSON.stringify(snapshot, null, 2));
     return snapshot;

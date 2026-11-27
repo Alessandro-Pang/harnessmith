@@ -8,18 +8,19 @@ import { assertSafePath, isPathInside } from '../filesystem/safe-path.js';
 import { withMemoryLock } from '../memory/memory-lock.js';
 import { resolveMemoryRoot } from '../memory/memory-path.js';
 import { validateMemoryPreflight } from '../memory/memory-preflight.js';
+import { readProjectRemoteUrls } from '../memory/project-remotes.js';
 import { resolveProjectRoot } from '../project/project.js';
 import {
   type BackupProfile,
   backupBundleDigest,
   backupContentClasses,
   backupSourceDigest,
+  inspectProjectBackup,
   type ProjectBackupManifest,
   sha256Text,
 } from './backup-contract.js';
 import { selectBackupResources } from './backup-selection.js';
 import { ensureProjectBinding, readProjectIdentity } from './identity.js';
-import { readProjectRemoteUrls } from './remotes.js';
 
 export { inspectProjectBackup } from './backup-contract.js';
 
@@ -108,13 +109,15 @@ function writeBundle(
   const identity = lstatSync(target);
   const resourceRoot = resolve(target, 'resources');
   try {
+    mkdirSync(resourceRoot, { recursive: true, mode: 0o700 });
     for (const resource of resources) {
       const path = resolve(resourceRoot, ...resource.path.split('/'));
       assertSafePath(resourceRoot, path);
       atomicWrite(path, resource.content, 0o600);
     }
-    beforePublish?.(target);
     atomicWrite(resolve(target, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, 0o600);
+    beforePublish?.(target);
+    inspectProjectBackup(target);
   } catch (error) {
     const current = lstatSync(target);
     if (current.dev !== identity.dev || current.ino !== identity.ino) {

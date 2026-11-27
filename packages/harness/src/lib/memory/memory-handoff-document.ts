@@ -1,4 +1,4 @@
-import { basename, dirname } from 'node:path';
+import { basename } from 'node:path';
 import { stringify } from 'yaml';
 import type { Runtime } from '../../types.js';
 import { assertHandoffTaskTransition } from '../contract/workflow-relations.js';
@@ -160,7 +160,7 @@ export function renderHandoff(
   runtime: Runtime,
   options: HandoffOptions,
   identity: HandoffIdentity,
-  memoryRoot: string,
+  projectRoot: string,
   created: string,
   updated: string,
   existing = '',
@@ -177,7 +177,7 @@ export function renderHandoff(
     owners: [runtime.owner],
     created,
     updated,
-    project: basename(dirname(memoryRoot)),
+    project: basename(projectRoot),
     tags: ['handoff', 'autopilot'],
     scope: options.scope || [],
     'source-refs': options.sourceRefs || [],

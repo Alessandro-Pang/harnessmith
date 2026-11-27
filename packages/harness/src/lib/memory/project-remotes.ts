@@ -1,9 +1,14 @@
-import { createProjectGitBudget, projectGit } from '../project/project-git.js';
+import { runGit } from '../filesystem/run-git.js';
+
+function remoteOutput(projectRoot: string, args: string[], deadline: number): string | null {
+  const result = runGit(['-C', projectRoot, ...args], { deadline });
+  return result.ok ? result.stdout.toString('utf8') : null;
+}
 
 /** Read discovery hints without contacting the remote or inheriting repository redirections. */
 export function readProjectRemoteUrls(projectRoot: string): string[] {
-  const budget = createProjectGitBudget({});
-  const output = projectGit(projectRoot, ['remote'], budget);
+  const deadline = Date.now() + 5_000;
+  const output = remoteOutput(projectRoot, ['remote'], deadline);
   if (!output) return [];
   const names = output
     .split(/\r?\n/)
@@ -16,7 +21,7 @@ export function readProjectRemoteUrls(projectRoot: string): string[] {
       return left.localeCompare(right);
     });
   return names.flatMap((name) => {
-    const urls = projectGit(projectRoot, ['remote', 'get-url', '--all', name], budget);
+    const urls = remoteOutput(projectRoot, ['remote', 'get-url', '--all', name], deadline);
     return (urls ?? '')
       .split(/\r?\n/)
       .map((url) => url.trim())

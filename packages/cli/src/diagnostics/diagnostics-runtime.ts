@@ -93,15 +93,28 @@ function summarizeRuntime(
   failures: DiagnosticFailure[],
 ) {
   const health = runDiagnosticJson(['health', '--json'], env, project);
-  const task = existsSync(join(project, '.agent-docs'))
-    ? runDiagnosticJson(['task', 'status', '--project', project, '--json'], env, project)
-    : {
-        status: 'inconclusive' as const,
-        reasonCode: 'PROJECT_MEMORY_NOT_INITIALIZED',
-        digest: null,
-        value: null,
-        truncated: false,
-      };
+  const projectStatus = runDiagnosticJson(
+    ['project', 'status', '--project', project, '--json'],
+    env,
+    project,
+  );
+  const memoryRoot =
+    projectStatus.status === 'collected' &&
+    projectStatus.value &&
+    typeof projectStatus.value === 'object' &&
+    typeof (projectStatus.value as { memoryRoot?: unknown }).memoryRoot === 'string'
+      ? (projectStatus.value as { memoryRoot: string }).memoryRoot
+      : null;
+  const task =
+    memoryRoot && existsSync(memoryRoot)
+      ? runDiagnosticJson(['task', 'status', '--project', project, '--json'], env, project)
+      : {
+          status: 'inconclusive' as const,
+          reasonCode: 'PROJECT_MEMORY_NOT_INITIALIZED',
+          digest: null,
+          value: null,
+          truncated: false,
+        };
   const routing = runDiagnosticJson(['route', 'diagnose', '--json'], env, project);
   const commands = [
     ['health', health],

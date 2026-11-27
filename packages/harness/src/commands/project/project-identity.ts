@@ -1,11 +1,8 @@
-import {
-  ensureProjectBinding,
-  listProjectBindings,
-  readProjectBinding,
-} from '../../lib/backup/identity.js';
+import { ensureProjectBinding, listProjectBindings } from '../../lib/backup/identity.js';
 import { applyProjectReconcile, planProjectReconcile } from '../../lib/backup/project-reconcile.js';
-import { readProjectRemoteUrls } from '../../lib/backup/remotes.js';
-import { projectSnapshot, resolveProjectRoot } from '../../lib/project/project.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
+import { readProjectRemoteUrls } from '../../lib/memory/project-remotes.js';
+import { resolveProjectRoot } from '../../lib/project/project.js';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
@@ -23,12 +20,13 @@ export function projectStatusCommand(
   io: Io,
 ): void {
   const projectRoot = resolveProjectRoot(project);
-  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
-  const initialized = projectSnapshot(projectRoot).memory.initialized;
+  const context = resolveProjectMemoryContext(runtime, projectRoot);
   print(io, json, {
     projectRoot,
-    resolution: binding ? 'bound' : initialized ? 'legacy' : 'unbound',
-    ...(binding ? { binding } : {}),
+    rootKind: context.rootKind,
+    memoryRoot: context.memoryRoot,
+    resolution: context.resolution,
+    ...(context.binding ? { binding: context.binding } : {}),
   });
 }
 

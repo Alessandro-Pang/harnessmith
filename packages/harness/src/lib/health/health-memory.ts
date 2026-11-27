@@ -6,8 +6,9 @@ import {
   memoryMaintenanceReport,
   memoryMaintenanceWarnings,
 } from '../memory/memory-maintenance.js';
-import { resolveMemoryRoot } from '../memory/memory-path.js';
+import { memoryRootKindForContext } from '../memory/memory-root-kind.js';
 import { validateMemoryRoot } from '../memory/memory-validation.js';
+import { resolveProjectMemoryContext } from '../memory/project-memory-context.js';
 import { workflowRelationsForProject } from '../workflow/workflow-relations.js';
 import type { HealthCheck } from './health-types.js';
 
@@ -17,6 +18,7 @@ export function memoryHealth(
   today: string,
   requiredEntries: string[],
   rootKind: Exclude<MemoryRootKind, 'auto'>,
+  projectRoot?: string | null,
 ): HealthCheck {
   if (!existsSync(root))
     return { id, status: 'failed', message: `Memory root is missing: ${root}` };
@@ -35,7 +37,12 @@ export function memoryHealth(
   };
   try {
     validateMemoryRoot(root, capture, { quietSuccess: true, rootKind });
-    const maintenance = memoryMaintenanceReport(root, today, workflowRelationsForProject);
+    const maintenance = memoryMaintenanceReport(
+      root,
+      today,
+      workflowRelationsForProject,
+      projectRoot,
+    );
     if (maintenance.unindexed.length > 0)
       return {
         id,
@@ -68,17 +75,20 @@ export function projectMemoryHealth(
   projectRoot: string,
   today: string,
 ): HealthCheck {
+  const context = resolveProjectMemoryContext(runtime, projectRoot);
+  const memoryRoot = context.memoryRoot;
   const check = memoryHealth(
     'project-memory',
-    resolveMemoryRoot(runtime, projectRoot),
+    memoryRoot,
     today,
     ['README.md', 'core.md'],
-    'project',
+    memoryRootKindForContext(context),
+    context.projectRoot,
   );
   if (check.status === 'failed') return check;
   const missingIgnoreRules: string[] = [];
   for (const name of ['.gitignore', '.ignore']) {
-    const path = join(projectRoot, '.agent-docs', name);
+    const path = join(memoryRoot, name);
     if (!(existsSync(path) && readFileSync(path, 'utf8').split(/\r?\n/).includes('*')))
       missingIgnoreRules.push(`missing project memory ignore rule: ${path}`);
   }

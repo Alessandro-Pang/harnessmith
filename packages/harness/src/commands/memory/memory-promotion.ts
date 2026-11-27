@@ -10,7 +10,6 @@ import {
   memoryDocumentPath,
   memoryReference,
   readMemoryDocument,
-  resolveMemoryRoot,
 } from '../../lib/memory/memory-path.js';
 import { validateMemoryPreflight } from '../../lib/memory/memory-preflight.js';
 import {
@@ -20,7 +19,7 @@ import {
   type MemoryPromotionProposal,
   promotionSource,
 } from '../../lib/memory/memory-promotion-contract.js';
-import { resolveProjectRoot } from '../../lib/project/project.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
 import { createProjectGitBudget, projectGit } from '../../lib/project/project-git.js';
 import { assertMatchesSchema, compileJsonSchema } from '../../lib/schema/assert-json-schema.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
@@ -49,17 +48,30 @@ function promotionPaths(
   options: MemoryPromotionOptions,
 ) {
   if (input === 'global') throw new Error('Promotion requires a project memory scope');
-  const project = resolveProjectRoot(input);
-  assertSafePath(project, project);
-  const root = resolveMemoryRoot(runtime, project);
+  const context = resolveProjectMemoryContext(runtime, input);
+  if (context.rootKind === 'global-personal' || !context.projectRoot) {
+    throw new Error('Promotion requires a project memory scope');
+  }
+  if (context.resolution === 'conflict' || context.resolution === 'ambiguous') {
+    throw new Error(`Promotion requires a verified project memory scope: ${context.resolution}`);
+  }
+  const project = context.projectRoot;
+  const root = context.memoryRoot;
   if (sameCanonicalPath(root, runtime.memoryHome)) {
     throw new Error('Promotion requires a project memory scope');
   }
-  if (dirname(root) !== project || !isInside(project, root)) {
-    throw new Error(`Promotion memory root must belong to the project: ${root}`);
+  if (context.rootKind === 'legacy-project') {
+    if (dirname(root) !== project || !isInside(project, root)) {
+      throw new Error(`Promotion memory root must belong to the project: ${root}`);
+    }
+    assertSafePath(project, root);
+  } else {
+    // Central storage is authorized by the verified binding, not by physical
+    // parentage; the store root must still be a canonical non-symlink tree.
+    assertSafePath(root, root);
   }
-  assertSafePath(project, root);
   const source = memoryDocumentPath(root, name);
+  assertSafePath(root, source);
   const target = resolve(project, options.target);
   if (target === project || !isInside(project, target) || isInside(root, target)) {
     throw new Error(

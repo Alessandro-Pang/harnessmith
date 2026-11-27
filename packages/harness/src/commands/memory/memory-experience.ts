@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { stringify } from 'yaml';
 import { toSlug } from '../../lib/contract/slug.js';
 import { parseFrontmatterDocument } from '../../lib/documentation/frontmatter.js';
@@ -16,6 +16,7 @@ import {
   memoryReference,
   readMemoryDocument,
 } from '../../lib/memory/memory-path.js';
+import { contextProjectRoot } from '../../lib/memory/memory-root-kind.js';
 import {
   type MemoryWriteResult,
   output,
@@ -139,7 +140,7 @@ export function captureExperience(
   const conclusion = normalizedInputContent(options.conclusion);
   const experienceDigest = typedContentDigest(options.kind, conclusion);
   const date = calendarDate(runtime);
-  const result = withProjectMemoryTransaction(runtime, project, ({ memoryRoot }) => {
+  const result = withProjectMemoryTransaction(runtime, project, ({ memoryRoot, context }) => {
     const matches = markdownFiles(memoryRoot).filter((path) => {
       const metadata = parseFrontmatterDocument(readMemoryDocument(path)).metadata;
       return metadata.get('experience-digest') === `sha256:${experienceDigest}`;
@@ -175,7 +176,7 @@ export function captureExperience(
     ];
     const candidate = render(
       runtime,
-      basename(dirname(memoryRoot)),
+      basename(contextProjectRoot(context)),
       { ...options, conclusion },
       experienceDigest,
       created,

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { parseFrontmatter, updateFrontmatter } from '../../lib/documentation/frontmatter.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/memory-core.js';
@@ -14,18 +14,16 @@ import {
   resolveHandoffTarget,
 } from '../../lib/memory/memory-handoff.js';
 import { withMemoryLock } from '../../lib/memory/memory-lock.js';
-import {
-  memoryReference,
-  readMemoryDocument,
-  resolveMemoryRoot,
-} from '../../lib/memory/memory-path.js';
+import { memoryReference, readMemoryDocument } from '../../lib/memory/memory-path.js';
 import { validateMemoryPreflight } from '../../lib/memory/memory-preflight.js';
+import { contextProjectRoot } from '../../lib/memory/memory-root-kind.js';
 import {
   type MemoryWriteResult,
   output,
   validateUnchanged,
   writeValidated,
 } from '../../lib/memory/memory-write.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
 import { withProjectMemoryTransaction } from '../../lib/project/project-memory.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { readTask } from '../../lib/task/task-store.js';
@@ -47,7 +45,7 @@ export function captureHandoff(
   const result = withProjectMemoryTransaction(
     runtime,
     project,
-    ({ memoryRoot }) => {
+    ({ memoryRoot, context }) => {
       const sessionRoot = join(memoryRoot, 'sessions');
       const target = resolveHandoffTarget(memoryRoot, options.session, 'capture');
       const defaultPath = join(sessionRoot, ...date.split('-'), `${target.identity.sessionId}.md`);
@@ -61,7 +59,7 @@ export function captureHandoff(
       const reference = `memory:${memoryReference(memoryRoot, path)}`;
       const reconciled = reconcileHandoffOptions(options, existing);
       if (reconciled.taskId) {
-        const task = readTask(dirname(memoryRoot), reconciled.taskId).value;
+        const task = readTask(contextProjectRoot(context), reconciled.taskId).value;
         if (['complete', 'superseded'].includes(task.status)) {
           throw new Error(`Cannot capture a handoff for closed task ${task.id}`);
         }
@@ -76,7 +74,7 @@ export function captureHandoff(
         runtime,
         reconciled,
         target.identity,
-        memoryRoot,
+        contextProjectRoot(context),
         typeof created === 'string' ? created : date,
         typeof storedUpdated === 'string' ? storedUpdated : date,
         existing,
@@ -86,7 +84,7 @@ export function captureHandoff(
           runtime,
           reconciled,
           target.identity,
-          memoryRoot,
+          contextProjectRoot(context),
           typeof created === 'string' ? created : date,
           date,
           existing,
@@ -136,7 +134,8 @@ export function closeHandoff(
   if (!['completed', 'cancelled'].includes(options.outcome)) {
     throw new Error(`Invalid handoff workstream outcome: ${String(options.outcome)}`);
   }
-  const memoryRoot = resolveMemoryRoot(runtime, project);
+  const context = resolveProjectMemoryContext(runtime, project);
+  const memoryRoot = context.memoryRoot;
   if (!existsSync(memoryRoot)) throw new Error(`Project memory root does not exist: ${memoryRoot}`);
   return withMemoryLock(memoryRoot, () => {
     validateMemoryPreflight(memoryRoot, 'project', { allowNonCanonicalReferences: true });
@@ -152,7 +151,7 @@ export function closeHandoff(
     }
     const taskId = metadata.get('task-id');
     if (typeof taskId === 'string') {
-      const task = readTask(dirname(memoryRoot), taskId).value;
+      const task = readTask(contextProjectRoot(context), taskId).value;
       if (!['complete', 'superseded'].includes(task.status)) {
         throw new Error(`Cannot close handoff while task ${task.id} is ${task.status}`);
       }

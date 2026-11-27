@@ -6,6 +6,7 @@ import {
   projectStatusCommand,
 } from '../commands/project/project-identity.js';
 import type { Io, Runtime } from '../types.js';
+import { registerProjectCentralCommands } from './project-central.js';
 import type { CommandRunner } from './types.js';
 
 export function registerProjectIdentityCommands(
@@ -60,4 +61,5 @@ export function registerProjectIdentityCommands(
         ),
       ),
     );
+  registerProjectCentralCommands(project, runtime, io, run);
 }

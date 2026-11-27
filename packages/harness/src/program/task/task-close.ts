@@ -22,6 +22,7 @@ export function registerTaskCloseCommand(
           ...(status === undefined ? {} : { status: status as TaskStatus }),
         },
         io,
+        runtime,
       );
     }),
   );

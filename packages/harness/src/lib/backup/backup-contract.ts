@@ -8,6 +8,7 @@ import { isPortablePathComponent } from '../contract/portable-path-component.js'
 
 import { toPosixPath } from '../filesystem/posix-path.js';
 import { assertSafePath } from '../filesystem/safe-path.js';
+import { sha256Text } from '../filesystem/sha256.js';
 import { assertMatchesSchema, compileJsonSchema } from '../schema/assert-json-schema.js';
 import { assertNoHighConfidenceSecret } from '../security/secret-hygiene.js';
 import { discoverBackupFiles, readBackupFile } from './backup-files.js';
@@ -57,9 +58,7 @@ export interface InspectedBackup {
 const manifestValidator = compileJsonSchema(projectBackupManifestSchema);
 const maximumResourceBytes = 64 * 1024 * 1024;
 
-export function sha256Text(content: string): string {
-  return `sha256:${createHash('sha256').update(content, 'utf8').digest('hex')}`;
-}
+export { sha256Text } from '../filesystem/sha256.js';
 
 function sha256Bytes(content: Buffer): string {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`;
@@ -110,14 +109,7 @@ function resourceRoleMatches(path: string, role: BackupContentClass): boolean {
   );
 }
 
-function validateManifest(manifest: ProjectBackupManifest): void {
-  assertMatchesSchema('Project backup manifest', manifestValidator, manifest);
-  const expectedClasses = backupContentClasses.filter((role) =>
-    manifest.resources.some((resource) => resource.role === role),
-  );
-  if (JSON.stringify(manifest.contentClasses) !== JSON.stringify(expectedClasses)) {
-    throw new Error('Backup content classes do not match the selected resources');
-  }
+function assertBackupResourceIdentities(manifest: ProjectBackupManifest): void {
   const identities = new Set<string>();
   const paths = new Set<string>();
   for (const resource of manifest.resources) {
@@ -132,6 +124,17 @@ function validateManifest(manifest: ProjectBackupManifest): void {
     identities.add(identity);
     paths.add(resource.path);
   }
+}
+
+function validateManifest(manifest: ProjectBackupManifest): void {
+  assertMatchesSchema('Project backup manifest', manifestValidator, manifest);
+  const expectedClasses = backupContentClasses.filter((role) =>
+    manifest.resources.some((resource) => resource.role === role),
+  );
+  if (JSON.stringify(manifest.contentClasses) !== JSON.stringify(expectedClasses)) {
+    throw new Error('Backup content classes do not match the selected resources');
+  }
+  assertBackupResourceIdentities(manifest);
   if (backupSourceDigest(manifest.resources) !== manifest.sourceDigest) {
     throw new Error('Backup source digest mismatch');
   }
@@ -146,6 +149,10 @@ function assertNoHighConfidenceSecretInManifest(manifest: ProjectBackupManifest)
   assertNoHighConfidenceSecret(
     [projectId, displayName, ...remoteAliases],
     'Backup project metadata',
+  );
+  assertNoHighConfidenceSecret(
+    manifest.resources.map((resource) => resource.path),
+    'Backup resource paths',
   );
 }
 

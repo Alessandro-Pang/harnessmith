@@ -16,7 +16,7 @@ export function registerTaskCommands(
 ): void {
   const task = program.command('task').description('manage long-running task ledgers');
   registerTaskInitCommand(task, runtime, io, run);
-  registerTaskStatusCommand(task, io, run);
+  registerTaskStatusCommand(task, runtime, io, run);
   registerTaskCheckpointCommand(task, runtime, io, run);
   registerTaskAcceptanceCommand(task, runtime, io, run);
   registerTaskEvidenceCommand(task, runtime, io, run);

@@ -4,12 +4,12 @@ import type { Runtime } from '../../types.js';
 import { calendarDate } from '../filesystem/calendar-date.js';
 import { listFiles } from '../filesystem/file-discovery.js';
 import { assertSafePath, canonicalPath, isPathInside } from '../filesystem/safe-path.js';
+import { findIdentityByAliases, type ProjectBinding } from '../memory/project-registry-files.js';
+import { readProjectRemoteUrls } from '../memory/project-remotes.js';
+import { normalizeRemoteAlias } from '../memory/remote-alias.js';
 import { resolveProjectRoot } from '../project/project.js';
 import { sha256Text } from './backup-contract.js';
 import { ensureProjectBinding, readProjectBinding, readProjectIdentity } from './identity.js';
-import { findIdentityByAliases, type ProjectBinding } from './registry-files.js';
-import { normalizeRemoteAlias } from './remote-alias.js';
-import { readProjectRemoteUrls } from './remotes.js';
 
 export interface ProjectReconcileAction {
   projectRoot: string;

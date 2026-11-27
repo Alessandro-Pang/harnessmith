@@ -17,6 +17,7 @@ export function createHealthReport(runtime: Runtime, project?: string): HealthRe
       today,
       ['README.md', 'core.md', 'profile.md'],
       'global',
+      null,
     ),
     auditHealth(runtime),
   ];

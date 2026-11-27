@@ -19,7 +19,7 @@ updated: 2026-09-05
 
 **决策。** Harness、Memory、Task 与受限 audit 默认保存在本地文件系统，用 schema 和 CLI 管理。所有状态都是你能打开看的文件，不是远端黑盒。`~/.harnessmith/rules` 是你的个人规则与跨仓库关系，`~/.harnessmith/memory` 是你的跨项目 Memory，`<project>/.agent-docs` 是项目工作状态——全部是本地目录，你可以用 `ls`、`cat`、`grep` 直接查看，也可以用 `export` 打包带走。
 
-**代价。** Harnessmith 不提供跨设备云同步、集中式团队策略或可信远程 attestation；这些能力如果需要，应由显式选择的外部系统承担，而不是悄悄内置。本地优先意味着你换机器时要做一次 `export` / `import`，而不是自动同步。这是有意为之，不是功能缺失。
+**代价。** Harnessmith 不提供多主实时云同步、集中式团队策略或可信远程 attestation。项目 Git 备份默认关闭、逐项目显式启用；durable sync 只允许 typed durable Memory 的显式 proposal/apply，不包含 active Task、实时收敛或自动合并。没有账号体系或必需云端控制面，离线 Memory、Task 与验收仍完全可用。
 
 ## 宿主中立，但不假装宿主相同
 

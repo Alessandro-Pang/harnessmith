@@ -2,8 +2,8 @@ import { existsSync, lstatSync, opendirSync, realpathSync } from 'node:fs';
 import { extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { gitRoot } from '../filesystem/git.js';
 import { assertSafePath, isPathInside } from '../filesystem/safe-path.js';
+import { resolveProjectMemoryContext } from './project-memory-context.js';
 
 export const isInside = isPathInside;
 export const maximumMemoryDocumentBytes = 2 * 1024 * 1024;
@@ -38,12 +38,7 @@ export function isExcludedMemoryArtifact(root: string, path: string): boolean {
 }
 
 export function resolveMemoryRoot(runtime: Runtime, input = '.'): string {
-  const root =
-    input === 'global'
-      ? runtime.memoryHome
-      : join(gitRoot(resolve(input)) || resolve(input), '.agent-docs');
-  assertSafePath(root, root);
-  return root;
+  return resolveProjectMemoryContext(runtime, input).memoryRoot;
 }
 
 export interface ManagedMemoryEntry {

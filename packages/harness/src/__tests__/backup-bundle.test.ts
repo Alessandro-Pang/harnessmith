@@ -132,6 +132,7 @@ describe('project backup bundle', () => {
 
     expect(inspected.manifest.bundleDigest).toBe(manifest.bundleDigest);
     expect(manifest.format).toBe('harnessmith-project-backup');
+    expect(manifest).not.toHaveProperty('provider');
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.sourceDigest).toMatch(/^sha256:[a-f0-9]{64}$/);
     expect(manifest.bundleDigest).toMatch(/^sha256:[a-f0-9]{64}$/);

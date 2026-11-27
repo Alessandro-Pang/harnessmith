@@ -105,8 +105,9 @@ export function transferMatchesExisting(
   projectRoot: string,
   newTaskId: string,
   brief: TaskTransferBrief,
+  memoryRoot?: string,
 ): boolean {
-  const task = readTask(projectRoot, newTaskId).value;
+  const task = readTask(projectRoot, newTaskId, memoryRoot).value;
   return (
     task.status === 'in_progress' &&
     task.checkpoints.length === 0 &&
@@ -129,6 +130,7 @@ export function transferredTaskEntries(
   brief: TaskTransferBrief,
   newTaskId: string,
   core: string,
+  memoryRoot?: string,
 ): { entries: Array<{ path: string; content: string }>; core: string; task: TaskRecord } {
   const created = now();
   const snapshot = projectSnapshot(projectRoot);
@@ -160,16 +162,19 @@ export function transferredTaskEntries(
   const reference = `memory:working/${newTaskId}/progress`;
   return {
     entries: [
-      { path: taskPath(projectRoot, newTaskId), content: `${JSON.stringify(task, null, 2)}\n` },
       {
-        path: join(taskDirectory(projectRoot, newTaskId), 'progress.md'),
+        path: taskPath(projectRoot, newTaskId, memoryRoot),
+        content: `${JSON.stringify(task, null, 2)}\n`,
+      },
+      {
+        path: join(taskDirectory(projectRoot, newTaskId, memoryRoot), 'progress.md'),
         content: `${progressDocument(task, runtime.owner)}${history}`,
       },
     ],
     core: upsertCoreReference(
       core,
       'Active Work',
-      `- in_progress task ${newTaskId}: ${escapeCoreLabel(task.objective.replace(/\s+/g, ' ').trim())}; next: ${escapeCoreLabel(
+      `- in_progress task ${newTaskId} - ${escapeCoreLabel(task.objective.replace(/\s+/g, ' ').trim())}; next: ${escapeCoreLabel(
         task.nextAction.replace(/\s+/g, ' ').trim() || 'continue from task status',
       )}; ${reference}`,
       reference,

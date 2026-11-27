@@ -59,6 +59,13 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 - active Task 只通过 transfer brief 恢复：新 Task 使用不同 ID，所有 acceptance 为 pending、evidence 为空，旧 ledger/evidence 不支持完成。正文、归档、新 Task progress 与 core 由同一个 `writeValidated` 事务提交；幂等重放需要匹配设备本地 restore journal 与未变化的目标内容。
 - `project list/status` 只读本机 binding；`project bind <projectId>` 只能显式绑定已知身份。`project reconcile --roots <paths...>` 对指定 roots 做有界发现，只有唯一 remote 候选进入 apply，未命中和多候选保持未关联。apply 仍需成对的 proposalId 与 yes。
 - projectId 是 Memory 关联身份，workspaceId 是具体 checkout 的执行实例，二者都不替代 `projectRoot + HEAD + workspaceDigest + scopeDigest` 的验收新鲜度。绝对路径 binding、registry、restore journal 和索引只写 per-device state，不能进入 bundle 或共享正文。
+- `backup remote set <url> --project <path>` 只写设备级 Git remote 配置，不开启上传；`backup enable` 逐项目启用，`--profile full` 必须同时提供 `--include-sensitive`。`backup disable` 停止上传但不删除本地或远端历史。
+- `backup run` 在 Memory 锁内生成一致快照、锁外 inspect 与执行有界 Git 操作，只普通 push `devices/<deviceId>/main`，non-fast-forward、离线和 secret 校验失败均不得覆盖本地或远端内容。`backup status` 不联网，重算 sourceDigest 并报告 drift、lastAttempt 和 lastSuccess。
+- 成功的受控写命令在释放 Memory 锁后 best-effort 触发已启用备份，失败不改变主命令退出码或本地内容；`backup` 命令和只读命令不触发。`backup restore --from <url> --device <id>` 只物化不可变 bundle 并完整 inspect，之后仍走 proposal/apply 与新 Task transfer。
+- legacy 项目与旧 backup binding 默认仍读 `<project>/.agent-docs`。`project store init` 只初始化独立 central store；`project migrate` 使用 proposal、staging digest、锁内复核和 create-only 发布，保留 legacy 树，central 不可用或 projection 漂移均 conflict。rollback 仅在 central 未漂移时切回。
+- `project move` 重绑定 checkout 并 rebase Task，旧 evidence 原文/cwd 不改，active Task 的 passed 变 inconclusive。`project projection create/remove` 必须显式 `--yes` 并匹配本机 record、projectId/storeId/target；普通 symlink 不因此获得豁免。
+- `backup sync <bundle> --project <path>` 仅对 typed durable finding/experience 生成 pull-only proposal；staging、base、项目身份、路径、secret 与 digest 全部复检。apply 必须同一 proposal+yes，在锁内重算并一次 writeValidated，默认不改 core；冲突整项目拒绝，删除互不传播，pre-image/journal 保存在 per-device state。
+- 当前只实现 Git BackupProvider。`harnessmith-project-backup`、manifest、sourceDigest、bundleDigest 和 restore proposal 保持 provider-neutral；未来其他存储方式须先通过独立 ADR，再新增实现，不在当前 CLI 或 npm exports 中预留未经实现的入口。
 
 ## 搜索与索引
 

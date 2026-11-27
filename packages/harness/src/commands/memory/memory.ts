@@ -4,12 +4,10 @@ import { parseFrontmatter } from '../../lib/documentation/frontmatter.js';
 import { toPosixPath } from '../../lib/filesystem/posix-path.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { memoryMaintenanceReport } from '../../lib/memory/memory-maintenance.js';
-import {
-  markdownFiles,
-  readMemoryDocument,
-  resolveMemoryRoot,
-} from '../../lib/memory/memory-path.js';
+import { markdownFiles, readMemoryDocument } from '../../lib/memory/memory-path.js';
+import { memoryRootKindForContext } from '../../lib/memory/memory-root-kind.js';
 import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
 import { outputSearch, type SearchOptions } from '../../lib/search/search.js';
 import { searchWithIndex } from '../../lib/search/search-index.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
@@ -36,10 +34,11 @@ export function memoryList(
   { json = false }: { json?: boolean } = {},
 ): MemoryListReport {
   assertNoHighConfidenceSecret([input], 'Memory list request');
-  const root = resolveMemoryRoot(runtime, input);
+  const context = resolveProjectMemoryContext(runtime, input);
+  const root = context.memoryRoot;
   validateMemoryRoot(root, io, {
     quietSuccess: true,
-    rootKind: root === runtime.memoryHome ? 'global' : 'project',
+    rootKind: memoryRootKindForContext(context),
   });
   const documents = markdownFiles(root, { archive: false }).map((path) => {
     const metadata = parseFrontmatter(readMemoryDocument(path));
@@ -74,10 +73,11 @@ export function memorySearch(
 ): number {
   if (!query) throw new Error('Usage: harness memory search <global|project-path> <query>');
   assertNoHighConfidenceSecret([input, query], 'Memory search request');
-  const root = resolveMemoryRoot(runtime, input);
+  const context = resolveProjectMemoryContext(runtime, input);
+  const root = context.memoryRoot;
   validateMemoryRoot(root, io, {
     quietSuccess: true,
-    rootKind: root === runtime.memoryHome ? 'global' : 'project',
+    rootKind: memoryRootKindForContext(context),
   });
   const report = searchWithIndex(
     runtime,
@@ -110,17 +110,15 @@ export function memoryCheck(
   coreBudget: ReturnType<typeof memoryMaintenanceReport>['coreBudget'];
 } {
   assertNoHighConfidenceSecret([input], 'Memory check request');
-  const root = resolveMemoryRoot(runtime, input);
+  const context = resolveProjectMemoryContext(runtime, input);
+  const root = context.memoryRoot;
+  const rootKind = memoryRootKindForContext(context);
   validateMemoryRoot(root, io, {
     quietSuccess: indexed || json,
-    rootKind: root === runtime.memoryHome ? 'global' : 'project',
+    rootKind,
   });
   if (indexed) {
-    const required = [
-      'README.md',
-      'core.md',
-      ...(root === runtime.memoryHome ? ['profile.md'] : []),
-    ];
+    const required = ['README.md', 'core.md', ...(rootKind === 'global' ? ['profile.md'] : [])];
     const invalid: Array<{ name: string; reason: 'missing' | 'unsafe' }> = [];
     for (const name of required) {
       const path = join(root, name);
@@ -145,7 +143,12 @@ export function memoryCheck(
       );
     }
   }
-  const report = memoryMaintenanceReport(root, calendarDate(runtime), workflowRelationsForProject);
+  const report = memoryMaintenanceReport(
+    root,
+    calendarDate(runtime),
+    workflowRelationsForProject,
+    context.projectRoot,
+  );
   if (indexed) {
     for (const path of report.unindexed) {
       io.error(`Active memory is not reachable from an index: ${path}`);

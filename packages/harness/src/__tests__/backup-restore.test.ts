@@ -29,6 +29,7 @@ import { removeCoreReference } from '../lib/memory/memory-core.js';
 import { validateMemoryPreflight } from '../lib/memory/memory-preflight.js';
 import { readTask, taskDirectory, taskPath } from '../lib/task/task-store.js';
 import { workflowRelationsForProject } from '../lib/workflow/workflow-relations.js';
+import { calendarDate } from '../runtime.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -353,7 +354,7 @@ describe('project backup restore', () => {
         readFileSync(corePath, 'utf8'),
         'Active Work',
         'memory:working/source-task/progress',
-        '2026-11-21',
+        calendarDate(runtime),
       ),
     );
     const bundleRoot = join(root, 'bundle');

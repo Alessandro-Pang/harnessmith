@@ -20,6 +20,7 @@ export interface ProjectBinding {
   projectId: string;
   workspaceId: string;
   projectRoot: string;
+  memoryLayout?: 'legacy' | 'central';
   createdAt: string;
 }
 
@@ -101,6 +102,8 @@ function validateBinding(value: unknown, stateRoot: string, projectRoot: string)
     !validId(record.projectId, 'prj') ||
     !validId(record.workspaceId, 'ws') ||
     record.projectRoot !== projectRoot ||
+    (record.memoryLayout !== undefined &&
+      !['legacy', 'central'].includes(String(record.memoryLayout))) ||
     typeof record.createdAt !== 'string' ||
     bindingPath(stateRoot, projectRoot) !== bindingPath(stateRoot, record.projectRoot as string)
   ) {

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { stringify } from 'yaml';
 import { toSlug } from '../../lib/contract/slug.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
@@ -10,6 +10,7 @@ import { findExistingInput, repairExistingInput } from '../../lib/memory/memory-
 import type { InputOptions } from '../../lib/memory/memory-input-policy.js';
 import { prepareInput } from '../../lib/memory/memory-input-preparation.js';
 import { memoryReference, readMemoryDocument } from '../../lib/memory/memory-path.js';
+import { contextProjectRoot } from '../../lib/memory/memory-root-kind.js';
 import {
   type MemoryWriteCandidate,
   type MemoryWriteResult,
@@ -42,7 +43,7 @@ export function captureInput(
   const result = withProjectMemoryTransaction<MemoryWriteCandidate>(
     runtime,
     project,
-    ({ memoryRoot }) => {
+    ({ memoryRoot, context }) => {
       const existing = findExistingInput(memoryRoot, digest);
       if (existing) return repairExistingInput(memoryRoot, existing, date, io);
       const path = join(
@@ -64,7 +65,7 @@ export function captureInput(
         owners: [runtime.owner],
         created: date,
         updated: date,
-        project: basename(dirname(memoryRoot)),
+        project: basename(contextProjectRoot(context)),
         tags: ['user-input', 'autopilot'],
         scope: options.scope || [],
         'source-refs': options.sourceRefs || [],

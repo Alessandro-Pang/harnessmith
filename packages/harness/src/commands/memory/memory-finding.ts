@@ -1,4 +1,4 @@
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { stringify } from 'yaml';
 import { parseFrontmatterDocument } from '../../lib/documentation/frontmatter.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
@@ -25,6 +25,7 @@ import {
   memoryReference,
   readMemoryDocument,
 } from '../../lib/memory/memory-path.js';
+import { contextProjectRoot } from '../../lib/memory/memory-root-kind.js';
 import {
   type MemoryWriteResult,
   output,
@@ -152,7 +153,6 @@ function render(
     { lineWidth: 0 },
   )}---\n\n# 结论\n\n${options.conclusion.trim()}\n\n# 理由\n\n${options.rationale.trim()}\n\n# 应用\n\n${options.application.trim()}\n\n# 证据\n\n${evidence.map((item) => `- ${item}`).join('\n')}\n`;
 }
-
 export function captureFinding(
   runtime: Runtime,
   project: string,
@@ -164,7 +164,7 @@ export function captureFinding(
   const conclusion = normalizedInputContent(options.conclusion);
   const digest = findingDigest(options.kind, conclusion);
   const date = calendarDate(runtime);
-  const result = withProjectMemoryTransaction(runtime, project, ({ memoryRoot }) => {
+  const result = withProjectMemoryTransaction(runtime, project, ({ memoryRoot, context }) => {
     const matches = markdownFiles(memoryRoot).filter((path) => {
       const metadata = parseFrontmatterDocument(readMemoryDocument(path)).metadata;
       return metadata.get('finding-digest') === `sha256:${digest}`;
@@ -209,7 +209,7 @@ export function captureFinding(
     ];
     const candidate = render(
       runtime,
-      basename(dirname(memoryRoot)),
+      basename(contextProjectRoot(context)),
       { ...options, conclusion },
       digest,
       created,

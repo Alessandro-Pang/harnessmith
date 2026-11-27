@@ -23,6 +23,7 @@ export function registerTaskAcceptanceCommand(
           ...(status === undefined ? {} : { status: status as AcceptanceStatus }),
         },
         io,
+        runtime,
       );
     }),
   );

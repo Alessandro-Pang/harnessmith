@@ -11,6 +11,7 @@ import {
 } from '../../lib/bootstrap/bootstrap-memory.js';
 import type { DocumentationIntent } from '../../lib/documentation/docs-routing.js';
 import { listFiles } from '../../lib/filesystem/files.js';
+import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
 import { projectSnapshot } from '../../lib/project/project.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { taskSummary } from '../../lib/task/task-model.js';
@@ -80,12 +81,12 @@ export interface BootstrapOptions {
   intent?: DocumentationIntent;
 }
 
-function readBootstrapTasks(snapshot: ProjectSnapshot, reasons: string[]) {
+function readBootstrapTasks(runtime: Runtime, snapshot: ProjectSnapshot, reasons: string[]) {
   if (!snapshot.memory.initialized) {
     return { state: 'skipped' as const, active: [] as TaskSummary[], discovered: 0 };
   }
   try {
-    const working = join(snapshot.root, '.agent-docs', 'working');
+    const working = join(resolveMemoryRoot(runtime, snapshot.root), 'working');
     const listed = existsSync(working)
       ? listFiles(working)
           .filter((path) => basename(path) === 'task.json')
@@ -159,10 +160,10 @@ export function bootstrapProject(
 ): BootstrapReport {
   assertNoHighConfidenceSecret([project], 'Bootstrap request');
   const route = query.length > 0 ? bootstrapRoute(runtime, query, intent) : null;
-  const snapshot = projectSnapshot(project);
+  const snapshot = projectSnapshot(project, { runtime });
   const reasons: string[] = [];
   const memory = readBootstrapMemory(runtime, snapshot, reasons);
-  const tasks = readBootstrapTasks(snapshot, reasons);
+  const tasks = readBootstrapTasks(runtime, snapshot, reasons);
   const recommendationLimit =
     detail === 'brief' ? bootstrapBriefRecommendationLimit : bootstrapRecommendationLimit;
   const recommendationRead = recommendedBootstrapReads(

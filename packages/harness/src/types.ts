@@ -23,6 +23,7 @@ export interface Runtime {
   /** Mutable runtime state (`<user-data home>/state`), kept outside the distributed skill. */
   readonly stateRoot: string;
   readonly memoryHome: string;
+  readonly projectMemoryStore?: string;
   readonly personalHome: string;
   readonly repositoryRoot: string;
   readonly owner: string;

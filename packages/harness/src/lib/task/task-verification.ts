@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execaSync } from 'execa';
 import type { ProjectSnapshot, TaskEvidence } from '../../types.js';
-import { projectSnapshot } from '../project/project.js';
+import { projectSnapshot } from '../memory/project-snapshot.js';
 import { containsHighConfidenceSecret } from '../security/secret-hygiene.js';
 import { captureScopeDigests, fileDigest } from './task-verification-scope.js';
 

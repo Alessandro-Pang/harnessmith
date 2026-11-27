@@ -5,6 +5,7 @@ import { atomicWriteMany } from '../filesystem/files.js';
 import { assertSafePath, canonicalPath } from '../filesystem/safe-path.js';
 import { withMemoryLock } from '../memory/memory-lock.js';
 import {
+  type BackupStore,
   backupRegistryRoot,
   bindingPath,
   findIdentityByAliases,
@@ -17,10 +18,10 @@ import {
   readStore,
   registryParent,
   storePath,
-} from './registry-files.js';
+} from './project-registry-files.js';
 import { normalizeRemoteAlias } from './remote-alias.js';
 
-export { readProjectBinding } from './registry-files.js';
+export { readProjectBinding } from './project-registry-files.js';
 
 interface EnsureProjectBindingOptions {
   stateRoot: string;
@@ -68,6 +69,26 @@ export function readProjectIdentity(stateRoot: string, projectId: string): Proje
   const identity = readIdentityIfPresent(stateRoot, projectId);
   if (!identity) throw new Error(`Unknown project: ${projectId}`);
   return identity;
+}
+
+export function ensureBackupStore(stateRoot: string): BackupStore {
+  const root = backupRegistryRoot(stateRoot);
+  return withMemoryLock(
+    root,
+    () => {
+      const existing = readStore(stateRoot);
+      if (existing) return existing;
+      const store: BackupStore = {
+        schemaVersion: 1,
+        storeId: `store_${randomUUID()}`,
+        createdAt: new Date().toISOString(),
+      };
+      writeRecords(stateRoot, [{ path: storePath(stateRoot), value: store }]);
+      return store;
+    },
+    [],
+    { directoryMode: 0o700 },
+  );
 }
 
 export function listProjectBindings(stateRoot: string): ProjectBinding[] {

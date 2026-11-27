@@ -24,7 +24,7 @@
 
 > Harnessmith is a cross-host Personal Harness distribution and work-state control plane: it distributes one host-neutral Personal Agent Harness to several coding-agent hosts and keeps work state available across projects and sessions.
 
-You maintain the rules once. Adapters handle host-specific paths, previews, ownership checks, backups, upgrades, restore, and uninstall. Everything runs locally with no cloud service, and Harnessmith does not replace your coding agent: how models reason, how tools are authorized, and how sandboxes isolate — that stays with the host.
+You maintain the rules once. Adapters handle host-specific paths, previews, ownership checks, backups, upgrades, restore, and uninstall. Everything runs locally by default with no required cloud service; only an explicitly enabled project Git backup writes to your selected remote. Harnessmith does not replace your coding agent: how models reason, how tools are authorized, and how sandboxes isolate — that stays with the host.
 
 ## ✨ What Harnessmith solves
 
@@ -109,6 +109,7 @@ harnessmith health --json
 harnessmith repository-map check --json
 harnessmith backup export /path/to/project --output ./project-backup --json
 harnessmith backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
+harnessmith backup remote set /path/to/backup.git --project /path/to/project --json && harnessmith backup enable --project /path/to/project --json && harnessmith backup run --project /path/to/project --json
 ```
 
 In a new host session, the rule entry participates in task routing automatically. For long-running work, use `task checkpoint` to save progress and `task verify` to bind mechanical evidence. Only the acceptance gate allows `task close --status complete`. `search` and `memory search` default to `--mode auto`: they use full-text search when a valid index exists and fall back to a bounded scan otherwise. `--mode fulltext` fails when the index is unavailable; `--mode scan` always scans. The index is written only with explicit `--refresh-index` and remains a rebuildable cache.

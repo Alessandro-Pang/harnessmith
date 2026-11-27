@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harnessmith.dev/schemas/project-store-manifest.json",
+  "title": "Harnessmith project Memory store manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "storeId", "createdAt"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "storeId": { "type": "string", "pattern": "^store_[a-f0-9-]+$" },
+    "createdAt": { "type": "string", "format": "date-time" }
+  }
+}

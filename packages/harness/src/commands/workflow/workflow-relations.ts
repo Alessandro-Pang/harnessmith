@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
 import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { projectRoot } from '../../lib/task/task-store.js';
@@ -19,14 +19,14 @@ function render(report: WorkflowRelationReport, io: Io): void {
 }
 
 export function workflowRelations(
-  _runtime: Runtime,
+  runtime: Runtime,
   project: string,
   { json = false }: { json?: boolean } = {},
   io: Io = console,
 ): WorkflowRelationReport {
   assertNoHighConfidenceSecret([project], 'Workflow relation request');
   const root = projectRoot(project);
-  const memoryRoot = join(root, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, root);
   validateMemoryRoot(memoryRoot, io, { quietSuccess: true, rootKind: 'project' });
   const report = workflowRelationsForProject(root, memoryRoot);
   if (json) io.log(JSON.stringify(report, null, 2));

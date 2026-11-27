@@ -18,7 +18,7 @@ import { withMemoryLock } from '../memory/memory-lock.js';
 import { maximumMemoryDocumentBytes, readMemoryDocument } from '../memory/memory-path.js';
 import { validateMemoryPreflight } from '../memory/memory-preflight.js';
 import { writeValidated } from '../memory/memory-write.js';
-import { projectSnapshot, resolveProjectRoot } from '../project/project.js';
+import { projectSnapshot, resolveProjectRoot } from '../memory/project-snapshot.js';
 import {
   assertNoHighConfidenceSecret,
   assertNoHighConfidenceSecretInValue,
@@ -30,19 +30,29 @@ export function projectRoot(input: string): string {
   return resolveProjectRoot(input);
 }
 
-export function taskDirectory(root: string, id: string): string {
+/**
+ * Task state lives under the resolved project memory root. Without an explicit
+ * memoryRoot the legacy `<project>/.agent-docs` layout is preserved; callers
+ * with a ProjectMemoryContext pass `context.memoryRoot` so ledger, progress,
+ * and core stay in one transaction root. `root` always remains the checkout.
+ */
+function taskMemoryRoot(root: string, memoryRoot?: string): string {
+  return memoryRoot === undefined ? join(root, '.agent-docs') : memoryRoot;
+}
+
+export function taskDirectory(root: string, id: string, memoryRoot?: string): string {
   assertTaskId(id);
   assertNoHighConfidenceSecret([id], 'Task id');
-  const working = resolve(root, '.agent-docs', 'working');
+  const working = resolve(taskMemoryRoot(root, memoryRoot), 'working');
   const directory = resolve(working, id);
   if (!directory.startsWith(`${working}${sep}`))
     throw new Error(`Task escapes working root: ${id}`);
-  assertSafePath(root, directory);
+  assertSafePath(memoryRoot === undefined ? root : memoryRoot, directory);
   return directory;
 }
 
-export function taskPath(root: string, id: string): string {
-  return join(taskDirectory(root, id), 'task.json');
+export function taskPath(root: string, id: string, memoryRoot?: string): string {
+  return join(taskDirectory(root, id, memoryRoot), 'task.json');
 }
 
 function readTaskArtifact(root: string, path: string, subject: string): string {
@@ -63,17 +73,17 @@ function readTaskArtifact(root: string, path: string, subject: string): string {
   }
 }
 
-export function readTaskProgress(root: string, path: string): string {
-  return readTaskArtifact(root, path, 'Task progress');
+export function readTaskProgress(root: string, path: string, memoryRoot?: string): string {
+  return readTaskArtifact(memoryRoot ?? root, path, 'Task progress');
 }
 
 export function withTaskLock<T>(
   root: string,
   id: string,
   operation: () => T,
-  { create = false }: { create?: boolean } = {},
+  { create = false, memoryRoot }: { create?: boolean; memoryRoot?: string | undefined } = {},
 ): T {
-  const directory = taskDirectory(root, id);
+  const directory = taskDirectory(root, id, memoryRoot);
   if (!create && !existsSync(directory)) throw new Error(`Task does not exist: ${id}`);
   if (create) mkdirSync(directory, { recursive: true });
   return withExclusiveDirectoryLock(directory, `Task ${id}`, operation);
@@ -82,13 +92,15 @@ export function withTaskLock<T>(
 export function readTask(
   root: string,
   id: string,
+  memoryRoot?: string,
 ): { path: string; value: TaskRecord; snapshot: ProjectSnapshot } {
-  const path = taskPath(root, id);
-  assertSafePath(root, path);
+  const path = taskPath(root, id, memoryRoot);
+  const safeRoot = memoryRoot ?? root;
+  assertSafePath(safeRoot, path);
   if (!existsSync(path)) throw new Error(`Task does not exist: ${id}`);
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readTaskArtifact(root, path, 'Task ledger'));
+    parsed = JSON.parse(readTaskArtifact(safeRoot, path, 'Task ledger'));
   } catch (error) {
     const message = errorMessage(error);
     if (!message.startsWith('Task ledger') && !/symbolic link|exceeds .* bytes/i.test(message)) {
@@ -110,10 +122,15 @@ export function readTask(
 
 const maximumTaskRecordBytes = 1024 * 1024;
 
-export function writeTask(path: string, task: TaskRecord, io: Io = console): void {
+export function writeTask(
+  path: string,
+  task: TaskRecord,
+  io: Io = console,
+  memoryRoot?: string,
+): void {
   normalizeTaskRecord(task, path);
   assertNoHighConfidenceSecretInValue(task, 'Task ledger');
-  const canonicalTaskPath = taskPath(task.projectRoot, task.id);
+  const canonicalTaskPath = taskPath(task.projectRoot, task.id, memoryRoot);
   if (!sameCanonicalPath(path, canonicalTaskPath)) {
     throw new Error(`Task ledger must use its canonical path: ${canonicalTaskPath}`);
   }
@@ -121,11 +138,11 @@ export function writeTask(path: string, task: TaskRecord, io: Io = console): voi
   if (Buffer.byteLength(content) > maximumTaskRecordBytes) {
     throw new Error(`Task ledger byte budget exceeded: ${maximumTaskRecordBytes}`);
   }
-  const memoryRoot = join(task.projectRoot, '.agent-docs');
-  withMemoryLock(memoryRoot, () => {
-    assertSafePath(task.projectRoot, path);
-    validateMemoryPreflight(memoryRoot, 'project');
-    writeValidated(memoryRoot, [{ path, content }], io, { rootKind: 'project' });
+  const effectiveMemoryRoot = taskMemoryRoot(task.projectRoot, memoryRoot);
+  withMemoryLock(effectiveMemoryRoot, () => {
+    assertSafePath(memoryRoot ?? task.projectRoot, path);
+    validateMemoryPreflight(effectiveMemoryRoot, 'project');
+    writeValidated(effectiveMemoryRoot, [{ path, content }], io, { rootKind: 'project' });
   });
 }
 
@@ -135,12 +152,16 @@ export function writeTaskWithProgress(
   progressFile: string,
   progress: string,
   io: Io = console,
+  memoryRoot?: string,
 ): void {
   normalizeTaskRecord(task, taskFile);
   assertNoHighConfidenceSecretInValue(task, 'Task ledger');
   assertNoHighConfidenceSecret([progress], 'Task progress');
-  const canonicalTaskFile = taskPath(task.projectRoot, task.id);
-  const canonicalProgressFile = join(taskDirectory(task.projectRoot, task.id), 'progress.md');
+  const canonicalTaskFile = taskPath(task.projectRoot, task.id, memoryRoot);
+  const canonicalProgressFile = join(
+    taskDirectory(task.projectRoot, task.id, memoryRoot),
+    'progress.md',
+  );
   if (!sameCanonicalPath(taskFile, canonicalTaskFile)) {
     throw new Error(`Task ledger must use its canonical path: ${canonicalTaskFile}`);
   }
@@ -154,10 +175,10 @@ export function writeTaskWithProgress(
   if (Buffer.byteLength(progress) > maximumMemoryDocumentBytes) {
     throw new Error(`Task progress byte budget exceeded: ${maximumMemoryDocumentBytes}`);
   }
-  const memoryRoot = join(task.projectRoot, '.agent-docs');
-  const corePath = join(memoryRoot, 'core.md');
-  withMemoryLock(memoryRoot, () => {
-    validateMemoryPreflight(memoryRoot, 'project');
+  const effectiveMemoryRoot = taskMemoryRoot(task.projectRoot, memoryRoot);
+  const corePath = join(effectiveMemoryRoot, 'core.md');
+  withMemoryLock(effectiveMemoryRoot, () => {
+    validateMemoryPreflight(effectiveMemoryRoot, 'project');
     let core = readMemoryDocument(corePath);
     const reference = `memory:working/${task.id}/progress`;
     const coreMetadata = parseFrontmatter(core);
@@ -180,7 +201,7 @@ export function writeTaskWithProgress(
       core = upsertCoreReference(core, 'Active Work', entry, reference, updated);
     }
     writeValidated(
-      memoryRoot,
+      effectiveMemoryRoot,
       [
         { path: taskFile, content: taskContent },
         { path: progressFile, content: progress },

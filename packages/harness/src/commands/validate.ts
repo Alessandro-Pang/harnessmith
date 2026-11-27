@@ -74,7 +74,7 @@ function validateVersion(runtime: Runtime, report: ValidationReport): void {
 }
 
 function validateProject(runtime: Runtime, input: string, report: ValidationReport): void {
-  const project = projectSnapshot(input);
+  const project = projectSnapshot(input, { runtime });
   check(
     report,
     'project-git',

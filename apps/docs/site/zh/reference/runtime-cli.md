@@ -104,6 +104,38 @@ harnessmith project reconcile --roots /path/to/work --json
 harnessmith project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
 ```
 
+## Durable Memory 选择性同步
+
+`backup sync` 对本地 bundle 提供 pull-only 的 staging/proposal/apply。只允许带有效 `finding-digest` 或 `experience-digest` 的 typed durable Memory；Task、Handoff、原始 inputs/sessions/evidence、当前 core 和旧验收 evidence 不同步。默认不修改 `core.md`，远端删除不删除本地，本地删除不自动复活，身份重复、双方变更、路径碰撞、secret 或目标 drift 均阻止整个项目的 apply。
+
+```bash
+harnessmith backup sync /path/to/bundle --project /path/to/project --json
+harnessmith backup sync /path/to/bundle --project /path/to/project --proposal <proposalId> --yes --json
+```
+
+apply 使用同一 proposal，在 Memory 锁内重算 staging、base 与目标 digest，并保存 pre-image 和设备本地 journal。该能力不是多主实时同步或自动收敛。
+
+## 可选 Central Store、迁移与 Projection
+
+legacy 项目默认继续使用 `<project>/.agent-docs`，已有 backup binding 不表示启用 central store。`project store init` 只初始化独立 store；`project migrate` 先生成 proposal，apply 复制完整 Memory 树、保留 legacy 原目录并切换显式 binding。central 不可用时报告 conflict，不回落旧副本。rollback 只允许 central 未漂移时切回 legacy，`project verify` 核对 context、record 与 Memory 内容。
+
+```bash
+harnessmith project store init --json
+harnessmith project migrate /path/to/project --json
+harnessmith project migrate /path/to/project --proposal <proposalId> --yes --json
+harnessmith project verify /path/to/project --json
+harnessmith project migrate /path/to/project --rollback <proposalId> --yes --json
+```
+
+`project move --from <old> --to <new>` 使用同样的 proposal/apply 边界。legacy 移动 Memory 目录，central 只改 checkout binding；Task rebase 保留旧 evidence 及其 cwd，但 active Task 的 passed 验收变为 inconclusive，必须在新工作区重新验证。受控 projection 还要求独立的 create/remove `--yes` 和本机身份记录，普通或漂移的 `.agent-docs` symlink 不会被跟随。
+
+```bash
+harnessmith project move --from /path/to/old --to /path/to/new --json
+harnessmith project move --from /path/to/old --to /path/to/new --proposal <proposalId> --yes --json
+harnessmith project projection create --project /path/to/project --yes --json
+harnessmith project projection remove --project /path/to/project --yes --json
+```
+
 `backup export` 生成一个不可覆盖的目录型 bundle：`manifest.json` 和普通资源文件。默认只选择 `distilled/`、合法归档与 active Task 的 transfer brief，不包含原始 `inputs/`、`sessions/`、`evidence/`、当前 `core.md`、索引、锁、凭据或 active Task 账本。原始历史只有显式选择 `--profile full --include-sensitive` 才会进入 bundle，并在恢复时转为归档文档。inspect 会重算 manifest、资源集合、路径类型与全部 digest，不写出状态。
 
 ```bash
@@ -115,7 +147,18 @@ harnessmith backup restore /path/to/new-backup --project /path/to/target --propo
 
 restore 默认只生成 proposal，必须复用同一个 `--proposal <id> --yes` 才写入。bundle 或目标状态变化、目标内容冲突、无效路径、未知 schema 或 digest 不符均 fail closed。active Task 只恢复 objective、acceptance、checkpoint 和 nextAction，并创建新的 Task：所有验收重新为 `pending`、旧 evidence 不参与完成判定，必须在目标工作区重新执行验证。`distilled` 文档和 core 引用在同一 Memory 事务中提交。重复 apply 只允许与上次成功 journal 一致且目标内容未变化的幂等结果。
 
-当前阶段只提供本地 bundle 与恢复：没有 Git remote 自动推送、没有全局 live store，也没有 active Task/Handoff 的多设备自动同步。未来全局 live store 与 durable 同步仍需独立批准。
+Git 备份默认关闭。`backup remote set` 只保存本机配置；`backup enable` 才允许指定项目上传，full 模式还必须同时提供 `--include-sensitive`。`backup run` 重算当前 source digest、检查 staging bundle，再普通 push 到 `devices/<deviceId>/main`，不会 force push；`backup status` 不联网，只报告 drift、最近尝试与最近成功状态。写命令结束后会 best-effort 尝试已启用的备份，失败不改变主命令结果或本地内容。
+
+```bash
+harnessmith backup remote set /path/to/backup.git --project /path/to/project --json
+harnessmith backup enable --project /path/to/project --json
+harnessmith backup run --project /path/to/project --json
+harnessmith backup status --project /path/to/project --json
+harnessmith backup disable --project /path/to/project --json
+harnessmith backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
+```
+
+Git 恢复只物化指定设备 ref 的不可变 bundle，完整 inspect 后仍使用上述 proposal/apply 语义。当前没有全局 live store，也没有 active Task/Handoff 的多设备自动同步或 durable 双向合并。
 
 ## Host signal replay：只读幂等判定
 

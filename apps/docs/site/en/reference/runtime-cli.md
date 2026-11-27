@@ -147,6 +147,38 @@ harnessmith project reconcile --roots /path/to/work --json
 harnessmith project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
 ```
 
+## Selective durable Memory synchronization
+
+`backup sync` provides pull-only staging/proposal/apply for local bundles. Only typed durable Memory with a valid `finding-digest` or `experience-digest` is allowed; Tasks, Handoffs, original inputs/sessions/evidence, the current core, and old acceptance evidence are excluded. It does not modify `core.md` by default. Remote deletion never deletes local content, local deletion does not automatically resurrect content, and duplicate identities, divergent changes, path collisions, secrets, or target drift block the entire project apply.
+
+```bash
+harnessmith backup sync /path/to/bundle --project /path/to/project --json
+harnessmith backup sync /path/to/bundle --project /path/to/project --proposal <proposalId> --yes --json
+```
+
+Apply requires the same proposal, recomputes staging, base, and target digests inside the Memory lock, and preserves pre-images plus a device-local journal. This is not multi-primary real-time synchronization or automatic convergence.
+
+## Optional central store, migration, and projection
+
+Legacy projects continue using `<project>/.agent-docs`; an existing backup binding does not enable central storage. `project store init` only initializes the separate store. `project migrate` creates a proposal, then apply copies the complete Memory root, preserves the legacy tree, and switches the explicit binding. An unavailable central store reports conflict rather than silently reading the old copy. Rollback switches back only when central content has not drifted, while `project verify` checks context, records, and Memory content.
+
+```bash
+harnessmith project store init --json
+harnessmith project migrate /path/to/project --json
+harnessmith project migrate /path/to/project --proposal <proposalId> --yes --json
+harnessmith project verify /path/to/project --json
+harnessmith project migrate /path/to/project --rollback <proposalId> --yes --json
+```
+
+`project move --from <old> --to <new>` uses the same proposal/apply boundary. Legacy moves the Memory directory; central only changes the checkout binding. Task rebase preserves old evidence and its cwd, but passed acceptance on an active Task becomes inconclusive and must be verified in the new workspace. Controlled projection additionally requires explicit create/remove `--yes` and a device-local identity record; ordinary or retargeted `.agent-docs` symlinks are never followed.
+
+```bash
+harnessmith project move --from /path/to/old --to /path/to/new --json
+harnessmith project move --from /path/to/old --to /path/to/new --proposal <proposalId> --yes --json
+harnessmith project projection create --project /path/to/project --yes --json
+harnessmith project projection remove --project /path/to/project --yes --json
+```
+
 `backup export` creates a non-overwriting directory bundle containing `manifest.json` and ordinary resource files. By default it selects only `distilled/`, valid archives, and active-Task transfer briefs. It excludes original `inputs/`, `sessions/`, `evidence/`, the current `core.md`, indexes, locks, credentials, and active Task ledgers. Original history enters a bundle only with explicit `--profile full --include-sensitive`, and becomes archived documents on restore. Inspect revalidates the manifest, exact resource set, path types, and all digests without writing state.
 
 ```bash
@@ -158,7 +190,18 @@ harnessmith backup restore /path/to/new-backup --project /path/to/target --propo
 
 Restore creates a proposal by default and writes only when the same `--proposal <id> --yes` is supplied. A changed bundle or target, content conflicts, invalid paths, unknown schemas, and digest mismatches fail closed. Active Tasks are restored only through their objective, acceptance definitions, checkpoints, and nextAction: a new Task is created with every criterion `pending`, no imported evidence, and mandatory verification in the target workspace. Distilled documents and core references are committed in the same Memory transaction. Repeated apply is idempotent only when it matches the successful local restore journal and target content has not changed.
 
-This stage provides local bundles and restore only. It does not provide automatic Git push, a global live store, or multi-device synchronization of active Tasks/Handoffs. Global live storage and durable synchronization require separate approval.
+Git backup is disabled by default. `backup remote set` only saves device configuration; `backup enable` authorizes uploads for one project, and full mode additionally requires `--include-sensitive`. `backup run` recomputes the current source digest, inspects the staging bundle, and performs a normal push to `devices/<deviceId>/main` without force. `backup status` performs no network access and reports drift, the latest attempt, and the latest success. Successful write commands trigger a best-effort enabled backup after releasing Memory locks; failure does not change the primary command result or local content.
+
+```bash
+harnessmith backup remote set /path/to/backup.git --project /path/to/project --json
+harnessmith backup enable --project /path/to/project --json
+harnessmith backup run --project /path/to/project --json
+harnessmith backup status --project /path/to/project --json
+harnessmith backup disable --project /path/to/project --json
+harnessmith backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
+```
+
+Git restore materializes an immutable bundle from the selected device ref, fully inspects it, and retains the same proposal/apply contract. There is still no global live store, multi-device active Task/Handoff synchronization, or bidirectional durable merge.
 
 ## Host signal replay: read-only idempotent determination
 
