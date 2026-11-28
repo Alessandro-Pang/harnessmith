@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 
 export function atomicWriteMany(
   entries: Array<{ path: string; content: string; mode?: number }>,

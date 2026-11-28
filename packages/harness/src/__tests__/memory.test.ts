@@ -286,7 +286,7 @@ test('memory list, search, and reference validation handle archive and broken re
   const invalid = capturedIo();
   assert.throws(
     () => memoryCheck(runtime, 'global', invalid),
-    /1 issue\(s\); typed writers are closed.*harness memory check/,
+    /1 issue\(s\); typed writers are closed.*krx memory check/,
   );
   assert.match(elementAt(invalid.errors, 0), /Broken memory reference/);
 });

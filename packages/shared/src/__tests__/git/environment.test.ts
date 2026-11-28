@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
+import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
 import { test } from 'vitest';
 
 test('sanitizeGitEnvironment drops redirection variables from a polluted base', () => {

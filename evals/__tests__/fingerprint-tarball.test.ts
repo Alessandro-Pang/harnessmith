@@ -35,7 +35,7 @@ test('fingerprint rejects arbitrary bytes with a tgz suffix', () => {
 });
 
 test('fingerprint rejects a stale tarball instead of splicing in worktree versions', () => {
-  const artifact = join(temporaryDirectory(), 'harnessmith-fixture.tgz');
+  const artifact = join(temporaryDirectory(), 'kyrbis-fixture.tgz');
   const scenarios = {
     schemaVersion: 2,
     scenarios: [
@@ -214,15 +214,11 @@ test('fingerprint requires the npm tgz extension and core distribution files', (
   writeFileSync(wrongExtension, tarGzip(candidateEntries(process.cwd())));
   writeFileSync(
     incomplete,
-    tarGzip(
-      candidateEntries(process.cwd()).filter(({ path }) => path !== 'package/dist/harness.mjs'),
-    ),
+    tarGzip(candidateEntries(process.cwd()).filter(({ path }) => path !== 'package/dist/krx.mjs')),
   );
   writeFileSync(
     missingRuntimeBin,
-    tarGzip(
-      candidateEntries(process.cwd()).filter(({ path }) => path !== 'package/bin/harness.mjs'),
-    ),
+    tarGzip(candidateEntries(process.cwd()).filter(({ path }) => path !== 'package/bin/krx.mjs')),
   );
 
   const extensionResult = run(['fingerprint', '--json', '--package-artifact', wrongExtension]);
@@ -232,9 +228,9 @@ test('fingerprint requires the npm tgz extension and core distribution files', (
   assert.equal(extensionResult.status, 1);
   assert.match(extensionResult.stderr, /must be an npm \.tgz/i);
   assert.equal(incompleteResult.status, 1);
-  assert.match(incompleteResult.stderr, /missing dist\/harness\.mjs/i);
+  assert.match(incompleteResult.stderr, /missing dist\/krx\.mjs/i);
   assert.equal(runtimeBinResult.status, 1);
-  assert.match(runtimeBinResult.stderr, /missing bin\/harness\.mjs/i);
+  assert.match(runtimeBinResult.stderr, /missing bin\/krx\.mjs/i);
 });
 
 test('fingerprint rejects a tarball with a corrupted header checksum', () => {

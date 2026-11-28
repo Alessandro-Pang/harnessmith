@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { installationRenderer } from '../installation/install-template.js';
 import { installWithSkills } from '../installation/installation-workflow.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import { harnessTemplateRoot } from '../shared/package-metadata.js';
 import type { Adapter, CliOptions } from '../shared/types.js';
 import { resolveUserData } from '../shared/user-data-paths.js';
@@ -23,9 +23,9 @@ function appendBlock(
   const imported = candidates
     .map(
       ({ path, checksum, content }) =>
-        `<!-- harnessmith-adopt:start ${proposalId.slice(-12)} -->\n` +
+        `<!-- kyrbis-adopt:start ${proposalId.slice(-12)} -->\n` +
         `<!-- source: ${path}; sha256:${checksum} -->\n${content.trim()}\n` +
-        '<!-- harnessmith-adopt:end -->',
+        '<!-- kyrbis-adopt:end -->',
     )
     .join('\n\n');
   return `${current.trimEnd()}${current.trim() ? '\n\n' : ''}${imported}\n`;
@@ -147,10 +147,10 @@ export function applyAdoptPlan(
 ) {
   const plan = createAdoptPlan(adapters, env);
   if (plan.report.blocked.length > 0) {
-    throw new HarnessmithError('SAFETY_CONFLICT', 'Adopt proposal is blocked', 3);
+    throw new KyrbisError('SAFETY_CONFLICT', 'Adopt proposal is blocked', 3);
   }
   if (options.proposal !== plan.report.proposalId) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'STATE_CONFLICT',
       'Adopt proposal changed or was not confirmed; run adopt preview again',
       3,
@@ -170,7 +170,7 @@ export function applyAdoptPlan(
     afterUserDataInitialize: () => {
       const current = readAdoptRule(plan.internal.target);
       if (!current.ok || current.content !== plan.internal.targetExpectedAfterInit) {
-        throw new HarnessmithError(
+        throw new KyrbisError(
           'STATE_CONFLICT',
           'Personal overlay changed after proposal; adopt stopped before import',
           3,

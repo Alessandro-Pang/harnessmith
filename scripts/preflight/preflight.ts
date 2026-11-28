@@ -112,8 +112,8 @@ function checkCli(): void {
   checkAreaImportCycles(join(root, 'packages', 'shared', 'src'), check);
   checkBranch(root, check);
   checkPackage(root, harnessRoot, check);
-  const cli = join(root, 'bin', 'harnessmith.mjs');
-  const runtimeCli = join(root, 'bin', 'harness.mjs');
+  const cli = join(root, 'bin', 'kyrbis.mjs');
+  const runtimeCli = join(root, 'bin', 'krx.mjs');
   checkCliHelp(cli, runtimeCli);
   const versionContract = JSON.parse(runNode(runtimeCli, ['version', '--json'])) as {
     version?: number;

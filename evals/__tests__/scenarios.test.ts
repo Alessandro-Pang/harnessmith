@@ -260,7 +260,7 @@ test('manual host evaluation evidence has a versioned machine-readable contract'
   const example = JSON.parse(readFileSync(join(root, 'evals', 'run.example.json'), 'utf8'));
   const validate = new Ajv2020({ allErrors: true, strict: true }).compile(schema);
 
-  assert.equal(schema.$id, 'urn:harnessmith:eval-run:v6');
+  assert.equal(schema.$id, 'urn:kyrbis:eval-run:v6');
   assert.equal(validate(example), true, JSON.stringify(validate.errors));
   assert.equal(example.recordType, 'example-only');
   assert.equal(example.transcript.redacted, true);

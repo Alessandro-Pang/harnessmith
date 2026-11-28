@@ -59,7 +59,7 @@ function findingDocument(): string {
 }
 
 function centralFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-promotion-central-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-promotion-central-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');
@@ -107,7 +107,7 @@ test('promotion rejects global scope and conflicting central contexts', () => {
     memoryPromotionProposal(runtime, 'global', 'profile', promotionOptions(), capturedIo()),
   ).toThrow(/project memory scope/i);
 
-  rmSync(join(runtime.harnessHome, 'project-memory', '.harnessmith-store.json'), { force: true });
+  rmSync(join(runtime.harnessHome, 'project-memory', '.kyrbis-store.json'), { force: true });
   expect(() =>
     memoryPromotionProposal(
       runtime,

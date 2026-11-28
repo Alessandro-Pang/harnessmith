@@ -11,8 +11,8 @@ import { writeCandidateTarball } from './tarball-fixture.js';
 
 export const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const entry = join(root, 'scripts', 'evaluation', 'records', 'eval-gate.ts');
-const candidateDirectory = mkdtempSync(join(tmpdir(), 'harnessmith-eval-candidate-'));
-export const candidateArtifact = join(candidateDirectory, 'harnessmith-test-candidate.tgz');
+const candidateDirectory = mkdtempSync(join(tmpdir(), 'kyrbis-eval-candidate-'));
+export const candidateArtifact = join(candidateDirectory, 'kyrbis-test-candidate.tgz');
 writeCandidateTarball(candidateArtifact, root);
 afterAll(() => rmSync(candidateDirectory, { force: true, recursive: true }));
 
@@ -25,7 +25,7 @@ export function run(args: string[], env: NodeJS.ProcessEnv = {}) {
 }
 
 export function temporaryDirectory(): string {
-  const path = mkdtempSync(join(tmpdir(), 'harnessmith-eval-'));
+  const path = mkdtempSync(join(tmpdir(), 'kyrbis-eval-'));
   onTestFinished(() => rmSync(path, { force: true, recursive: true }));
   return path;
 }

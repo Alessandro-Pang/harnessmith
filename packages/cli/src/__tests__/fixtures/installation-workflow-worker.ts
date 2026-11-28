@@ -1,9 +1,9 @@
 import { existsSync, writeFileSync } from 'node:fs';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import { hostAdapter } from '../../adapters/host-adapter.js';
 import { installAll } from '../../installation/install.js';
 import { uninstallAll } from '../../installation/lifecycle.js';
-import { HarnessmithError } from '../../shared/errors.js';
+import { KyrbisError } from '../../shared/errors.js';
 import { resolveUserData } from '../../shared/user-data-paths.js';
 
 const home = process.env.TEST_ADAPTER_HOME || '';
@@ -30,11 +30,11 @@ try {
   }
 } catch (error) {
   const failure =
-    error instanceof HarnessmithError
+    error instanceof KyrbisError
       ? `${error.code}:${error.message}`
       : `INTERNAL_ERROR:${errorMessage(error)}`;
   process.stderr.write(`${failure}\n`);
-  process.exitCode = error instanceof HarnessmithError ? error.exitCode : 1;
+  process.exitCode = error instanceof KyrbisError ? error.exitCode : 1;
 } finally {
   writeFileSync(release, 'release');
 }

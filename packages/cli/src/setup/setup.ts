@@ -46,9 +46,9 @@ export function createSetupGuide(adapters: Adapter[], options: CliOptions) {
       'Unmanaged or modified targets unless --force is explicitly supplied.',
     ],
     recovery: {
-      inspect: `harnessmith status --agent ${agents} --json`,
-      restore: `harnessmith restore --agent ${agents} --dry-run`,
-      uninstall: `harnessmith uninstall --agent ${agents} --dry-run`,
+      inspect: `kyrbis status --agent ${agents} --json`,
+      restore: `kyrbis restore --agent ${agents} --dry-run`,
+      uninstall: `kyrbis uninstall --agent ${agents} --dry-run`,
     },
     hostBehavior: {
       status: 'not-verified' as const,
@@ -81,8 +81,8 @@ export function verifySetup(adapters: Adapter[], options: CliOptions, env: NodeJ
       status?.installed && status.outputs.every(({ status: value }) => value === 'managed')
         ? ('managed' as const)
         : ('failed' as const);
-    const runtimeEntry = join(templateRoot, 'bin', 'harness.mjs');
-    const healthCommand = `harness health --json`;
+    const runtimeEntry = join(templateRoot, 'bin', 'krx.mjs');
+    const healthCommand = `krx health --json`;
     if (options.initGlobal === false) {
       return {
         adapter: adapter.name,

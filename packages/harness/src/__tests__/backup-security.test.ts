@@ -31,7 +31,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-security-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-security-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source');

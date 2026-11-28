@@ -7,9 +7,9 @@ export interface Runtime {
   readonly env: NodeJS.ProcessEnv;
   readonly home: string;
   readonly harnessRoot: string;
-  /** npm package root that ships the bundled Runtime at `dist/harness.mjs`. */
+  /** npm package root that ships the bundled Runtime at `dist/krx.mjs`. */
   readonly distributionRoot: string;
-  /** Mutable user-data home (`~/.harnessmith`, overridable with `HARNESS_HOME`). */
+  /** Mutable user-data home (`~/.kyrbis`, overridable with `HARNESS_HOME`). */
   readonly harnessHome: string;
   readonly hostAdapter: string;
   readonly docsRoot: string;

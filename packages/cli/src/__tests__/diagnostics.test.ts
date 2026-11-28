@@ -35,7 +35,7 @@ function fixture(prefix: string) {
 }
 
 test('diagnostics returns only allowlisted metadata and never leaks paths or raw content', () => {
-  const { root, env } = fixture('harnessmith-diagnostics-private-');
+  const { root, env } = fixture('kyrbis-diagnostics-private-');
   const adapter = createAdapter('codex', { env });
   const secret = ['ghp', '_', 'D'.repeat(24)].join('');
   mkdirSync(dirname(adapter.record), { recursive: true });
@@ -61,7 +61,7 @@ test('diagnostics returns only allowlisted metadata and never leaks paths or raw
 });
 
 test('diagnostics summarizes healthy installed runtime checks without returning their messages', () => {
-  const { root, env } = fixture('harnessmith-diagnostics-installed-');
+  const { root, env } = fixture('kyrbis-diagnostics-installed-');
   const adapter = createAdapter('codex', { env });
   installAll([adapter], { env, noInitGlobal: false });
 
@@ -81,7 +81,7 @@ test('diagnostics summarizes healthy installed runtime checks without returning 
 });
 
 test('a failed adapter remains visible when another adapter is collected successfully', () => {
-  const { root, env } = fixture('harnessmith-diagnostics-partial-');
+  const { root, env } = fixture('kyrbis-diagnostics-partial-');
   const codex = createAdapter('codex', { env });
   const claude = createAdapter('claude', { env });
   mkdirSync(dirname(codex.record), { recursive: true });
@@ -96,7 +96,7 @@ test('a failed adapter remains visible when another adapter is collected success
 });
 
 test('diagnostics command previews JSON without persisting a report', async () => {
-  const { root, env } = fixture('harnessmith-diagnostics-command-');
+  const { root, env } = fixture('kyrbis-diagnostics-command-');
   const logs: string[] = [];
   const status = await executeCommand(
     'diagnostics',
@@ -116,7 +116,7 @@ test('diagnostics command previews JSON without persisting a report', async () =
 });
 
 test('diagnostics counts unmanaged destinations without constructing an install plan', () => {
-  const { root, env } = fixture('harnessmith-diagnostics-unmanaged-');
+  const { root, env } = fixture('kyrbis-diagnostics-unmanaged-');
   const adapter = createAdapter('codex', { env });
   mkdirSync(dirname(elementAt(adapter.instructions, 0).path), { recursive: true });
   writeFileSync(elementAt(adapter.instructions, 0).path, '# existing rules\n');
@@ -128,7 +128,7 @@ test('diagnostics counts unmanaged destinations without constructing an install 
 
 test('diagnostics schema rejects unknown fields and documents owner, purpose, and retention', () => {
   const ajv = new Ajv2020({ allErrors: true, strict: false });
-  const { root, env } = fixture('harnessmith-diagnostics-schema-');
+  const { root, env } = fixture('kyrbis-diagnostics-schema-');
   const report = createDiagnosticsReport([createAdapter('codex', { env })], { env, project: root });
   assert.equal(ajv.validate(schema, report), true, JSON.stringify(ajv.errors));
   assert.equal(ajv.validate(schema, { ...report, rawPrompt: 'forbidden' }), false);
@@ -156,7 +156,7 @@ test('diagnostics schema rejects unknown fields and documents owner, purpose, an
 });
 
 test('diagnostics schema accepts the complete registered adapter set', () => {
-  const { root, env } = fixture('harnessmith-diagnostics-all-adapters-');
+  const { root, env } = fixture('kyrbis-diagnostics-all-adapters-');
   const adapters = supportedAgentNames.map((agent) => createAdapter(agent, { env, project: root }));
   const report = createDiagnosticsReport(adapters, { env, project: root });
   const ajv = new Ajv2020({ allErrors: true, strict: false });

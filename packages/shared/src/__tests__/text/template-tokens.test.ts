@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { replaceTemplateTokens } from '@harnessmith/shared/text/template-tokens';
+import { replaceTemplateTokens } from '@kyrbis/shared/text/template-tokens';
 import { test } from 'vitest';
 
 test('template token replacement preserves unknown and inherited names', () => {

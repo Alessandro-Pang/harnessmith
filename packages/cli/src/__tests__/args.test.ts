@@ -3,13 +3,13 @@ import { PassThrough } from 'node:stream';
 import { test } from 'vitest';
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { normalizeAgents } from '../adapters/agent-selection.js';
-import { createProgram, type HarnessmithCommand } from '../app/program.js';
+import { createProgram, type KyrbisCommand } from '../app/program.js';
 import { executeCommand } from '../application/command-executor.js';
 import { collectAgents } from '../shared/agents.js';
 import type { CliOptions } from '../shared/types.js';
 
 test('Commander supports repeatable and comma-separated agent values', async () => {
-  let result: (CliOptions & { command: HarnessmithCommand }) | undefined;
+  let result: (CliOptions & { command: KyrbisCommand }) | undefined;
   const program = createProgram(async (command, options) => {
     result = { command, ...options };
   });
@@ -54,7 +54,7 @@ test('normalizeAgents expands all and rejects unknown agents', () => {
 });
 
 test('Commander supports lifecycle commands and safety flags', async () => {
-  let result: (CliOptions & { command: HarnessmithCommand }) | undefined;
+  let result: (CliOptions & { command: KyrbisCommand }) | undefined;
   const program = createProgram(async (command, options) => {
     result = { command, ...options };
   });
@@ -65,7 +65,7 @@ test('Commander supports lifecycle commands and safety flags', async () => {
 });
 
 test('Commander exposes explain mode only through status options', async () => {
-  let result: (CliOptions & { command: HarnessmithCommand }) | undefined;
+  let result: (CliOptions & { command: KyrbisCommand }) | undefined;
   const program = createProgram(async (command, options) => {
     result = { command, ...options };
   });
@@ -78,7 +78,7 @@ test('Commander exposes explain mode only through status options', async () => {
 });
 
 test('Commander exposes guided setup through the shared install options', async () => {
-  let result: (CliOptions & { command: HarnessmithCommand }) | undefined;
+  let result: (CliOptions & { command: KyrbisCommand }) | undefined;
   const program = createProgram(async (command, options) => {
     result = { command, ...options };
   });
@@ -95,7 +95,7 @@ test('Commander exposes guided setup through the shared install options', async 
 });
 
 test('Commander exposes proposal-bound adopt options', async () => {
-  let result: (CliOptions & { command: HarnessmithCommand }) | undefined;
+  let result: (CliOptions & { command: KyrbisCommand }) | undefined;
   const program = createProgram(async (command, options) => {
     result = { command, ...options };
   });
@@ -110,7 +110,7 @@ test('Commander exposes proposal-bound adopt options', async () => {
 });
 
 test('Commander exposes read-only diagnostics reports', async () => {
-  let result: (CliOptions & { command: HarnessmithCommand }) | undefined;
+  let result: (CliOptions & { command: KyrbisCommand }) | undefined;
   const program = createProgram(async (command, options) => {
     result = { command, ...options };
   });
@@ -121,7 +121,7 @@ test('Commander exposes read-only diagnostics reports', async () => {
 });
 
 test('Commander exposes proposal-bound config export and import', async () => {
-  const calls: Array<CliOptions & { command: HarnessmithCommand }> = [];
+  const calls: Array<CliOptions & { command: KyrbisCommand }> = [];
   const program = createProgram(async (command, options) => {
     calls.push({ command, ...options });
   });
@@ -140,7 +140,7 @@ test('Commander exposes proposal-bound config export and import', async () => {
 });
 
 test('Commander exposes adapter capabilities as a read-only command', async () => {
-  let result: (CliOptions & { command: HarnessmithCommand }) | undefined;
+  let result: (CliOptions & { command: KyrbisCommand }) | undefined;
   const program = createProgram(async (command, options) => {
     result = { command, ...options };
   });
@@ -156,7 +156,7 @@ test('Commander exposes adapter capabilities as a read-only command', async () =
 test('capabilities reports every adapter without resolving installation paths', async () => {
   const logs: string[] = [];
   const status = await executeCommand(
-    'capabilities' as HarnessmithCommand,
+    'capabilities' as KyrbisCommand,
     { agent: [], project: '/path/that/does/not/exist', json: true },
     {
       env: {},

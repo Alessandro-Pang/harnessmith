@@ -58,7 +58,7 @@ test('risk acceptance covers the exact canonical uncovered evaluation matrix', (
 test('release attestation rejects a risk exception for only part of the uncovered matrix', () => {
   const digestValue = 'a'.repeat(64);
   const subject = {
-    packageName: 'harnessmith',
+    packageName: 'kyrbis',
     packageVersion: '0.7.0',
     tag: 'v0.7.0',
     artifactSha256: digestValue,
@@ -106,7 +106,7 @@ test('release attestation rejects a risk exception for only part of the uncovere
 test('release attestation rejects overlapping passing and infrastructure-blocked evidence', () => {
   const digestValue = 'a'.repeat(64);
   const subject = {
-    packageName: 'harnessmith',
+    packageName: 'kyrbis',
     packageVersion: '0.9.0',
     tag: 'v0.9.0',
     artifactSha256: digestValue,
@@ -144,7 +144,7 @@ test('release attestation rejects overlapping passing and infrastructure-blocked
 test('release attestation accepts an infra-blocked subset only under an exact risk exception', () => {
   const digestValue = 'a'.repeat(64);
   const subject = {
-    packageName: 'harnessmith',
+    packageName: 'kyrbis',
     packageVersion: '0.9.0',
     tag: 'v0.9.0',
     artifactSha256: digestValue,
@@ -190,7 +190,7 @@ test('release attestation accepts an infra-blocked subset only under an exact ri
 
 test('current release attestation requires exact artifact coverage and rejects inherited coverage fail-closed', () => {
   const subject = {
-    packageName: 'harnessmith',
+    packageName: 'kyrbis',
     packageVersion: '0.9.0',
     tag: 'v0.9.0',
     artifactSha256: 'a'.repeat(64),
@@ -246,7 +246,7 @@ test('current release attestation requires exact artifact coverage and rejects i
 
 test('release attestation fails closed with a stable error for malformed inherited evidence', () => {
   const subject = {
-    packageName: 'harnessmith',
+    packageName: 'kyrbis',
     packageVersion: '0.9.0',
     tag: 'v0.9.0',
     artifactSha256: 'a'.repeat(64),
@@ -283,7 +283,7 @@ test('release attestation fails closed with a stable error for malformed inherit
 
 test('release attestation fails closed on legacy schema versions and missing evidence', () => {
   const subject = {
-    packageName: 'harnessmith',
+    packageName: 'kyrbis',
     packageVersion: '0.9.0',
     tag: 'v0.9.0',
     artifactSha256: 'a'.repeat(64),

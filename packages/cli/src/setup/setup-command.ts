@@ -6,7 +6,7 @@ import {
   printSetupGuide,
   printSetupVerification,
 } from '../presentation/ui.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import { firstValueFromSetupVerification } from '../shared/first-value.js';
 import type { Adapter, CliOptions, ExecuteContext, InstallResult } from '../shared/types.js';
 import { createSetupGuide, setupVerificationPassed, verifySetup } from './setup.js';
@@ -48,14 +48,14 @@ export async function executeSetup(
   );
   if (conflicts.length > 0 && !options.force) {
     const states = [...new Set(conflicts.map(({ state }) => state))].join(', ');
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'SAFETY_CONFLICT',
       `Setup refused ${states} targets by default; review setup --dry-run and use explicit --force only after verifying backups and ownership`,
       3,
     );
   }
   if (!interactive && !options.yes) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'CLI_USAGE',
       'Non-interactive setup requires a prior dry-run and explicit --yes confirmation',
       2,
@@ -73,14 +73,13 @@ export async function executeSetup(
       noInitGlobal: options.initGlobal === false,
     });
   } catch (error) {
-    const skillFailed =
-      error instanceof HarnessmithError && error.reason === 'skill-install-failed';
-    throw new HarnessmithError(
-      error instanceof HarnessmithError ? error.code : 'INTERNAL_ERROR',
+    const skillFailed = error instanceof KyrbisError && error.reason === 'skill-install-failed';
+    throw new KyrbisError(
+      error instanceof KyrbisError ? error.code : 'INTERNAL_ERROR',
       skillFailed
         ? `Setup is partially complete: ${error instanceof Error ? error.message : String(error)}`
         : `Setup failed during the Host transaction, which attempted rollback. Inspect setup --dry-run, status, and the restore path before retrying: ${error instanceof Error ? error.message : String(error)}`,
-      error instanceof HarnessmithError ? error.exitCode : 1,
+      error instanceof KyrbisError ? error.exitCode : 1,
       { cause: error instanceof Error ? error : undefined },
     );
   }

@@ -57,7 +57,7 @@ function write(path: string, content: string): void {
 }
 
 test('export includes only allowlisted personal overlay files and excludes secrets', () => {
-  const { root, env } = fixture('harnessmith-portable-export-');
+  const { root, env } = fixture('kyrbis-portable-export-');
   const personal = env.HARNESS_PERSONAL_HOME;
   const secret = ['ghp', '_', 'E'.repeat(24)].join('');
   write(join(personal, 'AGENTS.md'), '# 我的规则\n');
@@ -94,13 +94,13 @@ test('export includes only allowlisted personal overlay files and excludes secre
 });
 
 test('export and import target the default user-data overlay when no personal home is configured', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-portable-default-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-portable-default-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env: NodeJS.ProcessEnv = { ...process.env, HOME: root };
   delete env.HARNESS_PERSONAL_HOME;
   delete env.HARNESS_HOME;
   delete env.HARNESS_MEMORY_HOME;
-  const hubRules = join(root, '.harnessmith', 'rules');
+  const hubRules = join(root, '.kyrbis', 'rules');
   write(join(hubRules, 'AGENTS.md'), '# 默认 hub 规则\n');
   write(join(root, '.agent-harness', 'AGENTS.md'), '# 迁移前布局\n');
 
@@ -120,8 +120,8 @@ test('export and import target the default user-data overlay when no personal ho
 });
 
 test('export and import round-trip allowed data through a proposal-bound transaction', () => {
-  const source = fixture('harnessmith-portable-source-');
-  const target = fixture('harnessmith-portable-target-');
+  const source = fixture('kyrbis-portable-source-');
+  const target = fixture('kyrbis-portable-target-');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# 可迁移规则\n中文内容\n');
   write(
     join(source.env.HARNESS_PERSONAL_HOME, 'projects', 'repository-map.yaml'),
@@ -148,7 +148,7 @@ test('export and import round-trip allowed data through a proposal-bound transac
 });
 
 test('export fails closed on a dangling source symlink', () => {
-  const { root, env } = fixture('harnessmith-portable-dangling-source-');
+  const { root, env } = fixture('kyrbis-portable-dangling-source-');
   const source = join(env.HARNESS_PERSONAL_HOME, 'AGENTS.md');
   mkdirSync(dirname(source), { recursive: true });
   symlinkSync(join(root, 'missing.md'), source);
@@ -166,7 +166,7 @@ test('export fails closed on a dangling source symlink', () => {
 });
 
 test('export refuses a dangling output symlink without replacing it', () => {
-  const { root, env } = fixture('harnessmith-portable-dangling-output-');
+  const { root, env } = fixture('kyrbis-portable-dangling-output-');
   const output = join(root, 'bundle.json');
   const linkTarget = join(root, 'missing.json');
   symlinkSync(linkTarget, output);
@@ -180,8 +180,8 @@ test('export refuses a dangling output symlink without replacing it', () => {
 });
 
 test('import refuses a dangling target symlink without replacing it', () => {
-  const source = fixture('harnessmith-portable-dangling-import-source-');
-  const target = fixture('harnessmith-portable-dangling-import-target-');
+  const source = fixture('kyrbis-portable-dangling-import-source-');
+  const target = fixture('kyrbis-portable-dangling-import-target-');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# imported\n');
   const bundlePath = join(source.root, 'bundle.json');
   writePortableConfigBundle(bundlePath, createPortableConfigBundle({ env: source.env }));
@@ -196,7 +196,7 @@ test('import refuses a dangling target symlink without replacing it', () => {
 });
 
 test('export creates a missing output and refuses an existing regular file', () => {
-  const { root, env } = fixture('harnessmith-portable-no-clobber-');
+  const { root, env } = fixture('kyrbis-portable-no-clobber-');
   const output = join(root, 'bundle.json');
   const bundle = createPortableConfigBundle({ env });
 
@@ -208,7 +208,7 @@ test('export creates a missing output and refuses an existing regular file', () 
 });
 
 test('export does not clobber a target created after the precheck', () => {
-  const { root, env } = fixture('harnessmith-portable-publish-race-');
+  const { root, env } = fixture('kyrbis-portable-publish-race-');
   const output = join(root, 'bundle.json');
   const bundle = createPortableConfigBundle({ env });
   const original = 'concurrent original bytes\n';
@@ -224,8 +224,8 @@ test('export does not clobber a target created after the precheck', () => {
 });
 
 test('import refuses changed targets and stale proposals without overwriting user content', () => {
-  const source = fixture('harnessmith-portable-conflict-source-');
-  const target = fixture('harnessmith-portable-conflict-target-');
+  const source = fixture('kyrbis-portable-conflict-source-');
+  const target = fixture('kyrbis-portable-conflict-target-');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# imported\n');
   const bundlePath = join(source.root, 'bundle.json');
   writePortableConfigBundle(bundlePath, createPortableConfigBundle({ env: source.env }));
@@ -247,8 +247,8 @@ test('import refuses changed targets and stale proposals without overwriting use
 });
 
 test('import rejects unknown schema, tampering, traversal, and symlink input', () => {
-  const source = fixture('harnessmith-portable-invalid-source-');
-  const target = fixture('harnessmith-portable-invalid-target-');
+  const source = fixture('kyrbis-portable-invalid-source-');
+  const target = fixture('kyrbis-portable-invalid-target-');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# safe\n');
   const bundle = createPortableConfigBundle({ env: source.env });
   const bundlePath = join(source.root, 'bundle.json');
@@ -281,8 +281,8 @@ test('import rejects unknown schema, tampering, traversal, and symlink input', (
 });
 
 test('import rolls back all created files when a transaction fails', () => {
-  const source = fixture('harnessmith-portable-rollback-source-');
-  const target = fixture('harnessmith-portable-rollback-target-');
+  const source = fixture('kyrbis-portable-rollback-source-');
+  const target = fixture('kyrbis-portable-rollback-target-');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# first\n');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'projects', 'repository-map.yaml'), 'version: 1\n');
   const bundlePath = join(source.root, 'bundle.json');
@@ -307,7 +307,7 @@ test('import rolls back all created files when a transaction fails', () => {
 });
 
 test('portable config bundle matches its closed versioned schema', () => {
-  const { env } = fixture('harnessmith-portable-schema-');
+  const { env } = fixture('kyrbis-portable-schema-');
   write(join(env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# schema\n');
   const bundle = createPortableConfigBundle({ env });
   const ajv = new Ajv2020({ allErrors: true, strict: true });
@@ -317,7 +317,7 @@ test('portable config bundle matches its closed versioned schema', () => {
 });
 
 test('version fixtures preserve v1 compatibility and fail closed on unsupported versions', () => {
-  const target = fixture('harnessmith-portable-version-target-');
+  const target = fixture('kyrbis-portable-version-target-');
   const fixtureRoot = join(
     packageRoot,
     'packages',
@@ -338,8 +338,8 @@ test('version fixtures preserve v1 compatibility and fail closed on unsupported 
 });
 
 test('CLI handlers preview export and require an exact proposal before import', () => {
-  const source = fixture('harnessmith-portable-command-source-');
-  const target = fixture('harnessmith-portable-command-target-');
+  const source = fixture('kyrbis-portable-command-source-');
+  const target = fixture('kyrbis-portable-command-target-');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# command\n');
   const bundlePath = join(source.root, 'bundle.json');
   const exportLogs: string[] = [];
@@ -350,7 +350,7 @@ test('CLI handlers preview export and require an exact proposal before import', 
     ),
     0,
   );
-  assert.equal(JSON.parse(elementAt(exportLogs, 0)).kind, 'harnessmith-portable-config');
+  assert.equal(JSON.parse(elementAt(exportLogs, 0)).kind, 'kyrbis-portable-config');
 
   const previewLogs: string[] = [];
   assert.equal(
@@ -383,8 +383,8 @@ test('CLI handlers preview export and require an exact proposal before import', 
 });
 
 test('global --dry-run keeps export --output and confirmed import fully read-only', async () => {
-  const source = fixture('harnessmith-portable-dry-run-source-');
-  const target = fixture('harnessmith-portable-dry-run-target-');
+  const source = fixture('kyrbis-portable-dry-run-source-');
+  const target = fixture('kyrbis-portable-dry-run-target-');
   write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# dry run\n');
   const bundlePath = join(source.root, 'bundle.json');
   writePortableConfigBundle(bundlePath, createPortableConfigBundle({ env: source.env }));
@@ -404,7 +404,7 @@ test('global --dry-run keeps export --output and confirmed import fully read-onl
     from: 'user',
   });
   assert.equal(existsSync(dryOutput), false);
-  assert.equal(JSON.parse(elementAt(logs, 0)).kind, 'harnessmith-portable-config');
+  assert.equal(JSON.parse(elementAt(logs, 0)).kind, 'kyrbis-portable-config');
 
   await program.parseAsync(
     [

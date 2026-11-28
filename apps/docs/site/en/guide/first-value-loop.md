@@ -35,7 +35,7 @@ approve tool calls on the host's behalf. Without evidence, `host-configured` and
 
 ### 1. Confirm the fit
 
-First read [Why Harnessmith](/en/guide/why-harnessmith) and
+First read [Why Kyrbis](/en/guide/why-kyrbis) and
 [Responsibility boundaries](/en/concepts/boundaries) to confirm that what you need is a cross-host,
 recoverable personal work layer. If a short `AGENTS.md` is already enough, you can stop here.
 
@@ -47,7 +47,7 @@ Codex, Claude Code, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek Harness, and Pi
 ### 3. Preview the plan
 
 ```bash
-npx harnessmith setup --agent codex --dry-run --json
+npx kyrbis setup --agent codex --dry-run --json
 ```
 
 Check the target paths, scope, file states, conflicts, backup locations, and recovery commands item by item.
@@ -57,14 +57,14 @@ differences.
 ### 4. Install and check local state
 
 ```bash
-npx harnessmith setup --agent codex
-npx harnessmith status --agent codex --explain
-npx harnessmith diagnostics --agent codex --json
+npx kyrbis setup --agent codex
+npx kyrbis status --agent codex --explain
+npx kyrbis diagnostics --agent codex --json
 ```
 
 `status` confirms install ownership and integrity; `diagnostics` runs deterministic Runtime checks. At this
 point you can have at most `installed` and `healthy`. Replace `codex` with any supported host; the unified
-next step after `installed` is `npx harnessmith diagnostics --agent <agent> --json`. Enter the real host only
+next step after `installed` is `npx kyrbis diagnostics --agent <agent> --json`. Enter the real host only
 after deterministic health passes.
 
 ### 5. Prepare a low-risk controlled task
@@ -92,7 +92,7 @@ isn't logged in, tool records are missing, or the permission state can't be conf
 
 ### 7. Save minimal evidence
 
-Keep at least the following: host name and version, Harnessmith candidate version, session time, the original
+Keep at least the following: host name and version, Kyrbis candidate version, session time, the original
 task text, files read or tool actions taken, work-tree state before and after, agent output, and the judgment
 of the user or an independent verifier.
 
@@ -100,7 +100,7 @@ For the read-only task on this page, minimal reviewable evidence can look like:
 
 ```text
 host: <codex|cursor|...> <version>
-candidate: harnessmith <version>
+candidate: kyrbis <version>
 task: <original task text>
 observed: <rule entry point read; which files were read; which read-only commands ran>
 workspace_before: <git status or file digest>
@@ -118,8 +118,8 @@ verifier, keep the evidence but mark the result `inconclusive`.
 Before declaring it ready for long-term use, check:
 
 ```bash
-npx harnessmith status --agent codex --explain
-npx harnessmith restore --agent codex --dry-run
+npx kyrbis status --agent codex --explain
+npx kyrbis restore --agent codex --dry-run
 ```
 
 Confirm you know where the backups are and which files in the current record `restore` will restore. The restore

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { updateFrontmatter } from '../../contract/frontmatter.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';

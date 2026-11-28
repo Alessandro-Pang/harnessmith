@@ -23,7 +23,7 @@ export function createIsolatedSemanticJudgeEnvironment(): {
   env: NodeJS.ProcessEnv;
   cleanup: () => void;
 } {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-semantic-judge-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-semantic-judge-'));
   chmodSync(root, 0o700);
   const home = join(root, 'home');
   const codexHome = join(root, 'codex');

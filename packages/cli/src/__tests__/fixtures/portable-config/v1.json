@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "kind": "harnessmith-portable-config",
+  "kind": "kyrbis-portable-config",
   "rootKind": "personal-overlay",
   "collectionResult": "complete",
   "resources": [
@@ -21,5 +21,5 @@
     "cache-and-temporary-files",
     "workspace-content"
   ],
-  "bundleDigest": "sha256:c7490623d4b10a8ea2338570a3df361e6ac493c6f7c467d257330141e535965d"
+  "bundleDigest": "sha256:3a6c4fb5d0b0751f871e1356100ab7af00e6a20c1e5d0403f4d3dbe28c407c0d"
 }

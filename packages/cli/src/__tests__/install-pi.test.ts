@@ -17,7 +17,7 @@ import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function execute(root: string, args: string[], envOverrides: NodeJS.ProcessEnv = {}) {
   return spawnSync(process.execPath, [cli, ...args], {
@@ -38,7 +38,7 @@ function execute(root: string, args: string[], envOverrides: NodeJS.ProcessEnv =
 }
 
 test('Pi install, status, restore, and uninstall use the effective Pi home', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-pi-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-pi-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const agentHome = join(root, 'pi-home');
   const rules = join(agentHome, 'AGENTS.md');
@@ -66,7 +66,7 @@ test('Pi install, status, restore, and uninstall use the effective Pi home', () 
   assert.equal(installResult.results[0].adapter, 'pi');
   assert.equal(installResult.results[0].home, join(realpathSync.native(root), 'pi-home'));
   assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), true);
-  assert.match(readFileSync(rules, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
   const backup = readdirSync(agentHome).find((name) => name.startsWith('AGENTS.md.backup-'));
   assert.ok(backup);
   assert.equal(readFileSync(join(agentHome, backup), 'utf8'), 'existing pi rules');
@@ -79,17 +79,17 @@ test('Pi install, status, restore, and uninstall use the effective Pi home', () 
   assert.equal(upgraded.status, 0, upgraded.stderr);
   const restored = execute(root, ['restore', '--agent', 'pi', '--json']);
   assert.equal(restored.status, 0, restored.stderr);
-  assert.match(readFileSync(rules, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
 
   const uninstalled = execute(root, ['uninstall', '--agent', 'pi', '--json']);
   assert.equal(uninstalled.status, 0, uninstalled.stderr);
   assert.equal(readFileSync(rules, 'utf8'), 'existing pi rules');
   assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
-  assert.equal(existsSync(join(agentHome, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(agentHome, '.kyrbis', 'install.json')), false);
 });
 
 test('Pi CLI expands a literal tilde in PI_CODING_AGENT_DIR', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-pi-tilde-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-pi-tilde-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
   const dryRun = execute(root, ['install', '--agent', 'pi', '--dry-run', '--json'], {
@@ -101,7 +101,7 @@ test('Pi CLI expands a literal tilde in PI_CODING_AGENT_DIR', () => {
 });
 
 test('Pi aliases resolve to the pi adapter', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-pi-alias-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-pi-alias-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
   for (const agent of ['pi-agent']) {
@@ -115,7 +115,7 @@ test('Pi aliases resolve to the pi adapter', () => {
 });
 
 test('Pi is preflighted before another target is changed', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-pi-lifecycle-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-pi-lifecycle-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex,pi', '--no-init-global']);
   const codexRules = join(root, 'codex-home', 'AGENTS.md');
@@ -126,6 +126,6 @@ test('Pi is preflighted before another target is changed', () => {
   assert.equal(result.status, 3);
   assert.match(result.stderr, /modified/);
   assert.ok(existsSync(codexRules));
-  assert.ok(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')));
-  assert.ok(existsSync(join(root, 'pi-home', '.harnessmith', 'install.json')));
+  assert.ok(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')));
+  assert.ok(existsSync(join(root, 'pi-home', '.kyrbis', 'install.json')));
 });

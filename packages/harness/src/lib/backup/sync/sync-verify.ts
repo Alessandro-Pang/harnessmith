@@ -1,6 +1,6 @@
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { managedMemoryEntries } from '../../memory/core/memory-path.js';
 import { readSyncLocalDocument } from './sync-allowlist.js';

@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
 import { updateFrontmatter } from '../../contract/frontmatter.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';

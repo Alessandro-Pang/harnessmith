@@ -400,7 +400,7 @@ test('capability evidence requires explicit states and code plus test evidence f
         {
           id: 'feature',
           status: 'implemented',
-          owner: 'Harnessmith',
+          owner: 'Kyrbis',
           claim: 'Feature exists.',
           implementation: ['packages/cli/src/feature.ts'],
           verification: ['packages/cli/src/feature.test.ts'],
@@ -435,7 +435,7 @@ test('capability evidence requires explicit states and code plus test evidence f
         {
           id: 'feature',
           status: 'implemented',
-          owner: 'Harnessmith',
+          owner: 'Kyrbis',
           claim: 'Feature exists.',
           implementation: ['packages/cli/src/missing.ts'],
           verification: [],

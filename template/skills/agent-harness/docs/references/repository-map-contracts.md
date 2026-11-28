@@ -39,12 +39,12 @@ remotes 和 1–6 个正式 source。直接关系固定为 `provider -> contract
 ## 命令与副作用
 
 ```bash
-harness repository-map check --json
-harness repository-map discover packages --apply --json
-harness repository-map verify --record --json
-harness repository-map maintain --max-age-days 30 --json
-harness repository-map render --write
-harness repository-map reconcile /absolute/observations.json --json
+krx repository-map check --json
+krx repository-map discover packages --apply --json
+krx repository-map verify --record --json
+krx repository-map maintain --max-age-days 30 --json
+krx repository-map render --write
+krx repository-map reconcile /absolute/observations.json --json
 ```
 
 | 命令 | 默认行为 | 写入条件 |

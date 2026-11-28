@@ -3,7 +3,7 @@ import {
   classifyGitFailure,
   type GitFailureResult,
   gitFailureMessage,
-} from '@harnessmith/shared/git/failure';
+} from '@kyrbis/shared/git/failure';
 import { test } from 'vitest';
 
 function result(overrides: Partial<GitFailureResult> = {}): GitFailureResult {

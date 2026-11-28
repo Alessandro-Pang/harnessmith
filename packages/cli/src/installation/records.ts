@@ -1,8 +1,8 @@
 import { basename, dirname, resolve, sep } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
-import { entryExists } from '@harnessmith/shared/filesystem/path';
-import { HarnessmithError } from '../shared/errors.js';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
+import { KyrbisError } from '../shared/errors.js';
 import { readJson } from '../shared/files.js';
 import { assertSafeOutputPath, assertSafeScopePaths } from '../shared/safe-path.js';
 import type {
@@ -16,13 +16,13 @@ import type {
 } from '../shared/types.js';
 import { validateRecord } from './record-validation.js';
 
-export const managedBlockMarker = 'harnessmith managed files';
+export const managedBlockMarker = 'kyrbis managed files';
 
 /** Look up the contract entry for a recorded path; unknown paths fail closed. */
 export function outputSpec(scope: Adapter, path: string): ManagedOutput {
   const found = scope.outputs.find((output) => output.path === path);
   if (!found) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'INTEGRITY_ERROR',
       `Managed output is outside the ${scope.label} contract: ${path}`,
       3,
@@ -58,7 +58,7 @@ export function readInstallRecordAt(scope: Adapter, recordPath: string): Install
     (dirname(resolvedRecordPath) === dirname(scope.record) &&
       basename(resolvedRecordPath).startsWith(`${basename(scope.record)}.backup-`));
   if (!validRecordPath)
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'INTEGRITY_ERROR',
       `Installation record path escapes its contract: ${recordPath}`,
       3,
@@ -69,8 +69,8 @@ export function readInstallRecordAt(scope: Adapter, recordPath: string): Install
     validateRecord(scope, record);
     return record;
   } catch (error) {
-    if (error instanceof HarnessmithError) throw error;
-    throw new HarnessmithError(
+    if (error instanceof KyrbisError) throw error;
+    throw new KyrbisError(
       'INTEGRITY_ERROR',
       `Invalid installation record ${resolvedRecordPath}: ${errorMessage(error)}`,
       3,
@@ -98,7 +98,7 @@ export function assertNonOverlappingAdapters(adapters: Adapter[]): void {
         left.path.startsWith(`${right.path}${sep}`) ||
         right.path.startsWith(`${left.path}${sep}`);
       if (overlaps) {
-        throw new HarnessmithError(
+        throw new KyrbisError(
           'SAFETY_CONFLICT',
           `Agent destinations overlap: ${left.adapter} ${left.path} conflicts with ${right.adapter} ${right.path}`,
           3,

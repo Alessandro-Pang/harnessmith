@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
-import { isPathInside } from '@harnessmith/shared/filesystem/path';
+import { isPathInside } from '@kyrbis/shared/filesystem/path';
 import { test } from 'vitest';
 
 test('path containment distinguishes siblings from in-root dot-prefixed names', () => {

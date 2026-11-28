@@ -188,7 +188,7 @@ export function extractHandoffInvocations(stdout) {
     if (
       tokens.length !== 8 ||
       basename(tokens[0]) !== 'node' ||
-      !/(?:^|\/)harness\.mjs$/i.test(tokens[1]) ||
+      !/(?:^|\/)krx\.mjs$/i.test(tokens[1]) ||
       tokens[2] !== 'memory' ||
       tokens[3] !== 'handoff' ||
       tokens[5] !== '--payload-file' ||

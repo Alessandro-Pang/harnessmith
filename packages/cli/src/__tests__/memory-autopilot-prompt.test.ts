@@ -128,7 +128,7 @@ test('autopilot activation requires a bounded turn-end capture decision', () => 
   assert.match(projectMemory, /没有匹配 writer.*proposed.*blocked/);
   assert.match(
     projectMemory,
-    /Harnesssmith 自身的产品目标、验收约束和实现缺陷属于项目正式事实或项目 Memory.*禁止提升为全局用户画像/s,
+    /Kyrbis 自身的产品目标、验收约束和实现缺陷属于项目正式事实或项目 Memory.*禁止提升为全局用户画像/s,
   );
   assert.match(
     executionLoop,
@@ -148,7 +148,7 @@ test('the entry runs one unconditional startup command; the skill is the discove
   assert.match(agents, /route\.load.*顺序.*route\.ask.*提问.*不猜/s);
   assert.doesNotMatch(agents, /先读 .*SKILL\.md.*再动手|primaryPlaybook|requiredTopics|--intent/);
   assert.match(agents, /SKILL\.md.*只在 bootstrap 不可用时/);
-  assert.match(agents, /harness: bootstrap=.*route=/);
+  assert.match(agents, /krx: bootstrap=.*route=/);
 
   assert.match(skill, /## 唯一入口命令/);
   assert.match(

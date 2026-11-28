@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { afterEach, describe, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { checkpointTask, initTask } from '../commands/task/task.js';
@@ -39,7 +39,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-restore-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-restore-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source-project');

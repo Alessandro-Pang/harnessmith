@@ -37,7 +37,7 @@ test('F16 invalid candidate extraction cleans the disposable scenario workspace'
 
   assert.notEqual(result.status, 0, 'the invalid candidate must fail before Host execution');
   assert.deepEqual(
-    readdirSync(tempRoot).filter((entry) => entry.startsWith('harnessmith-codex-scenario-')),
+    readdirSync(tempRoot).filter((entry) => entry.startsWith('kyrbis-codex-scenario-')),
     [],
     result.stderr,
   );

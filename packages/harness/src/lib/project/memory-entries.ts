@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { toPosixPath } from '../filesystem/posix-path.js';
 import { isExcludedMemoryArtifact, managedMemoryEntries } from '../memory/core/memory-path.js';
 

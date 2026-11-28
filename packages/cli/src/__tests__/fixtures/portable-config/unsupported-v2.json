@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "kind": "harnessmith-portable-config",
+  "kind": "kyrbis-portable-config",
   "rootKind": "personal-overlay",
   "collectionResult": "complete",
   "resources": [],

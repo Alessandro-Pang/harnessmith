@@ -1,4 +1,4 @@
-import type { HarnessmithCommand } from '../app/program.js';
+import type { KyrbisCommand } from '../app/program.js';
 import {
   executePortableConfigExport,
   executePortableConfigImport,
@@ -9,7 +9,7 @@ import { executeAdapterCommand, executeCapabilities, isTty } from './command-han
 import { type AdapterCommand, commandRoute } from './command-routing.js';
 
 export async function executeCommand(
-  command: HarnessmithCommand,
+  command: KyrbisCommand,
   options: CliOptions,
   context: ExecuteContext,
 ): Promise<number> {

@@ -1,10 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
-import { HarnessmithError } from '../shared/errors.js';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
+import { KyrbisError } from '../shared/errors.js';
 import { removeExact } from '../shared/files.js';
 import { templateRoot } from '../shared/package-metadata.js';
 import { assertSafeScopePaths } from '../shared/safe-path.js';
@@ -23,7 +23,7 @@ import { assertScopeContract, plannedOutputs, readInstallRecord } from './record
 function assertInstallable(scope: Adapter, record: InstallRecord | null, force: boolean): void {
   const conflicts = plannedOutputs(scope, record).filter(({ action }) => action === 'conflict');
   if (conflicts.length > 0 && !force) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'SAFETY_CONFLICT',
       `Existing unmanaged or modified files require --force:\n${conflicts.map(({ path }) => `  ${path}`).join('\n')}`,
       3,
@@ -39,7 +39,7 @@ function assertExpectedOutputs(
   if (!expected) return;
   for (const { path } of scope.outputs) {
     if (!(path in expected) || digestPath(path) !== expected[path]) {
-      throw new HarnessmithError(
+      throw new KyrbisError(
         'STATE_CONFLICT',
         `Adopt proposal changed before installation: ${path}`,
         3,
@@ -58,7 +58,7 @@ function openStage(
   assertInstallable(scope, record, options.force ?? false);
   mkdirSync(scope.home, { recursive: true });
   assertSafeScopePaths(scope);
-  const stageRoot = mkdtempSync(join(scope.home, '.harnessmith-stage-'));
+  const stageRoot = mkdtempSync(join(scope.home, '.kyrbis-stage-'));
   assertSafePath(scope.home, stageRoot);
   return { record, stageRoot };
 }

@@ -1,6 +1,6 @@
 ---
 title: Design principles
-description: Harnessmith's key trade-offs explained as problem, decision, and cost
+description: Kyrbis's key trade-offs explained as problem, decision, and cost
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -25,13 +25,13 @@ the data went. A practical scenario: you open Codex on a plane, wanting to conti
 If rules routing and Memory lived remotely, you could not even look up "where did I get to last time."
 
 **Decision.** The Harness, Memory, Task, and the bounded audit are stored on the local file system by default, managed
-with schema and CLI. Every piece of state is a file you can open and read, not a remote black box. `~/.harnessmith/rules`
-is your personal rules and cross-repo relationships, `~/.harnessmith/memory` is your cross-project Memory, and
-`~/.harnessmith/project-memory/projects/<projectId>/agent-docs` holds project work state. A checkout can expose the
+with schema and CLI. Every piece of state is a file you can open and read, not a remote black box. `~/.kyrbis/rules`
+is your personal rules and cross-repo relationships, `~/.kyrbis/memory` is your cross-project Memory, and
+`~/.kyrbis/project-memory/projects/<projectId>/agent-docs` holds project work state. A checkout can expose the
 same central data through a controlled `.agent-docs` projection. All are local directories you can inspect directly
 with `ls`, `cat`, and `grep`, and pack up with `export`.
 
-**Cost.** Harnessmith provides no multi-primary real-time cloud sync, centralized team policy, or trusted remote
+**Cost.** Kyrbis provides no multi-primary real-time cloud sync, centralized team policy, or trusted remote
 attestation. Project Git backup is disabled by default and enabled explicitly per project; durable sync is limited to
 explicit proposal/apply for typed durable Memory and excludes active Tasks, real-time convergence, and automatic merge.
 There is no account system or required cloud control plane, and offline Memory, Task, and acceptance workflows remain
@@ -86,13 +86,13 @@ in conversation, but the host permission system does not restrict network access
 model may still run it.
 
 **Decision.** Suggestions go into rules and playbooks; constraints that must hold go into SafePath, schema, state
-machines, tests, CI, or the host permission system. Say explicitly which layer guarantees what. Harnessmith's docs may
+machines, tests, CI, or the host permission system. Say explicitly which layer guarantees what. Kyrbis's docs may
 say "remote writes require explicit authorization," but what actually blocks the write is the host sandbox and
-permission system. Harnessmith writes that down clearly and does not pretend it can enforce.
+permission system. Kyrbis writes that down clearly and does not pretend it can enforce.
 
 **Cost.** Some cross-host behaviors can only be declared advisory or delegated; uniform Markdown cannot make them
 mandatory. For example, "all tests must pass before release" is a natural-language suggestion inside Codex and a
-mechanical gate inside CI. Harnessmith can help you write the test command into the rules, but what actually blocks a
+mechanical gate inside CI. Kyrbis can help you write the test command into the rules, but what actually blocks a
 failing release is the `&&` in the CI configuration, not words in Markdown.
 
 ## Safe failure and recoverable changes
@@ -134,7 +134,7 @@ discovered project X uses pnpm" into the rules, because tomorrow it may change b
 **Problem.** "Local tests passed," "a real host ran it," and "the candidate can be released" answer three different
 questions; mixing them yields an "all passed" that proves nothing. For example, in one release: unit tests all green,
 lint clean, coverage met — but nobody ever ran the install flow in a real host. Those three green checks together
-cannot prove "users running `npx harnessmith` will succeed."
+cannot prove "users running `npx kyrbis` will succeed."
 
 **Decision.** Public capabilities are divided into implemented, delegated, and unsupported; verification is divided
 into deterministic repository gates, Host Eval, record validation, and human review. Constrained negative results use

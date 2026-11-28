@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
+import { sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import {

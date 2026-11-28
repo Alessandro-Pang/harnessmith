@@ -42,7 +42,7 @@ const okCheck = runCli(['check', `--root=${repositoryRoot}`]);
 assert.equal(okCheck.status, 0, okCheck.stderr);
 assert.match(okCheck.stdout, /matches adapter registry/);
 
-const generationRoot = mkdtempSync(join(tmpdir(), 'harnessmith-eval-schema-generation-'));
+const generationRoot = mkdtempSync(join(tmpdir(), 'kyrbis-eval-schema-generation-'));
 try {
   mkdirSync(join(generationRoot, 'evals'), { recursive: true });
   writeFileSync(
@@ -56,7 +56,7 @@ try {
   rmSync(generationRoot, { recursive: true, force: true });
 }
 
-const root = mkdtempSync(join(tmpdir(), 'harnessmith-eval-schema-coverage-'));
+const root = mkdtempSync(join(tmpdir(), 'kyrbis-eval-schema-coverage-'));
 try {
   assert.equal(checkEvalRunSchemaAdapterEnum(root).ok, false);
   assert.throws(

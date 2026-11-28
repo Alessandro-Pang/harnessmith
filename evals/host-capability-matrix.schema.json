@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:host-capability-matrix:v1",
+  "$id": "urn:kyrbis:host-capability-matrix:v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "hosts", "capabilities"],

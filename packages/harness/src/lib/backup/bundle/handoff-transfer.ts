@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { parseFrontmatterDocument } from '../../contract/frontmatter.js';
 import { isPortablePathComponent } from '../../contract/portable-path-component.js';
@@ -23,7 +23,7 @@ import type { BackupResourceContent } from './backup-contract.js';
  * a handoff alone never constructs a Task.
  */
 export interface HandoffTransferBrief {
-  format: 'harnessmith-handoff-transfer';
+  format: 'kyrbis-handoff-transfer';
   schemaVersion: 1;
   sourceTaskId: string;
   sourcePath: string;
@@ -116,7 +116,7 @@ export function parseActiveHandoffTransfer(
   const objective = requiredSection(document.body, '当前目标', sourcePath);
   const nextAction = requiredSection(document.body, '下一步', sourcePath);
   return {
-    format: 'harnessmith-handoff-transfer',
+    format: 'kyrbis-handoff-transfer',
     schemaVersion: 1,
     sourceTaskId: taskId,
     sourcePath,
@@ -141,7 +141,7 @@ export function readHandoffTransferBrief(resource: BackupResourceContent): Hando
   const invalid = (): Error => new Error(`Invalid handoff transfer brief: ${resource.path}`);
   const value = JSON.parse(resource.content) as Record<string, unknown>;
   if (
-    value.format !== 'harnessmith-handoff-transfer' ||
+    value.format !== 'kyrbis-handoff-transfer' ||
     value.schemaVersion !== 1 ||
     Object.keys(value).some((key) => !briefKeys.has(key)) ||
     typeof value.sourceTaskId !== 'string' ||
@@ -170,7 +170,7 @@ export function readHandoffTransferBrief(resource: BackupResourceContent): Hando
     throw invalid();
   }
   return {
-    format: 'harnessmith-handoff-transfer',
+    format: 'kyrbis-handoff-transfer',
     schemaVersion: 1,
     sourceTaskId: value.sourceTaskId,
     sourcePath: value.sourcePath,

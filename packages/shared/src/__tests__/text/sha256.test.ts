@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { sha256Hex, sha256Prefixed } from '@harnessmith/shared/text/sha256';
+import { sha256Hex, sha256Prefixed } from '@kyrbis/shared/text/sha256';
 import { test } from 'vitest';
 
 test('SHA-256 helpers preserve raw and prefixed digest contracts', () => {

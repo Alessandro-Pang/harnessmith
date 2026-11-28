@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 test('runGit uses an explicitly isolated environment', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-run-git-env-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-run-git-env-'));
   roots.push(root);
   const config = join(root, 'gitconfig');
   writeFileSync(config, '[user]\nname = Isolated Backup Identity\n');

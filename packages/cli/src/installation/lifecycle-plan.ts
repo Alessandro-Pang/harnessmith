@@ -1,6 +1,6 @@
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
-import { assertSafePath, entryExists } from '@harnessmith/shared/filesystem/path';
-import { HarnessmithError } from '../shared/errors.js';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
+import { assertSafePath, entryExists } from '@kyrbis/shared/filesystem/path';
+import { KyrbisError } from '../shared/errors.js';
 import type {
   LifecycleChange,
   LifecycleCommand,
@@ -36,9 +36,9 @@ export function assertLifecyclePaths(scope: Adapter, record?: InstallRecord | nu
 export function currentRecord(scope: Adapter): InstallRecord {
   const record = readInstallRecord(scope);
   if (!record) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'STATE_CONFLICT',
-      `No Harnessmith installation found for ${scope.label}: ${scope.record}`,
+      `No Kyrbis installation found for ${scope.label}: ${scope.record}`,
       5,
     );
   }
@@ -60,7 +60,7 @@ export function assertUnwindable(
     ({ path, checksum }) => entryExists(path) && digestPath(path) !== checksum,
   );
   if (modified.length > 0 && !force) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'SAFETY_CONFLICT',
       `Managed files were modified; use --force to ${command} anyway:\n${modified.map(({ path }) => `  ${path}`).join('\n')}`,
       3,
@@ -73,7 +73,7 @@ export function assertUnwindable(
     missingBackups.push(record.recordBackup);
   }
   if (missingBackups.length > 0) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'INTEGRITY_ERROR',
       `Cannot ${command} because backup files are missing:\n${missingBackups.map((path) => `  ${path}`).join('\n')}`,
       3,
@@ -90,7 +90,7 @@ export function previousRecord(scope: Adapter, record: InstallRecord): InstallRe
   if (!record.recordBackup) return null;
   const previous = readInstallRecordAt(scope, record.recordBackup);
   if (!previous) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'INTEGRITY_ERROR',
       `Cannot restore because the record backup is missing: ${record.recordBackup}`,
       3,

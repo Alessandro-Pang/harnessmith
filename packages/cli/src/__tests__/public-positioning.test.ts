@@ -70,7 +70,7 @@ test('architecture documents the mechanically checked ownership and write bounda
   assert.match(architecture, /capability claim.*唯一.*executable verification/s);
 });
 
-test('current-state docs name the ~/.harnessmith user-data home instead of legacy hub or pre-hub paths', () => {
+test('current-state docs name the ~/.kyrbis user-data home instead of legacy hub or pre-hub paths', () => {
   const currentState = [
     'AGENTS.md',
     'apps/docs/site/en/concepts/memory-and-tasks.md',
@@ -82,8 +82,8 @@ test('current-state docs name the ~/.harnessmith user-data home instead of legac
   ];
   for (const path of currentState) {
     const content = readFileSync(join(root, path), 'utf8');
-    assert.match(content, /~\/\.harnessmith\/(?:rules|memory)/, path);
+    assert.match(content, /~\/\.kyrbis\/(?:rules|memory)/, path);
     assert.doesNotMatch(content, /~\/\.agent-harness/, path);
-    assert.doesNotMatch(content, /~\/\.agents\/harnessmith/, path);
+    assert.doesNotMatch(content, /~\/\.agents\/kyrbis/, path);
   }
 });

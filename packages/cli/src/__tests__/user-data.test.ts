@@ -23,7 +23,7 @@ function runtimeEntryFixture(root: string): string {
     script,
     `import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-const personal = process.env.HARNESS_PERSONAL_HOME || join(process.env.HOME, '.harnessmith', 'rules');
+const personal = process.env.HARNESS_PERSONAL_HOME || join(process.env.HOME, '.kyrbis', 'rules');
 if (process.env.TEST_ENV_RECORD) writeFileSync(process.env.TEST_ENV_RECORD, personal);
 for (const name of [
   'README.md',
@@ -45,7 +45,7 @@ function userDataFixture(root: string, env: NodeJS.ProcessEnv = {}): UserDataPat
 }
 
 test('initialization pins Harness paths to user data instead of inheriting parent env', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-env-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-env-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const inheritedPersonalHome = join(root, 'inherited-personal');
   const previous = process.env.HARNESS_PERSONAL_HOME;
@@ -62,14 +62,14 @@ test('initialization pins Harness paths to user data instead of inheriting paren
     else process.env.HARNESS_PERSONAL_HOME = previous;
   }
 
-  assert.equal(userData.home, join(realpathSync.native(root), '.harnessmith'));
+  assert.equal(userData.home, join(realpathSync.native(root), '.kyrbis'));
   assert.equal(userData.rules, join(userData.home, 'rules'));
   assert.equal(existsSync(join(userData.rules, 'README.md')), true);
   assert.equal(existsSync(join(inheritedPersonalHome, 'README.md')), false);
 });
 
 test('user-data initialization locks, snapshots, and writes through one canonical root', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-canonical-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-canonical-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const personalHome = join(root, 'personal');
   const alias = join(root, 'personal-alias');
@@ -88,7 +88,7 @@ test('user-data initialization locks, snapshots, and writes through one canonica
 });
 
 test('user-data initialization terminates a hung init child instead of waiting out the lock', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-timeout-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-timeout-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const script = join(root, 'hung-runtime.mjs');
   writeFileSync(script, 'await new Promise(() => {});\n');

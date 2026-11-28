@@ -3,7 +3,7 @@ import { collectAgents } from '../shared/agents.js';
 import { packageVersion } from '../shared/package-metadata.js';
 import type { CliOptions } from '../shared/types.js';
 
-export type HarnessmithCommand =
+export type KyrbisCommand =
   | 'setup'
   | 'adopt'
   | 'diagnostics'
@@ -14,10 +14,7 @@ export type HarnessmithCommand =
   | 'restore'
   | 'uninstall'
   | 'capabilities';
-export type CommandExecutor = (
-  command: HarnessmithCommand,
-  options: CliOptions,
-) => void | Promise<void>;
+export type CommandExecutor = (command: KyrbisCommand, options: CliOptions) => void | Promise<void>;
 
 function addSharedOptions(command: Command): Command {
   return command
@@ -43,7 +40,7 @@ export function createProgram(
   } = {},
 ): Command {
   const program = addSharedOptions(new Command())
-    .name('harnessmith')
+    .name('kyrbis')
     .description('Forge and safely manage a portable personal coding-agent harness.')
     .version(packageVersion, '-v, --version')
     .exitOverride()

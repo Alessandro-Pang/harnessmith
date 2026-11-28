@@ -15,7 +15,7 @@
       "id": "positioning",
       "owner": "docs",
       "localObservable": true,
-      "successSignals": ["The user can identify Harnessmith as a cross-Host personal Harness distributor rather than a universal runtime."],
+      "successSignals": ["The user can identify Kyrbis as a cross-Host personal Harness distributor rather than a universal runtime."],
       "failureSignals": ["The product is interpreted as owning model loops, permissions, or Host execution."],
       "exitReasons": ["Unsupported product expectation", "No need for cross-Host rule distribution"]
     },
@@ -29,7 +29,7 @@
     },
     {
       "id": "previewed",
-      "owner": "harnessmith-installer",
+      "owner": "kyrbis-installer",
       "localObservable": true,
       "successSignals": ["setup --dry-run returns destinations, ownership states, unchanged boundaries, and recovery commands."],
       "failureSignals": ["The preview is ambiguous, unsafe, or reports a conflict without a review path."],
@@ -37,7 +37,7 @@
     },
     {
       "id": "installed",
-      "owner": "harnessmith-installer",
+      "owner": "kyrbis-installer",
       "localObservable": true,
       "successSignals": ["Every recorded output exists and matches its managed checksum."],
       "failureSignals": ["Installation rolls back, remains partial, or produces modified outputs."],

@@ -1,11 +1,7 @@
 import { existsSync, lstatSync, rmSync, type Stats } from 'node:fs';
 import { basename, join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import {
-  assertSafePath,
-  canonicalPath,
-  sameCanonicalPath,
-} from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath, canonicalPath, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { backupRegistryRoot, bindingPath, type ProjectBinding } from './project-registry-files.js';

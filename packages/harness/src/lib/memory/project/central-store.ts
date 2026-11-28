@@ -1,11 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import {
-  canonicalPath,
-  isPathInside,
-  sameCanonicalPath,
-} from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { canonicalPath, isPathInside, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import projectRecordSchema from '../../../../../../template/skills/agent-harness/assets/schemas/project-record.schema.json' with {
   type: 'json',
 };
@@ -33,7 +29,7 @@ export function projectMemoryStoreRoot(runtime: Runtime): string {
 }
 
 function manifestPath(runtime: Runtime): string {
-  return join(projectMemoryStoreRoot(runtime), '.harnessmith-store.json');
+  return join(projectMemoryStoreRoot(runtime), '.kyrbis-store.json');
 }
 
 function validateManifest(value: unknown): CentralStoreManifest {

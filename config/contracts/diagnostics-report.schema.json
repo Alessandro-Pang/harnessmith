@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:schema:diagnostics-report:v1",
-  "title": "Harnessmith redacted diagnostics report",
+  "$id": "urn:kyrbis:schema:diagnostics-report:v1",
+  "title": "Kyrbis redacted diagnostics report",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,37 +18,37 @@
   "properties": {
     "version": {
       "const": 1,
-      "x-owner": "harnessmith",
+      "x-owner": "kyrbis",
       "x-purpose": "identify the report schema",
       "x-retention": "user-controlled ephemeral output"
     },
     "command": {
       "const": "diagnostics",
-      "x-owner": "harnessmith",
+      "x-owner": "kyrbis",
       "x-purpose": "identify the producing command",
       "x-retention": "user-controlled ephemeral output"
     },
     "collectionResult": {
       "enum": ["complete", "partial", "inconclusive"],
-      "x-owner": "harnessmith diagnostics collector",
+      "x-owner": "kyrbis diagnostics collector",
       "x-purpose": "preserve aggregate collection outcome",
       "x-retention": "user-controlled ephemeral output"
     },
     "privacy": {
       "$ref": "#/$defs/privacy",
-      "x-owner": "harnessmith diagnostics collector",
+      "x-owner": "kyrbis diagnostics collector",
       "x-purpose": "state upload and persistence behavior",
       "x-retention": "user-controlled ephemeral output"
     },
     "budget": {
       "$ref": "#/$defs/budget",
-      "x-owner": "harnessmith diagnostics collector",
+      "x-owner": "kyrbis diagnostics collector",
       "x-purpose": "expose bounded collection limits",
       "x-retention": "user-controlled ephemeral output"
     },
     "package": {
       "$ref": "#/$defs/package",
-      "x-owner": "harnessmith package",
+      "x-owner": "kyrbis package",
       "x-purpose": "identify the reporting implementation version",
       "x-retention": "user-controlled ephemeral output"
     },
@@ -64,7 +64,7 @@
       "type": "array",
       "maxItems": 20,
       "items": { "$ref": "#/$defs/failure" },
-      "x-owner": "harnessmith diagnostics collector",
+      "x-owner": "kyrbis diagnostics collector",
       "x-purpose": "preserve partial collection failures",
       "x-retention": "user-controlled ephemeral output"
     },
@@ -73,7 +73,7 @@
       "minItems": 1,
       "maxItems": 8,
       "items": { "type": "string", "maxLength": 256 },
-      "x-owner": "harnesssmith maintainers",
+      "x-owner": "kyrbis maintainers",
       "x-purpose": "provide path-redacted reproduction commands",
       "x-retention": "user-controlled ephemeral output"
     }
@@ -86,13 +86,13 @@
       "properties": {
         "uploaded": {
           "const": false,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "declare that the command performs no upload",
           "x-retention": "user-controlled ephemeral output"
         },
         "persisted": {
           "const": false,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "declare that the command writes no bundle",
           "x-retention": "user-controlled ephemeral output"
         },
@@ -113,7 +113,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 8,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "bound Adapter fanout",
           "x-retention": "user-controlled ephemeral output"
         },
@@ -121,7 +121,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 262144,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "bound subprocess output reads",
           "x-retention": "user-controlled ephemeral output"
         },
@@ -129,13 +129,13 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 10000,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "bound each subprocess duration",
           "x-retention": "user-controlled ephemeral output"
         },
         "truncated": {
           "type": "boolean",
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "distinguish incomplete collection from absence",
           "x-retention": "user-controlled ephemeral output"
         }
@@ -149,7 +149,7 @@
         "version": {
           "type": "string",
           "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+",
-          "x-owner": "harnessmith package",
+          "x-owner": "kyrbis package",
           "x-purpose": "correlate diagnostics with implementation version",
           "x-retention": "user-controlled ephemeral output"
         }
@@ -230,7 +230,7 @@
           "type": "string",
           "pattern": "^[A-Z0-9_]+$",
           "maxLength": 96,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "provide a stable non-content failure class",
           "x-retention": "user-controlled ephemeral output"
         },
@@ -274,7 +274,7 @@
         },
         "status": {
           "enum": ["passed", "warning", "failed", "inconclusive"],
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "preserve subsystem outcome semantics",
           "x-retention": "user-controlled ephemeral output"
         },
@@ -282,14 +282,14 @@
           "type": "string",
           "pattern": "^[A-Z0-9_]+$",
           "maxLength": 96,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "provide a stable non-content classification",
           "x-retention": "user-controlled ephemeral output"
         },
         "artifactDigest": {
           "type": ["string", "null"],
           "pattern": "^sha256:[a-f0-9]{64}$",
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "correlate evidence without retaining raw output",
           "x-retention": "user-controlled ephemeral output"
         }
@@ -350,7 +350,7 @@
         },
         "source": {
           "enum": ["installation", "health", "task", "routing"],
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "identify the failed collection stage",
           "x-retention": "user-controlled ephemeral output"
         },
@@ -358,13 +358,13 @@
           "type": "string",
           "pattern": "^[A-Z0-9_]+$",
           "maxLength": 96,
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "report a stable classification without raw errors",
           "x-retention": "user-controlled ephemeral output"
         },
         "result": {
           "const": "inconclusive",
-          "x-owner": "harnessmith diagnostics collector",
+          "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "prevent a failed collection from appearing successful",
           "x-retention": "user-controlled ephemeral output"
         }

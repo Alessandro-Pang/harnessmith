@@ -59,7 +59,7 @@ Recoverable restore content.
 }
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-recovery-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-recovery-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source');
@@ -399,7 +399,7 @@ test('partial content loss is re-applied while an intact transferred task is ski
 });
 
 test('an empty bundle restores binding and journal without content writes', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-recovery-empty-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-recovery-empty-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source');

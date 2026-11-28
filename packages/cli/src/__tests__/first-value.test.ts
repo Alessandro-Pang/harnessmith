@@ -11,7 +11,7 @@ import {
 } from '../shared/first-value.js';
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-first-value-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-first-value-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env = {
     ...process.env,

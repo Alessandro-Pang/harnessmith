@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Io } from '../../../types.js';
 import { parseFrontmatterDocument } from '../../contract/frontmatter.js';
 import { escapeCoreLabel, upsertCoreReference } from '../core/memory-core.js';

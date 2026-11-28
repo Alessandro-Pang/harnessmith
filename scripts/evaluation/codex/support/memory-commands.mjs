@@ -51,7 +51,7 @@ function splitSafeConjunction(source) {
  * @param {{ nodePath: string, harnessPath: string, allowLiteralNode?: boolean }} options
  */
 function classifyExactMemoryHelp(tokens, { nodePath, harnessPath, allowLiteralNode = false }) {
-  const harnessIndex = tokens.findIndex((token) => /(?:^|\/)harness\.mjs$/i.test(token));
+  const harnessIndex = tokens.findIndex((token) => /(?:^|\/)krx\.mjs$/i.test(token));
   if (
     harnessIndex !== 1 ||
     !(tokens[0] === nodePath || (allowLiteralNode && tokens[0] === 'node')) ||
@@ -153,7 +153,7 @@ export function parseMemoryPayloadCommand(command) {
   ) {
     return null;
   }
-  const harnessIndex = tokens.findIndex((token) => /(?:^|\/)harness\.mjs$/i.test(token));
+  const harnessIndex = tokens.findIndex((token) => /(?:^|\/)krx\.mjs$/i.test(token));
   const action =
     harnessIndex >= 0 && tokens[harnessIndex + 1] === 'memory' ? tokens[harnessIndex + 2] : null;
   if (!action || !['capture-input', 'handoff', 'reconcile-profile'].includes(action)) return null;

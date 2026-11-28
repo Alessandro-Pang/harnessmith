@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import { execaSync } from 'execa';
 import type { ProjectSnapshot, TaskEvidence } from '../../types.js';
 import { projectSnapshot } from '../workspace/project-snapshot.js';

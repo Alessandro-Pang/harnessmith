@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { afterEach, expect, test } from 'vitest';
 import { checkpointTask, initTask } from '../commands/task/task.js';
 import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
@@ -46,7 +46,7 @@ A durable decision that must survive restore into the central root.
 }
 
 function centralRestoreFixture({ prebound = false }: { prebound?: boolean } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-restore-central-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-restore-central-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const sourceRoot = join(root, 'source-project');

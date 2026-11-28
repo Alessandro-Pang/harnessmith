@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function execute(root: string, args: string[]): string {
   const result = spawnSync(process.execPath, [cli, ...args], {
@@ -29,12 +29,12 @@ function execute(root: string, args: string[]): string {
 
 for (const command of ['restore', 'uninstall'] as const) {
   test(`${command} dry-run previews the single current layer without modifying the installation`, () => {
-    const root = mkdtempSync(join(tmpdir(), `harnessmith-${command}-dry-`));
+    const root = mkdtempSync(join(tmpdir(), `kyrbis-${command}-dry-`));
     onTestFinished(() => rmSync(root, { recursive: true, force: true }));
     execute(root, ['install', '--agent', 'codex']);
     execute(root, ['install', '--agent', 'codex']);
     const rules = join(root, 'codex-home', 'AGENTS.md');
-    const record = join(root, 'codex-home', '.harnessmith', 'install.json');
+    const record = join(root, 'codex-home', '.kyrbis', 'install.json');
     const rulesBefore = readFileSync(rules, 'utf8');
     const recordBefore = readFileSync(record, 'utf8');
     const canonicalRules = realpathSync.native(rules);

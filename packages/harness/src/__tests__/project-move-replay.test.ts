@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 function centralFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-move-replay-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-move-replay-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');

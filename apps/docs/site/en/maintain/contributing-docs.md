@@ -10,10 +10,10 @@ lang: en
 
 # Documentation contributions
 
-This page explains how to modify, preview, and verify the Harnessmith documentation. It is aimed at contributors
+This page explains how to modify, preview, and verify the Kyrbis documentation. It is aimed at contributors
 submitting documentation PRs; for contributing code to the project, see
 [Project contributions](/en/maintain/contributing), and the project's general contribution rules are still defined
-by [`CONTRIBUTING.md`](https://github.com/Alessandro-Pang/harnessmith/blob/main/CONTRIBUTING.md) at the repository
+by [`CONTRIBUTING.md`](https://github.com/Alessandro-Pang/kyrbis/blob/main/CONTRIBUTING.md) at the repository
 root.
 
 ## Decide which layer to change first
@@ -116,11 +116,11 @@ Page frontmatter includes at least `title`, `description`, `owner`, `audience`, 
 
 A pull request only builds the site; it does not publish automatically. Only after merging into `main` does the Docs
 workflow upload the static artifacts and deploy to
-[https://alexpang.cn/harnessmith/](https://alexpang.cn/harnessmith/).
+[https://alexpang.cn/kyrbis/](https://alexpang.cn/kyrbis/).
 
 Confirm the following before releasing:
 
-- the sitemap in the build artifacts contains the `/harnessmith/` base path;
+- the sitemap in the build artifacts contains the `/kyrbis/` base path;
 - the `public/` files exist in the artifacts;
 - the navigation language and links are correct for both the Chinese and English entry points;
 - code, documentation, and tests do not conflict about the same facts.

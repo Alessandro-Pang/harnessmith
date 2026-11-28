@@ -1,10 +1,10 @@
-# Harnessmith
+# Kyrbis
 
-> Harnessmith is a cross-host Personal Harness distribution and work-state control plane for Codex, Cursor,
+> Kyrbis is a cross-host Personal Harness distribution and work-state control plane for Codex, Cursor,
 > Claude Code, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek Harness, and Pi Agent.
 > This file is an operational guide for an LLM helping a user install or initialize it.
 
-Project: <https://www.npmjs.com/package/harnessmith>
+Project: <https://www.npmjs.com/package/kyrbis>
 Release channel: npm registry (`latest` dist-tag)
 Runtime: Node.js 22.20 or newer
 Repository package manager: pnpm 10.13.0 (locked by `packageManager` and `pnpm-lock.yaml`)
@@ -17,19 +17,22 @@ For a verified source checkout, install and build locally before invoking the CL
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm run build
-node bin/harnessmith.mjs --help
+node bin/kyrbis.mjs --help
 ```
 
-For a source checkout, use `node bin/harnessmith.mjs` (outer installer) and `node bin/harness.mjs` (Runtime)
-after the local build above. For normal installation, run `npm install -g harnessmith` once. The package
-registers two commands: `harnessmith` runs only the outer installer commands (setup/install, adopt, status,
-restore, uninstall, capabilities, diagnostics, export, import), and `harness` runs all Runtime commands
+For a source checkout, use `node bin/kyrbis.mjs` (outer installer) and `node bin/krx.mjs` (Runtime)
+after the local build above. For normal installation, run `npm install -g kyrbis` once. The package
+registers two commands: `kyrbis` runs only the outer installer commands (setup/install, adopt, status,
+restore, uninstall, capabilities, diagnostics, export, import), and `krx` runs all Runtime commands
 (bootstrap, route, explain, search, health, doctor, validate, version, init, project, memory, task, backup,
 replay, repository-map, tools, audit). For one-off execution without a global install, use
-`npx --yes harnessmith ...` for the outer installer and `npx --yes --package harnessmith harness ...` for the
-Runtime. Both commands execute code bundled in the same npm package; the Runtime bundle is `dist/harness.mjs`
-at the package root. The Runtime is never copied into a user directory. `harnessmith --version` reports the
-npm package version; `harness --version` reports the Runtime harnessVersion.
+`npx --yes kyrbis ...` for the outer installer and `npx --yes --package kyrbis krx ...` for the
+Runtime. Both commands execute code bundled in the same npm package; the Runtime bundle is `dist/krx.mjs`
+at the package root. The Runtime is never copied into a user directory. `kyrbis --version` reports the
+npm package version; `krx --version` reports the Runtime harnessVersion. Another npm package, `krx-cli`,
+also registers a `krx` executable. If the PATH-resolved `krx` may come from that package, verify the entry
+with `command -v krx` (`where.exe krx` on Windows) and prefer `npx --yes --package kyrbis krx ...` or the
+absolute path inside the installed package.
 
 ## Supported agents and destinations
 
@@ -37,24 +40,24 @@ The Harness is distributed as one Agent Skill named `agent-harness` (a `SKILL.md
 `assets/`; no scripts and no Runtime copy inside the skill). Installing and uninstalling the skill is delegated
 entirely to the version-pinned production dependency `skills@1.7.6`: the installer renders the in-package template
 into a temporary skill source and calls `skills add`, and calls `skills remove` on uninstall, with telemetry
-disabled. The canonical skill copy and any host links are owned by `skills`, not by Harnessmith install records.
+disabled. The canonical skill copy and any host links are owned by `skills`, not by Kyrbis install records.
 The global canonical copy lives at `~/.agents/skills/agent-harness` (shared by hosts that scan `~/.agents/skills`);
 Claude Code's skill lives at `~/.claude/skills/agent-harness`; a project-scoped Cursor install places the skill at
 `<project>/.agents/skills/agent-harness`.
 
 Each host receives only plain rendered always-on instruction files (`AGENTS.md`, plus `CLAUDE.md` for Claude Code
-and a `.mdc` rule for Cursor). These are rendered copies, not symlinks. Harnessmith neither creates nor depends on
-`~/.agents/harnessmith`. User data lives under `~/.harnessmith` (override with `HARNESS_HOME`): mutable runtime state
-at `~/.harnessmith/state/`, personal rules at `~/.harnessmith/rules/` (`HARNESS_PERSONAL_HOME`), and cross-project
-Memory at `~/.harnessmith/memory/` (`HARNESS_MEMORY_HOME`). The global CLI initializes these once; upgrades and
+and a `.mdc` rule for Cursor). These are rendered copies, not symlinks. Kyrbis neither creates nor depends on
+`~/.agents/kyrbis`. User data lives under `~/.kyrbis` (override with `HARNESS_HOME`): mutable runtime state
+at `~/.kyrbis/state/`, personal rules at `~/.kyrbis/rules/` (`HARNESS_PERSONAL_HOME`), and cross-project
+Memory at `~/.kyrbis/memory/` (`HARNESS_MEMORY_HOME`). The global CLI initializes these once; upgrades and
 uninstall never rewrite or delete them. One npm package version serves every installed host at once.
 
-Records are per host: each `<host-home>/.harnessmith/install.json` stores only the current schema 3 regular-file
+Records are per host: each `<host-home>/.kyrbis/install.json` stores only the current schema 3 regular-file
 outputs, checksums, and backups. Restore and uninstall operate on that single layer; they do not traverse old
 installation chains. Hosts recover independently, user data is preserved, and skill removal is delegated to `skills`.
 
 Schema 1/2, pre-hub Runtime trees, and Hub-linked installations are incompatible with this version. They are not
-automatically upgraded, inspected, restored, or uninstalled. Harnessmith does not move or delete the old directories.
+automatically upgraded, inspected, restored, or uninstalled. Kyrbis does not move or delete the old directories.
 Existing users must back up personal data and remove the old installation with its original version, or manually move
 known managed artifacts and records aside before running setup. Old personal rules and Memory can be kept at their
 existing paths through `HARNESS_PERSONAL_HOME` and `HARNESS_MEMORY_HOME`.
@@ -74,7 +77,7 @@ Uninstall finishes Host-file removal before skill removal.
   - Active project rule: `<project>/.cursor/rules/agent-harness.mdc` (rendered copy with frontmatter)
   - Also rendered: `<project>/.cursor/AGENTS.md`
   - Harness skill: `<project>/.agents/skills/agent-harness` (managed by `skills`)
-  - Cursor installation is project-scoped. Resolve `--project` to the intended repository; Harnessmith
+  - Cursor installation is project-scoped. Resolve `--project` to the intended repository; Kyrbis
     automatically uses its Git root when possible.
 - `opencode`
   - Instructions: `$OPENCODE_CONFIG_DIR/AGENTS.md` when set (rendered copy)
@@ -109,8 +112,8 @@ Uninstall finishes Host-file removal before skill removal.
     `~/.pi/agent/AGENTS.md`
   - Harness skill: installed by `skills` at `~/.agents/skills/agent-harness`
   - PI_CODING_AGENT_DIR has a dual role: it serves as both the config root and Pi's writable state
-    directory for sessions, settings, and authentication; Harnessmith only writes AGENTS.md and
-    `.harnessmith/install.json` metadata into this directory; the skill remains owned by `skills`
+    directory for sessions, settings, and authentication; Kyrbis only writes AGENTS.md and
+    `.kyrbis/install.json` metadata into this directory; the skill remains owned by `skills`
   - No verified revision pinned: Pi Agent iterates rapidly; compatibility is claimed for the documented
     AGENTS.md loading contract, not a specific version
   - Out of scope: `AGENTS.override.md` overrides; `SYSTEM.md` replacement; context hook extensions;
@@ -129,7 +132,7 @@ Uninstall finishes Host-file removal before skill removal.
 4. Preview the shared first-use plan before writing:
 
    ```bash
-   harnessmith setup --agent <agents> --project <project-path> --dry-run --json
+   kyrbis setup --agent <agents> --project <project-path> --dry-run --json
    ```
 
    Omit `--project` when Cursor is not selected. Read the single JSON plan, check that each destination is inside
@@ -149,7 +152,7 @@ Uninstall finishes Host-file removal before skill removal.
    confirm non-interactive execution explicitly:
 
    ```bash
-   harnessmith setup --agent <agents> --project <project-path> --yes --json
+   kyrbis setup --agent <agents> --project <project-path> --yes --json
    ```
 
    Do not use `sudo`, do not delete existing files, and do not move unrelated files. A `conflict` is a
@@ -166,8 +169,8 @@ Uninstall finishes Host-file removal before skill removal.
 If the preview reports unmanaged rules that must be preserved, do not jump to `--force`. Use the proposal-bound adoption flow:
 
 ```bash
-harnessmith adopt --agent <agents> --project <project-path> --json
-harnessmith adopt --agent <agents> --project <project-path> --proposal <proposalId> --yes --json
+kyrbis adopt --agent <agents> --project <project-path> --json
+kyrbis adopt --agent <agents> --project <project-path> --proposal <proposalId> --yes --json
 ```
 
 Omit `--project` when Cursor is not selected. The first command is read-only. Review every classification, blocked item,
@@ -177,23 +180,23 @@ file, or proposal mismatch. Host-specific frontmatter is backup-only; only porta
 
 ## Post-install verification
 
-Harnessmith always initializes the user-owned personal overlay after a successful install and initializes
+Kyrbis always initializes the user-owned personal overlay after a successful install and initializes
 shared global memory unless `--no-init-global` was explicitly supplied. Existing personal files are never
 overwritten; initialization only creates missing files.
 If shared global memory was initialized, verify it with:
 
 ```bash
-harness memory check global
-harness doctor
-harness health --json
+krx memory check global
+krx doctor
+krx health --json
 ```
 
 If `--no-init-global` was used, do not run the global-memory checks above; verify installation status and version instead:
 
 ```bash
-harnessmith status --agent <agents> --project <project-path> --json
-harnessmith status --agent <agents> --project <project-path> --explain --json
-harnessmith --version
+kyrbis status --agent <agents> --project <project-path> --json
+kyrbis status --agent <agents> --project <project-path> --explain --json
+kyrbis --version
 ```
 
 Omit `--project` when Cursor is not selected.
@@ -201,17 +204,17 @@ Omit `--project` when Cursor is not selected.
 If the user intentionally used `--no-init-global` and later requests initialization, run:
 
 ```bash
-harness init global
+krx init global
 ```
 
 Initialize project memory only when workspace writes are authorized and the task needs cross-session handoff,
 unfinished work, or redacted evidence:
 
 ```bash
-harness init project <absolute-project-path>
-harness memory check <absolute-project-path>
-harness memory repair <absolute-project-path> --json
-harness validate --project <absolute-project-path>
+krx init project <absolute-project-path>
+krx memory check <absolute-project-path>
+krx memory repair <absolute-project-path> --json
+krx validate --project <absolute-project-path>
 ```
 
 `memory repair` is diagnose-only by default. Apply exactly one content-bound repair with both
@@ -249,13 +252,13 @@ the project-root `.gitignore` or `.ignore`.
   overwrite different user content; conflicts require the explicit adoption workflow.
 - Lifecycle commands attempt rollback along recorded paths. If rollback is incomplete, preserve stderr and every
   recovery path, report the installation as blocked, and do not claim the previous state was restored.
-- Upgrade the package with `npm install -g harnessmith@latest`, then rerun the explicitly authorized `harnessmith setup`;
+- Upgrade the package with `npm install -g kyrbis@latest`, then rerun the explicitly authorized `kyrbis setup`;
   use the outer CLI for status, restore, and uninstall:
 
 ```bash
-harnessmith status --agent all --project /absolute/path/to/repository --json
-harnessmith restore --agent codex
-harnessmith uninstall --agent codex
+kyrbis status --agent all --project /absolute/path/to/repository --json
+kyrbis restore --agent codex
+kyrbis uninstall --agent codex
 ```
 
 ### Boundary examples
@@ -273,8 +276,8 @@ harnessmith uninstall --agent codex
 - The `agent-harness` skill exists at its `skills`-managed location with `SKILL.md` and `manifest.json`
   (global canonical `~/.agents/skills/agent-harness`, Claude Code `~/.claude/skills/agent-harness`, or
   `<project>/.agents/skills/agent-harness` for Cursor).
-- `<agent-home>/.harnessmith/install.json` exists and `status` reports every host output as `managed`.
-- `harness version --json` exits successfully through the global Runtime command.
+- `<agent-home>/.kyrbis/install.json` exists and `status` reports every host output as `managed`.
+- `krx version --json` exits successfully through the global Runtime command.
 - If shared global memory was initialized, global memory check, `doctor`, and `health --json` pass.
 - If project memory was initialized, both `.agent-docs`-local ignore files contain `*` and project validation
   passes without requiring changes to project-root ignore files.

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://harnessmith.dev/schemas/project-store-manifest.json",
-  "title": "Harnessmith project Memory store manifest",
+  "$id": "https://kyrbis.dev/schemas/project-store-manifest.json",
+  "title": "Kyrbis project Memory store manifest",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "storeId", "createdAt"],

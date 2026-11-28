@@ -12,11 +12,11 @@ export interface InstructionFormatDefinition {
 }
 
 export function renderMarkdownInstructions(content: string): string {
-  return `<!-- managed-by: harnessmith -->\n\n${content}`;
+  return `<!-- managed-by: kyrbis -->\n\n${content}`;
 }
 
 export function renderMdcInstructions(content: string): string {
-  return `---\ndescription: Personal coding agent harness\nglobs:\nalwaysApply: true\n---\n\n<!-- managed-by: harnessmith -->\n\n${content}`;
+  return `---\ndescription: Personal coding agent harness\nglobs:\nalwaysApply: true\n---\n\n<!-- managed-by: kyrbis -->\n\n${content}`;
 }
 
 export const instructionFormats = {

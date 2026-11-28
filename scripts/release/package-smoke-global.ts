@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
-import { isPathInside } from '@harnessmith/shared/filesystem/path';
+import { isPathInside } from '@kyrbis/shared/filesystem/path';
 
 function globalExecutable(binDirectory: string, name: string): string {
   const executable = join(binDirectory, name);
@@ -9,8 +9,8 @@ function globalExecutable(binDirectory: string, name: string): string {
   const prefix = process.platform === 'win32' ? binDirectory : dirname(binDirectory);
   const packageBin =
     process.platform === 'win32'
-      ? join(prefix, 'node_modules', 'harnessmith', 'bin')
-      : join(prefix, 'lib', 'node_modules', 'harnessmith', 'bin');
+      ? join(prefix, 'node_modules', 'kyrbis', 'bin')
+      : join(prefix, 'lib', 'node_modules', 'kyrbis', 'bin');
   const resolved = realpathSync(executable);
   const resolvesToCandidate = isPathInside(realpathSync(packageBin), resolved);
   const isWindowsShim =
@@ -24,11 +24,11 @@ function globalExecutable(binDirectory: string, name: string): string {
 export function exerciseGlobalLauncher(binDirectory: string, home: string): string {
   const outerExecutable = globalExecutable(
     binDirectory,
-    process.platform === 'win32' ? 'harnessmith.cmd' : 'harnessmith',
+    process.platform === 'win32' ? 'kyrbis.cmd' : 'kyrbis',
   );
   const runtimeExecutable = globalExecutable(
     binDirectory,
-    process.platform === 'win32' ? 'harness.cmd' : 'harness',
+    process.platform === 'win32' ? 'krx.cmd' : 'krx',
   );
   const env = {
     ...process.env,

@@ -11,7 +11,7 @@ const userDataInitTimeoutMs = 60_000;
 
 /**
  * Initialize personal rules and, unless disabled, global memory through the Runtime CLI.
- * They are user data: created once and never rewritten or removed by Harnessmith.
+ * They are user data: created once and never rewritten or removed by Kyrbis.
  */
 export function initializeUserData(
   userData: UserDataPaths,
@@ -19,7 +19,7 @@ export function initializeUserData(
   {
     global,
     afterInitialize,
-    runtimeEntry = join(templateRoot, 'bin', 'harness.mjs'),
+    runtimeEntry = join(templateRoot, 'bin', 'krx.mjs'),
   }: { global: boolean; afterInitialize?: () => void; runtimeEntry?: string },
 ): string {
   const memoryFiles = global

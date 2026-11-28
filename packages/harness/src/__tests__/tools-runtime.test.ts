@@ -99,7 +99,7 @@ test('select proposes a read-only refresh rather than assuming availability or w
   assert.deepEqual(report.matches, []);
   assert.equal(
     (report.nextAction as { command: string }).command,
-    'harness tools refresh content-search --json',
+    'krx tools refresh content-search --json',
   );
 });
 

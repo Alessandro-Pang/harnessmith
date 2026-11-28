@@ -1,4 +1,4 @@
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import type { ListFilesOptions } from '../filesystem/file-discovery.js';
 import { listFiles } from '../filesystem/file-discovery.js';

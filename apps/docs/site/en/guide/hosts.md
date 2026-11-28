@@ -10,12 +10,12 @@ lang: en
 
 # Host support
 
-This page answers three practical questions: which coding agents Harnessmith can install into, where files
+This page answers three practical questions: which coding agents Kyrbis can install into, where files
 are written, and what "support" actually promises. Pick a host from the table first, then run
 `setup --dry-run --json` to see the final paths on your machine; don't guess write locations from default
 paths.
 
-Harnessmith currently provides Adapters for eight classes of hosts. Think of an Adapter as a translation layer:
+Kyrbis currently provides Adapters for eight classes of hosts. Think of an Adapter as a translation layer:
 it handles path resolution and file-format adaptation so the same personal rules land in the location each
 host's conventions expect. It doesn't replace the host's own model loop, tool scheduling, sandbox, or
 permission approvals — those remain the host's territory.
@@ -43,7 +43,7 @@ host only requires adding an Adapter, without touching the template.
 To see the hosts, aliases, and capability scope registered by the current version, run:
 
 ```bash
-npx harnessmith capabilities --json
+npx kyrbis capabilities --json
 ```
 
 This command suits scripting or confirming whether a given Adapter exists. What it outputs is the Adapters'
@@ -51,7 +51,7 @@ capability declarations; it won't resolve the current project root, environment 
 for you, and it writes no files. To get the real targets for this install on this machine, run:
 
 ```bash
-npx harnessmith setup --agent codex --dry-run --json
+npx kyrbis setup --agent codex --dry-run --json
 ```
 
 The dry-run output contains the resolved targets, per-file states, conflicts, backups, and recovery hints; it
@@ -75,27 +75,27 @@ from being redirected by symlinks to unexpected locations. In practical terms: i
 linked `~/.codex` somewhere else (such as a sync drive), the installer detects it and stops rather than
 writing files to a place you didn't expect.
 
-The entry points in the table are plain rendered copies produced by Harnessmith, not symlinks. The skill follows the
+The entry points in the table are plain rendered copies produced by Kyrbis, not symlinks. The skill follows the
 [Agent Skills](https://agentskills.io/specification) layout — `SKILL.md` is the discovery entry point, `docs/` contains
 the task-routed guidance, and `assets/` contains the templates and schemas. The skill contains no scripts and no Runtime
-copy; the global `harness` command is the only public Runtime entry and executes the same-version `dist/harness.mjs`
+copy; the global `krx` command is the only public Runtime entry and executes the same-version `dist/krx.mjs`
 at the npm package root. Installing and uninstalling the skill is delegated entirely to the version-pinned production
 dependency `skills@1.7.6`: the installer renders the in-package template and calls `skills add`, and calls `skills remove`
 on uninstall. The canonical copy and any host links are owned by `skills`. Codex, OpenCode, Kimi Code CLI, Zed, and Pi scan
 `~/.agents/skills/` natively, DeepSeek also discovers skills through this shared root, and they share the canonical copy there, `~/.agents/skills/agent-harness`; Claude Code's skill
 lives at `~/.claude/skills/agent-harness`, managed by `skills`; Cursor is project-scoped, with its skill at
-`<project>/.agents/skills/agent-harness`. Cursor's `.cursor/rules/agent-harness.mdc` is still rendered by Harnessmith,
+`<project>/.agents/skills/agent-harness`. Cursor's `.cursor/rules/agent-harness.mdc` is still rendered by Kyrbis,
 because MDC frontmatter must be generated per host. The practical consequence: every host shares one npm package version,
 so upgrading once updates every installed host, and you can never end up with two hosts on different Harness versions.
-Harnessmith neither creates nor depends on a `~/.agents/harnessmith` shared directory.
+Kyrbis neither creates nor depends on a `~/.agents/kyrbis` shared directory.
 
-Your data lives in the user-data directory, `~/.harnessmith` by default (`HARNESS_HOME` overrides it), separate from
+Your data lives in the user-data directory, `~/.kyrbis` by default (`HARNESS_HOME` overrides it), separate from
 the distribution: `state/` (mutable runtime state such as Task ledgers and indexes), `rules/` (your personal overlay;
 `HARNESS_PERSONAL_HOME` overrides it) and `memory/` (cross-project Memory; `HARNESS_MEMORY_HOME` overrides it). The
 global CLI initializes these once on first install; upgrades never rewrite them, and `uninstall` never deletes them.
 
-Each host keeps one small `schemaVersion: 3` install record, `.harnessmith/install.json`, next to its entry point
-(Cursor's lives in `.cursor/.harnessmith/`). It stores the current version, timestamp, regular-file manifest, checksums,
+Each host keeps one small `schemaVersion: 3` install record, `.kyrbis/install.json`, next to its entry point
+(Cursor's lives in `.cursor/.kyrbis/`). It stores the current version, timestamp, regular-file manifest, checksums,
 and current backups. `restore` and `uninstall` handle only that layer instead of traversing old installation chains.
 Hosts recover independently, user data is preserved, and `skills` exclusively owns skill removal.
 
@@ -113,11 +113,11 @@ files".
 
 ## Per-host differences and caveats
 
-- **Cursor**: Harnessmith writes only its own managed files into the repository-local Git exclude and
+- **Cursor**: Kyrbis writes only its own managed files into the repository-local Git exclude and
   `.cursor/.ignore`; it never hides or overwrites the team's existing `.cursor/` directory as a whole. When
   you share a repository with a team, it won't interfere with others' configuration. The thinking behind this
   design: the `.cursor/` directory usually already exists and may contain team-shared rules or settings, so
-  Harnessmith only adds the files it manages and registers them in the Git exclude, keeping `git status` from
+  Kyrbis only adds the files it manages and registers them in the Git exclude, keeping `git status` from
   being flooded with these local files.
 - **Kimi Code CLI**: The Adapter targets the current TypeScript/Node.js implementation of Kimi Code CLI and
   uses `KIMI_CODE_HOME`; it does not take over the `~/.kimi/` directory used by the older Python `kimi-cli`.
@@ -133,7 +133,7 @@ files".
 - **Pi Agent**: The Adapter targets the official `@earendil-works/pi-coding-agent` and manages only the
   user-global `$PI_CODING_AGENT_DIR/AGENTS.md` (default `~/.pi/agent/AGENTS.md`). That directory also holds
   Pi's sessions, settings, and authentication; the Host-file transaction writes only instructions and
-  `.harnessmith/install.json`, while `skills` owns the separate skill transaction. Pi has no built-in
+  `.kyrbis/install.json`, while `skills` owns the separate skill transaction. Pi has no built-in
   permission system and runs with user-process permissions; `AGENTS.override.md` replaces `AGENTS.md` in the
   same directory. No Pi revision is pinned. See the
   [architecture contract](/en/concepts/architecture#pi-agent-contract-source-and-validation-boundary).
@@ -149,13 +149,13 @@ regression; it does not mean every host version has completed a real runtime eva
 different layers of commitment — don't conflate them.
 
 Why keep the two layers separate? Because "the installer can write the files in" and "the host really works
-as expected" are two different things. The former is entirely under Harnessmith's control and testable:
+as expected" are two different things. The former is entirely under Kyrbis's control and testable:
 whether paths are right, formats are right, and conflict checks take effect. The latter depends on the host's
 own behavior: whether it reads the rules as agreed, loads them at the right moment, and whether its permission
-system works as expected. Harnessmith can state "I wrote according to the host's public contract", but it
+system works as expected. Kyrbis can state "I wrote according to the host's public contract", but it
 cannot promise on the host's behalf that "the host will definitely do so".
 
 Per-item declarations and evidence paths are authoritative in the repository's
-[capability-evidence.yaml](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml).
+[capability-evidence.yaml](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml).
 For the limits of real host evaluation and release gates, see
 [Evidence and evaluation](/en/concepts/evidence-and-evaluation).

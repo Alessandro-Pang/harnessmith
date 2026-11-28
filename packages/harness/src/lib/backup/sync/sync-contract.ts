@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';
 
 export const syncActions = [

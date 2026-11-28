@@ -15,7 +15,7 @@ import { readInstallRecord } from '../installation/records.js';
  * multi-adapter conformance lives in adapter-conformance.test.ts.
  */
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lifecycle-unit-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lifecycle-unit-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env = {
     ...process.env,

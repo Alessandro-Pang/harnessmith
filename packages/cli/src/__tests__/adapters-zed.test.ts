@@ -28,8 +28,8 @@ test('Zed Agent adapter uses the documented Unix personal configuration director
     adapter.outputs,
     adapter.instructions.map(({ path }) => ({ path })),
   );
-  assert.equal(adapter.userData.home, join(canonicalRoot, '.harnessmith'));
-  assert.equal(adapter.record, join(expectedHome, '.harnessmith', 'install.json'));
+  assert.equal(adapter.userData.home, join(canonicalRoot, '.kyrbis'));
+  assert.equal(adapter.record, join(expectedHome, '.kyrbis', 'install.json'));
   assert.equal(adapter.capabilities.scope, 'global');
   assert.equal(adapter.capabilities.instructionFormat, 'markdown');
   assert.equal(adapter.capabilities.nativeRuleActivation, 'host-default');

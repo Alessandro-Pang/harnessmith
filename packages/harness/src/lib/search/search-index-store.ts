@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';

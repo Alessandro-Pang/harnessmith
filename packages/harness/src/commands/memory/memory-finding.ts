@@ -1,5 +1,5 @@
 import { basename, join } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { stringify } from 'yaml';
 import { parseFrontmatterDocument } from '../../lib/contract/frontmatter.js';
 import {

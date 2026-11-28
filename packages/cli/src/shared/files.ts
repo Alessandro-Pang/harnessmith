@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
 import writeFileAtomic from 'write-file-atomic';
 import type { IgnoreFile } from './types.js';
 

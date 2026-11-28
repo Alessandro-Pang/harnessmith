@@ -15,7 +15,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-cli-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-cli-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source');
@@ -74,7 +74,7 @@ test('backup export/inspect/restore work through the Runtime CLI', () => {
     }),
   ).toBe(0);
   const manifest = JSON.parse(elementAt(exportIo.logs, 0));
-  expect(manifest.format).toBe('harnessmith-project-backup');
+  expect(manifest.format).toBe('kyrbis-project-backup');
 
   const inspectIo = capturedIo();
   expect(runCli(['backup', 'inspect', output, '--json'], { runtime, io: inspectIo })).toBe(0);

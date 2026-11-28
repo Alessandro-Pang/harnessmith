@@ -4,8 +4,8 @@ import {
   type DigestBudget,
   type DigestOptions,
   digestPath,
-} from '@harnessmith/shared/filesystem/digest';
-import { isPathInside } from '@harnessmith/shared/filesystem/path';
+} from '@kyrbis/shared/filesystem/digest';
+import { isPathInside } from '@kyrbis/shared/filesystem/path';
 
 const maxVerificationScopes = 16;
 const taskDigestDefaults = {

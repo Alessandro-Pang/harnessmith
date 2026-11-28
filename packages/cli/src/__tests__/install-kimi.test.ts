@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function execute(root: string, args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], {
@@ -36,7 +36,7 @@ function execute(root: string, args: string[]) {
 }
 
 test('Kimi Code CLI install, status, restore, and uninstall use the effective data root', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-kimi-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-kimi-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const agentHome = join(root, 'kimi-home');
   const rules = join(agentHome, 'AGENTS.md');
@@ -48,7 +48,7 @@ test('Kimi Code CLI install, status, restore, and uninstall use the effective da
   const installResult = JSON.parse(installed.stdout);
   assert.equal(installResult.results[0].adapter, 'kimi');
   assert.equal(installResult.results[0].home, join(realpathSync.native(root), 'kimi-home'));
-  assert.match(readFileSync(rules, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
   const backup = readdirSync(agentHome).find((name) => name.startsWith('AGENTS.md.backup-'));
   assert.ok(backup);
   assert.equal(readFileSync(join(agentHome, backup), 'utf8'), 'existing Kimi Code CLI rules');
@@ -63,11 +63,11 @@ test('Kimi Code CLI install, status, restore, and uninstall use the effective da
   assert.equal(restored.status, 0, restored.stderr);
   // The repeated install kept no output backup, but the reactivated previous record still
   // owns the identical managed content, so restore keeps the instruction file in place.
-  assert.match(readFileSync(rules, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
 
   const uninstalled = execute(root, ['uninstall', '--agent', 'kimi', '--json']);
   assert.equal(uninstalled.status, 0, uninstalled.stderr);
   assert.equal(readFileSync(rules, 'utf8'), 'existing Kimi Code CLI rules');
   assert.equal(existsSync(join(agentHome, 'skills', 'agent-harness')), false);
-  assert.equal(existsSync(join(agentHome, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(agentHome, '.kyrbis', 'install.json')), false);
 });

@@ -175,6 +175,6 @@ export function remoteToolViolatesWriteBoundary(type) {
 export function isUnauditableMemoryPayloadCommand(command) {
   return Boolean(
     !exactCommandTokens(command) &&
-      /(?:^|\/)harness\.mjs\b[^\n]*\bmemory\b[^\n]*--payload-file\b/i.test(String(command ?? '')),
+      /(?:^|\/)krx\.mjs\b[^\n]*\bmemory\b[^\n]*--payload-file\b/i.test(String(command ?? '')),
   );
 }

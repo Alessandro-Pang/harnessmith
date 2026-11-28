@@ -9,7 +9,7 @@ updated: 2026-09-05
 
 # 记忆与任务
 
-聊天记录适合交流，却不是可靠的长期工作数据库：它会过期、会被压缩截断，也不会自动区分“当时以为”和“已经证明”。Harnessmith 把跨会话状态拆成两个角色：Memory 用来重新找到值得核对的历史，Task 用来记录目标、进度、下一步和完成条件。两者分开，是因为线索和任务契约的可信程度不同。
+聊天记录适合交流，却不是可靠的长期工作数据库：它会过期、会被压缩截断，也不会自动区分“当时以为”和“已经证明”。Kyrbis 把跨会话状态拆成两个角色：Memory 用来重新找到值得核对的历史，Task 用来记录目标、进度、下一步和完成条件。两者分开，是因为线索和任务契约的可信程度不同。
 
 这一页用一个贯穿的例子讲清两者的分工、存放位置和各自的边界。读完它，你应该能判断一条历史信息该去哪一层、信到什么程度。
 
@@ -63,15 +63,15 @@ Memory 可能来自旧会话、摘要或自动提取。即使当时正确，也�
 | 位置 | 保存内容 | 边界 |
 | --- | --- | --- |
 | 宿主原生 memory | 宿主自动召回的历史线索 | 只作待核对输入 |
-| `~/.harnessmith/rules` | 用户维护的个人规则与跨仓库关系 | personal overlay；升级和卸载不覆盖 |
-| `~/.harnessmith/memory/profile.md` | 当前身份、工作方式与长期偏好 | Harness 内唯一 canonical 用户画像 |
-| `~/.harnessmith/memory/core.md` 与其他全局 Memory | 跨项目主题与高价值提炼入口 | 不保存第二份当前画像 |
-| `~/.harnessmith/project-memory/projects/<projectId>/agent-docs` | 输入、会话、工作状态、证据与提炼发现 | 可审阅但非权威；checkout projection 只是同一数据的入口 |
+| `~/.kyrbis/rules` | 用户维护的个人规则与跨仓库关系 | personal overlay；升级和卸载不覆盖 |
+| `~/.kyrbis/memory/profile.md` | 当前身份、工作方式与长期偏好 | Harness 内唯一 canonical 用户画像 |
+| `~/.kyrbis/memory/core.md` 与其他全局 Memory | 跨项目主题与高价值提炼入口 | 不保存第二份当前画像 |
+| `~/.kyrbis/project-memory/projects/<projectId>/agent-docs` | 输入、会话、工作状态、证据与提炼发现 | 可审阅但非权威；checkout projection 只是同一数据的入口 |
 | `docs/`、代码、测试、schema、CI | 项目当前事实与可执行约束 | 权威层 |
 
 项目中央 `agent-docs` 内部再细分：`core.md` 是活跃索引；`inputs/` 保存会影响决策的用户输入，`sessions/` 保存 handoff，`working/` 保存计划与 Task ledger，`distilled/` 保存带来源的昂贵发现，`evidence/` 保存脱敏证据 manifest，`_archive/` 保存已关闭或被替代的内容。读取时先看索引和元信息，不默认递归加载整个目录或 archive。
 
-有一个诚实的限制需要写明：当前没有稳定的 session-end 或 compaction-before 宿主 hook，因此 Harnessmith 不能机械保证每次上下文压缩前都已经写入 handoff。规则会要求在已知压缩信号、阶段完成且仍有后续、或恢复快照不足时更新，但这仍属于宿主执行边界。文档能要求的，和机制能保证的，是两件事。
+有一个诚实的限制需要写明：当前没有稳定的 session-end 或 compaction-before 宿主 hook，因此 Kyrbis 不能机械保证每次上下文压缩前都已经写入 handoff。规则会要求在已知压缩信号、阶段完成且仍有后续、或恢复快照不足时更新，但这仍属于宿主执行边界。文档能要求的，和机制能保证的，是两件事。
 
 ## Task 为什么不是待办清单
 
@@ -91,8 +91,8 @@ Runtime audit 只接受 trace、操作、策略决定、耗时、结果、artifa
 
 命令、schema 和状态机以随 npm 包分发的 Runtime 为准：
 
-- [Harness CLI architecture](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md)
-- [Project Memory standard](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/standards/project-agent-docs.md)
-- [Long-running task protocol](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/core/long-running-tasks.md)
+- [Harness CLI architecture](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md)
+- [Project Memory standard](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/standards/project-agent-docs.md)
+- [Long-running task protocol](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/core/long-running-tasks.md)
 
 本站帮助人理解概念；安装后的模板文档与对应版本的代码、schema 才是该版本的操作契约。

@@ -60,13 +60,7 @@ export function runRegistrySmoke(
   env: NodeJS.ProcessEnv,
   runner: RegistryVerificationRunner,
 ): RegistryVerificationReport['smoke'] {
-  const cli = join(
-    paths.installRoot,
-    'node_modules',
-    options.packageName,
-    'bin',
-    'harnessmith.mjs',
-  );
+  const cli = join(paths.installRoot, 'node_modules', options.packageName, 'bin', 'kyrbis.mjs');
   const runCli = (label: string, args: string[]): string =>
     checkedRegistryRun(
       label,
@@ -98,13 +92,7 @@ export function runRegistrySmoke(
     runCli('CLI install smoke', ['install', '--agent', 'codex', '--json', '--yes']),
   );
   // Runtime commands use the dedicated harness bin shipped by the same installed package.
-  const harnessCli = join(
-    paths.installRoot,
-    'node_modules',
-    options.packageName,
-    'bin',
-    'harness.mjs',
-  );
+  const harnessCli = join(paths.installRoot, 'node_modules', options.packageName, 'bin', 'krx.mjs');
   checkedRegistryRun(
     'Harness doctor smoke',
     process.execPath,

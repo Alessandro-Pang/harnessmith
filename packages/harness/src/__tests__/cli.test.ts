@@ -389,9 +389,9 @@ test('Harness health no longer consumes legacy install contexts or hub records',
       owner: runtime.owner,
     })}\n`,
   );
-  mkdirSync(join(runtime.harnessHome, '.harnessmith'), { recursive: true });
+  mkdirSync(join(runtime.harnessHome, '.kyrbis'), { recursive: true });
   writeFileSync(
-    join(runtime.harnessHome, '.harnessmith', 'install.json'),
+    join(runtime.harnessHome, '.kyrbis', 'install.json'),
     `${JSON.stringify({ schemaVersion: 2, scope: 'hub', outputs: [] })}\n`,
   );
 

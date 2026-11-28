@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../types.js';
 import { sameJsonValue } from '../contract/json-identity.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';

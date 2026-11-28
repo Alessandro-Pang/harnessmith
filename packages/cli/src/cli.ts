@@ -1,5 +1,5 @@
 import { Writable } from 'node:stream';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import { createProgram } from './app/program.js';
 import { executeCommand } from './application/command-executor.js';
 import { machineErrorReport } from './shared/errors.js';

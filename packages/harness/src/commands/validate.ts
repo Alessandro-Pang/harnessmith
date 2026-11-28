@@ -1,7 +1,7 @@
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { digestBudgetDefaults } from '@harnessmith/shared/filesystem/digest';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { digestBudgetDefaults } from '@kyrbis/shared/filesystem/digest';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 import { validateDocs } from '../lib/documentation/docs-validation.js';
@@ -14,7 +14,7 @@ const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 function validateStructure(runtime: Runtime, report: ValidationReport): void {
   // The bundled Runtime is imported by the global CLI, not exec'd directly: it must be a
   // readable regular file within the integrity byte budget, not a small executable shim.
-  const entry = join(runtime.distributionRoot, 'dist', 'harness.mjs');
+  const entry = join(runtime.distributionRoot, 'dist', 'krx.mjs');
   if (!existsSync(entry)) {
     check(report, 'cli-entry', 'failed', 'Missing bundled CLI entry', entry);
     return;

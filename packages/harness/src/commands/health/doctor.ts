@@ -19,7 +19,7 @@ export function doctor(
       `Node.js ${process.versions.node} (required >= 22.20)`,
     ],
     [Boolean(version), version || 'Git is unavailable'],
-    [existsSync(join(runtime.distributionRoot, 'dist', 'harness.mjs')), 'bundled harness CLI'],
+    [existsSync(join(runtime.distributionRoot, 'dist', 'krx.mjs')), 'bundled harness CLI'],
     [existsSync(join(runtime.memoryHome, 'README.md')), `global memory ${runtime.memoryHome}`],
     [existsSync(join(runtime.memoryHome, 'core.md')), 'global memory core'],
     [existsSync(join(runtime.memoryHome, 'profile.md')), 'global user profile'],

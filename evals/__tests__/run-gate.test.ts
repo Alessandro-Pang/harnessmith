@@ -45,7 +45,7 @@ test('fingerprint binds the candidate package and every complete scenario contra
     'template/skills/agent-harness/docs/README.md',
     'template/skills/agent-harness/manifest.json',
     'template/skills/agent-harness/assets/schemas/task.schema.json',
-    'dist/harness.mjs',
+    'dist/krx.mjs',
     'template/skills/agent-harness/assets/templates/project-AGENTS.md',
   ]) {
     assert.ok(output.ruleSources.includes(source), `missing rule fingerprint source: ${source}`);

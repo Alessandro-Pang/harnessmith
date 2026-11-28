@@ -22,7 +22,7 @@ afterEach(() => {
   for (const root of temporaryRoots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 function temporaryRoot(): string {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-identity-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-identity-'));
   temporaryRoots.push(root);
   return root;
 }

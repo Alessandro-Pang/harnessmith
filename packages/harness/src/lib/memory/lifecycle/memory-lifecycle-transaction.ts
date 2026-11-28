@@ -1,6 +1,6 @@
 import { lstatSync, rmSync } from 'node:fs';
 import { dirname, relative, sep } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import type { Io } from '../../../types.js';
 import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
 import {

@@ -1,7 +1,7 @@
 import { chmodSync, constants, copyFileSync, existsSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
+import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
 import { execaSync } from 'execa';
 import {
   type EvaluationGateResult,

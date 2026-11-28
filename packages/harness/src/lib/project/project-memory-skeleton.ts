@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, mkdirSync, rmSync, type Stats } from 'node:fs';
 import { basename, join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath, sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';

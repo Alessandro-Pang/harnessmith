@@ -16,7 +16,7 @@ import {
 import { adapterCapabilities, createAdapter } from '../adapters/adapters.js';
 import { normalizeAgents, supportedAgents } from '../adapters/agent-selection.js';
 import { instructionFormats, instructionRenderer } from '../adapters/instruction-formats.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 
 const repositoryRoot = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
 
@@ -48,7 +48,7 @@ test('undocumented numeric agent selection fails closed', () => {
     assert.throws(
       () => normalizeAgents([value]),
       (error: unknown) =>
-        error instanceof HarnessmithError &&
+        error instanceof KyrbisError &&
         error.code === 'CLI_USAGE' &&
         error.exitCode === 2 &&
         /Unsupported agent/.test(error.message),
@@ -79,13 +79,13 @@ test('instruction format extension points cover every registry capability format
   for (const format of formats) {
     assert.ok(format in instructionFormats, `missing instruction format extension: ${format}`);
     const rendered = instructionRenderer(format)('body');
-    assert.match(rendered, /managed-by: harnessmith/);
+    assert.match(rendered, /managed-by: kyrbis/);
     assert.match(rendered, /body/);
   }
 });
 
 test('createAdapter preserves registry metadata for every registered host', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-registry-create-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-registry-create-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'project'), { recursive: true });
   const env = {

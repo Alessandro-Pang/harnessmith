@@ -8,7 +8,7 @@
   "workspaces": {
     ".": {
       "entry": [
-        "bin/harnessmith.mjs",
+        "bin/kyrbis.mjs",
         ".husky/install.mjs",
         "scripts/evaluation/records/eval-gate.ts",
         "scripts/evaluation/contracts/eval-run-schema.ts",

@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const installer = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
-const runtime = join(packageRoot, '..', '..', 'bin', 'harness.mjs');
+const installer = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
+const runtime = join(packageRoot, '..', '..', 'bin', 'krx.mjs');
 
 function run(
   command: string,
@@ -39,7 +39,7 @@ function lifecycleEnv(root: string, overrides: NodeJS.ProcessEnv = {}): NodeJS.P
 }
 
 test('packaged Harness completes project memory and task lifecycle', { timeout: 90_000 }, () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-harness-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-harness-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const project = join(root, 'project');
   mkdirSync(project, { recursive: true });
@@ -47,8 +47,8 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   const env = lifecycleEnv(root);
   run(process.execPath, [installer, '--agent', 'codex'], { cwd: root, env });
 
-  // User data defaults to ~/.harnessmith; no legacy hub is created or required.
-  const userData = join(root, '.harnessmith');
+  // User data defaults to ~/.kyrbis; no legacy hub is created or required.
+  const userData = join(root, '.kyrbis');
   assert.ok(existsSync(join(userData, 'memory', 'README.md')));
   assert.ok(existsSync(join(userData, 'memory', 'profile.md')));
   assert.ok(existsSync(join(userData, 'rules', 'AGENTS.md')));
@@ -171,7 +171,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
 });
 
 test('HARNESS_HOME relocates user data without a managed hub', { timeout: 90_000 }, () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-harness-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-harness-home-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const userData = join(root, 'custom-data');
   const env = lifecycleEnv(root, { HARNESS_HOME: userData });
@@ -180,7 +180,7 @@ test('HARNESS_HOME relocates user data without a managed hub', { timeout: 90_000
   assert.ok(existsSync(join(userData, 'memory', 'README.md')));
   assert.ok(existsSync(join(userData, 'memory', 'profile.md')));
   assert.ok(existsSync(join(userData, 'rules', 'AGENTS.md')));
-  assert.equal(existsSync(join(root, '.harnessmith')), false);
+  assert.equal(existsSync(join(root, '.kyrbis')), false);
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
 
   const health = run(process.execPath, [runtime, 'health', '--json'], { env });

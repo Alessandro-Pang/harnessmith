@@ -1,6 +1,6 @@
 ---
-title: Why Harnessmith
-description: Multi-host rule drift, amnesia on long-running tasks, and unsafe installs explain why Harnessmith is shaped this way
+title: Why Kyrbis
+description: Multi-host rule drift, amnesia on long-running tasks, and unsafe installs explain why Kyrbis is shaped this way
 owner: maintainers
 audience: users
 status: active
@@ -8,18 +8,18 @@ updated: 2026-09-05
 lang: en
 ---
 
-# Why Harnessmith
+# Why Kyrbis
 
 Before installing any tool, three questions are worth asking: what problem it solves, how completely it solves
 it, and what it costs to use. This page is organized as problem → solution → cost → fit, so you can make that
 judgment before installing.
 
-Harnessmith is for people who use one or more coding agents and intend to maintain their way of working over
+Kyrbis is for people who use one or more coding agents and intend to maintain their way of working over
 the long term. It creates no new model capabilities. Plainly put, it does only one thing: turn the working
 constraints that easily scatter across configuration, chats, and personal experience into a local work layer
 that can be safely installed, read on demand, and continuously verified.
 
-The idea of a "local work layer" is worth expanding. Harnessmith's installed work layer doesn't depend on
+The idea of a "local work layer" is worth expanding. Kyrbis's installed work layer doesn't depend on
 cloud services; it isn't an IDE plugin tied to a particular editor; nor is it a set of prompt templates
 discarded with each chat. It's closer to a working environment you build for yourself: a clear entry point
 (the rules file), layered content (core boundaries up front, detailed procedures loaded on demand), state
@@ -122,7 +122,7 @@ deliberate choices:
 
 ## What it's suited for
 
-Putting it together, Harnessmith fits: a personally maintained, cross-project coding-agent working
+Putting it together, Kyrbis fits: a personally maintained, cross-project coding-agent working
 environment; day-to-day work with multiple coexisting hosts; long-running tasks that routinely span sessions;
 strict Git and release boundaries; and a working style that wants to consolidate experience into retrievable
 documents rather than endlessly growing prompts.
@@ -135,4 +135,4 @@ responsibility of another class of tools.
 To decide whether to use it, consider three questions: Do you often switch between multiple coding agents?
 Have you accumulated a batch of rules and experience scattered across places? Have you encountered situations
 like "task state lost halfway through" or "a configuration upgrade overwrote files"? If all three answers are
-yes, Harnessmith will most likely fit; if all are no, introducing it at this stage would be a burden instead.
+yes, Kyrbis will most likely fit; if all are no, introducing it at this stage would be a burden instead.

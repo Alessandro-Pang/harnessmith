@@ -1,14 +1,14 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
-import { lockStaleMilliseconds } from '@harnessmith/shared/locking/stale';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
+import { lockStaleMilliseconds } from '@kyrbis/shared/locking/stale';
 import lockfile from 'proper-lockfile';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import { assertSafeScopePaths } from '../shared/safe-path.js';
 import type { Adapter } from '../shared/types.js';
 
-const operationLockName = '.harnessmith-operation.lock';
+const operationLockName = '.kyrbis-operation.lock';
 
 export function operationLockPath(scope: Adapter): string {
   return join(scope.home, operationLockName);
@@ -53,9 +53,9 @@ export function withScopeLocks<T>(
           }),
         );
       } catch (error) {
-        throw new HarnessmithError(
+        throw new KyrbisError(
           'OPERATION_LOCKED',
-          `Another Harnessmith process holds the operation lock for ${scope.label}: ${errorMessage(error)}`,
+          `Another Kyrbis process holds the operation lock for ${scope.label}: ${errorMessage(error)}`,
           4,
           { cause: error },
         );

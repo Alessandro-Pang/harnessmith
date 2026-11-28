@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
+import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
 import { execaSync } from 'execa';
 import { readNpmPackageTarball } from './npm-tarball.js';
 import {

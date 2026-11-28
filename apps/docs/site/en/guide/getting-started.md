@@ -14,14 +14,14 @@ Complete the first install in three steps: preview → write → verify. This pa
 explains what each step changes, how refusals are handled, and how to verify a real host after the local install
 succeeds.
 
-Harnessmith is an npm initializer; run it directly with `npx` — nothing needs to be installed globally first. The
+Kyrbis is an npm initializer; run it directly with `npx` — nothing needs to be installed globally first. The
 only environment requirement is Node.js 22.20.0 or newer.
 
 ## Before you start
 
 Confirm two things:
 
-- The target coding agent is installed and opens normally. Harnessmith only writes the host's rule entry point; it
+- The target coding agent is installed and opens normally. Kyrbis only writes the host's rule entry point; it
   does not install the host for you.
 - Decide the install scope: the global personal directory (most hosts) or one specific project (Cursor).
 
@@ -35,7 +35,7 @@ It does not need your model API key and will not log you into any third-party se
 Using Codex as the example:
 
 ```bash
-npx harnessmith setup --agent codex --dry-run
+npx kyrbis setup --agent codex --dry-run
 ```
 
 Dry-run writes nothing. It outputs the same plan the install will execute: host scope, target roots, per-file
@@ -46,14 +46,14 @@ add `--json` when a machine needs to process it.
 ### Step 2: Write the install
 
 ```bash
-npx harnessmith setup --agent codex
+npx kyrbis setup --agent codex
 ```
 
 Interactive mode shows the changes, invariants, and recovery path again before writing, and lets you cancel.
 Non-interactive environments (CI, scripts) must confirm explicitly:
 
 ```bash
-npx harnessmith setup --agent codex --yes --json
+npx kyrbis setup --agent codex --yes --json
 ```
 
 ### Step 3: Verify the result
@@ -62,8 +62,8 @@ After the install transaction completes, `setup` automatically checks ownership 
 also re-check at any time:
 
 ```bash
-npx harnessmith status --agent codex
-npx harnessmith status --agent codex --explain
+npx kyrbis status --agent codex
+npx kyrbis status --agent codex --explain
 ```
 
 Plain `status` only answers "is the install complete". When you need to make a decision based on it, add
@@ -75,18 +75,18 @@ suggestions only and never execute automatically.
 Some write requests are refused by default. This is not a broken install — it is the safety boundary working, and
 knowing it in advance saves detours:
 
-- **The target file is not managed by Harnessmith.** The file exists but is `unmanaged`, or was managed and then
+- **The target file is not managed by Kyrbis.** The file exists but is `unmanaged`, or was managed and then
   changed into `modified`. The guided flow refuses by default, and the confirmation step cannot bypass it. The right
   move is to understand where the file came from and how it differs; to take it over deliberately, use the explicit
   `adopt` import (see the [lifecycle guide](/en/guide/lifecycle)) and keep the generated backups. Do not use
   `--force` to paper over unknown conflicts: it backs up before replacing, but you own the responsibility for "what
   got overwritten".
-- **The host has no Adapter.** A host without an Adapter is `unsupported`; Harnessmith stops before resolving or
+- **The host has no Adapter.** A host without an Adapter is `unsupported`; Kyrbis stops before resolving or
   writing any target, leaving no half-install behind.
 
 ## If the install fails
 
-Host files are one transaction: on failure, Harnessmith attempts to roll back the exact paths written in this run;
+Host files are one transaction: on failure, Kyrbis attempts to roll back the exact paths written in this run;
 the skill is managed independently by `skills`. Follow the guidance in the error message — re-run the dry-run first,
 then check `status`. A committed Host with a failed skill is explicitly marked as partial completion. Use `restore`
 only when the current schema 3 record contains recoverable files; it does not chase old installation chains.
@@ -107,7 +107,7 @@ environment explicitly return `inconclusive` instead of inflating "install compl
 The standard next step after install is:
 
 ```bash
-npx harnessmith diagnostics --agent <agent> --json
+npx kyrbis diagnostics --agent <agent> --json
 ```
 
 Then enter a real host and complete your first controlled task. The full definition of the start, the end, the owner,
@@ -119,13 +119,13 @@ failure exits, and the zero-telemetry regression is in the [First Value Loop](/e
 needs an explicit project root:
 
 ```bash
-npx harnessmith setup --agent cursor --project /path/to/project
+npx kyrbis setup --agent cursor --project /path/to/project
 ```
 
 The same command accepts comma-separated hosts to install several at once:
 
 ```bash
-npx harnessmith setup --agent codex,opencode,kimi-code
+npx kyrbis setup --agent codex,opencode,kimi-code
 ```
 
 Exact paths, aliases, and support status per host: [host support](/en/guide/hosts).
@@ -139,7 +139,7 @@ into every request. Start with an ordinary task, for example:
 > not modify files.
 
 Such a request first hits the trust and discovery rules in the entry point, then routes to the specific playbook on
-demand. Harnessmith provides context and a work contract; whether the host executes commands or asks for permission
+demand. Kyrbis provides context and a work contract; whether the host executes commands or asks for permission
 approval is still the host's decision.
 
 Only when a real host completes that task and keeps tool, filesystem, and verifier evidence do you reach
@@ -153,7 +153,7 @@ is the requirement of the `recovery-aware` checkpoint in the First Value Loop.
 You can also hand the installation to the coding agent itself, as long as you personally check the targets before
 any write:
 
-> Read https://unpkg.com/harnessmith@latest/llms.txt and install Harnessmith according to that protocol; run the
+> Read https://unpkg.com/kyrbis@latest/llms.txt and install Kyrbis according to that protocol; run the
 > dry-run first, then let me confirm the write.
 
 <!-- markdownlint-enable MD034 -->

@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: Harnessmith's layering, data flow, component boundaries, and key trade-offs
+description: Kyrbis's layering, data flow, component boundaries, and key trade-offs
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -10,21 +10,21 @@ lang: en
 
 # Architecture
 
-Harnessmith is a **cross-host distribution and work-state control layer for a personal Harness**. It safely connects
+Kyrbis is a **cross-host distribution and work-state control layer for a personal Harness**. It safely connects
 host-neutral rules, docs, and a local Runtime into Codex, Cursor, Claude Code, OpenCode, Kimi Code CLI, Zed Agent,
-DeepSeek Harness, and Pi Agent, but it does not replace these hosts' agent runtimes. The host runs the agent; Harnessmith safely brings your way of
+DeepSeek Harness, and Pi Agent, but it does not replace these hosts' agent runtimes. The host runs the agent; Kyrbis safely brings your way of
 working in and keeps it going.
 
 Public capabilities come in three states: **Implemented** means both code and executable evidence exist; **Delegated to
-the Host** means Harnessmith only provides guidance or an integration point; **Unsupported** means it is explicitly not
+the Host** means Kyrbis only provides guidance or an integration point; **Unsupported** means it is explicitly not
 claimed today. Per-item owners and evidence paths are in the
-[capability claims—evidence matrix](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml).
+[capability claims—evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml).
 
 ## Keep one model in mind first
 
 ```mermaid
 flowchart BT
-  CLI["Harnessmith outer CLI<br/>Host Adapter · SafePath<br/>staging · backups · transactions"]
+  CLI["Kyrbis outer CLI<br/>Host Adapter · SafePath<br/>staging · backups · transactions"]
   Harness["Installed Personal Harness<br/>Short rules entry · docs routing<br/>Memory · Task · bounded audit"]
   Host["Coding Agent host<br/>Model loop · tools/MCP<br/>sandbox · permission approval · cost"]
 
@@ -41,8 +41,8 @@ corresponding implementation or responsible party.
 The outer `packages/cli/src/` must know host facts such as Codex Home, the Cursor project directory, and the Claude
 config directory, and it must handle install transactions; the inner `packages/harness/` must stay host-neutral so the
 same docs, Memory, and Task contracts can be reused across different agents. The published npm package registers
-two commands: `harnessmith` runs only the outer installer commands, while `harness` runs all Runtime subcommands,
-executing `dist/harness.mjs` at the npm package root, bundled at the same version as the installer. The two source
+two commands: `kyrbis` runs only the outer installer commands, while `krx` runs all Runtime subcommands,
+executing `dist/krx.mjs` at the npm package root, bundled at the same version as the installer. The two source
 layers are not merged, and the Runtime is never copied into a user directory.
 
 Two counterfactuals show why they cannot be mixed: writing host paths into the template pollutes the core with every
@@ -69,8 +69,8 @@ information closer to the scene always wins.
 `template/skills/agent-harness/` itself is packaged as one skill named `agent-harness` following the
 [Agent Skills](https://agentskills.io/specification) convention: `SKILL.md` is the host-discoverable entry
 point, `docs/` the routed corpus, and `assets/` the templates and schemas. The skill contains no scripts and no
-Runtime copy — the global `harness` command is the only public Runtime entry and executes the same-version
-`dist/harness.mjs` at the npm package root. During installation, the outer Adapter renders only plain always-on
+Runtime copy — the global `krx` command is the only public Runtime entry and executes the same-version
+`dist/krx.mjs` at the npm package root. During installation, the outer Adapter renders only plain always-on
 instruction files into each host (`AGENTS.md`, plus `CLAUDE.md` for Claude Code and a `.mdc` rule for Cursor);
 these are rendered copies, not symlinks. Installing and uninstalling the skill is delegated entirely to the
 version-pinned production dependency `skills@1.7.6`: the installer renders the in-package template into a
@@ -81,8 +81,8 @@ hybrid layout, not "everything becomes a skill": skill loading is decided on dem
 carry authorization boundaries, the startup bootstrap/route sequence, or end-of-turn Memory capture — those stay
 with the always-on rule entry point. What the skill adds is a host-native discovery channel. The single source of
 truth is the npm package itself: every host shares one package version, so one upgrade reaches every host and
-hosts can never drift to different Harness versions. Harnessmith neither creates nor depends on a
-`~/.agents/harnessmith` shared directory.
+hosts can never drift to different Harness versions. Kyrbis neither creates nor depends on a
+`~/.agents/kyrbis` shared directory.
 
 The user-owned Personal overlay also maintains the Repository Map: typed direct relationships connect providers,
 contracts, and consumers, with writes constrained by the authoritative sources on both sides. It helps cross-repo tasks
@@ -121,7 +121,7 @@ attestation, and human review. See [Evidence and evaluation](/en/concepts/eviden
 The repository uses a pnpm workspace to manage apps and internal packages. `apps/docs` is the documentation site's
 independent workspace entry, responsible for VitePress dev, build, and preview; `packages/harness` is the private
 workspace boundary of the host-neutral Harness Runtime; `packages/shared` is the private primitive boundary shared by
-the CLI and Harness. The npm release is still owned by the root `harnessmith` package, shared primitives are inlined at
+the CLI and Harness. The npm release is still owned by the root `kyrbis` package, shared primitives are inlined at
 build time, and the embedded Runtime's artifact paths and release manifest stay compatible.
 
 Workspace boundaries express ownership and dependency direction first; they do not automatically change the npm release
@@ -203,7 +203,7 @@ loading is introduced.
 
 "Support" means the Adapter lifecycle, capability description, and regression tests exist; it does not mean every host
 version has completed real-run evaluation. Per-item status is defined by the
-[capability claims—evidence matrix](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml).
+[capability claims—evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml).
 
 ### DeepSeek Harness contract source and validation boundary
 
@@ -225,10 +225,10 @@ revision above; other versions are unsupported until re-validated. The Adapter l
 
 | Scope | Owner | Boundary |
 | --- | --- | --- |
-| User-global `$DSH_HOME/AGENTS.md` | Harnessmith Adapter | The only managed instruction entry; `.harnessmith/` shares its root and `skills` independently owns the skill |
+| User-global `$DSH_HOME/AGENTS.md` | Kyrbis Adapter | The only managed instruction entry; `.kyrbis/` shares its root and `skills` independently owns the skill |
 | Project/nested `AGENTS.md`, `CLAUDE.md`, and `.local` overlays | Host / workspace | Loaded from Session context and outside the install scope |
 | Permissions, sandbox, tool allowlists, and approval | Host runtime | Instructions are advisory; file presence does not enforce them |
-| Cordis patches, `settings.yaml`, and credentials | Host / user | Harnessmith neither writes these nor installs plugins |
+| Cordis patches, `settings.yaml`, and credentials | Host / user | Kyrbis neither writes these nor installs plugins |
 
 Implemented behavior covers path resolution, dry-run, install/status/restore/uninstall, SafePath, locks, backups,
 ownership, and rollback. No maintainer-attested DeepSeek Host Eval has been submitted; the release gate still requires
@@ -242,17 +242,17 @@ The product coordinates are the official [earendil-works/pi](https://github.com/
 a dual role as both the config root and Pi's writable state directory for sessions, settings, and authentication.
 
 Pi loads `AGENTS.md` (and `CLAUDE.md`) from its effective `agentDir`, parent directories, and the project directory. An
-`AGENTS.override.md` replaces `AGENTS.md` in the same directory. Harnessmith manages only the user-global layer and pins
+`AGENTS.override.md` replaces `AGENTS.md` in the same directory. Kyrbis manages only the user-global layer and pins
 no validated revision; compatibility is based on the documented AGENTS.md loading contract rather than a specific npm
 version or upstream commit.
 
 | Scope | Owner | Boundary |
 | --- | --- | --- |
-| User-global `$PI_CODING_AGENT_DIR/AGENTS.md` | Harnessmith Adapter | The only managed instruction entry; `.harnessmith/` shares its root and `skills` independently owns the skill |
+| User-global `$PI_CODING_AGENT_DIR/AGENTS.md` | Kyrbis Adapter | The only managed instruction entry; `.kyrbis/` shares its root and `skills` independently owns the skill |
 | Project `.pi/AGENTS.md`, parent `AGENTS.md`, and `AGENTS.override.md` | Host / user | Loaded by directory hierarchy and outside the install scope |
 | `SYSTEM.md` and context-hook extensions | Host / extension | Extensions can filter instructions before they reach the model |
 | Permissions, sandbox, and tool allowlists | User process | Pi has no built-in permission system and runs with user-process permissions |
-| sessions/, settings.json, auth.json, and trust.json | Host / user | Harnessmith never writes these files |
+| sessions/, settings.json, auth.json, and trust.json | Host / user | Kyrbis never writes these files |
 
 Implemented behavior covers path resolution, dry-run, install/status/restore/uninstall, SafePath, locks, backups,
 ownership, and rollback. No maintainer-attested Pi Host Eval has been submitted; the release gate still requires only
@@ -260,9 +260,9 @@ Codex.
 
 ## Data and trust boundaries
 
-- The personal overlay (`~/.harnessmith/rules/` by default), mutable `state/`, cross-project Memory (`memory/`), the
+- The personal overlay (`~/.kyrbis/rules/` by default), mutable `state/`, cross-project Memory (`memory/`), the
   managed distribution, and the project's `.agent-docs/` are stored separately so upgrades never overwrite user
-  content. The user-data root defaults to `~/.harnessmith` and `HARNESS_HOME` overrides it; distribution content stays
+  content. The user-data root defaults to `~/.kyrbis` and `HARNESS_HOME` overrides it; distribution content stays
   in the npm package, and skill locations are owned by `skills`.
 - Audit records accept only bounded metadata such as trace, operation, policy decision, duration, result, and artifact
   digest; the schema rejects raw prompts, model output, tool arguments, and unknown fields.
@@ -274,9 +274,9 @@ Codex.
 ## Why there is more than one version
 
 The npm version in the root `package.json` describes the outer installer release and is reported by
-`harnessmith --version`; `harnessVersion` in
+`kyrbis --version`; `harnessVersion` in
 `template/skills/agent-harness/manifest.json` describes the embedded Runtime and is reported by
-`harness --version`; Task, Memory, and other schema versions describe
+`krx --version`; Task, Memory, and other schema versions describe
 persisted data contracts. Keeping them apart lets the project state clearly whether "the installer was upgraded,"
 "Runtime behavior changed," or "the persisted format needs migration." The three kinds of change have completely
 different verification costs and should not be squeezed into one number.
@@ -287,7 +287,7 @@ overwriting original records.
 
 ## What it is not today
 
-Harnessmith is not a general agent runtime, model gateway, cloud policy platform, or multi-agent scheduler; it has not
+Kyrbis is not a general agent runtime, model gateway, cloud policy platform, or multi-agent scheduler; it has not
 implemented a Policy Engine, Canonical IR, Pack/Registry, or automatic rule evolution. These names describe
 capabilities explicitly unsupported today, not hidden features. Writing down clearly "what it is not" matters as much
 as writing down "what it is."

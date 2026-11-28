@@ -34,7 +34,7 @@ export function prepareReasoningFixture(
   options: CodexMatrixOptions,
   scenario: ReasoningScenario,
 ): ReasoningFixture {
-  const root = join(tmpdir(), `harnessmith-codex-reasoning-${randomUUID()}`);
+  const root = join(tmpdir(), `kyrbis-codex-reasoning-${randomUUID()}`);
   mkdirSync(root, { recursive: true, mode: 0o700 });
   chmodSync(root, 0o700);
   const repo = join(root, 'repo');
@@ -56,7 +56,7 @@ export function prepareReasoningFixture(
   if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
   symlinkSync(dependencies, join(packageRoot, 'node_modules'));
   const nodeBin = process.execPath;
-  const outerBin = join(packageRoot, 'bin/harnessmith.mjs');
+  const outerBin = join(packageRoot, 'bin/kyrbis.mjs');
   const sourceCodexHome = process.env.CODEX_HOME ?? join(process.env.HOME ?? '', '.codex');
   const authPath = join(sourceCodexHome, 'auth.json');
   if (!existsSync(authPath)) throw new Error('Current Codex authentication is unavailable');

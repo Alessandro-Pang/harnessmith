@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-negative-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-negative-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');
@@ -65,7 +65,7 @@ test('sameJsonValue compares arrays and key order deterministically', () => {
 test('central store manifest validation and registry identity mismatch fail closed', () => {
   const base = fixture();
   const { runtime } = base;
-  const manifest = join(projectMemoryStoreRoot(runtime), '.harnessmith-store.json');
+  const manifest = join(projectMemoryStoreRoot(runtime), '.kyrbis-store.json');
   const original = readFileSync(manifest, 'utf8');
   writeFileSync(manifest, `${JSON.stringify({ schemaVersion: 2 })}\n`);
   expect(() => readCentralStoreManifest(runtime)).toThrow(/Central store manifest/i);
@@ -109,7 +109,7 @@ test('projection create refuses a recoverable link when the store identity is lo
   const base = fixture();
   const { runtime, projectRoot, memoryRoot } = base;
   symlinkSync(memoryRoot, join(projectRoot, '.agent-docs'), 'dir');
-  rmSync(join(projectMemoryStoreRoot(runtime), '.harnessmith-store.json'), { force: true });
+  rmSync(join(projectMemoryStoreRoot(runtime), '.kyrbis-store.json'), { force: true });
   expect(() => createProjectProjection(runtime, projectRoot)).toThrow(
     /verified central project Memory context/i,
   );

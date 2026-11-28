@@ -1,8 +1,8 @@
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { SafePathError } from '@harnessmith/shared/filesystem/path';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { SafePathError } from '@kyrbis/shared/filesystem/path';
 
 /** @public Stable code emitted by the CLI error contract. */
-export type HarnessmithErrorCode =
+export type KyrbisErrorCode =
   | 'CLI_USAGE'
   | 'SAFETY_CONFLICT'
   | 'UNSAFE_PATH'
@@ -11,22 +11,22 @@ export type HarnessmithErrorCode =
   | 'STATE_CONFLICT'
   | 'INTERNAL_ERROR';
 
-type HarnessmithErrorOptions = ErrorOptions & { reason?: string };
+type KyrbisErrorOptions = ErrorOptions & { reason?: string };
 
-export class HarnessmithError extends Error {
-  readonly code: HarnessmithErrorCode;
+export class KyrbisError extends Error {
+  readonly code: KyrbisErrorCode;
   readonly exitCode: number;
   readonly reason?: string | undefined;
 
   constructor(
-    code: HarnessmithErrorCode,
+    code: KyrbisErrorCode,
     message: string,
     exitCode: number,
-    options: HarnessmithErrorOptions = {},
+    options: KyrbisErrorOptions = {},
   ) {
     const { reason, ...errorOptions } = options;
     super(message, errorOptions);
-    this.name = 'HarnessmithError';
+    this.name = 'KyrbisError';
     this.code = code;
     this.exitCode = exitCode;
     this.reason = reason;
@@ -38,7 +38,7 @@ export interface MachineErrorReport {
   version: 1;
   ok: false;
   error: {
-    code: HarnessmithErrorCode;
+    code: KyrbisErrorCode;
     message: string;
     exitCode: number;
   };
@@ -54,14 +54,14 @@ function isSafePathError(error: unknown): error is SafePathError {
   );
 }
 
-function unsafePathError(error: SafePathError): HarnessmithError {
+function unsafePathError(error: SafePathError): KyrbisError {
   const message =
     error.kind === 'escape'
       ? `Unsafe path escapes its authorized root: ${error.path}`
       : error.kind === 'symlink'
         ? `Unsafe path contains a symbolic link: ${error.path}`
         : `Unsafe path resolves outside its authorized root: ${error.path}`;
-  return new HarnessmithError('UNSAFE_PATH', message, 3, { cause: error });
+  return new KyrbisError('UNSAFE_PATH', message, 3, { cause: error });
 }
 
 export function machineErrorReport(error: unknown): MachineErrorReport {
@@ -70,15 +70,15 @@ export function machineErrorReport(error: unknown): MachineErrorReport {
       ? String((error as Error & { code?: string }).code)
       : '';
   const failure =
-    error instanceof HarnessmithError
+    error instanceof KyrbisError
       ? error
       : isSafePathError(error)
         ? unsafePathError(error)
         : commanderCode.startsWith('commander.')
-          ? new HarnessmithError('CLI_USAGE', errorMessage(error), 2, {
+          ? new KyrbisError('CLI_USAGE', errorMessage(error), 2, {
               cause: error instanceof Error ? error : undefined,
             })
-          : new HarnessmithError('INTERNAL_ERROR', errorMessage(error), 1, {
+          : new KyrbisError('INTERNAL_ERROR', errorMessage(error), 1, {
               cause: error instanceof Error ? error : undefined,
             });
   return {

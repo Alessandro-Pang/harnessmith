@@ -1,6 +1,6 @@
 ---
 title: The engineering perspective
-description: A field perspective that entered the project later, and where Harnessmith sits within it
+description: A field perspective that entered the project later, and where Kyrbis sits within it
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -10,7 +10,7 @@ lang: en
 
 # The engineering perspective
 
-Conclusion first: Harnessmith was not designed from the concepts or the layered model of Harness Engineering. The
+Conclusion first: Kyrbis was not designed from the concepts or the layered model of Harness Engineering. The
 project first solved rule reuse, docs retrieval, and work records in real use; later, while generalizing, it ran into
 host adaptation, authorization, Memory, lifecycle, and verification boundaries — and only looking back did these
 problems turn out to be shaped almost exactly like what the industry discusses as Harness Engineering. In other words,
@@ -18,7 +18,7 @@ the concept is a coordinate system found after the fact, not a blueprint drawn i
 already been built; it does not explain why the work was done.
 
 For the real order of evolution, see [History and influences](/en/concepts/history-and-influences). This page only
-explains the field concept itself, and how it helps you see clearly what Harnessmith currently does — and does not do.
+explains the field concept itself, and how it helps you see clearly what Kyrbis currently does — and does not do.
 
 ## What Harness Engineering is
 
@@ -63,9 +63,9 @@ this is a useful analytical framework, not a mature standard and not a product f
 one another: adding tool capability widens the permission surface; extending the task lifecycle increases state,
 observability, and verification demands — so no layer can be optimized in isolation.
 
-## Where Harnessmith sits in the seven layers
+## Where Kyrbis sits in the seven layers
 
-| Layer | Harnessmith's current responsibility | Boundary |
+| Layer | Kyrbis's current responsibility | Boundary |
 | --- | --- | --- |
 | Execution | Path safety, locks, transactions, and rollback during installation | The agent sandbox and command execution belong to the host |
 | Tool | Progressive documentation for tool selection and authorization rules | Does not implement MCP or a tool scheduler |
@@ -75,41 +75,41 @@ observability, and verification demands — so no layer can be optimized in isol
 | Verification | Repository gates; Host Eval records bound to exact candidates | Real host execution and trusted attestation stay external |
 | Governance | Explicit authorization boundaries and capability owners | Runtime permission approval and credentials remain with the host and the user |
 
-The "Boundary" column of every row matters as much as the "Responsibility" column. Harnessmith's choice is to be a
+The "Boundary" column of every row matters as much as the "Responsibility" column. Kyrbis's choice is to be a
 "distribution and work-state control layer for a personal Harness," not to replicate the runtime each host already
 has — the real differences between hosts in models, tools, and permissions should be preserved; what can be reused is
 the stable method layer.
 
 Layer by layer:
 
-**Execution layer**: Harnessmith owns path safety, locks, transactions, and rollback for the narrow path that is "the
+**Execution layer**: Kyrbis owns path safety, locks, transactions, and rollback for the narrow path that is "the
 install process." But when the agent actually executes commands, the sandbox is provided by the host; whether a
 command is allowed, which files it can access, and whether the network is reachable are all controlled by the host.
-Harnessmith does not write itself into the host's sandbox policy, and it could not.
+Kyrbis does not write itself into the host's sandbox policy, and it could not.
 
-**Tool layer**: Harnessmith's docs can tell you "this tool should only be used for read-only analysis" or "release
+**Tool layer**: Kyrbis's docs can tell you "this tool should only be used for read-only analysis" or "release
 operations need a dry run first," but it does not implement an MCP server and does not intercept tool calls. Whether a
 tool is actually invoked, and with which arguments, is the business of the host tool scheduler.
 
-**Context layer**: this is Harnessmith's core investment. The short entry point, docs routing, retrieval, and
+**Context layer**: this is Kyrbis's core investment. The short entry point, docs routing, retrieval, and
 non-authoritative Memory jointly answer "what should the agent see." But how long the final context is, which content
-gets compressed, and which gets dropped is managed by the host model. Harnessmith can offer priority suggestions; it
+gets compressed, and which gets dropped is managed by the host model. Kyrbis can offer priority suggestions; it
 cannot rewrite the compression algorithm.
 
 **Lifecycle layer**: Task, checkpoint, handoff, and acceptance gate provide persistent work state across sessions. But
-Harnessmith does not implement a general agent loop (it does not control when an agent starts, pauses, or retries),
+Kyrbis does not implement a general agent loop (it does not control when an agent starts, pauses, or retries),
 and it does not do multi-agent orchestration; those are the domain of orchestration frameworks.
 
-**Observability layer**: Harnessmith's audit accepts bounded, redacted metadata (trace, operation, duration, result,
+**Observability layer**: Kyrbis's audit accepts bounded, redacted metadata (trace, operation, duration, result,
 artifact digest) but does not capture host events automatically. Whether a tool call happened, was approved, or timed
-out — those events are produced by the host. Harnessmith can only record "someone reported what"; it cannot prove
+out — those events are produced by the host. Kyrbis can only record "someone reported what"; it cannot prove
 "what was reported is true."
 
 **Verification layer**: repository gates (unit tests, preflight, schema) and Host Eval record binding are the
-strongest verification Harnessmith can do. But real host execution and trusted attestation stay external. Harnessmith
+strongest verification Kyrbis can do. But real host execution and trusted attestation stay external. Kyrbis
 can verify that a record's structure is self-consistent; it cannot prove the record came from a real host session.
 
-**Governance layer**: Harnessmith makes authorization boundaries and capability owners explicit — the rules say
+**Governance layer**: Kyrbis makes authorization boundaries and capability owners explicit — the rules say
 "remote writes require authorization" and "one push does not automatically include a merge." But runtime permission
 approval and credential management remain with the host and the user. Writing a rule into Markdown and turning it into
 enforcement in the host permission system are two different things.
@@ -125,7 +125,7 @@ requirement and generated the correct code, yet the test run was missing one env
 skipped, and the exit code was still 0. The agent saw exit code 0 and reported success. The model made no mistake
 here; the fault is in the Harness: the verifier only checked the exit code, not whether the tests actually ran.
 
-So Harnessmith separates deterministic repository verification, real host scenarios, record structure validation, and
+So Kyrbis separates deterministic repository verification, real host scenarios, record structure validation, and
 human review — and states clearly what each layer can prove. Deterministic repository verification can prove "the code
 passed the tests in the current environment," but not "a real host ran the tests"; Host Eval can prove "one exact
 candidate package completed a scenario in a real host," but one pass cannot prove all scenarios hold; record structure

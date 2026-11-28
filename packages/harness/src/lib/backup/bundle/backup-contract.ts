@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import projectBackupManifestSchema from '../../../../../../template/skills/agent-harness/assets/schemas/project-backup-manifest.schema.json' with {
   type: 'json',
 };
@@ -30,7 +30,7 @@ export interface BackupResource {
 }
 
 export interface ProjectBackupManifest {
-  format: 'harnessmith-project-backup';
+  format: 'kyrbis-project-backup';
   schemaVersion: 1;
   bundleId: string;
   project: {

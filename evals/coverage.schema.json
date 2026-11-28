@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:eval-coverage:v1",
+  "$id": "urn:kyrbis:eval-coverage:v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "requiredPlaybooks", "requiredReasoningModes", "requiredReasoningActivations", "requiredMemoryOperations", "requiredProfileScenarios", "requiredHostEvidence"],

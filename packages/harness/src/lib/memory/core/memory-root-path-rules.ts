@@ -1,5 +1,5 @@
 import { relative, sep } from 'node:path';
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import type { Io } from '../../../types.js';
 import { isPortablePathComponent } from '../../contract/portable-path-component.js';
 import type { ManagedMemoryEntry } from './memory-path.js';

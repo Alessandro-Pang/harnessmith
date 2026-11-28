@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 function centralFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-move-negative-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-move-negative-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');
@@ -146,7 +146,7 @@ test('central move rejects a binding that appeared after planning', () => {
 });
 
 test('central move without a working tree completes', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-move-noworking-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-move-noworking-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');
@@ -196,7 +196,7 @@ test('plan rejects conflict contexts, missing targets, and bound targets', () =>
 });
 
 test('plan rejects an unbound source checkout without initializing it', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-move-unbound-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-move-unbound-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');

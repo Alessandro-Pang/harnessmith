@@ -1,9 +1,9 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
-import { entryExists } from '@harnessmith/shared/filesystem/path';
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
-import { sha256Hex } from '@harnessmith/shared/text/sha256';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
+import { sha256Hex } from '@kyrbis/shared/text/sha256';
 import { readInstallRecord } from '../installation/records.js';
 import type { Adapter, InstallRecord, ManagedOutput } from '../shared/types.js';
 
@@ -12,7 +12,7 @@ const maxRuleBytes = 256 * 1024;
 /** @public One classified rule in an apply-capable adoption proposal. */
 export interface AdoptInventoryItem {
   path: string;
-  owner: 'harnessmith' | 'user' | 'host' | 'unknown';
+  owner: 'kyrbis' | 'user' | 'host' | 'unknown';
   classification:
     | 'managed-compatible'
     | 'user-owned-overlay'
@@ -90,7 +90,7 @@ function inventoryPortableRule(
     });
     return;
   }
-  if (/managed-by:\s*harnessmith/i.test(rule.content)) {
+  if (/managed-by:\s*kyrbis/i.test(rule.content)) {
     addBlocked(result, {
       path: output,
       owner: 'unknown',
@@ -149,7 +149,7 @@ function inventoryOutput(
   if (record?.outputs.find(({ path }) => path === output.path)?.checksum === checksum) {
     result.inventory.push({
       path: output.path,
-      owner: 'harnessmith',
+      owner: 'kyrbis',
       classification: 'managed-compatible',
       reasonCode: 'RECORDED_CHECKSUM_MATCH',
       proposal: 'no-change',
@@ -160,7 +160,7 @@ function inventoryOutput(
   if (record) {
     addBlocked(result, {
       path: output.path,
-      owner: 'harnessmith',
+      owner: 'kyrbis',
       classification: 'conflict-rule',
       reasonCode: 'MANAGED_RULE_MODIFIED',
       proposal: 'inspect-and-resolve-before-adopt',

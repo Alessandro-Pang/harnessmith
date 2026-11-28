@@ -1,6 +1,6 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { parseFrontmatter } from '../../lib/contract/frontmatter.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { toPosixPath } from '../../lib/filesystem/posix-path.js';
@@ -71,7 +71,7 @@ export function memorySearch(
   io: Io = console,
   { json = false, ...options }: SearchOptions & { json?: boolean } = {},
 ): number {
-  if (!query) throw new Error('Usage: harness memory search <global|project-path> <query>');
+  if (!query) throw new Error('Usage: krx memory search <global|project-path> <query>');
   assertNoHighConfidenceSecret([input, query], 'Memory search request');
   const context = resolveProjectMemoryContext(runtime, input);
   const root = context.memoryRoot;
@@ -139,7 +139,7 @@ export function memoryCheck(
     }
     if (invalid.length > 0) {
       throw new Error(
-        `Memory check failed: ${invalid.length} issue(s); typed writers are closed until the listed documents are repaired (harness memory check)`,
+        `Memory check failed: ${invalid.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory check)`,
       );
     }
   }
@@ -155,7 +155,7 @@ export function memoryCheck(
     }
     if (report.unindexed.length > 0) {
       throw new Error(
-        `Memory check failed: ${report.unindexed.length} issue(s); typed writers are closed until the listed documents are repaired (harness memory check)`,
+        `Memory check failed: ${report.unindexed.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory check)`,
       );
     }
   }

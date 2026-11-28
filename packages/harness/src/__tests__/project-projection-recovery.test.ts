@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 function centralFixture({ occupied = false }: { occupied?: boolean } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-projection-recovery-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-projection-recovery-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');

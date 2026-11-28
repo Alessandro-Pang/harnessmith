@@ -21,7 +21,7 @@ export interface AdapterCapabilities {
   instructionFormat: InstructionFormatId;
   nativeRuleActivation: 'host-default' | 'always';
   enforcement: {
-    fileOwnership: 'harnessmith';
+    fileOwnership: 'kyrbis';
     instructions: 'advisory';
     permissions: 'host-owned';
   };
@@ -40,7 +40,7 @@ export interface Instruction {
   render(content: string): string;
 }
 
-/** A regular file managed by Harnessmith inside an authorized root. */
+/** A regular file managed by Kyrbis inside an authorized root. */
 export interface ManagedOutput {
   path: string;
   /** Authorization root when the output lives outside the adapter home. */
@@ -48,12 +48,12 @@ export interface ManagedOutput {
 }
 
 /**
- * Mutable user-data paths (`~/.harnessmith` or `HARNESS_HOME`). User data is created once
+ * Mutable user-data paths (`~/.kyrbis` or `HARNESS_HOME`). User data is created once
  * and never rewritten or removed by installs; it is not a managed distribution scope and
  * carries no install record, entry, skill, or link.
  */
 export interface UserDataPaths {
-  /** Mutable user-data root: `~/.harnessmith` unless `HARNESS_HOME` overrides. */
+  /** Mutable user-data root: `~/.kyrbis` unless `HARNESS_HOME` overrides. */
   home: string;
   /** The user home used to derive default repository and user-data locations. */
   userHome: string;

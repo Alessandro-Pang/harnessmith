@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstatSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath, canonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { resolveIntegerBudget } from '../contract/integer-budget.js';
 import { toPosixPath } from '../filesystem/posix-path.js';

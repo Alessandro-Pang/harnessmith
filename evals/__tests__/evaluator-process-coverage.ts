@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { executeEvaluatorProcess } from '../../scripts/evaluation/codex/transport/evaluator-process.js';
 
-const root = mkdtempSync(join(tmpdir(), 'harnessmith-evaluator-process-'));
+const root = mkdtempSync(join(tmpdir(), 'kyrbis-evaluator-process-'));
 try {
   const outputDir = join(root, 'output');
   mkdirSync(outputDir, { recursive: true });

@@ -37,7 +37,7 @@ ${finding}
 }
 
 export function backupGitFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-git-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-git-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source');

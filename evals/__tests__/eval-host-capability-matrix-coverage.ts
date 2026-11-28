@@ -13,7 +13,7 @@ import { buildHostCapabilityMatrixReport } from '../../scripts/evaluation/report
 import { writeCandidateTarball } from './tarball-fixture.js';
 
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const temporaryRoot = mkdtempSync(join(tmpdir(), 'harnessmith-host-matrix-coverage-'));
+const temporaryRoot = mkdtempSync(join(tmpdir(), 'kyrbis-host-matrix-coverage-'));
 const candidateArtifact = join(temporaryRoot, 'candidate.tgz');
 const runsDirectory = join(temporaryRoot, 'runs');
 

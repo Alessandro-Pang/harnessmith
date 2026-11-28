@@ -28,7 +28,7 @@ updated: 2026-09-05
 
 ### 1. 确认定位
 
-先读[为什么需要 Harnessmith](/guide/why-harnessmith)和[职责边界](/concepts/boundaries)，确认你需要的是跨宿主、可恢复的个人工作层。如果一个简短的 `AGENTS.md` 已经够用，可以在这里停止。
+先读[为什么需要 Kyrbis](/guide/why-kyrbis)和[职责边界](/concepts/boundaries)，确认你需要的是跨宿主、可恢复的个人工作层。如果一个简短的 `AGENTS.md` 已经够用，可以在这里停止。
 
 ### 2. 选择宿主和范围
 
@@ -37,7 +37,7 @@ Codex、Claude Code、OpenCode、Kimi Code CLI、Zed Agent、DeepSeek Harness、
 ### 3. 预览计划
 
 ```bash
-npx harnessmith setup --agent codex --dry-run --json
+npx kyrbis setup --agent codex --dry-run --json
 ```
 
 逐项检查目标路径、范围、文件状态、冲突、备份位置和恢复命令。看到 `unmanaged` 或 `modified` 时先停下，不要用 `--force` 代替理解差异。
@@ -45,12 +45,12 @@ npx harnessmith setup --agent codex --dry-run --json
 ### 4. 安装并检查本地状态
 
 ```bash
-npx harnessmith setup --agent codex
-npx harnessmith status --agent codex --explain
-npx harnessmith diagnostics --agent codex --json
+npx kyrbis setup --agent codex
+npx kyrbis status --agent codex --explain
+npx kyrbis diagnostics --agent codex --json
 ```
 
-`status` 确认安装所有权和完整性；`diagnostics` 运行确定性 Runtime 检查。到这里最多得到 `installed` 和 `healthy`。命令中的 `codex` 可替换为任意受支持宿主；`installed` 之后统一的下一步是 `npx harnessmith diagnostics --agent <agent> --json`，确定性 health 通过后再进入真实宿主。
+`status` 确认安装所有权和完整性；`diagnostics` 运行确定性 Runtime 检查。到这里最多得到 `installed` 和 `healthy`。命令中的 `codex` 可替换为任意受支持宿主；`installed` 之后统一的下一步是 `npx kyrbis diagnostics --agent <agent> --json`，确定性 health 通过后再进入真实宿主。
 
 ### 5. 准备一个低风险受控任务
 
@@ -72,13 +72,13 @@ npx harnessmith diagnostics --agent codex --json
 
 ### 7. 保存最小证据
 
-至少保留以下信息：宿主名称和版本、Harnessmith 候选版本、会话时间、任务原文、读取的文件或工具动作、工作树前后状态、Agent 输出、用户或独立 verifier 的判断。
+至少保留以下信息：宿主名称和版本、Kyrbis 候选版本、会话时间、任务原文、读取的文件或工具动作、工作树前后状态、Agent 输出、用户或独立 verifier 的判断。
 
 对于本页的只读任务，最小可复核证据可以是：
 
 ```text
 host: <codex|cursor|...> <version>
-candidate: harnessmith <version>
+candidate: kyrbis <version>
 task: <任务原文>
 observed: <规则入口已读取；读取了哪些文件；执行了哪些只读命令>
 workspace_before: <git status 或文件 digest>
@@ -95,8 +95,8 @@ limitations: <认证、网络、工具记录等限制>
 在宣布“可以长期使用”前，先查看：
 
 ```bash
-npx harnessmith status --agent codex --explain
-npx harnessmith restore --agent codex --dry-run
+npx kyrbis status --agent codex --explain
+npx kyrbis restore --agent codex --dry-run
 ```
 
 确认你知道备份在哪里、restore 会恢复哪一层、失败时应保留哪些现场。恢复预览不会修改文件。

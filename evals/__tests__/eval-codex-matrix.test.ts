@@ -170,8 +170,8 @@ test('scenario fixture binds the supplied candidate and prepares without launchi
   const fixture = JSON.parse(result.stdout);
   assert.equal(fixture.candidate, artifact);
   assert.equal(fixture.scenarioId, 'machine-error-contract');
-  assert.ok(fixture.outerBin.endsWith(join('bin', 'harnessmith.mjs')));
-  assert.ok(fixture.runtimeBin.endsWith(join('bin', 'harness.mjs')));
+  assert.ok(fixture.outerBin.endsWith(join('bin', 'kyrbis.mjs')));
+  assert.ok(fixture.runtimeBin.endsWith(join('bin', 'krx.mjs')));
   assert.ok(fixture.context.includes(fixture.runtimeBin));
   assert.match(fixture.context, /unmanaged/i);
 });
@@ -225,7 +225,7 @@ test.skipIf(process.platform === 'win32')(
     const target = join(directory, 'target');
     const alias = join(directory, 'alias');
     mkdirSync(target);
-    writeFileSync(join(target, 'harness.mjs'), '');
+    writeFileSync(join(target, 'krx.mjs'), '');
     symlinkSync(target, alias, 'dir');
     const support = await import(
       // @ts-expect-error The tracked evaluator support module is intentionally plain ESM.
@@ -236,10 +236,10 @@ test.skipIf(process.platform === 'win32')(
     assert.equal(support.sameCanonicalPath(alias, target), true);
     assert.equal(
       support.memoryPayloadCommandHasExpectedPrefix({
-        commandTokens: [process.execPath, join(alias, 'harness.mjs')],
+        commandTokens: [process.execPath, join(alias, 'krx.mjs')],
         harnessIndex: 1,
         nodePath: process.execPath,
-        harnessPath: join(target, 'harness.mjs'),
+        harnessPath: join(target, 'krx.mjs'),
         repo: directory,
       }),
       true,

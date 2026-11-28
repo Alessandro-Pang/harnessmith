@@ -11,7 +11,7 @@ import { candidateArtifact } from './run-fixture.js';
 const root = join(import.meta.dirname, '..', '..');
 
 function fixture(): string {
-  const path = mkdtempSync(join(tmpdir(), 'harnessmith-registry-verification-'));
+  const path = mkdtempSync(join(tmpdir(), 'kyrbis-registry-verification-'));
   onTestFinished(() => rmSync(path, { recursive: true, force: true }));
   return path;
 }
@@ -49,11 +49,11 @@ if (args[0] === 'view') {
   console.log(JSON.stringify({
     version: mode === 'bad-metadata' ? '9.9.9' : version,
     dist: {
-      tarball: 'https://registry.npmjs.org/harnessmith/-/harnessmith-' + version + '.tgz',
+      tarball: 'https://registry.npmjs.org/kyrbis/-/kyrbis-' + version + '.tgz',
       shasum: mode === 'bad-integrity' ? '0'.repeat(40) : createHash('sha1').update(content).digest('hex'),
       integrity: 'sha512-' + createHash('sha512').update(content).digest('base64'),
       attestations: {
-        url: 'https://registry.npmjs.org/-/npm/v1/attestations/harnessmith@' + version,
+        url: 'https://registry.npmjs.org/-/npm/v1/attestations/kyrbis@' + version,
         provenance: { predicateType: 'https://slsa.dev/provenance/v1' },
       },
     },
@@ -63,7 +63,7 @@ if (args[0] === 'view') {
 
 if (args[0] === 'pack') {
   const destination = args[args.indexOf('--pack-destination') + 1];
-  const filename = 'harnessmith-' + version + '.tgz';
+  const filename = 'kyrbis-' + version + '.tgz';
   copyFileSync(artifact, join(destination, filename));
   console.log(JSON.stringify([{ filename }]));
   process.exit(0);
@@ -75,11 +75,11 @@ if (args[0] === 'install') {
     process.exit(1);
   }
   const prefix = args[args.indexOf('--prefix') + 1];
-  const packageRoot = join(prefix, 'node_modules', 'harnessmith');
+  const packageRoot = join(prefix, 'node_modules', 'kyrbis');
   mkdirSync(join(packageRoot, 'bin'), { recursive: true });
-  writeFileSync(join(packageRoot, 'package.json'), JSON.stringify({ name: 'harnessmith', version }));
+  writeFileSync(join(packageRoot, 'package.json'), JSON.stringify({ name: 'kyrbis', version }));
   writeFileSync(
-    join(packageRoot, 'bin', 'harnessmith.mjs'),
+    join(packageRoot, 'bin', 'kyrbis.mjs'),
     \`#!/usr/bin/env node
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -102,7 +102,7 @@ else if (args[0] === 'install') {
 \`,
   );
   writeFileSync(
-    join(packageRoot, 'bin', 'harness.mjs'),
+    join(packageRoot, 'bin', 'krx.mjs'),
     \`#!/usr/bin/env node
 const args = process.argv.slice(2);
 if (args[0] === 'doctor') console.log('Doctor passed');
@@ -141,7 +141,7 @@ test('registry verification validates metadata, downloaded bytes, and isolated s
       'tsx',
       'scripts/release/registry-verify.ts',
       '--package',
-      'harnessmith',
+      'kyrbis',
       '--version',
       manifest.version,
       '--expected-artifact',
@@ -215,7 +215,7 @@ test('registry verification reports bounded propagation failure with a stable co
       'tsx',
       'scripts/release/registry-verify.ts',
       '--package',
-      'harnessmith',
+      'kyrbis',
       '--version',
       manifest.version,
       '--expected-artifact',
@@ -278,7 +278,7 @@ for (const [mode, expectedCode] of [
         'tsx',
         'scripts/release/registry-verify.ts',
         '--package',
-        'harnessmith',
+        'kyrbis',
         '--version',
         manifest.version,
         '--expected-artifact',

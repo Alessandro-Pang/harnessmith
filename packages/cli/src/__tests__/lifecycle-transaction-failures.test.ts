@@ -16,7 +16,7 @@ vi.mock('../shared/files.js', async (importOriginal) => {
     removeExact(path: string) {
       if (
         removal.failExact.has(path) ||
-        (removal.failTransactionRoot && path.includes('harnessmith-lifecycle-'))
+        (removal.failTransactionRoot && path.includes('kyrbis-lifecycle-'))
       ) {
         throw new Error(`injected cleanup failure: ${path}`);
       }
@@ -31,7 +31,7 @@ vi.mock('../temporary-resources/temporary-resource.js', async (importOriginal) =
   return {
     ...actual,
     disposeTemporaryWorkspace(workspace: { path: string }) {
-      if (removal.failTransactionRoot && workspace.path.includes('harnessmith-lifecycle-')) {
+      if (removal.failTransactionRoot && workspace.path.includes('kyrbis-lifecycle-')) {
         throw new Error(`injected cleanup failure: ${workspace.path}`);
       }
       actual.disposeTemporaryWorkspace(workspace as never);
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-transaction-failure-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-transaction-failure-'));
   const workspace = join(root, 'workspace');
   mkdirSync(workspace);
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));

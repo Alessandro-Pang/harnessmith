@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import {
   assertSafePath,
   canonicalPath,
   sameCanonicalPath,
   sameExistingPath,
-} from '@harnessmith/shared/filesystem/path';
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+} from '@kyrbis/shared/filesystem/path';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import type { Io, ProjectSnapshot, TaskRecord } from '../../types.js';
 import { escapeCoreLabel } from '../contract/core-label.js';
 import { parseFrontmatter } from '../contract/frontmatter.js';

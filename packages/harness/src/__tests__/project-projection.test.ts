@@ -29,7 +29,7 @@ function command(runtime: ReturnType<typeof harnessRuntime>, args: string[]) {
 }
 
 function centralFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-projection-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-projection-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');

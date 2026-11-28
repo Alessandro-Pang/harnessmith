@@ -2,10 +2,10 @@ import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import { execaSync } from 'execa';
 import { fdir } from 'fdir';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import { harnessTemplateRoot } from '../shared/package-metadata.js';
 import type { Adapter, AgentName } from '../shared/types.js';
 import { withTemporaryWorkspace } from '../temporary-resources/temporary-resource.js';
@@ -139,7 +139,7 @@ function runSkills(
       );
     } else run(null);
   } catch (error) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'INTEGRITY_ERROR',
       `skills ${action} failed for ${scope.adapters.map(({ name }) => name).join(', ')}: ${errorMessage(error)}`,
       3,

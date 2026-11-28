@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { userDataCoordinationTargets as sharedTargets } from '@harnessmith/shared/locking/user-data-coordination';
+import { userDataCoordinationTargets as sharedTargets } from '@kyrbis/shared/locking/user-data-coordination';
 import { onTestFinished, test } from 'vitest';
 import { withUserDataCoordinationLocks } from '../../../../cli/src/shared/user-data-lock.js';
 import {
@@ -56,7 +56,7 @@ async function waitForFile(path: string): Promise<void> {
 }
 
 function writeHarness(home: string): void {
-  const script = join(home, 'harness.mjs');
+  const script = join(home, 'krx.mjs');
   mkdirSync(dirname(script), { recursive: true });
   writeFileSync(
     script,
@@ -93,7 +93,7 @@ for (const name of names) {
 }
 
 test('cross-Adapter initialization locks custom user-data roots before taking snapshots', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-lock-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-lock-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const memoryHome = join(root, 'custom-memory');
   const personalHome = join(root, 'custom-personal');
@@ -141,7 +141,7 @@ test('cross-Adapter initialization locks custom user-data roots before taking sn
 });
 
 test('coordination targets do not split when process TMPDIR changes', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-tmpdir-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-tmpdir-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const original = process.env.TMPDIR;
   try {
@@ -159,7 +159,7 @@ test('coordination targets do not split when process TMPDIR changes', () => {
 
 test('missing-root aliases are case-folded on case-insensitive host platforms', () => {
   if (process.platform !== 'darwin' && process.platform !== 'win32') return;
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-case-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-case-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
   const upper = elementAt(sharedTargets([join(root, 'FutureRoot')]), 0);
@@ -169,7 +169,7 @@ test('missing-root aliases are case-folded on case-insensitive host platforms', 
 });
 
 test('Task writes cannot race an outer user-data snapshot for the same memory root', () => {
-  const project = mkdtempSync(join(tmpdir(), 'harnessmith-task-coordination-'));
+  const project = mkdtempSync(join(tmpdir(), 'kyrbis-task-coordination-'));
   onTestFinished(() => rmSync(project, { recursive: true, force: true }));
   const runtime = harnessRuntime(project);
   initTask(
@@ -202,7 +202,7 @@ test('Task writes cannot race an outer user-data snapshot for the same memory ro
 });
 
 test('coordination canonicalizes aliases while embedded memory roots still reject symlinks', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-alias-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-alias-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const memoryHome = join(root, 'memory');
   const alias = join(root, 'memory-alias');
@@ -229,7 +229,7 @@ test('coordination canonicalizes aliases while embedded memory roots still rejec
 });
 
 test('outer user-data locks do not swallow a falsy thrown value', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-falsy-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-falsy-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   let completed = false;
 
@@ -246,7 +246,7 @@ test('outer user-data locks do not swallow a falsy thrown value', () => {
 });
 
 test('embedded user-data locks do not swallow a falsy thrown value', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-embedded-falsy-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-embedded-falsy-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   let completed = false;
 
@@ -263,7 +263,7 @@ test('embedded user-data locks do not swallow a falsy thrown value', () => {
 });
 
 test('outer handoff tokens let the embedded Harness inherit the same live lock', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-handoff-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-handoff-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const memoryHome = join(root, 'memory');
 
@@ -275,7 +275,7 @@ test('outer handoff tokens let the embedded Harness inherit the same live lock',
 });
 
 test('outer and embedded coordination release per-root targets after success', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-clean-success-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-clean-success-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const outerRoot = join(root, 'outer-memory');
   const embeddedRoot = join(root, 'embedded-memory');
@@ -298,7 +298,7 @@ test('outer and embedded coordination release per-root targets after success', (
 });
 
 test('coordination releases per-root targets after operation failure', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-clean-failure-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-clean-failure-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const outerRoot = join(root, 'outer-memory');
   const embeddedRoot = join(root, 'embedded-memory');
@@ -327,7 +327,7 @@ test('coordination releases per-root targets after operation failure', () => {
 });
 
 test('coordination reports the exact retained target when cleanup is unsafe', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-clean-error-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-clean-error-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const memoryRoot = join(root, 'memory');
   const target = elementAt(sharedTargets([memoryRoot]), 0).target;
@@ -346,7 +346,7 @@ test('coordination reports the exact retained target when cleanup is unsafe', ()
 });
 
 test('repeated unique roots do not accumulate coordination target directories', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-user-data-clean-repeat-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-user-data-clean-repeat-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const targets = Array.from({ length: 24 }, (_, index) =>
     elementAt(sharedTargets([join(root, `memory-${index}`)]), 0),

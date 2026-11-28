@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
 import { removeExact } from './files.js';
 import type { Snapshot } from './types.js';
 

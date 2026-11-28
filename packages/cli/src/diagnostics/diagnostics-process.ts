@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { sha256Prefixed } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed } from '@kyrbis/shared/text/sha256';
 import { execaSync } from 'execa';
 import { templateRoot } from '../shared/package-metadata.js';
 
@@ -23,7 +23,7 @@ export function runDiagnosticJson(
   env: NodeJS.ProcessEnv,
   project: string,
 ): DiagnosticCommandResult {
-  const result = execaSync(process.execPath, [join(templateRoot, 'bin', 'harness.mjs'), ...args], {
+  const result = execaSync(process.execPath, [join(templateRoot, 'bin', 'krx.mjs'), ...args], {
     cwd: project,
     env,
     encoding: 'utf8',

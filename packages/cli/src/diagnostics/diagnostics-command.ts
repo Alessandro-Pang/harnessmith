@@ -10,7 +10,7 @@ export function executeDiagnostics(
   if (options.json) io.log(JSON.stringify(report));
   else {
     io.log(`Diagnostics collection: ${report.collectionResult}`);
-    io.log('No report was uploaded or persisted by Harnessmith.');
+    io.log('No report was uploaded or persisted by Kyrbis.');
     for (const adapter of report.adapters) {
       io.log(`  ${adapter.adapter}  installation=${adapter.installation.status}`);
       for (const subsystem of adapter.subsystems) {

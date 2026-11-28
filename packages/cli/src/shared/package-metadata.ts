@@ -1,21 +1,21 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findPackageRoot } from '@harnessmith/shared/package/root';
+import { findPackageRoot } from '@kyrbis/shared/package/root';
 
 /**
  * Walk up from this module until the published distribution manifest is found. Workspace
- * manifests (for example `@harnessmith/cli`) do not identify the distribution root; only the
- * `harnessmith` package that ships `template/skills/agent-harness` does.
+ * manifests (for example `@kyrbis/cli`) do not identify the distribution root; only the
+ * `kyrbis` package that ships `template/skills/agent-harness` does.
  */
 function resolvePackageRoot(start: string): string {
   const root = findPackageRoot(
     start,
     (candidate, manifest) =>
-      manifest.name === 'harnessmith' &&
+      manifest.name === 'kyrbis' &&
       existsSync(join(candidate, 'template', 'skills', 'agent-harness')),
   );
-  if (!root) throw new Error('Unable to locate Harnessmith package root');
+  if (!root) throw new Error('Unable to locate Kyrbis package root');
   return root;
 }
 

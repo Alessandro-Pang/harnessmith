@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-store-containment-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-store-containment-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   mkdirSync(runtime.memoryHome, { recursive: true });
@@ -27,7 +27,7 @@ test('central store init rejects a symlink alias that resolves inside global Mem
   const aliased = harnessRuntime(root, { projectMemoryStore: alias });
 
   expect(() => initializeCentralStore(aliased)).toThrow(/separate|global/i);
-  expect(existsSync(join(inside, '.harnessmith-store.json'))).toBe(false);
+  expect(existsSync(join(inside, '.kyrbis-store.json'))).toBe(false);
 });
 
 test('central store init rejects a symlink alias whose canonical root contains global Memory', () => {
@@ -37,7 +37,7 @@ test('central store init rejects a symlink alias whose canonical root contains g
   const aliased = harnessRuntime(root, { projectMemoryStore: parentAlias });
 
   expect(() => initializeCentralStore(aliased)).toThrow(/separate|global/i);
-  expect(existsSync(join(root, '.harnessmith-store.json'))).toBe(false);
+  expect(existsSync(join(root, '.kyrbis-store.json'))).toBe(false);
 });
 
 test('central store init still accepts a canonical separate store root', () => {

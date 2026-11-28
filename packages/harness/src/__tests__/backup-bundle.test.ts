@@ -23,7 +23,7 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-bundle-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-bundle-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source-project');
@@ -134,7 +134,7 @@ describe('project backup bundle', () => {
     const inspected = inspectProjectBackup(output);
 
     expect(inspected.manifest.bundleDigest).toBe(manifest.bundleDigest);
-    expect(manifest.format).toBe('harnessmith-project-backup');
+    expect(manifest.format).toBe('kyrbis-project-backup');
     expect(manifest).not.toHaveProperty('provider');
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.sourceDigest).toMatch(/^sha256:[a-f0-9]{64}$/);

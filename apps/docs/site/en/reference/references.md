@@ -1,6 +1,6 @@
 ---
 title: References
-description: The public sources behind Harnessmith's design, implementation, and verification
+description: The public sources behind Kyrbis's design, implementation, and verification
 owner: maintainers
 audience: maintainers
 status: active
@@ -12,7 +12,7 @@ lang: en
 
 This page lists design background and external terminology sources. They exist to explain concepts and do not
 override the executable facts in the repository; if a source conflicts with the code, schema, tests, manifest,
-or the [capability evidence matrix](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml),
+or the [capability evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml),
 the current repository wins.
 
 ## How the sources are used
@@ -32,18 +32,18 @@ as `inconclusive`; do not treat titles or search snippets as facts.
 
 ### Current project contracts
 
-- [Capability evidence matrix](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml):
+- [Capability evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml):
   capability owners, states, and executable evidence paths.
-- [Harness CLI architecture](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md):
+- [Harness CLI architecture](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md):
   Runtime commands, data boundaries, and module owners.
-- [Manifest](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/manifest.json):
+- [Manifest](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/manifest.json):
   Runtime, schema, and distribution file contracts.
-- [Security Policy](https://github.com/Alessandro-Pang/harnessmith/blob/main/SECURITY.md):
+- [Security Policy](https://github.com/Alessandro-Pang/kyrbis/blob/main/SECURITY.md):
   vulnerability reporting and support scope.
 
 ### Agent rules and progressive context
 
-- [AGENTS.md](https://agents.md/): the rules entry point across coding agents; Harnessmith additionally provides
+- [AGENTS.md](https://agents.md/): the rules entry point across coding agents; Kyrbis additionally provides
   docs routing and a safe install lifecycle.
 - [Codex AGENTS.md discovery rules](https://developers.openai.com/codex/guides/agents-md/): Codex's global and
   project instruction discovery contract.
@@ -64,7 +64,7 @@ as `inconclusive`; do not treat titles or search snippets as facts.
 ### Tool protocols and security
 
 - [Model Context Protocol specification](https://modelcontextprotocol.io/specification/): the tool and resource
-  interoperability protocol; Harnessmith does not implement MCP.
+  interoperability protocol; Kyrbis does not implement MCP.
 - [MCP security best practices](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices):
   token passthrough, sessions, permissions, and local service risks.
 - [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/):

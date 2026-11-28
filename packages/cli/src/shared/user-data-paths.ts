@@ -1,16 +1,16 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { UserDataPaths } from './types.js';
 
 /**
  * Resolve mutable user-data paths. Distribution content stays in the npm package and the
  * skills CLI owns the agent-facing skill; this directory never contains a CLI or Runtime.
- * Defaults to `~/.harnessmith`; each location can be overridden independently.
+ * Defaults to `~/.kyrbis`; each location can be overridden independently.
  */
 export function resolveUserData(env: NodeJS.ProcessEnv = process.env): UserDataPaths {
   const userHome = canonicalPath(env.HOME || homedir());
-  const home = canonicalPath(env.HARNESS_HOME || join(userHome, '.harnessmith'));
+  const home = canonicalPath(env.HARNESS_HOME || join(userHome, '.kyrbis'));
   return {
     home,
     userHome,

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { memoryCheck } from '../../commands/memory/memory.js';
 import { closeHandoff } from '../../commands/memory/memory-autopilot.js';
 import { curateMemory } from '../../commands/memory/memory-curation.js';

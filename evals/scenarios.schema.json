@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:eval-scenarios:v3",
+  "$id": "urn:kyrbis:eval-scenarios:v3",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "scenarios"],

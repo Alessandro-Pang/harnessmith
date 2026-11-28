@@ -22,7 +22,7 @@ import { readMemoryScenario } from './memory-types.mjs';
 export function prepareMemoryScenario(input) {
   const { repository, scenarioId, variant, candidate, outputRoot, model } = input;
   const runId = `codex-memory-${scenarioId}-${variant}-${randomUUID().slice(0, 8)}`;
-  const root = join(tmpdir(), `harnessmith-memory-eval-${randomUUID()}`);
+  const root = join(tmpdir(), `kyrbis-memory-eval-${randomUUID()}`);
   const repo = join(root, 'repo');
   const home = join(root, 'home');
   const memory = join(root, 'global-memory', 'memory');
@@ -94,7 +94,7 @@ export function initializeMemoryFixture(setup) {
   if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
   symlinkSync(dependencies, join(packageRoot, 'node_modules'));
   const nodeBin = process.execPath;
-  const outerBin = join(packageRoot, 'bin/harnessmith.mjs');
+  const outerBin = join(packageRoot, 'bin/kyrbis.mjs');
   const sourceCodexHome = process.env.CODEX_HOME ?? join(process.env.HOME ?? '', '.codex');
   const authPath = sourceCodexHome ? join(sourceCodexHome, 'auth.json') : '';
   if (!authPath || !existsSync(authPath)) {
@@ -123,7 +123,7 @@ export function initializeMemoryFixture(setup) {
     [outerBin, 'install', '--agent', 'codex', '--project', repo, '--yes', '--json'],
     { env },
   );
-  const harnessBin = join(packageRoot, 'bin/harness.mjs');
+  const harnessBin = join(packageRoot, 'bin/krx.mjs');
   checked(nodeBin, [harnessBin, 'init', 'global'], { env });
   checked(nodeBin, [harnessBin, 'init', 'project', repo, '--projection'], { cwd: repo, env });
   applyMemoryFixtureSeeds({

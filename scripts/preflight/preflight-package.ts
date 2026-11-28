@@ -54,10 +54,10 @@ function checkPackageLaunchers(
   bin: Record<string, string> | undefined,
   check: Check,
 ): void {
-  check(bin?.harnessmith === 'bin/harnessmith.mjs', 'outer package bin mapping is invalid');
-  check(bin?.harness === 'bin/harness.mjs', 'Runtime package bin mapping is invalid');
-  check(existsSync(join(root, 'bin', 'harnessmith.mjs')), 'outer CLI launcher is missing');
-  check(existsSync(join(root, 'bin', 'harness.mjs')), 'Runtime CLI launcher is missing');
+  check(bin?.kyrbis === 'bin/kyrbis.mjs', 'outer package bin mapping is invalid');
+  check(bin?.krx === 'bin/krx.mjs', 'Runtime package bin mapping is invalid');
+  check(existsSync(join(root, 'bin', 'kyrbis.mjs')), 'outer CLI launcher is missing');
+  check(existsSync(join(root, 'bin', 'krx.mjs')), 'Runtime CLI launcher is missing');
 }
 
 export function checkPackage(root: string, harnessRoot: string, check: Check): void {
@@ -69,7 +69,7 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     packageManager?: string;
     scripts?: Record<string, string>;
   };
-  check(manifest.name === 'harnessmith', 'package name must remain harnessmith');
+  check(manifest.name === 'kyrbis', 'package name must remain kyrbis');
   check(Boolean(manifest.version), 'package version is missing');
   check(manifest.packageManager === 'pnpm@10.13.0', 'package manager must remain pnpm@10.13.0');
   check(existsSync(join(root, 'pnpm-lock.yaml')), 'pnpm-lock.yaml is missing');
@@ -124,10 +124,7 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     'npm package files must not publish TypeScript sources or test directories',
   );
   check(existsSync(join(harnessRoot, 'SKILL.md')), 'Harness skill entry point is missing');
-  check(
-    existsSync(join(root, 'dist', 'harness.mjs')),
-    'Harness bundle is missing; run pnpm run build',
-  );
+  check(existsSync(join(root, 'dist', 'krx.mjs')), 'Harness bundle is missing; run pnpm run build');
   check(
     !existsSync(join(harnessRoot, 'scripts')),
     'distributed skill must not contain a CLI launcher',

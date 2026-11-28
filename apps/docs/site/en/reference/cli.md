@@ -1,6 +1,6 @@
 ---
 title: Installer CLI
-description: Commands, options, and examples for the Harnessmith outer CLI
+description: Commands, options, and examples for the Kyrbis outer CLI
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -10,14 +10,14 @@ lang: en
 
 # Installer CLI
 
-Harnessmith has two CLIs with different responsibilities: the outer `harnessmith` handles "installing it, and
+Kyrbis has two CLIs with different responsibilities: the outer `kyrbis` handles "installing it, and
 installing it safely" — host Adapters, install transactions, backups, and restore; the routing, retrieval,
 Memory, and Task commands used day to day after installation belong to the embedded Runtime and are carried by
-the separate `harness` command, covered in [Runtime CLI](/en/reference/runtime-cli). This page covers only the
-outer `harnessmith`.
+the separate `krx` command, covered in [Runtime CLI](/en/reference/runtime-cli). This page covers only the
+outer `kyrbis`.
 
-All commands run via `npx harnessmith <command>`. `harnessmith --version` reports the npm package version; use
-`harness --version` for the Runtime harnessVersion. Start with the full command table, then expand by scenario.
+All commands run via `npx kyrbis <command>`. `kyrbis --version` reports the npm package version; use
+`krx --version` for the Runtime harnessVersion. Start with the full command table, then expand by scenario.
 
 ## Command overview
 
@@ -25,7 +25,7 @@ All commands run via `npx harnessmith <command>`. `harnessmith --version` report
 | --- | --- | --- |
 | `setup` | Preview, confirm, install, and verify the first Harness | No for a dry run; yes after confirmation |
 | `adopt` | Inventory existing Host rules and import them safely | No by default; yes after confirming an exact proposal |
-| `harnessmith` / `install` | Install or upgrade the Harness | Yes |
+| `kyrbis` / `install` | Install or upgrade the Harness | Yes |
 | `status` | Check install ownership and integrity | No |
 | `restore` | Restore the file backups in the current record | Yes |
 | `uninstall` | Restore the current backups and remove the current files and record | Yes |
@@ -65,9 +65,9 @@ use exactly the same plan structure. What the preview shows is what the write do
 requires an explicit `--yes`.
 
 ```bash
-npx harnessmith setup --agent codex --dry-run --json
-npx harnessmith setup --agent codex
-npx harnessmith setup --agent cursor --project /path/to/project --yes --json
+npx kyrbis setup --agent codex --dry-run --json
+npx kyrbis setup --agent codex
+npx kyrbis setup --agent cursor --project /path/to/project --yes --json
 ```
 
 The plan classifies targets as `missing`, `managed`, `unmanaged`, or `modified`, and makes `unsupported` and
@@ -94,11 +94,11 @@ non-importable content, and returns the import diff, backup targets, owner, roll
 
 ```bash
 # Step 1: read-only preview
-npx harnessmith adopt --agent codex --json
-npx harnessmith adopt --agent cursor --project /path/to/project --json
+npx kyrbis adopt --agent codex --json
+npx kyrbis adopt --agent cursor --project /path/to/project --json
 
 # After review, confirm explicitly with the proposalId exactly as returned
-npx harnessmith adopt --agent codex --proposal <proposalId> --yes --json
+npx kyrbis adopt --agent codex --proposal <proposalId> --yes --json
 ```
 
 A non-interactive write requires both `--yes` and the exact `--proposal`. If files change after the preview, the
@@ -111,8 +111,8 @@ overlay. Running it again after success returns only the idempotent `already-ado
 ## Explainable status: `status --explain`
 
 ```bash
-npx harnessmith status --agent codex --explain
-npx harnessmith status --agent codex --explain --json
+npx kyrbis status --agent codex --explain
+npx kyrbis status --agent codex --explain --json
 ```
 
 The explain output includes `observedState`, `reasonCode`, and action `code`, listing install records, managed
@@ -134,7 +134,7 @@ automatically.
 ## Redacted diagnostics: `diagnostics`
 
 ```bash
-npx harnessmith diagnostics --agent codex --json
+npx kyrbis diagnostics --agent codex --json
 ```
 
 The report contains only allowlisted versions, Adapter capabilities, status codes, counts, SHA-256 digests,
@@ -153,14 +153,14 @@ marked `inconclusive`.
 
 ```bash
 # Preview and optionally write a new file; existing output is never overwritten
-npx harnessmith export --json
-npx harnessmith export --output ./harness-config.json --json
+npx kyrbis export --json
+npx kyrbis export --output ./harness-config.json --json
 
 # Step 1 only validates the bundle, digest, and target state, and returns a proposalId
-npx harnessmith import --input ./harness-config.json --json
+npx kyrbis import --input ./harness-config.json --json
 
 # After review, confirm the exact same bundle and target state
-npx harnessmith import --input ./harness-config.json --proposal <proposalId> --yes --json
+npx kyrbis import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
 The v1 bundle allows only two representations: the personal overlay's `AGENTS.md` and the Repository Map;
@@ -179,30 +179,30 @@ rolls back to the snapshot on failure; changes to the bundle or targets after th
 
 ```bash
 # Interactive install
-npx harnessmith
+npx kyrbis
 
 # First-time configuration guidance
-npx harnessmith setup --agent codex --dry-run
-npx harnessmith setup --agent codex
+npx kyrbis setup --agent codex --dry-run
+npx kyrbis setup --agent codex
 
 # Preview before a multi-host install
-npx harnessmith --dry-run --agent codex,opencode,kimi-code
+npx kyrbis --dry-run --agent codex,opencode,kimi-code
 
 # Cursor project install
-npx harnessmith install --agent cursor --project /path/to/project
+npx kyrbis install --agent cursor --project /path/to/project
 
 # Automation checks
-npx harnessmith status --agent codex --json
-npx harnessmith status --agent codex --explain --json
-npx harnessmith adopt --agent codex --json
-npx harnessmith capabilities --json
-npx harnessmith diagnostics --agent codex --json
-npx harnessmith export --output ./harness-config.json --json
-npx harnessmith import --input ./harness-config.json --json
+npx kyrbis status --agent codex --json
+npx kyrbis status --agent codex --explain --json
+npx kyrbis adopt --agent codex --json
+npx kyrbis capabilities --json
+npx kyrbis diagnostics --agent codex --json
+npx kyrbis export --output ./harness-config.json --json
+npx kyrbis import --input ./harness-config.json --json
 
 # Rollback lifecycle
-npx harnessmith restore --agent codex
-npx harnessmith uninstall --agent codex
+npx kyrbis restore --agent codex
+npx kyrbis uninstall --agent codex
 ```
 
 ## Automation output and exit codes
@@ -220,6 +220,6 @@ Scripts can parse it stably without parsing human-readable text.
 | 5 | No actionable install state (e.g. restore cannot find an install record) |
 
 Command-line arguments are the outer distributor contract. The embedded Harness CLI is carried by the separate
-`harness` command, responsible for docs routing, Memory, Task, repository relationships, and audit; see
+`krx` command, responsible for docs routing, Memory, Task, repository relationships, and audit; see
 [Runtime CLI](/en/reference/runtime-cli) for the full user commands and
 [Memory and tasks](/en/concepts/memory-and-tasks) for the design boundaries.

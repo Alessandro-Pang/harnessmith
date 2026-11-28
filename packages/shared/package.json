@@ -1,8 +1,8 @@
 {
-  "name": "@harnessmith/shared",
+  "name": "@kyrbis/shared",
   "private": true,
   "type": "module",
-  "description": "Host-neutral primitives shared by the Harnessmith installer and embedded runtime",
+  "description": "Host-neutral primitives shared by the Kyrbis installer and embedded runtime",
   "exports": {
     "./*": {
       "types": "./src/*.ts",

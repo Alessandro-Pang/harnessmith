@@ -8,7 +8,7 @@ import { onTestFinished, test } from 'vitest';
 import { setupHealthTimeoutMs } from '../setup/setup.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function fixture(prefix: string) {
   const root = mkdtempSync(join(tmpdir(), prefix));
@@ -44,7 +44,7 @@ function execute(
 }
 
 test('setup dry-run explains global and project plans without writing', () => {
-  const { root, project } = fixture('harnessmith-setup-preview-');
+  const { root, project } = fixture('kyrbis-setup-preview-');
   const result = execute(root, project, [
     'setup',
     '--agent',
@@ -81,7 +81,7 @@ test('setup dry-run explains global and project plans without writing', () => {
 });
 
 test('setup installs and verifies global and project adapters without claiming Host behavior', () => {
-  const { root, project } = fixture('harnessmith-setup-install-');
+  const { root, project } = fixture('kyrbis-setup-install-');
   const result = execute(root, project, [
     'setup',
     '--agent',
@@ -109,12 +109,12 @@ test('setup installs and verifies global and project adapters without claiming H
       { adapter: 'cursor', ownership: 'managed', runtimeHealth: 'passed' },
     ],
   );
-  assert.ok(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')));
-  assert.ok(existsSync(join(project, '.cursor', '.harnessmith', 'install.json')));
+  assert.ok(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')));
+  assert.ok(existsSync(join(project, '.cursor', '.kyrbis', 'install.json')));
 });
 
 test('setup --no-init-global reports installed without claiming health', () => {
-  const { root, project } = fixture('harnessmith-setup-no-init-global-');
+  const { root, project } = fixture('kyrbis-setup-no-init-global-');
   const result = execute(root, project, [
     'setup',
     '--agent',
@@ -140,13 +140,13 @@ test('setup --no-init-global reports installed without claiming health', () => {
   assert.equal(report.firstValue.states.healthy.reasonCode, 'DETERMINISTIC_HEALTH_SKIPPED');
   assert.equal(report.firstValue.currentStage, 'installed');
   assert.equal(report.firstValue.nextAction.code, 'INSPECT_STATUS');
-  assert.ok(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')));
+  assert.ok(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')));
   assert.ok(existsSync(join(root, 'personal-harness', 'AGENTS.md')));
   assert.equal(existsSync(join(root, 'agent-docs')), false);
 });
 
 test('setup and install initialize global memory by default, matching their previews', () => {
-  const setupFixture = fixture('harnessmith-setup-default-init-');
+  const setupFixture = fixture('kyrbis-setup-default-init-');
   const preview = execute(setupFixture.root, setupFixture.project, [
     'setup',
     '--agent',
@@ -169,7 +169,7 @@ test('setup and install initialize global memory by default, matching their prev
   assert.equal(setupReport.installation[0].initializeGlobalMemory, true);
   assert.ok(existsSync(join(setupFixture.root, 'agent-docs', 'core.md')));
 
-  const installFixture = fixture('harnessmith-install-default-init-');
+  const installFixture = fixture('kyrbis-install-default-init-');
   const installPreview = execute(installFixture.root, installFixture.project, [
     'install',
     '--agent',
@@ -193,7 +193,7 @@ test('setup and install initialize global memory by default, matching their prev
 });
 
 test('setup text reports the shared First Value states and controlled Host task next step', () => {
-  const { root, project } = fixture('harnessmith-setup-first-value-text-');
+  const { root, project } = fixture('kyrbis-setup-first-value-text-');
   const result = execute(root, project, ['setup', '--agent', 'codex', '--yes']);
 
   assert.equal(result.status, 0, result.stderr);
@@ -205,7 +205,7 @@ test('setup text reports the shared First Value states and controlled Host task 
 });
 
 test('setup requires explicit non-interactive confirmation', () => {
-  const { root, project } = fixture('harnessmith-setup-confirm-');
+  const { root, project } = fixture('kyrbis-setup-confirm-');
   const result = execute(root, project, ['setup', '--agent', 'codex', '--json']);
 
   assert.equal(result.status, 2);
@@ -216,7 +216,7 @@ test('setup requires explicit non-interactive confirmation', () => {
 });
 
 test('setup distinguishes unmanaged and modified conflicts and refuses both by default', () => {
-  const unmanaged = fixture('harnessmith-setup-unmanaged-');
+  const unmanaged = fixture('kyrbis-setup-unmanaged-');
   const unmanagedHome = join(unmanaged.root, 'codex-home');
   mkdirSync(unmanagedHome, { recursive: true });
   writeFileSync(join(unmanagedHome, 'AGENTS.md'), 'unmanaged rules\n');
@@ -231,7 +231,7 @@ test('setup distinguishes unmanaged and modified conflicts and refuses both by d
   assert.match(JSON.parse(unmanagedResult.stderr).error.message, /unmanaged.*--force/i);
   assert.equal(readFileSync(join(unmanagedHome, 'AGENTS.md'), 'utf8'), 'unmanaged rules\n');
 
-  const modified = fixture('harnessmith-setup-modified-');
+  const modified = fixture('kyrbis-setup-modified-');
   const installed = execute(modified.root, modified.project, [
     'install',
     '--agent',
@@ -255,7 +255,7 @@ test('setup distinguishes unmanaged and modified conflicts and refuses both by d
 });
 
 test('setup reports recovery guidance and rolls back an initialization failure', () => {
-  const { root, project } = fixture('harnessmith-setup-rollback-');
+  const { root, project } = fixture('kyrbis-setup-rollback-');
   const blockedMemoryHome = join(root, 'blocked-memory-home');
   writeFileSync(blockedMemoryHome, 'not a directory\n');
 
@@ -268,7 +268,7 @@ test('setup reports recovery guidance and rolls back an initialization failure',
   assert.equal(error.code, 'INTERNAL_ERROR');
   assert.match(error.message, /attempted rollback/i);
   assert.match(error.message, /setup --dry-run.*status.*restore/i);
-  assert.equal(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')), false);
   assert.equal(existsSync(join(root, 'codex-home', 'AGENTS.md')), false);
   assert.equal(readFileSync(blockedMemoryHome, 'utf8'), 'not a directory\n');
 });

@@ -15,12 +15,12 @@ test('raw HTML anchors in site content carry the base prefix', () => {
 
   for (const path of markdownFiles) {
     const content = readFileSync(join(root, 'apps', 'docs', 'site', path), 'utf8');
-    // VitePress base-prefixes Markdown links only; raw HTML hrefs must spell out /harnessmith/,
+    // VitePress base-prefixes Markdown links only; raw HTML hrefs must spell out /kyrbis/,
     // otherwise they navigate away from the Pages base path and 404 in production.
     assert.doesNotMatch(
       content,
-      /<a href="\/(?!harnessmith\/)/,
-      `${path} has a root-relative raw HTML anchor without the /harnessmith/ base prefix`,
+      /<a href="\/(?!kyrbis\/)/,
+      `${path} has a root-relative raw HTML anchor without the /kyrbis/ base prefix`,
     );
   }
 });

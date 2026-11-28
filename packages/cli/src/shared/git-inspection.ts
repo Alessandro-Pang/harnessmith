@@ -1,10 +1,10 @@
-import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
-import { resolveGitExecutable } from '@harnessmith/shared/git/executable';
+import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
+import { resolveGitExecutable } from '@kyrbis/shared/git/executable';
 import {
   classifyGitFailure,
   type GitFailureResult,
   gitFailureMessage,
-} from '@harnessmith/shared/git/failure';
+} from '@kyrbis/shared/git/failure';
 import { execaSync } from 'execa';
 
 type GitFailureKind = 'not-repository' | 'unavailable' | 'timeout' | 'permission' | 'failed';

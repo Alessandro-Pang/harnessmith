@@ -7,7 +7,7 @@ body:
     attributes:
       label: Related Page or File / 相关页面或文件
       description: Link the page or provide its repository path. / 请提供页面链接或仓库内路径。
-      placeholder: README.md or https://github.com/Alessandro-Pang/harnessmith/...
+      placeholder: README.md or https://github.com/Alessandro-Pang/kyrbis/...
     validations:
       required: true
 

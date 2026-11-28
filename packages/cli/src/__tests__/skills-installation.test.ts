@@ -8,7 +8,7 @@ import { run } from '../cli.js';
 import type { Io } from '../shared/types.js';
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-skills-install-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-skills-install-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -58,17 +58,17 @@ test('install and uninstall delegate the matching skill to skills and only rende
   await execute(env, ['install', '--agent', 'codex', '--no-init-global', '--yes']);
 
   assert.equal(existsSync(join(skill, 'SKILL.md')), true);
-  assert.equal(existsSync(join(skill, 'scripts', 'harness.mjs')), false);
+  assert.equal(existsSync(join(skill, 'scripts', 'krx.mjs')), false);
   assert.equal(existsSync(join(skill, 'dist')), false);
   assert.doesNotMatch(readFileSync(join(skill, 'SKILL.md'), 'utf8'), /\{\{HARNESS_/);
   assert.match(
     readFileSync(join(skill, 'SKILL.md'), 'utf8'),
     new RegExp(root.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&')),
   );
-  assert.equal(existsSync(join(root, '.harnessmith', 'dist')), false);
-  assert.equal(existsSync(join(root, '.harnessmith', 'scripts')), false);
+  assert.equal(existsSync(join(root, '.kyrbis', 'dist')), false);
+  assert.equal(existsSync(join(root, '.kyrbis', 'scripts')), false);
   assert.equal(lstatSync(hostEntry).isSymbolicLink(), false);
-  assert.match(readFileSync(hostEntry, 'utf8'), /`harness`/);
+  assert.match(readFileSync(hostEntry, 'utf8'), /`krx`/);
   assert.equal(existsSync(formerHub), false);
 
   await execute(env, ['uninstall', '--agent', 'codex', '--yes']);

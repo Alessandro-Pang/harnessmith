@@ -20,7 +20,7 @@ import {
 } from '../temporary-resources/temporary-resource.js';
 
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-temp-resource-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-temp-resource-test-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   return realpathSync.native(root);
 }
@@ -137,9 +137,9 @@ test('dry-run scanning lists only managed workspaces and lock targets without de
     purpose: 'host-eval',
     lifecycle: 'workstream',
   });
-  const unknown = join(base, 'harnessmith-unknown');
+  const unknown = join(base, 'kyrbis-unknown');
   mkdirSync(unknown);
-  const namespace = join(base, 'harnessmith-user-data-locks-test');
+  const namespace = join(base, 'kyrbis-user-data-locks-test');
   const lockTarget = join(namespace, 'a'.repeat(64));
   mkdirSync(lockTarget, { recursive: true });
 
@@ -170,7 +170,7 @@ test('default dry-run covers the OS workspace root and the stable POSIX lock nam
 test('dry-run caps listed resources and marks a truncated report', () => {
   const base = fixture();
   for (const suffix of ['a', 'b', 'c']) {
-    const namespace = join(base, `harnessmith-user-data-locks-${suffix}`);
+    const namespace = join(base, `kyrbis-user-data-locks-${suffix}`);
     mkdirSync(join(namespace, suffix.repeat(64)), { recursive: true });
   }
 

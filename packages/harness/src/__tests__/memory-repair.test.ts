@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initProject } from '../commands/init.js';
@@ -126,7 +126,7 @@ test('repair command renders bounded human-readable diagnosis and apply results'
   assert.equal(diagnosis.mode, 'diagnose-only');
   assert.match(diagnosisOutput.logs.join('\n'), /initialize-missing-memory/);
   assert.match(diagnosisOutput.logs.join('\n'), /target .*README\.md/);
-  assert.match(diagnosisOutput.logs.join('\n'), /verifier harness memory check/);
+  assert.match(diagnosisOutput.logs.join('\n'), /verifier krx memory check/);
   const proposal = diagnosis.proposals.find(({ action }) => action === 'initialize-missing-memory');
   assert.ok(proposal);
   const applyOutput = capturedIo();

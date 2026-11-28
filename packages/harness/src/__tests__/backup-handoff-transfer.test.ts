@@ -9,7 +9,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
 import {
@@ -49,7 +49,7 @@ const sensitiveMarkers = [
 ];
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-handoff-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-handoff-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source-project');
@@ -148,7 +148,7 @@ test('export replaces an active handoff with a sanitised transfer brief coordina
   const brief = JSON.parse(
     readFileSync(join(bundleRoot, 'resources', ...handoffResource.path.split('/')), 'utf8'),
   ) as Record<string, unknown>;
-  expect(brief.format).toBe('harnessmith-handoff-transfer');
+  expect(brief.format).toBe('kyrbis-handoff-transfer');
   expect(brief.schemaVersion).toBe(1);
   expect(brief.sourceTaskId).toBe('source-task');
   expect(brief.objective).toBe('Restore the handoff objective');

@@ -18,7 +18,7 @@ export function repositoryMapPaths(runtime: Runtime) {
 export function readCanonicalRepositoryMap(runtime: Runtime) {
   const path = repositoryMapPaths(runtime).canonical;
   if (!existsSync(path)) {
-    throw new Error(`Canonical repository map is missing; run harness init personal: ${path}`);
+    throw new Error(`Canonical repository map is missing; run krx init personal: ${path}`);
   }
   return parseRepositoryMap(readFileSync(path, 'utf8'));
 }

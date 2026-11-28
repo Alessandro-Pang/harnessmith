@@ -1,6 +1,6 @@
 import { lstatSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { isPathInside } from '@harnessmith/shared/filesystem/path';
+import { isPathInside } from '@kyrbis/shared/filesystem/path';
 
 export type InstructionPathCheck = { valid: true } | { valid: false; reason: string };
 

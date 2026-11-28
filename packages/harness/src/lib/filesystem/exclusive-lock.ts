@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, mkdirSync, realpathSync, rmdirSync } from 'node:fs';
-import { lockStaleMilliseconds } from '@harnessmith/shared/locking/stale';
+import { lockStaleMilliseconds } from '@kyrbis/shared/locking/stale';
 import lockfile from 'proper-lockfile';
 
 interface DirectoryIdentity {

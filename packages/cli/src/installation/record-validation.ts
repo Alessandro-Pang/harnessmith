@@ -1,5 +1,5 @@
 import { basename, dirname, resolve } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { ignoreRoot, outputRoot } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord, ManagedOutput, RecordOutput } from '../shared/types.js';
 

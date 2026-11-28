@@ -14,7 +14,7 @@ import {
 } from '../diagnostics/diagnostics.js';
 import type { DiagnosticCommandResult } from '../diagnostics/diagnostics-process.js';
 import { installAll } from '../installation/install.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 
 const probe = vi.hoisted(() => ({ memoryRoot: '' }));
 
@@ -79,14 +79,14 @@ function installedAdapters(env: NodeJS.ProcessEnv, project: string, count: numbe
 }
 
 test('diagnostics fails closed when more adapters than the schema budget are requested', () => {
-  const { root, env } = fixture('harnessmith-diagnostics-overflow-');
+  const { root, env } = fixture('kyrbis-diagnostics-overflow-');
   const overflowNames: AgentName[] = [...supportedAgentNames, 'codex'];
   const adapters = overflowNames.map((agent) => createAdapter(agent, { env, project: root }));
   assert.equal(adapters.length, diagnosticsMaxAdapters + 1);
   assert.throws(
     () => createDiagnosticsReport(adapters, { env, project: root }),
     (error: unknown) =>
-      error instanceof HarnessmithError &&
+      error instanceof KyrbisError &&
       error.code === 'CLI_USAGE' &&
       error.exitCode === 2 &&
       /at most 8 adapters/.test(error.message),
@@ -94,7 +94,7 @@ test('diagnostics fails closed when more adapters than the schema budget are req
 });
 
 test('eight fully failing adapters stay within the schema and report explicit truncation', () => {
-  const { root, project, env } = fixture('harnessmith-diagnostics-all-fail-');
+  const { root, project, env } = fixture('kyrbis-diagnostics-all-fail-');
   probe.memoryRoot = join(root, 'agent-docs');
   mkdirSync(probe.memoryRoot, { recursive: true });
   const adapters = installedAdapters(env, project, diagnosticsMaxAdapters);
@@ -115,7 +115,7 @@ test('eight fully failing adapters stay within the schema and report explicit tr
 });
 
 test('failure counts under the cap are reported without a truncation flag', () => {
-  const { root, project, env } = fixture('harnessmith-diagnostics-under-cap-');
+  const { root, project, env } = fixture('kyrbis-diagnostics-under-cap-');
   probe.memoryRoot = join(root, 'agent-docs');
   mkdirSync(probe.memoryRoot, { recursive: true });
   const adapters = installedAdapters(env, project, 6);

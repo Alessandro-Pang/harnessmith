@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { parse, stringify } from 'yaml';
 import inventorySchema from '../../../../../template/skills/agent-harness/assets/schemas/tool-inventory.schema.json' with {
   type: 'json',

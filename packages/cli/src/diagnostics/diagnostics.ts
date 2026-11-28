@@ -1,4 +1,4 @@
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import { packageVersion } from '../shared/package-metadata.js';
 import type { Adapter } from '../shared/types.js';
 import {
@@ -21,7 +21,7 @@ export function createDiagnosticsReport(
   }: { env?: NodeJS.ProcessEnv; project?: string } = {},
 ) {
   if (adapters.length > diagnosticsMaxAdapters) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'CLI_USAGE',
       `Diagnostics supports at most ${diagnosticsMaxAdapters} adapters per report`,
       2,
@@ -66,6 +66,6 @@ export function createDiagnosticsReport(
     package: { version: packageVersion },
     adapters: adaptersReport,
     failures: reportedFailures,
-    verification: ['harnessmith diagnostics --agent <agent> --json', 'harness health --json'],
+    verification: ['kyrbis diagnostics --agent <agent> --json', 'krx health --json'],
   };
 }

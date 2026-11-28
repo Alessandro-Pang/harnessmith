@@ -1,10 +1,10 @@
 {
-  "name": "@harnessmith/cli",
+  "name": "@kyrbis/cli",
   "private": true,
   "type": "module",
   "description": "Distribute and safely manage a cross-host personal harness and durable work state.",
   "dependencies": {
-    "@harnessmith/shared": "workspace:*"
+    "@kyrbis/shared": "workspace:*"
   },
   "scripts": {
     "test": "pnpm --dir ../.. run test:unit",

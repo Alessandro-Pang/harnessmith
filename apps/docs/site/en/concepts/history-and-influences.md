@@ -10,14 +10,14 @@ lang: en
 
 # History and influences
 
-Harnessmith was not designed from a pre-existing theory of Harness Engineering. It started as a solution to a very
+Kyrbis was not designed from a pre-existing theory of Harness Engineering. It started as a solution to a very
 practical problem: I kept switching between multiple projects and wanted to turn the `AGENTS.md` rules, docs
 retrieval, and work records that had already proven effective into a reusable set of tools that different projects
 and different coding agents could use directly.
 
 But once generalization actually began, the problem quickly outgrew "distributing a few files": how to adapt to
 different hosts, how to constrain operation permissions, how to manage Memory, how to wrap up installation and
-upgrades, and how to verify results. While solving these problems, I realized Harnessmith was heading toward what
+upgrades, and how to verify results. While solving these problems, I realized Kyrbis was heading toward what
 the industry calls Harness Engineering. That is also why the project later began systematically researching this
 field and, based on that research, reorganized its own positioning and boundaries.
 
@@ -29,7 +29,7 @@ currently implemented". The latter question is answered by code, tests, and offi
 flowchart LR
   Pain["Multi-project collaboration pain points"] --> Early["Stage 1<br/>AGENTS.md + .agent-docs"]
   Early --> Governed["Stage 2<br/>routing · retrieval · documentation governance"]
-  Governed --> Generalize["The first Harnessmith<br/>generalizing existing capabilities"]
+  Governed --> Generalize["The first Kyrbis<br/>generalizing existing capabilities"]
   Generalize --> Boundaries["Generalization hits boundaries<br/>hosts · authorization · Memory · lifecycle · verification"]
   Boundaries --> Research["Researching again<br/>Harness Engineering"]
   Research --> Current["Current direction<br/>Personal Harness distribution and work-state control"]
@@ -185,9 +185,9 @@ retrieval, and `memory list`, `memory check`, and `memory maintain` handle Memor
 checks, and lifecycle candidates respectively. Source and date filtering of official `docs` is not part of the
 current contract; current parameters and budgets are always defined by the [Runtime CLI](/en/reference/runtime-cli).
 
-## Harnessmith originally just wanted to generalize Stage 2
+## Kyrbis originally just wanted to generalize Stage 2
 
-Harnessmith originally only wanted to generalize Stage 2: extract the already-proven short rules entry point, docs
+Kyrbis originally only wanted to generalize Stage 2: extract the already-proven short rules entry point, docs
 routing, search CLI, `.agent-docs` structure, and maintenance conventions out of a single project and turn them into
 a general capability that is not bound to any specific business and can be installed into different projects and
 coding agents.
@@ -217,7 +217,7 @@ shifted from copying documents to host differences, authorization boundaries, Me
 
 These problems had outgrown the scope of a "general documentation tool": they began to involve how context enters
 the agent, how state persists across sessions, how changes land safely, how results are verified, and which
-capabilities must be left to the host. Harnessmith therefore gradually formed its two-layer structure: the outer CLI
+capabilities must be left to the host. Kyrbis therefore gradually formed its two-layer structure: the outer CLI
 handles cross-host distribution and a safe lifecycle, while the inner Personal Harness handles rule routing, docs
 retrieval, non-authoritative Memory, Task, and limited audit.
 
@@ -231,7 +231,7 @@ During this research, the traditional [test harness](https://en.wikipedia.org/wi
 semantics of "fixed input, execution, and result comparison", and
 [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) showed what a Harness looks like in
 model evaluation scenarios; they help distinguish testing, evaluation infrastructure, and the work layer for coding
-agents, and do not directly define Harnessmith's features.
+agents, and do not directly define Kyrbis's features.
 
 [Anthropic: Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
 discusses incremental work across contexts and handoff artifacts;
@@ -244,14 +244,14 @@ Task and recovery belong to Lifecycle, gates and Host Eval belong to Verificatio
 belong to Governance.
 
 What this research changed was the project's understanding of its own boundaries and direction, not a rewrite of its
-origin. Harnessmith became more precisely defined, from "generalizing a set of rules, retrieval, and Memory
+origin. Kyrbis became more precisely defined, from "generalizing a set of rules, retrieval, and Memory
 capabilities" to "a cross-host Personal Harness distribution and work-state control layer", and began systematically
 checking what it does and does not do in each Harness layer.
 
 As of the current state of the material, that survey has not yet passed double-blind review, and its corpus and
 classification boundaries have clear limits. It is therefore a research map, not an industry standard or a feature
 checklist. A map tells you the direction but cannot walk for you. Nor does adopting the Harness Engineering
-perspective make Harnessmith claim to implement the model loop, tool scheduling, sandboxing, permission approval, or
+perspective make Kyrbis claim to implement the model loop, tool scheduling, sandboxing, permission approval, or
 multi-agent orchestration; those remain the responsibility of the coding agent host.
 
 ## What counts as current facts
@@ -260,7 +260,7 @@ History explains "why we arrived here" but does not define "what is concretely i
 still come from `packages/cli/src/`, `packages/harness/src/`, tests, schemas, manifests, `package.json`, capability
 claims, and the corresponding official documentation.
 
-| Understanding formed in history | Where Harnessmith lands today | Explicit boundary |
+| Understanding formed in history | Where Kyrbis lands today | Explicit boundary |
 | --- | --- | --- |
 | The entry point should be a map, not an encyclopedia | Short rules entry point, manifest, `route`, `search` | The host decides which guidance is ultimately read and adopted |
 | Project relationships need structured maintenance | Personal overlay and Repository Map | External observations only form proposals; relationships are never rewritten automatically |

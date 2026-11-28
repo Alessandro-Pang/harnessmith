@@ -5,7 +5,7 @@ import {
   entryExists,
   isPathInside,
   isSymlink,
-} from '@harnessmith/shared/filesystem/path';
+} from '@kyrbis/shared/filesystem/path';
 import type { Adapter, IgnoreFile, ManagedOutput } from './types.js';
 
 export function ignoreRoot(scope: Adapter, ignore: IgnoreFile): string {

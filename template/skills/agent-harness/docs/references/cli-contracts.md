@@ -20,15 +20,15 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 | 用例命令 | `packages/harness/src/commands/` |
 | 可复用领域原语 | `packages/harness/src/lib/` |
 | Runtime 路径、身份和环境 | `packages/harness/src/runtime.ts` |
-| 分发入口 | 全局 `harnessmith`（外层安装器）与 `harness`（Runtime）；同包的根 `dist/harness.mjs` 为内部 bundled Runtime，不分发进 skill |
+| 分发入口 | 全局 `kyrbis`（外层安装器）与 `krx`（Runtime）；同包的根 `dist/krx.mjs` 为内部 bundled Runtime，不分发进 skill |
 
 `packages/cli` 是外层 Adapter，不是通用 Memory/Task 实现的 owner。`dist/` 是生成物，不手工编辑。
 
 ## Schema 与 Runtime 身份
 
-- version --json 返回 harnessVersion、schemaVersion、memorySchemaVersion 和 Node 契约；当前兼容值为 schemaVersion: 3、memorySchemaVersion: 1、node: >=22.20.0。未知 schema 必须 fail closed。`harness --version` 报告 Runtime harnessVersion；npm 包版本由 `harnessmith --version` 报告。
-- Runtime 只从当前 npm 包内的 `dist/harness.mjs` 启动，以根 package manifest 与包内 skill manifest 的组合结构证明 standalone 身份；不读取安装记录或 install-context.json，不依赖 source-tree 文件位置字面值。
-- personal、memory、state 与 repository paths 只由当前环境变量或 `~/.harnessmith` 默认位置决定；旧安装上下文不能改变路径。
+- version --json 返回 harnessVersion、schemaVersion、memorySchemaVersion 和 Node 契约；当前兼容值为 schemaVersion: 3、memorySchemaVersion: 1、node: >=22.20.0。未知 schema 必须 fail closed。`krx --version` 报告 Runtime harnessVersion；npm 包版本由 `kyrbis --version` 报告。
+- Runtime 只从当前 npm 包内的 `dist/krx.mjs` 启动，以根 package manifest 与包内 skill manifest 的组合结构证明 standalone 身份；不读取安装记录或 install-context.json，不依赖 source-tree 文件位置字面值。
+- personal、memory、state 与 repository paths 只由当前环境变量或 `~/.kyrbis` 默认位置决定；旧安装上下文不能改变路径。
 - 任何写入命令先做 Runtime identity、SafePath、领域 schema 和 owner 状态校验；只读命令不得借此获得写入资格。
 
 ## 命令与输出
@@ -72,7 +72,7 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 
 ## 项目 Memory Bundle 与身份关联
 
-- `backup export <project> --output <new-directory>` 创建目录型 `harnessmith-project-backup`；默认选择 distilled、合法归档和 active Task transfer brief，不包含原始 inputs/sessions/evidence、core、索引、锁、凭据或 active Task ledger。`--profile full` 还必须同时提供 `--include-sensitive` 才能选择原始历史。
+- `backup export <project> --output <new-directory>` 创建目录型 `kyrbis-project-backup`；默认选择 distilled、合法归档和 active Task transfer brief，不包含原始 inputs/sessions/evidence、core、索引、锁、凭据或 active Task ledger。`--profile full` 还必须同时提供 `--include-sensitive` 才能选择原始历史。
 - `backup inspect <bundle>` 只读校验 manifest schema、资源全集、普通文件身份、路径碰撞、逐文件 digest 和 bundle digest，不初始化 state 或 Memory。
 - `backup restore <bundle> --project <path>` 默认只生成本地 proposal；apply 必须同时提供同一个 `--proposal <id> --yes`，并在锁内重新 inspect 与计算目标。内容或身份冲突、目标 drift、未知 schema、非法路径和 digest 篡改全部 fail closed。
 - active Task 只通过 transfer brief 恢复：新 Task 使用不同 ID，所有 acceptance 为 pending、evidence 为空，旧 ledger/evidence 不支持完成。正文、归档、新 Task progress 与 core 由同一个 `writeValidated` 事务提交；幂等重放需要匹配设备本地 restore journal 与未变化的目标内容。
@@ -84,7 +84,7 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 - 项目 Memory 只使用中央 projectMemoryStore 与 schema 2 binding；没有 legacy 布局、迁移命令或旧记录回退。初始化通过同一事务创建 binding、store manifest、project record 和 Memory 脚手架，已有 checkout `.agent-docs` 实体目录直接拒绝且不读取、不移动、不删除。`project store init` 只初始化共享 store manifest，central context 或 projection 冲突均禁止写入。
 - `project move` 只重绑定中央项目的 checkout 并 rebase Task，旧 evidence 原文/cwd 不改，active Task 的 passed 变 inconclusive。`project projection create/remove` 必须显式 `--yes` 并匹配本机 record、projectId/storeId/target；普通 symlink 不因此获得豁免。
 - `backup sync <bundle> --project <path>` 仅对 typed durable finding/experience 生成 pull-only proposal；staging、base、项目身份、路径、secret 与 digest 全部复检。apply 必须同一 proposal+yes，在锁内重算并一次 writeValidated，默认不改 core；冲突整项目拒绝，删除互不传播，pre-image/journal 保存在 per-device state。
-- 当前只实现 Git BackupProvider。`harnessmith-project-backup`、manifest、sourceDigest、bundleDigest 和 restore proposal 保持 provider-neutral；未来其他存储方式须先通过独立 ADR，再新增实现，不在当前 CLI 或 npm exports 中预留未经实现的入口。
+- 当前只实现 Git BackupProvider。`kyrbis-project-backup`、manifest、sourceDigest、bundleDigest 和 restore proposal 保持 provider-neutral；未来其他存储方式须先通过独立 ADR，再新增实现，不在当前 CLI 或 npm exports 中预留未经实现的入口。
 
 ## 搜索与索引
 

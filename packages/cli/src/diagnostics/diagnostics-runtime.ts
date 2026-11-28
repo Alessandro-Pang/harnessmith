@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { entryExists } from '@harnessmith/shared/filesystem/path';
-import { HarnessmithError } from '../shared/errors.js';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
+import { KyrbisError } from '../shared/errors.js';
 import { templateRoot } from '../shared/package-metadata.js';
 import type { Adapter, AdapterStatusInspection } from '../shared/types.js';
 import { inspectStatusAll } from '../status/status-inspection.js';
@@ -200,7 +200,7 @@ export function collectDiagnosticAdapter(
     if (!inspection) throw new Error(`Missing status inspection: ${adapter.name}`);
     const installation = installationSummary(inspection);
     const canRun =
-      installation.status === 'managed' && existsSync(join(templateRoot, 'dist', 'harness.mjs'));
+      installation.status === 'managed' && existsSync(join(templateRoot, 'dist', 'krx.mjs'));
     const runtime = canRun
       ? summarizeRuntime(adapter, env, project, failures)
       : {
@@ -210,7 +210,7 @@ export function collectDiagnosticAdapter(
         };
     return { adapter: adapter.name, capability, installation, ...runtime };
   } catch (error) {
-    const errorCode = error instanceof HarnessmithError ? error.code : 'INTERNAL_ERROR';
+    const errorCode = error instanceof KyrbisError ? error.code : 'INTERNAL_ERROR';
     failures.push({
       adapter: adapter.name,
       source: 'installation',

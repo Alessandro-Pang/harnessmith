@@ -9,7 +9,7 @@ Publishing is a maintainer-authorized external write. Never publish only because
    placeholder URLs.
 3. Enable private security advisories and required CI checks.
 4. Configure npm Trusted Publishing for GitHub Actions with owner `Alessandro-Pang`, repository
-   `harnessmith`, workflow `publish.yml`, environment `npm`, and the `npm publish` action. Protect the
+   `kyrbis`, workflow `publish.yml`, environment `npm`, and the `npm publish` action. Protect the
    `npm` GitHub Environment and release tags with the repository rules appropriate for maintainers.
 
 ## Tag-triggered release
@@ -33,7 +33,7 @@ Publishing is a maintainer-authorized external write. Never publish only because
    completion, and multi-Agent rollback:
 
    ```bash
-   export HARNESS_RELEASE_ARTIFACT=/absolute/path/to/release-candidate/harnessmith-x.y.z.tgz
+   export HARNESS_RELEASE_ARTIFACT=/absolute/path/to/release-candidate/kyrbis-x.y.z.tgz
    ```
 
 3. For a changed behavior fingerprint, run every affected scenario in `evals/scenarios.json` against every

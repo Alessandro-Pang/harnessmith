@@ -14,7 +14,7 @@ vi.mock('../installation/skills.js', () => ({ installSkills, uninstallSkills }))
 import { installWithSkills, uninstallWithSkills } from '../installation/installation-workflow.js';
 
 const adapters = [] as never[];
-const env = { HOME: '/tmp/harnessmith-test' };
+const env = { HOME: '/tmp/kyrbis-test' };
 
 beforeEach(() => {
   installAll.mockClear();

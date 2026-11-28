@@ -23,7 +23,7 @@ function run(args: string[]) {
 }
 
 function temporaryRoot(): string {
-  const path = mkdtempSync(join(tmpdir(), 'harnessmith-eval-schema-cli-'));
+  const path = mkdtempSync(join(tmpdir(), 'kyrbis-eval-schema-cli-'));
   onTestFinished(() => rmSync(path, { force: true, recursive: true }));
   return path;
 }

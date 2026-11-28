@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { dirname } from 'node:path';
-import { resolveGitExecutable } from '@harnessmith/shared/git/executable';
+import { resolveGitExecutable } from '@kyrbis/shared/git/executable';
 import { test } from 'vitest';
 
 test('Git executable resolution uses a trusted resolver cwd on Windows', () => {

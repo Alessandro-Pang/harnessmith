@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { stringify } from 'yaml';
 import { toSlug } from '../../lib/contract/slug.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';

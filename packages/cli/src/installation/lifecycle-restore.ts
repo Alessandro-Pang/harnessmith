@@ -1,6 +1,6 @@
 import { mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { assertSafePath, entryExists } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath, entryExists } from '@kyrbis/shared/filesystem/path';
 import { removeExact, replaceManagedBlock } from '../shared/files.js';
 import { ignoreRoot, outputRoot, pruneEmptyDirectories } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord } from '../shared/types.js';
@@ -47,7 +47,7 @@ function removeIgnoreBlocks(scope: Adapter): void {
   }
 }
 
-/** Drop directories Harnessmith created for its own outputs once nothing else lives in them. */
+/** Drop directories Kyrbis created for its own outputs once nothing else lives in them. */
 function pruneEmptyParents(scope: Adapter, record: InstallRecord): void {
   pruneEmptyDirectories([
     ...record.outputs

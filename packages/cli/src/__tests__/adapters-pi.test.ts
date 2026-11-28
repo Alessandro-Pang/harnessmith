@@ -32,8 +32,8 @@ test('Pi adapter installs its global rule under PI_CODING_AGENT_DIR when set', (
     adapter.outputs,
     adapter.instructions.map(({ path }) => ({ path })),
   );
-  assert.equal(adapter.userData.home, join(canonicalRoot, '.harnessmith'));
-  assert.equal(adapter.record, join(canonicalRoot, 'custom-pi', '.harnessmith', 'install.json'));
+  assert.equal(adapter.userData.home, join(canonicalRoot, '.kyrbis'));
+  assert.equal(adapter.record, join(canonicalRoot, 'custom-pi', '.kyrbis', 'install.json'));
   assert.equal(adapter.capabilities.scope, 'global');
   assert.equal(adapter.capabilities.instructionFormat, 'markdown');
   assert.equal(adapter.capabilities.nativeRuleActivation, 'host-default');

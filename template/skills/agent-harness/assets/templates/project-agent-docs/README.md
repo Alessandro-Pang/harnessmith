@@ -35,5 +35,5 @@ schema-version: 1
 读取整棵目录。显式检索使用：
 
 ```bash
-harness memory search . "<query>"
+krx memory search . "<query>"
 ```

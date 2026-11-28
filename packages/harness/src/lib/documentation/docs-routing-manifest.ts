@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { isPathInside } from '@harnessmith/shared/filesystem/path';
+import { isPathInside } from '@kyrbis/shared/filesystem/path';
 import { parse } from 'yaml';
 import { normalizeRoutingText } from './docs-routing-matching.js';
 import type {

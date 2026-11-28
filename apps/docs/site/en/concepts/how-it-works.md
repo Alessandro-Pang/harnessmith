@@ -10,7 +10,7 @@ lang: en
 
 # How it works
 
-To understand Harnessmith, hold on to two parts first: the **installer** safely connects the same Harness to different
+To understand Kyrbis, hold on to two parts first: the **installer** safely connects the same Harness to different
 hosts; the **local work layer** provides the rules entry point, on-demand docs, Memory, Task, and verification
 commands while an agent executes tasks. Neither takes over the host's model loop — how the model runs is still decided
 by the host.
@@ -24,13 +24,13 @@ transaction at different granularity.
 
 ## At install time: decide whether writing is allowed, then write
 
-After running `npx harnessmith install --agent codex`, the outer CLI works in a fixed order. For users it can be
+After running `npx kyrbis install --agent codex`, the outer CLI works in a fixed order. For users it can be
 understood as the following 5 stages; each stage internally re-checks paths and states several times, and if an
 earlier stage fails, the later stages do not run:
 
 1. **The Adapter resolves paths.** Based on the host and environment variables it determines the exact paths of the
    authorized root (such as `~/.codex`), the rules entry point (`AGENTS.md`), the install record
-   (`.harnessmith/install.json`), and the backup directory. Different hosts have different path conventions, and
+   (`.kyrbis/install.json`), and the backup directory. Different hosts have different path conventions, and
    different operating systems have different defaults. The Adapter encapsulates these differences into one unified
    internal representation at this layer.
 
@@ -40,7 +40,7 @@ earlier stage fails, the later stages do not run:
    unexpected by the symlink.
 
 3. **Acquire the operation lock and re-check.** Before any staging, a cross-process operation lock is acquired to
-   prevent two `npx harnessmith install` runs at the same time; one lock window covers both the Host-file and the
+   prevent two `npx kyrbis install` runs at the same time; one lock window covers both the Host-file and the
    skill transaction, so concurrent processes cannot interleave the two steps into opposite states. All target
    states are re-checked inside the lock: if targets changed after path resolution (for example another process
    created a file with the same name), this step detects it and refuses.
@@ -48,8 +48,8 @@ earlier stage fails, the later stages do not run:
 4. **Stage only the instruction files.** Inside a temporary staging directory in the target root, only the host's
    rendered always-on instruction files are generated (`AGENTS.md`, plus `CLAUDE.md` for Claude Code and a `.mdc`
    rule for Cursor). Unmanaged or modified targets are refused by default and require an explicit `--force`. The
-   Runtime is never copied into host directories: it stays in the npm package, and the global `harness` command
-   executes the same-version `dist/harness.mjs` directly.
+   Runtime is never copied into host directories: it stays in the npm package, and the global `krx` command
+   executes the same-version `dist/krx.mjs` directly.
 
 5. **Commit the instructions and the record.** The staged instruction files move into their target paths; replaced
    content is kept as a timestamped `.backup-<stamp>` backup, and managed content byte-identical to what is already

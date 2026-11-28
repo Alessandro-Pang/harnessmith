@@ -9,7 +9,7 @@ updated: 2026-11-21
 
 # 临时资源生命周期
 
-临时目录、payload、锁和失败现场可能包含恢复所需的证据。Harnessmith 不按名称、年龄或所在目录批量删除资源；只有 owner、用途、精确身份和生命周期都能核对时，才允许清理。
+临时目录、payload、锁和失败现场可能包含恢复所需的证据。Kyrbis 不按名称、年龄或所在目录批量删除资源；只有 owner、用途、精确身份和生命周期都能核对时，才允许清理。
 
 ## 生命周期与责任
 
@@ -20,7 +20,7 @@ updated: 2026-11-21
 | `workstream` | 工作流明确结束后 | release workspace、Host Eval workspace |
 | `retained-for-recovery` | 恢复证据核对完成后 | rollback 失败现场快照 |
 
-受管 workspace 包含 `.harnessmith-temp-resource.json` marker。清理前必须重新读取 marker，核对 owner、purpose、resource identity、活动状态和未变化的路径。只删除 marker 指向的精确资源，不删除同目录下的其他文件。
+受管 workspace 包含 `.kyrbis-temp-resource.json` marker。清理前必须重新读取 marker，核对 owner、purpose、resource identity、活动状态和未变化的路径。只删除 marker 指向的精确资源，不删除同目录下的其他文件。
 
 ## 常见资源的处理方式
 
@@ -39,7 +39,7 @@ pnpm run temp:scan
 
 ```json
 {
-  "owner": "harnessmith",
+  "owner": "kyrbis",
   "lifecycle": "retained-for-recovery",
   "path": "/private/tmp/example",
   "ageSeconds": 3600,
@@ -50,4 +50,4 @@ pnpm run temp:scan
 
 实际字段以当前 CLI 输出为准；示例只帮助理解结构，不是可复制的删除清单。未知目录、活动锁、恢复保留路径和 marker 缺失资源应保留并记录为 `inconclusive`。
 
-当前没有通用 `temp:scan --apply` 或 `rm -rf /tmp/harnessmith-*` 安全路径。需要清理时，逐项核对 owner marker、精确路径、活动状态和 SafePath 边界，再由有权限的生命周期流程执行。删除前先保存日志、digest 和 recovery path。
+当前没有通用 `temp:scan --apply` 或 `rm -rf /tmp/kyrbis-*` 安全路径。需要清理时，逐项核对 owner marker、精确路径、活动状态和 SafePath 边界，再由有权限的生命周期流程执行。删除前先保存日志、digest 和 recovery path。

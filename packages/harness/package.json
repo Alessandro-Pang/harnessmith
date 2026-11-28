@@ -1,10 +1,10 @@
 {
-  "name": "@harnessmith/harness",
+  "name": "@kyrbis/harness",
   "private": true,
   "type": "module",
-  "description": "Host-neutral embedded Harness runtime for Harnessmith",
+  "description": "Host-neutral embedded Harness runtime for Kyrbis",
   "dependencies": {
-    "@harnessmith/shared": "workspace:*"
+    "@kyrbis/shared": "workspace:*"
   },
   "scripts": {
     "build": "pnpm --dir ../.. run build:emit",

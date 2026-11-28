@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { replaceTemplateTokens } from '@harnessmith/shared/text/template-tokens';
+import { replaceTemplateTokens } from '@kyrbis/shared/text/template-tokens';
 import type { Runtime } from '../../types.js';
 import { calendarDate } from './calendar-date.js';
 

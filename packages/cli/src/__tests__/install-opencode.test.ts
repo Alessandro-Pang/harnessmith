@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function execute(root: string, args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], {
@@ -35,7 +35,7 @@ function execute(root: string, args: string[]) {
 }
 
 test('OpenCode install, status, and uninstall use the effective global config root', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-opencode-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-opencode-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const agentHome = join(root, 'opencode-home');
   const rules = join(agentHome, 'AGENTS.md');
@@ -47,7 +47,7 @@ test('OpenCode install, status, and uninstall use the effective global config ro
   const installResult = JSON.parse(installed.stdout);
   assert.equal(installResult.results[0].adapter, 'opencode');
   assert.equal(installResult.results[0].home, join(realpathSync.native(root), 'opencode-home'));
-  assert.match(readFileSync(rules, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
   const backup = readdirSync(agentHome).find((name) => name.startsWith('AGENTS.md.backup-'));
   assert.ok(backup);
   assert.equal(readFileSync(join(agentHome, backup), 'utf8'), 'existing opencode rules');
@@ -60,5 +60,5 @@ test('OpenCode install, status, and uninstall use the effective global config ro
   assert.equal(uninstalled.status, 0, uninstalled.stderr);
   assert.equal(readFileSync(rules, 'utf8'), 'existing opencode rules');
   assert.equal(existsSync(join(agentHome, 'skills', 'agent-harness')), false);
-  assert.equal(existsSync(join(agentHome, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(agentHome, '.kyrbis', 'install.json')), false);
 });

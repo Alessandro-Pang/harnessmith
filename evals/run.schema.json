@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:eval-run:v6",
-  "title": "Harnessmith maintainer-attested host evaluation run",
+  "$id": "urn:kyrbis:eval-run:v6",
+  "title": "Kyrbis maintainer-attested host evaluation run",
   "type": "object",
   "required": [
     "schemaVersion",

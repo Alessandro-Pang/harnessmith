@@ -11,7 +11,7 @@ lang: en
 # Temporary resource lifecycle
 
 Temporary directories, payloads, locks, and failure scenes may contain evidence needed for recovery.
-Harnessmith does not delete resources in bulk by name, age, or containing directory; cleanup is allowed only
+Kyrbis does not delete resources in bulk by name, age, or containing directory; cleanup is allowed only
 when the owner, purpose, exact identity, and lifecycle can all be verified.
 
 ## Lifecycle and responsibility
@@ -23,7 +23,7 @@ when the owner, purpose, exact identity, and lifecycle can all be verified.
 | `workstream` | After the workstream explicitly ends | Release workspace, Host Eval workspace |
 | `retained-for-recovery` | After recovery evidence verification completes | Rollback failure scene snapshots |
 
-A managed workspace contains a `.harnessmith-temp-resource.json` marker. Before cleanup, the marker must be
+A managed workspace contains a `.kyrbis-temp-resource.json` marker. Before cleanup, the marker must be
 re-read to verify the owner, purpose, resource identity, active state, and unchanged path. Only the exact
 resource the marker points to is deleted — never other files in the same directory.
 
@@ -49,7 +49,7 @@ they cannot alone constitute grounds for deletion:
 
 ```json
 {
-  "owner": "harnessmith",
+  "owner": "kyrbis",
   "lifecycle": "retained-for-recovery",
   "path": "/private/tmp/example",
   "ageSeconds": 3600,
@@ -62,6 +62,6 @@ Actual fields are authoritative from the current CLI output; the example only he
 is not a copyable deletion list. Unknown directories, active locks, recovery-retained paths, and resources with
 missing markers should be kept and recorded as `inconclusive`.
 
-There is currently no safe path for a generic `temp:scan --apply` or `rm -rf /tmp/harnessmith-*`. When cleanup
+There is currently no safe path for a generic `temp:scan --apply` or `rm -rf /tmp/kyrbis-*`. When cleanup
 is needed, verify the owner marker, exact path, active state, and SafePath boundaries item by item, then let an
 authorized lifecycle flow perform it. Save logs, digests, and the recovery path before deleting.

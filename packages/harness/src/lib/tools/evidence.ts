@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { parse } from 'yaml';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { assertNoHighConfidenceSecretInValue } from '../security/secret-hygiene.js';

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { adapterCapabilities, createAdapter } from '../adapters/adapters.js';
 import { normalizeAgents, supportedAgents } from '../adapters/agent-selection.js';
 import { executeAdopt } from '../adoption/adopt-command.js';
-import type { HarnessmithCommand } from '../app/program.js';
+import type { KyrbisCommand } from '../app/program.js';
 import { executeDiagnostics } from '../diagnostics/diagnostics-command.js';
 import { installWithSkills, uninstallWithSkills } from '../installation/installation-workflow.js';
 import { restoreAll } from '../installation/lifecycle.js';
@@ -19,7 +19,7 @@ import {
   selectAgents,
 } from '../presentation/ui.js';
 import { executeSetup } from '../setup/setup-command.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import type { LifecycleCommand } from '../shared/lifecycle-types.js';
 import type { Adapter, CliOptions, ExecuteContext } from '../shared/types.js';
 import { explainStatus, explainUnsupportedStatus } from '../status/status-explanation.js';
@@ -40,14 +40,14 @@ async function resolveAdapters(options: CliOptions, context: ExecuteContext): Pr
     });
   }
   if (requested.length === 0) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'CLI_USAGE',
       'Agent selection is required in non-interactive mode: --agent <name>',
       2,
     );
   }
   const agents = normalizeAgents(requested);
-  if (agents.length === 0) throw new HarnessmithError('CLI_USAGE', 'Select at least one agent', 2);
+  if (agents.length === 0) throw new KyrbisError('CLI_USAGE', 'Select at least one agent', 2);
   const adapters = agents.map((name) =>
     createAdapter(name, { env: context.env, project: options.project }),
   );
@@ -84,7 +84,7 @@ function previewLifecycle(
 
 function executeLifecycle(
   command: Exclude<
-    HarnessmithCommand,
+    KyrbisCommand,
     'setup' | 'adopt' | 'diagnostics' | 'export' | 'import' | 'install' | 'capabilities'
   >,
   adapters: Adapter[],
@@ -137,7 +137,7 @@ function executeLifecycle(
   }
   if (interactive) {
     finishInteractive(
-      command === 'restore' ? 'Previous installation restored.' : 'Harnessmith uninstalled.',
+      command === 'restore' ? 'Previous installation restored.' : 'Kyrbis uninstalled.',
       context.output,
     );
   }
@@ -188,7 +188,7 @@ async function executeInstall(
   if (!force && interactive && hasConflicts) {
     force = await confirmConflicts(plans, { input: context.input, output: context.output });
     if (!force) {
-      throw new HarnessmithError(
+      throw new KyrbisError(
         'SAFETY_CONFLICT',
         'Installation stopped; conflicting files were left unchanged',
         3,
@@ -219,7 +219,7 @@ export async function executeAdapterCommand(
     if (
       command === 'status' &&
       options.explain &&
-      error instanceof HarnessmithError &&
+      error instanceof KyrbisError &&
       error.code === 'CLI_USAGE' &&
       error.reason === 'unsupported-agent'
     ) {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:prompt-route-corpus:v1",
+  "$id": "urn:kyrbis:prompt-route-corpus:v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "description", "thresholds", "cases"],

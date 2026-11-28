@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sep } from 'node:path';
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import type {
   MemoryPromotionOptions,
   MemoryPromotionProposal,
@@ -105,8 +105,8 @@ export function createCurationProposal(input: {
   const verifier = {
     command:
       input.action === 'promote'
-        ? 'harness memory promote <scope> <memory> ... --json'
-        : `harness memory check <scope> --indexed --json`,
+        ? 'krx memory promote <scope> <memory> ... --json'
+        : `krx memory check <scope> --indexed --json`,
     expected: 'exit 0' as const,
   };
   const identity = {

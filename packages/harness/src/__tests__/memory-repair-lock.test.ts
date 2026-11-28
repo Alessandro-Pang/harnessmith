@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import lockfile from 'proper-lockfile';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { TaskRecord } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import type { ProjectBinding } from '../memory/project/project-registry-files.js';

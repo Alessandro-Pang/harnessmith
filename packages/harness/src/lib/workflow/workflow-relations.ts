@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
-import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath, canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { parseFrontmatter } from '../contract/frontmatter.js';
 import {
   buildWorkflowRelationReport,

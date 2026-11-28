@@ -20,7 +20,7 @@ vi.mock('../shared/files.js', async (importOriginal) => {
   return {
     ...actual,
     removeExact(path: string) {
-      if (path.includes('.harnessmith-stage-')) {
+      if (path.includes('.kyrbis-stage-')) {
         cleanupFailure.calls += 1;
         if (cleanupFailure.calls === cleanupFailure.failOnCall) {
           throw new Error('injected stage cleanup failure');
@@ -56,7 +56,7 @@ function fixture(prefix: string): {
 
 function stageNames(home: string): string[] {
   if (!existsSync(home)) return [];
-  return readdirSync(home).filter((name) => name.startsWith('.harnessmith-stage-'));
+  return readdirSync(home).filter((name) => name.startsWith('.kyrbis-stage-'));
 }
 
 function primaryInstruction(adapter: Adapter): string {
@@ -67,7 +67,7 @@ function primaryInstruction(adapter: Adapter): string {
 
 /** User data is not a managed scope: it never carries an install record. */
 function userDataRecordPath(userData: UserDataPaths): string {
-  return join(userData.home, '.harnessmith', 'install.json');
+  return join(userData.home, '.kyrbis', 'install.json');
 }
 
 /** Simulate user drift on every managed instruction file before an upgrade. */
@@ -88,7 +88,7 @@ function assertPreviousInstallation(adapters: Adapter[], records: Map<string, st
 }
 
 test('post-commit user data failure restores the previous rendered files and records', () => {
-  const { home, userData, env } = fixture('harnessmith-upgrade-init-rollback-');
+  const { home, userData, env } = fixture('kyrbis-upgrade-init-rollback-');
   const adapter = hostAdapter('codex', home, userData);
   installAll([adapter], { env, noInitGlobal: true });
   modifyManagedInstructions([adapter]);
@@ -114,7 +114,7 @@ test('post-commit user data failure restores the previous rendered files and rec
 });
 
 test('a second Adapter commit failure rolls back the first Adapter in reverse order', () => {
-  const { root, home, userData, env } = fixture('harnessmith-upgrade-multi-rollback-');
+  const { root, home, userData, env } = fixture('kyrbis-upgrade-multi-rollback-');
   const secondHome = join(root, 'second-host');
   mkdirSync(secondHome, { recursive: true });
   const first = hostAdapter('codex', home, userData);
@@ -146,7 +146,7 @@ test('a second Adapter commit failure rolls back the first Adapter in reverse or
 });
 
 test('upgrade retains rollback material through initialization and cleans every stage on success', () => {
-  const { home, userData, env } = fixture('harnessmith-upgrade-stage-cleanup-');
+  const { home, userData, env } = fixture('kyrbis-upgrade-stage-cleanup-');
   const adapter = hostAdapter('codex', home, userData);
   installAll([adapter], { env, noInitGlobal: true });
   let stagesDuringInitialization: string[] = [];
@@ -165,7 +165,7 @@ test('upgrade retains rollback material through initialization and cleans every 
 });
 
 test('post-commit stage cleanup failure keeps the new installation and retained recovery paths', () => {
-  const { root, home, userData, env } = fixture('harnessmith-upgrade-cleanup-failure-');
+  const { root, home, userData, env } = fixture('kyrbis-upgrade-cleanup-failure-');
   const secondHome = join(root, 'second-host');
   mkdirSync(secondHome, { recursive: true });
   const first = hostAdapter('codex', home, userData);
@@ -195,7 +195,7 @@ test('post-commit stage cleanup failure keeps the new installation and retained 
   for (const adapter of [first, second]) {
     const instruction = primaryInstruction(adapter);
     assert.equal(lstatSync(instruction).isSymbolicLink(), false);
-    assert.match(readFileSync(instruction, 'utf8'), /managed-by: harnessmith/);
+    assert.match(readFileSync(instruction, 'utf8'), /managed-by: kyrbis/);
     const record = JSON.parse(readFileSync(adapter.record, 'utf8')) as InstallRecord;
     assert.equal(record.schemaVersion, 3);
     assert.ok(

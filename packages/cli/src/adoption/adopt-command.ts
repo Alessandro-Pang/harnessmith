@@ -1,5 +1,5 @@
 import { confirmAdopt, finishInteractive, printAdoptPlan } from '../presentation/ui.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import type { Adapter, CliOptions, ExecuteContext } from '../shared/types.js';
 import { applyAdoptPlan, createAdoptPlan } from './adopt.js';
 
@@ -11,7 +11,7 @@ export async function executeAdopt(
 ): Promise<number> {
   const plan = createAdoptPlan(adapters, context.env);
   if (!interactive && options.yes && !options.proposal && plan.report.requiresWrite) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'CLI_USAGE',
       'Non-interactive adopt requires --proposal <id> from the exact preview and --yes',
       2,

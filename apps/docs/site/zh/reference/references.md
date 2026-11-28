@@ -1,6 +1,6 @@
 ---
 title: 参考资料
-description: Harnessmith 设计、实现和验证所依据的公开资料
+description: Kyrbis 设计、实现和验证所依据的公开资料
 owner: maintainers
 audience: maintainers
 status: active
@@ -9,7 +9,7 @@ updated: 2026-09-05
 
 # 参考资料
 
-本页列出设计背景和外部术语来源。它们用于解释概念，不覆盖仓库中的可执行事实；若资料与代码、schema、测试、manifest 或 [能力证据矩阵](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml)冲突，以当前仓库为准。
+本页列出设计背景和外部术语来源。它们用于解释概念，不覆盖仓库中的可执行事实；若资料与代码、schema、测试、manifest 或 [能力证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)冲突，以当前仓库为准。
 
 ## 资料如何使用
 
@@ -26,14 +26,14 @@ updated: 2026-09-05
 
 ### 当前项目契约
 
-- [能力证据矩阵](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml)：能力 owner、状态和可执行证据路径。
-- [Harness CLI 架构](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md)：Runtime 命令、数据边界和模块 owner。
-- [Manifest](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/manifest.json)：Runtime、schema 和分发文件契约。
-- [Security Policy](https://github.com/Alessandro-Pang/harnessmith/blob/main/SECURITY.md)：漏洞报告与支持范围。
+- [能力证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)：能力 owner、状态和可执行证据路径。
+- [Harness CLI 架构](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md)：Runtime 命令、数据边界和模块 owner。
+- [Manifest](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/manifest.json)：Runtime、schema 和分发文件契约。
+- [Security Policy](https://github.com/Alessandro-Pang/kyrbis/blob/main/SECURITY.md)：漏洞报告与支持范围。
 
 ### Agent 规则与渐进上下文
 
-- [AGENTS.md](https://agents.md/)：跨 Coding Agent 的规则入口；Harnesssmith 另外提供文档路由和安全安装生命周期。
+- [AGENTS.md](https://agents.md/)：跨 Coding Agent 的规则入口；Kyrbis 另外提供文档路由和安全安装生命周期。
 - [Codex 的 AGENTS.md 发现规则](https://developers.openai.com/codex/guides/agents-md/)：Codex 的全局和项目指令发现契约。
 - [Agent Skills specification](https://agentskills.io/specification)：技能目录、metadata 和渐进披露规范。
 - [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/)：让仓库知识可读，并用机械约束执行架构边界。
@@ -46,7 +46,7 @@ updated: 2026-09-05
 
 ### 工具协议与安全
 
-- [Model Context Protocol specification](https://modelcontextprotocol.io/specification/)：工具与资源互操作协议；Harnesssmith 不实现 MCP。
+- [Model Context Protocol specification](https://modelcontextprotocol.io/specification/)：工具与资源互操作协议；Kyrbis 不实现 MCP。
 - [MCP security best practices](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices)：token passthrough、会话、权限与本地服务风险。
 - [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/)：goal hijack、tool misuse、memory poisoning 等威胁语言。
 - [NIST AI RMF 1.0](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-ai-rmf-10)：持续治理、测量与管理的风险框架参照。

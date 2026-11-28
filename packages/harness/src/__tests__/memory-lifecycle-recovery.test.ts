@@ -6,9 +6,8 @@ import { beforeEach, onTestFinished, test, vi } from 'vitest';
 
 const fault = vi.hoisted(() => ({ restorePath: '' }));
 
-vi.mock('@harnessmith/shared/filesystem/atomic-write', async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import('@harnessmith/shared/filesystem/atomic-write')>();
+vi.mock('@kyrbis/shared/filesystem/atomic-write', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@kyrbis/shared/filesystem/atomic-write')>();
   return {
     ...actual,
     atomicWrite(path: string, content: string, mode?: number) {

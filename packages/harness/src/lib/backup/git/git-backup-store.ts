@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
 import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';

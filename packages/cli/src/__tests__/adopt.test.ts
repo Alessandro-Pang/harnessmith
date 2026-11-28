@@ -14,14 +14,14 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
 import { applyAdoptPlan, createAdoptPlan } from '../adoption/adopt.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function fixture(prefix: string) {
   const root = mkdtempSync(join(tmpdir(), prefix));
@@ -50,7 +50,7 @@ function json(result: ReturnType<typeof execute>) {
 }
 
 test('adopt defaults to a read-only exact proposal and imports only after proposal-bound confirmation', () => {
-  const { root, env } = fixture('harnessmith-adopt-global-');
+  const { root, env } = fixture('kyrbis-adopt-global-');
   const source = join(root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(source), { recursive: true });
   writeFileSync(source, '# My rules\n\n- Preserve focused changes.\n');
@@ -87,16 +87,16 @@ test('adopt defaults to a read-only exact proposal and imports only after propos
   const applied = json(appliedResult);
   assert.equal(applied.phase, 'complete');
   assert.equal(applied.result, 'adopted');
-  assert.match(readFileSync(source, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(source, 'utf8'), /managed-by: kyrbis/);
   const personal = readFileSync(join(root, 'personal-harness', 'AGENTS.md'), 'utf8');
   assert.match(personal, /Preserve focused changes/);
-  assert.match(personal, /harnessmith-adopt:start/);
+  assert.match(personal, /kyrbis-adopt:start/);
   assert.match(personal, new RegExp(preview.proposalId.slice(-12)));
   assert.ok(preview.backups.every(({ path }: { path: string }) => existsSync(path)));
 });
 
 test('adopt is idempotent after ownership and provenance are established', () => {
-  const { root, env } = fixture('harnessmith-adopt-idempotent-');
+  const { root, env } = fixture('kyrbis-adopt-idempotent-');
   const source = join(root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(source), { recursive: true });
   writeFileSync(source, '# Existing rules\n');
@@ -107,7 +107,7 @@ test('adopt is idempotent after ownership and provenance are established', () =>
     initGlobal: true,
   });
   assert.equal(applied.result, 'adopted');
-  const record = join(root, 'codex-home', '.harnessmith', 'install.json');
+  const record = join(root, 'codex-home', '.kyrbis', 'install.json');
   const recordBefore = readFileSync(record, 'utf8');
   const entriesBefore = readdirSync(join(root, 'codex-home')).sort();
 
@@ -119,7 +119,7 @@ test('adopt is idempotent after ownership and provenance are established', () =>
 });
 
 test('adopt with no existing rules proposes no write and stays read-only', () => {
-  const { root, env } = fixture('harnessmith-adopt-empty-');
+  const { root, env } = fixture('kyrbis-adopt-empty-');
   const adapter = createAdapter('codex', { env });
   const proposal = createAdoptPlan([adapter], env).report;
   assert.equal(proposal.requiresWrite, false);
@@ -165,7 +165,7 @@ test('adopt with no existing rules proposes no write and stays read-only', () =>
 });
 
 test('adopt applies through the shared skills workflow and really installs the skill', () => {
-  const { root, env } = fixture('harnessmith-adopt-skills-');
+  const { root, env } = fixture('kyrbis-adopt-skills-');
   const source = join(root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(source), { recursive: true });
   writeFileSync(source, '# Existing rules\n');
@@ -181,15 +181,15 @@ test('adopt applies through the shared skills workflow and really installs the s
   const skill = join(root, '.agents', 'skills', 'agent-harness');
   assert.ok(existsSync(join(skill, 'SKILL.md')), 'adopt installs the agent-harness skill');
   assert.doesNotMatch(readFileSync(join(skill, 'SKILL.md'), 'utf8'), /\{\{HARNESS_/);
-  assert.match(readFileSync(source, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(source, 'utf8'), /managed-by: kyrbis/);
   const personal = readFileSync(join(root, 'personal-harness', 'AGENTS.md'), 'utf8');
   assert.match(personal, /Existing rules/);
-  assert.match(personal, /harnessmith-adopt:start/);
+  assert.match(personal, /kyrbis-adopt:start/);
   assert.ok(proposal.backups.every(({ path }: { path: string }) => existsSync(path)));
 });
 
 test('adopt separates Cursor frontmatter from importable project rules', () => {
-  const { root, project, env } = fixture('harnessmith-adopt-project-');
+  const { root, project, env } = fixture('kyrbis-adopt-project-');
   const source = join(project, '.cursor', 'rules', 'agent-harness.mdc');
   mkdirSync(dirname(source), { recursive: true });
   writeFileSync(
@@ -218,7 +218,7 @@ test('adopt separates Cursor frontmatter from importable project rules', () => {
     initGlobal: true,
   });
   assert.equal(applied.result, 'adopted');
-  assert.match(readFileSync(source, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(source, 'utf8'), /managed-by: kyrbis/);
   const personal = readFileSync(join(root, 'personal-harness', 'AGENTS.md'), 'utf8');
   assert.match(personal, /Project-neutral rule/);
   assert.doesNotMatch(personal, /alwaysApply/);
@@ -227,7 +227,7 @@ test('adopt separates Cursor frontmatter from importable project rules', () => {
 });
 
 test('non-interactive adopt requires the exact proposal before any write', () => {
-  const { root, env } = fixture('harnessmith-adopt-confirmation-');
+  const { root, env } = fixture('kyrbis-adopt-confirmation-');
   const source = join(root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(source), { recursive: true });
   writeFileSync(source, '# unchanged\n');
@@ -241,7 +241,7 @@ test('non-interactive adopt requires the exact proposal before any write', () =>
 });
 
 test('adopt fails closed on secrets, symlinks, binary content, and changed proposals', () => {
-  const secretFixture = fixture('harnessmith-adopt-secret-');
+  const secretFixture = fixture('kyrbis-adopt-secret-');
   const secretSource = join(secretFixture.root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(secretSource), { recursive: true });
   const secret = ['ghp', '_', 'S'.repeat(24)].join('');
@@ -254,7 +254,7 @@ test('adopt fails closed on secrets, symlinks, binary content, and changed propo
   assert.doesNotMatch(JSON.stringify(secretPlan), new RegExp(secret));
   assert.equal(readFileSync(secretSource, 'utf8'), `# rules\n${secret}\n`);
 
-  const symlinkFixture = fixture('harnessmith-adopt-symlink-');
+  const symlinkFixture = fixture('kyrbis-adopt-symlink-');
   const outside = join(symlinkFixture.root, 'outside.md');
   writeFileSync(outside, '# outside\n');
   const symlinkSource = join(symlinkFixture.root, 'codex-home', 'AGENTS.md');
@@ -267,7 +267,7 @@ test('adopt fails closed on secrets, symlinks, binary content, and changed propo
   assert.equal(elementAt(symlinkPlan.blocked, 0).reasonCode, 'SYMLINK_REJECTED');
   assert.equal(lstatSync(symlinkSource).isSymbolicLink(), true);
 
-  const binaryFixture = fixture('harnessmith-adopt-binary-');
+  const binaryFixture = fixture('kyrbis-adopt-binary-');
   const binarySource = join(binaryFixture.root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(binarySource), { recursive: true });
   writeFileSync(binarySource, Buffer.from([0, 1, 2, 3]));
@@ -277,7 +277,7 @@ test('adopt fails closed on secrets, symlinks, binary content, and changed propo
   ).report;
   assert.equal(elementAt(binaryPlan.blocked, 0).reasonCode, 'UNKNOWN_FORMAT');
 
-  const changedFixture = fixture('harnessmith-adopt-changed-');
+  const changedFixture = fixture('kyrbis-adopt-changed-');
   const changedSource = join(changedFixture.root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(changedSource), { recursive: true });
   writeFileSync(changedSource, '# first\n');
@@ -296,7 +296,7 @@ test('adopt fails closed on secrets, symlinks, binary content, and changed propo
 });
 
 test('adopt rolls back Host files when post-install initialization fails', () => {
-  const { root, env } = fixture('harnessmith-adopt-rollback-');
+  const { root, env } = fixture('kyrbis-adopt-rollback-');
   const source = join(root, 'codex-home', 'AGENTS.md');
   mkdirSync(dirname(source), { recursive: true });
   writeFileSync(source, '# original\n');
@@ -316,6 +316,6 @@ test('adopt rolls back Host files when post-install initialization fails', () =>
   ]);
   assert.equal(result.status, 1);
   assert.equal(readFileSync(source, 'utf8'), '# original\n');
-  assert.equal(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')), false);
   assert.equal(existsSync(join(root, 'personal-harness')), false);
 });

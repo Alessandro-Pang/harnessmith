@@ -1,5 +1,5 @@
 import { basename, join, sep } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { parseFrontmatter } from '../../contract/frontmatter.js';
 import { removeCoreReference } from '../core/memory-core.js';
 import {

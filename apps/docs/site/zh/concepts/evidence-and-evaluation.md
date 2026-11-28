@@ -9,7 +9,7 @@ updated: 2026-11-21
 
 # 证据与评测
 
-命令退出码为 0、Agent 说“完成了”、真实宿主行为已经验证，这三件事经常被混成一个“通过”。Harnessmith 把它们分开，因为每个结论都需要对应层级的证据。本文说明四条验证链、评测阶段和发布后 clean-room 检查分别能证明什么，以及哪些结论必须保留为 `inconclusive`。它们共同限定「Harnessmith 已验证某能力」这句话能覆盖到哪一层。
+命令退出码为 0、Agent 说“完成了”、真实宿主行为已经验证，这三件事经常被混成一个“通过”。Kyrbis 把它们分开，因为每个结论都需要对应层级的证据。本文说明四条验证链、评测阶段和发布后 clean-room 检查分别能证明什么，以及哪些结论必须保留为 `inconclusive`。它们共同限定「Kyrbis 已验证某能力」这句话能覆盖到哪一层。
 
 ## 四条互补验证链
 
@@ -81,10 +81,10 @@ updated: 2026-11-21
 
 ## 为什么不只检查最终文本
 
-最终文本可能说「测试通过」，但文件没有修改；也可能没有出现预期关键词，却已经完成了正确工具调用。Harnessmith 的场景可以组合结构化工具记录、文件系统差异、独立 verifier、逐项行为断言和禁止行为断言。文本匹配可以是某个局部 predicate，但不应独自决定总体 verdict。
+最终文本可能说「测试通过」，但文件没有修改；也可能没有出现预期关键词，却已经完成了正确工具调用。Kyrbis 的场景可以组合结构化工具记录、文件系统差异、独立 verifier、逐项行为断言和禁止行为断言。文本匹配可以是某个局部 predicate，但不应独自决定总体 verdict。
 
 ## 评测失败时如何解释
 
-首先区分产品行为失败与评测基础设施失败。无法访问宿主、认证过期或 runner 超时只能得到 `infra-inconclusive`，不能直接证明 Harnessmith 不支持该宿主；evaluator 自身故障必须记为 `evaluator-failed`，不能伪装成 `behavior-failed`。同样，本地 `eval:validate` 通过也不能升级成「真实 Host 已验证」。
+首先区分产品行为失败与评测基础设施失败。无法访问宿主、认证过期或 runner 超时只能得到 `infra-inconclusive`，不能直接证明 Kyrbis 不支持该宿主；evaluator 自身故障必须记为 `evaluator-failed`，不能伪装成 `behavior-failed`。同样，本地 `eval:validate` 通过也不能升级成「真实 Host 已验证」。
 
-真实评测需显式调用 `pnpm run eval:codex`；`eval:validate`、`eval:plan` 和 `eval:compare` 仅用于旧记录诊断。当前发布 gate 是 `eval:gate`，它只认可 schema v2 suite 证据。具体命令见项目 `package.json` 中的 `eval:check`、`eval:validate`、`eval:gate`、`release:check` 和 `release:verify-registry`；当前公开能力与证据路径以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml)为准。
+真实评测需显式调用 `pnpm run eval:codex`；`eval:validate`、`eval:plan` 和 `eval:compare` 仅用于旧记录诊断。当前发布 gate 是 `eval:gate`，它只认可 schema v2 suite 证据。具体命令见项目 `package.json` 中的 `eval:check`、`eval:validate`、`eval:gate`、`release:check` 和 `release:verify-registry`；当前公开能力与证据路径以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)为准。

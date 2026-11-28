@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import {
   assertTemporaryResourceLabel,
   canonicalTemporaryDirectory,
@@ -69,7 +69,7 @@ export function createTemporaryWorkspace(options: TemporaryWorkspaceOptions): Te
   assertTemporaryResourceLabel('Temporary resource owner', options.owner);
   assertTemporaryResourceLabel('Temporary resource purpose', options.purpose);
   const base = canonicalTemporaryDirectory(options.base ?? tmpdir());
-  const path = mkdtempSync(join(base, `harnessmith-${options.purpose}-`));
+  const path = mkdtempSync(join(base, `kyrbis-${options.purpose}-`));
   const markerPath = join(path, temporaryResourceMarkerName);
   const marker: TemporaryResourceMarker = {
     version: 1,

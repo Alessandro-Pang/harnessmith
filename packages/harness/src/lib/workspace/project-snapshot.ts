@@ -10,8 +10,8 @@ import {
   statSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { ProjectSnapshot, Runtime } from '../../types.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
 import {

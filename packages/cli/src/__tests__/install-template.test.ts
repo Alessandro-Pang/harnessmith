@@ -11,7 +11,7 @@ import { templateRoot } from '../shared/package-metadata.js';
 import type { UserDataPaths } from '../shared/types.js';
 
 function windowsUserData(userHome: string): UserDataPaths {
-  const home = `${userHome}/.harnessmith`;
+  const home = `${userHome}/.kyrbis`;
   return {
     home,
     userHome,
@@ -67,12 +67,12 @@ test('renders all memory template frontmatter with YAML-safe values', () => {
     home,
     harnessRoot,
     distributionRoot: templateRoot,
-    harnessHome: String.raw`C:\Users\runneradmin\.harnessmith`,
+    harnessHome: String.raw`C:\Users\runneradmin\.kyrbis`,
     hostAdapter: 'codex',
     docsRoot: String.raw`C:\Users\runneradmin\.agents\skills\agent-harness\docs`,
-    stateRoot: String.raw`C:\Users\runneradmin\.harnessmith\state`,
-    memoryHome: String.raw`C:\Users\runneradmin\.harnessmith\memory`,
-    personalHome: String.raw`C:\Users\runneradmin\.harnessmith\rules`,
+    stateRoot: String.raw`C:\Users\runneradmin\.kyrbis\state`,
+    memoryHome: String.raw`C:\Users\runneradmin\.kyrbis\memory`,
+    personalHome: String.raw`C:\Users\runneradmin\.kyrbis\rules`,
     repositoryRoot: String.raw`C:\Users\runneradmin\git-repo`,
     owner: String.raw`DOMAIN\runneradmin`,
   } satisfies Runtime;

@@ -43,7 +43,7 @@ function runWorker(env: NodeJS.ProcessEnv): Promise<WorkerResult> {
 }
 
 function fixture(): { root: string; home: string; env: NodeJS.ProcessEnv; adapter: Adapter } {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-workflow-lock-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-workflow-lock-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env: NodeJS.ProcessEnv = {
     ...process.env,

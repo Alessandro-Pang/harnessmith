@@ -1,6 +1,6 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Io, Runtime } from '../../../types.js';
 import { searchIndexPath } from '../../search/search-index.js';
 import { loadCurrentIndex } from '../../search/search-index-store.js';
@@ -42,7 +42,7 @@ function initializationProposal(
       prerequisites: ['runtime-identity-valid', 'memory-lock-available'],
       risk: 'low',
       verifier: {
-        command: `harness memory check ${scope} --indexed --json`,
+        command: `krx memory check ${scope} --indexed --json`,
         owner: 'harness',
         expected: 'exit 0',
       },
@@ -79,7 +79,7 @@ function coreProposal(root: string, scope: string): RepairProposal | null {
       prerequisites: ['runtime-identity-valid', 'memory-lock-available', 'candidate-valid'],
       risk: 'medium',
       verifier: {
-        command: `harness memory check ${scope} --indexed --json`,
+        command: `krx memory check ${scope} --indexed --json`,
         owner: 'harness',
         expected: 'exit 0 and core budget ok',
       },
@@ -115,7 +115,7 @@ function indexProposal(runtime: Runtime, root: string, scope: string): RepairPro
       prerequisites: ['runtime-identity-valid', 'search-index-lock-available'],
       risk: 'low',
       verifier: {
-        command: `harness memory search ${scope} __repair_probe__ --mode fulltext --json`,
+        command: `krx memory search ${scope} __repair_probe__ --mode fulltext --json`,
         owner: 'harness',
         expected: 'index loads without fallback',
       },
@@ -143,7 +143,7 @@ function journalProposal(observation: RepairJournalObservation): RepairProposal 
       prerequisites: ['runtime-owner-match', 'repair-journal-lock-available', 'digest-match'],
       risk: restoring ? 'medium' : 'low',
       verifier: {
-        command: 'harness memory check <scope> --indexed --json',
+        command: 'krx memory check <scope> --indexed --json',
         owner: 'harness',
         expected: restoring ? 'exit 0 and original bytes restored' : 'marker and backup absent',
       },

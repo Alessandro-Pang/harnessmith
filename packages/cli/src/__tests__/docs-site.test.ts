@@ -27,11 +27,11 @@ test('documentation site has reproducible local build, search, links, and Pages 
   assert.equal(manifest.scripts?.['docs:check'], 'pnpm run docs:build');
 
   const config = read('apps/docs/site/.vitepress/config.ts');
-  assert.match(config, /base:\s*['"]\/harnessmith\/['"]/);
-  assert.match(config, /href:\s*['"]\/harnessmith\/brand\/harnessmith-logo\.svg['"]/);
+  assert.match(config, /base:\s*['"]\/kyrbis\/['"]/);
+  assert.match(config, /href:\s*['"]\/kyrbis\/brand\/kyrbis-logo\.svg['"]/);
   assert.match(
     config,
-    /href:\s*['"]\/harnessmith\/brand\/harnessmith-logo-dark\.svg['"],\s*media:\s*['"]\(prefers-color-scheme: dark\)['"]/,
+    /href:\s*['"]\/kyrbis\/brand\/kyrbis-logo-dark\.svg['"],\s*media:\s*['"]\(prefers-color-scheme: dark\)['"]/,
   );
   assert.match(config, /provider:\s*['"]local['"]/);
   assert.match(config, /lang:\s*['"]en['"]/);
@@ -92,23 +92,23 @@ test('project logo assets exist, are wired into both themes, and stay accessible
   const home = read('apps/docs/site/zh/index.md');
 
   for (const asset of [
-    'apps/docs/site/public/brand/harnessmith-logo.svg',
-    'apps/docs/site/public/brand/harnessmith-logo-dark.svg',
+    'apps/docs/site/public/brand/kyrbis-logo.svg',
+    'apps/docs/site/public/brand/kyrbis-logo-dark.svg',
   ]) {
     assert.equal(existsSync(join(root, asset)), true, `${asset} must exist`);
     // An accessible name is required; the drawing technique itself is not a contract.
-    assert.match(read(asset), /<title(?:\s+id="title")?>Harnessmith<\/title>/);
+    assert.match(read(asset), /<title(?:\s+id="title")?>Kyrbis<\/title>/);
   }
   assert.match(
     config,
-    /logo:\s*{\s*light:\s*['"]\/brand\/harnessmith-logo\.svg['"],\s*dark:\s*['"]\/brand\/harnessmith-logo-dark\.svg['"],?\s*}/,
+    /logo:\s*{\s*light:\s*['"]\/brand\/kyrbis-logo\.svg['"],\s*dark:\s*['"]\/brand\/kyrbis-logo-dark\.svg['"],?\s*}/,
   );
-  assert.match(home, /image:\s*\n\s+src:\s*\/brand\/harnessmith-logo\.svg/);
-  assert.match(home, /alt:\s*Harnessmith logo/);
+  assert.match(home, /image:\s*\n\s+src:\s*\/brand\/kyrbis-logo\.svg/);
+  assert.match(home, /alt:\s*Kyrbis logo/);
   for (const readme of ['README.md', 'README.en.md']) {
     assert.match(
       read(readme),
-      /<img src="\.\/apps\/docs\/site\/public\/brand\/harnessmith-logo\.svg"/,
+      /<img src="\.\/apps\/docs\/site\/public\/brand\/kyrbis-logo\.svg"/,
       `${readme} must show the project logo`,
     );
   }
@@ -131,8 +131,8 @@ test('language switching is the only English entry in the Chinese site chrome', 
   // Language switching must stay on the corresponding page; `i18nRouting: false`
   // degrades the switcher to locale home pages (see theme-default/composables/langs.js).
   assert.doesNotMatch(config, /i18nRouting:\s*false/);
-  assert.match(config, /logoLink:\s*['"]\/harnessmith\/['"]/);
-  assert.match(config, /logoLink:\s*['"]\/harnessmith\/en\/['"]/);
+  assert.match(config, /logoLink:\s*['"]\/kyrbis\/['"]/);
+  assert.match(config, /logoLink:\s*['"]\/kyrbis\/en\/['"]/);
   assert.match(
     config,
     /en:\s*{\s*label:\s*['"]English['"],\s*lang:\s*['"]en['"],\s*link:\s*['"]\/en\/['"]/,
@@ -218,11 +218,11 @@ test('current distribution docs describe the package-bundled Runtime and skills-
   for (const path of distributionDocs) {
     const content = read(path);
     // The Runtime runs from the npm package root; no skill script entry or hub placeholder remains.
-    assert.match(content, /dist\/harness\.mjs/, path);
-    assert.doesNotMatch(content, /scripts\/harness\.mjs/, path);
+    assert.match(content, /dist\/krx\.mjs/, path);
+    assert.doesNotMatch(content, /scripts\/krx\.mjs/, path);
     assert.doesNotMatch(content, /<hub>/, path);
-    // User data defaults to ~/.harnessmith.
-    assert.match(content, /~\/\.harnessmith/, path);
+    // User data defaults to ~/.kyrbis.
+    assert.match(content, /~\/\.kyrbis/, path);
   }
   // Architecture and hosts name the pinned skills dependency that owns skill install/uninstall.
   for (const path of [
@@ -242,7 +242,7 @@ test('current distribution docs describe the package-bundled Runtime and skills-
   ]) {
     const content = read(path);
     assert.match(content, /schemaVersion:\s*3/i, path);
-    assert.match(content, /~\/\.agents\/harnessmith/, path);
+    assert.match(content, /~\/\.agents\/kyrbis/, path);
     assert.doesNotMatch(content, /Historical layout 3\.0|历史布局 3\.0/, path);
   }
 });
@@ -296,7 +296,7 @@ test('markdown emphasis avoids known clipping patterns', () => {
 test('documentation site covers user, contributor, architecture, boundary, and history routes', () => {
   const pages = [
     'apps/docs/site/zh/index.md',
-    'apps/docs/site/zh/guide/why-harnessmith.md',
+    'apps/docs/site/zh/guide/why-kyrbis.md',
     'apps/docs/site/zh/guide/getting-started.md',
     'apps/docs/site/zh/guide/hosts.md',
     'apps/docs/site/zh/guide/lifecycle.md',
@@ -318,7 +318,7 @@ test('documentation site covers user, contributor, architecture, boundary, and h
     'apps/docs/site/zh/reference/migrations.md',
     'apps/docs/site/en/index.md',
     'apps/docs/site/en/guide/getting-started.md',
-    'apps/docs/site/en/guide/why-harnessmith.md',
+    'apps/docs/site/en/guide/why-kyrbis.md',
     'apps/docs/site/en/guide/hosts.md',
     'apps/docs/site/en/guide/lifecycle.md',
     'apps/docs/site/en/guide/first-value-loop.md',

@@ -44,7 +44,7 @@ interface UnmeasuredMetric {
 
 export interface PromptRouteBenchmarkReport {
   version: 1;
-  schema: 'urn:harnessmith:prompt-route-benchmark:v1';
+  schema: 'urn:kyrbis:prompt-route-benchmark:v1';
   result: 'passed' | 'failed';
   sourceOfTruth: false;
   hostProof: false;

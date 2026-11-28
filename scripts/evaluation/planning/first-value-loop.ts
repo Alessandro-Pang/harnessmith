@@ -14,7 +14,7 @@ import { explainStatus } from '../../../packages/cli/src/status/status-explanati
 import { inspectStatusAll } from '../../../packages/cli/src/status/status-inspection.js';
 
 export function runFirstValueLoop() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-first-value-loop-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-first-value-loop-'));
   const env = {
     ...process.env,
     HOME: root,

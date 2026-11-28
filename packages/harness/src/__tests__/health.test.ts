@@ -37,7 +37,7 @@ test('runtime identity fails closed outside a verified package and no longer con
   const root = temporaryRoot();
   const missing = resolveRuntimeIdentity(root);
   assert.equal(missing.kind, 'invalid');
-  assert.match(missing.reason, /No verified Harnessmith package structure/);
+  assert.match(missing.reason, /No verified Kyrbis package structure/);
 
   writeFileSync(join(root, 'install-context.json'), '{invalid json\n');
   assert.equal(resolveRuntimeIdentity(root).kind, 'invalid');
@@ -46,11 +46,11 @@ test('runtime identity fails closed outside a verified package and no longer con
   assert.equal(resolveRuntimeIdentity(root).kind, 'invalid');
 });
 
-test('runtime identity accepts only a complete Harnessmith package skeleton', () => {
+test('runtime identity accepts only a complete Kyrbis package skeleton', () => {
   const sourceRoot = temporaryRoot();
   const templateSkill = join(sourceRoot, 'template', 'skills', 'agent-harness');
   mkdirSync(templateSkill, { recursive: true });
-  writeFileSync(join(sourceRoot, 'package.json'), '{"name":"harnessmith"}\n');
+  writeFileSync(join(sourceRoot, 'package.json'), '{"name":"kyrbis"}\n');
   const standalone = join(sourceRoot, 'packages', 'harness');
   mkdirSync(join(standalone, 'src'), { recursive: true });
   writeFileSync(join(standalone, 'src', 'runtime.ts'), '// source marker\n');
@@ -140,8 +140,8 @@ test('health passes the bundled standalone package contract without hub records'
   });
   mkdirSync(runtime.personalHome, { recursive: true });
   writeFileSync(join(runtime.personalHome, 'AGENTS.md'), '# personal\n');
-  mkdirSync(join(runtime.harnessHome, '.harnessmith'), { recursive: true });
-  writeFileSync(join(runtime.harnessHome, '.harnessmith', 'install.json'), '{legacy hub record}\n');
+  mkdirSync(join(runtime.harnessHome, '.kyrbis'), { recursive: true });
+  writeFileSync(join(runtime.harnessHome, '.kyrbis', 'install.json'), '{legacy hub record}\n');
 
   const installation = createHealthReport(runtime).checks.find(({ id }) => id === 'installation');
   assert.equal(installation?.status, 'passed');
@@ -160,7 +160,7 @@ test('health fails when the bundled CLI entry is missing from the package root',
   const installation = createHealthReport(runtime).checks.find(({ id }) => id === 'installation');
   assert.equal(installation?.status, 'failed');
   assert.equal(
-    installation?.details?.some((detail) => detail.endsWith(join('dist', 'harness.mjs'))),
+    installation?.details?.some((detail) => detail.endsWith(join('dist', 'krx.mjs'))),
     true,
   );
 });

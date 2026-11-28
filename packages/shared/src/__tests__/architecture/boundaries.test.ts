@@ -12,7 +12,7 @@ test('shared package is private and exposes only concrete source subpaths', () =
     exports?: Record<string, unknown>;
   };
 
-  assert.equal(manifest.name, '@harnessmith/shared');
+  assert.equal(manifest.name, '@kyrbis/shared');
   assert.equal(manifest.private, true);
   assert.ok(manifest.exports?.['./*']);
   assert.equal(manifest.exports?.['.'], undefined);
@@ -34,12 +34,10 @@ test('CLI and Harness use concrete shared subpaths without re-exporting them', (
     for (const path of globSync('**/*.ts', { cwd: packageRoot })) {
       const content = readFileSync(join(packageRoot, path), 'utf8');
       const id = `${packageName}/${path}`;
-      if (content.includes("from '@harnessmith/shared'")) {
+      if (content.includes("from '@kyrbis/shared'")) {
         violations.push(`${id}: uses the shared root instead of a concrete subpath`);
       }
-      if (
-        /export\s+(?:type\s+)?(?:\{[\s\S]*?\}|\*)\s+from\s+['"]@harnessmith\/shared\//.test(content)
-      ) {
+      if (/export\s+(?:type\s+)?(?:\{[\s\S]*?\}|\*)\s+from\s+['"]@kyrbis\/shared\//.test(content)) {
         violations.push(`${id}: re-exports a shared module`);
       }
       if (

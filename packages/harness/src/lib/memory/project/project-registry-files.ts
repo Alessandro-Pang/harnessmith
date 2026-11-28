@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath, canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { atomicWriteMany } from '../../filesystem/files.js';
 import { normalizeRemoteAlias } from './remote-alias.js';

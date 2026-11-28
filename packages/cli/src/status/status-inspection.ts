@@ -1,5 +1,5 @@
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
-import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
 import { assertLifecyclePaths } from '../installation/lifecycle-plan.js';
 import { assertNonOverlappingAdapters, readInstallRecord } from '../installation/records.js';
 import type {

@@ -2,14 +2,14 @@ import { existsSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
-import { findPackageRoot } from '@harnessmith/shared/package/root';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
+import { findPackageRoot } from '@kyrbis/shared/package/root';
 import type { Runtime } from './types.js';
 
 const sourceDirectory = dirname(fileURLToPath(import.meta.url));
 
 /**
- * The bundled Runtime only ships inside the Harnessmith npm package. Identity is the
+ * The bundled Runtime only ships inside the Kyrbis npm package. Identity is the
  * verified package structure itself; no install-context record or hub layout is consumed.
  */
 export type RuntimeIdentity =
@@ -20,7 +20,7 @@ function distributionPackageRoot(start: string): string | null {
   return findPackageRoot(
     start,
     (candidate, manifest) =>
-      manifest.name === 'harnessmith' &&
+      manifest.name === 'kyrbis' &&
       existsSync(join(candidate, 'template', 'skills', 'agent-harness', 'manifest.json')),
   );
 }
@@ -41,7 +41,7 @@ export function resolveRuntimeIdentity(harnessRoot: string): RuntimeIdentity {
   }
   return {
     kind: 'invalid',
-    reason: 'No verified Harnessmith package structure exists at this path',
+    reason: 'No verified Kyrbis package structure exists at this path',
   };
 }
 
@@ -83,13 +83,13 @@ function username(home: string): string {
 export function createRuntime(env: NodeJS.ProcessEnv = process.env): Runtime {
   const home = resolve(env.HOME || homedir());
   const packageRoot = distributionPackageRoot(sourceDirectory);
-  if (!packageRoot) throw new Error('Unable to locate the Harnessmith npm package root');
+  if (!packageRoot) throw new Error('Unable to locate the Kyrbis npm package root');
   const harnessRoot = join(packageRoot, 'template', 'skills', 'agent-harness');
   const identity = resolveRuntimeIdentity(harnessRoot);
   if (identity.kind !== 'standalone') {
-    throw new Error(`Harnessmith package is incomplete: ${identity.reason}`);
+    throw new Error(`Kyrbis package is incomplete: ${identity.reason}`);
   }
-  const userDataHome = resolve(env.HARNESS_HOME || join(home, '.harnessmith'));
+  const userDataHome = resolve(env.HARNESS_HOME || join(home, '.kyrbis'));
   return Object.freeze({
     env,
     home,

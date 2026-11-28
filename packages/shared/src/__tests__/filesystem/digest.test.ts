@@ -6,11 +6,11 @@ import {
   createDigestBudget,
   digestBudgetDefaults,
   digestPath,
-} from '@harnessmith/shared/filesystem/digest';
+} from '@kyrbis/shared/filesystem/digest';
 import { onTestFinished, test } from 'vitest';
 
 test('digest covers missing roots, symlinks, exclusions, and shared budgets', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-shared-digest-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-shared-digest-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, 'keep.txt'), 'keep\n');
   writeFileSync(join(root, 'skip.txt'), 'skip\n');
@@ -27,7 +27,7 @@ test('digest covers missing roots, symlinks, exclusions, and shared budgets', ()
 });
 
 test('digest rejects a root escaping its authorized root', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-shared-digest-root-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-shared-digest-root-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, 'file.txt'), 'content');
 

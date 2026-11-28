@@ -299,7 +299,7 @@ export function coverMemoryReport(): void {
         initialState: { digest: 'b'.repeat(64), changedPaths: [] },
         finalState: { digest: 'c'.repeat(64), changedPaths: ['profile.md'] },
         verifier: {
-          command: 'harness memory check global --json',
+          command: 'krx memory check global --json',
           exitCode: 0,
           passed: true,
           artifactRef: 'local:verifier.json',

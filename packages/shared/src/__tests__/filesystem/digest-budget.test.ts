@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { onTestFinished, test } from 'vitest';
 
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-digest-budget-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-digest-budget-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }

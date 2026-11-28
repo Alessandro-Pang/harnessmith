@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import { test } from 'vitest';
 
 test.each([

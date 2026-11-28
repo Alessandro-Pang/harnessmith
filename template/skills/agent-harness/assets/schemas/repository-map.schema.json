@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://harnessmith.dev/schemas/repository-map.schema.json",
+  "$id": "https://kyrbis.dev/schemas/repository-map.schema.json",
   "title": "Personal Repository Map",
   "type": "object",
   "additionalProperties": false,

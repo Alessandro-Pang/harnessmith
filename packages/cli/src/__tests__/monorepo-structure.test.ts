@@ -37,7 +37,7 @@ describe('Monorepo structure', () => {
       readFileSync(join(root, 'packages/harness/package.json'), 'utf8'),
     ) as { private?: boolean; name?: string };
 
-    expect(manifest).toMatchObject({ name: '@harnessmith/harness', private: true });
+    expect(manifest).toMatchObject({ name: '@kyrbis/harness', private: true });
   });
 
   test('publishes only the repository root and keeps workspace packages private', () => {
@@ -51,9 +51,9 @@ describe('Monorepo structure', () => {
 
     // `release-publish.ts` publishes the tarball packed from the root manifest, so a second
     // manifest claiming the same public name can only mispublish a hollow package.
-    expect(publishedManifest.name).toBe('harnessmith');
+    expect(publishedManifest.name).toBe('kyrbis');
     expect(publishedManifest.private).not.toBe(true);
-    expect(workspaceManifest).toMatchObject({ name: '@harnessmith/cli', private: true });
+    expect(workspaceManifest).toMatchObject({ name: '@kyrbis/cli', private: true });
     expect(workspaceManifest.name).not.toBe(publishedManifest.name);
   });
 });

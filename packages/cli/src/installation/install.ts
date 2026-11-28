@@ -1,5 +1,5 @@
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
 import { removeExact, timestamp } from '../shared/files.js';
 import type { Adapter, InstallOptions, InstallResult, PreparedInstall } from '../shared/types.js';
 import { commitInstall, rollbackInstall } from './install-commit.js';

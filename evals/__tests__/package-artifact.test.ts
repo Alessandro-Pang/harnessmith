@@ -19,7 +19,7 @@ import { verifyPackageSmoke } from '../../scripts/release/package-smoke.js';
 import { exerciseGlobalLauncher } from '../../scripts/release/package-smoke-global.js';
 
 const root = join(import.meta.dirname, '..', '..');
-const packDirectory = mkdtempSync(join(tmpdir(), 'harnessmith-package-artifact-'));
+const packDirectory = mkdtempSync(join(tmpdir(), 'kyrbis-package-artifact-'));
 let artifact = '';
 let files: ReadonlyMap<string, Buffer>;
 
@@ -80,11 +80,11 @@ test('packed root entry has declarations and passes the clean TypeScript consume
     /from '\.\/shared\/types\.js'/,
     'public declarations must reference the generated source-of-truth types',
   );
-  assert.ok(files.has('bin/harnessmith.mjs'), 'packed outer management launcher is missing');
-  assert.ok(files.has('bin/harness.mjs'), 'packed Runtime launcher is missing');
+  assert.ok(files.has('bin/kyrbis.mjs'), 'packed outer management launcher is missing');
+  assert.ok(files.has('bin/krx.mjs'), 'packed Runtime launcher is missing');
   const result = verifyPackageSmoke(artifact);
   assert.deepEqual(result.exported, ['run']);
-  assert.deepEqual(result.globalBins, ['harnessmith', 'harness']);
+  assert.deepEqual(result.globalBins, ['kyrbis', 'krx']);
   const harnessManifest = JSON.parse(
     files.get('template/skills/agent-harness/manifest.json')?.toString('utf8') ?? '{}',
   ) as { harnessVersion: string };
@@ -92,7 +92,7 @@ test('packed root entry has declarations and passes the clean TypeScript consume
 });
 
 test('global smoke rejects missing candidate shims instead of using PATH installations', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-package-shim-guard-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-package-shim-guard-'));
   const binDirectory = join(root, 'candidate', 'bin');
   const fallbackDirectory = join(root, 'fallback');
   const home = join(root, 'home');
@@ -102,14 +102,14 @@ test('global smoke rejects missing candidate shims instead of using PATH install
   const windows = process.platform === 'win32';
   const extension = windows ? '.cmd' : '';
   writeFileSync(
-    join(fallbackDirectory, `harnessmith${extension}`),
+    join(fallbackDirectory, `kyrbis${extension}`),
     windows
       ? '@echo off\r\necho {"command":"install"}\r\n'
       : '#!/bin/sh\nprintf \'{"command":"install"}\\n\'\n',
     { mode: 0o755 },
   );
   writeFileSync(
-    join(fallbackDirectory, `harness${extension}`),
+    join(fallbackDirectory, `krx${extension}`),
     windows
       ? '@echo off\r\necho {"harnessVersion":"old"}\r\n'
       : '#!/bin/sh\nprintf \'{"harnessVersion":"old"}\\n\'\n',
@@ -130,7 +130,7 @@ test('packed declarations never reference the private shared workspace', () => {
   for (const [path, content] of files) {
     if (!path.endsWith('.d.ts')) continue;
     assert.equal(
-      content.toString('utf8').includes('@harnessmith/shared'),
+      content.toString('utf8').includes('@kyrbis/shared'),
       false,
       `${path} must be self-contained instead of referencing the private shared workspace`,
     );
@@ -144,12 +144,12 @@ test('packed public JSON schema contracts remain available to consumers', () => 
   ]) {
     assert.ok(files.has(path), `packed public schema is missing: ${path}`);
     const schema = JSON.parse(files.get(path)?.toString('utf8') ?? '{}') as { $id?: string };
-    assert.match(schema.$id ?? '', /^urn:harnessmith:schema:.+:v1$/);
+    assert.match(schema.$id ?? '', /^urn:kyrbis:schema:.+:v1$/);
   }
 });
 
 test('CLI and embedded Harness ship external sourcemaps and map a controlled exception to TS', () => {
-  for (const path of ['dist/cli.js.map', 'dist/harness.mjs.map']) {
+  for (const path of ['dist/cli.js.map', 'dist/krx.mjs.map']) {
     assert.ok(files.has(path), `packed external sourcemap is missing: ${path}`);
     assert.ok(!readFileSync(join(root, path), 'utf8').includes('sourcesContent":null'));
   }
@@ -220,7 +220,7 @@ test('default package smoke is fully offline and never invokes npm or the regist
     },
   );
   assert.equal(result.status, 0, result.stderr || result.stdout);
-  assert.match(result.stdout, /Package smoke passed for harnessmith@/);
+  assert.match(result.stdout, /Package smoke passed for kyrbis@/);
   assert.equal(existsSync(logFile), false, 'the default smoke must not invoke npm');
 }, 120_000);
 

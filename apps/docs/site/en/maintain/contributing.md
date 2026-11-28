@@ -1,6 +1,6 @@
 ---
 title: Project contributions
-description: How to contribute code to Harnessmith — environment, boundaries, verification, and the path from Issue to release
+description: How to contribute code to Kyrbis — environment, boundaries, verification, and the path from Issue to release
 owner: maintainers
 audience: maintainers
 status: active
@@ -10,10 +10,10 @@ lang: en
 
 # Project contributions
 
-This page covers the full workflow for contributing code to the Harnessmith project. For modifying, previewing,
+This page covers the full workflow for contributing code to the Kyrbis project. For modifying, previewing,
 and publishing the documentation site, see [Documentation contributions](/en/maintain/contributing-docs). The
 project's contribution rules are defined by
-[`CONTRIBUTING.md`](https://github.com/Alessandro-Pang/harnessmith/blob/main/CONTRIBUTING.md) at the repository
+[`CONTRIBUTING.md`](https://github.com/Alessandro-Pang/kyrbis/blob/main/CONTRIBUTING.md) at the repository
 root; this page is a summary for getting started, and the root file wins if they disagree.
 
 ## Environment and verification
@@ -46,7 +46,7 @@ passing. End-to-end installation tests do not replace source-level command and l
 | --- | --- | --- |
 | `packages/cli/src/` | Host adapters, install transactions, backups, restore, and the release boundary | Host identity, paths, and environment variables belong only in the outer adapter layer |
 | `packages/harness/src/` | Generic Harness capabilities (the embedded Runtime) | Strict TypeScript source; changes need focused tests under its own `__tests__/` |
-| Root `dist/` (including `dist/harness.mjs`) | Build products | Change the TypeScript source and run `pnpm run build`; never edit generated files directly |
+| Root `dist/` (including `dist/krx.mjs`) | Build products | Change the TypeScript source and run `pnpm run build`; never edit generated files directly |
 | `template/` | The portable Harness core distributed with every install | Must not identify any specific host product |
 | Co-located `__tests__/` | Unit and integration tests | Tests live beside their owning code in `packages/cli/src/__tests__/`, `packages/harness/src/__tests__/`, or `evals/__tests__/`; do not recreate a root `test/` directory |
 
@@ -59,7 +59,7 @@ in `evals/run.schema.json` is rewritten from the registry. Preflight runs `eval:
 plugin loader or a Pack Registry.
 
 Some invariants are not up for review trade-offs: managed distribution, mutable `state/`, the shared personal rules
-in `~/.harnessmith/rules/`, and the non-authoritative memory in `.agent-docs/` must stay separate; file takeover denies
+in `~/.kyrbis/rules/`, and the non-authoritative memory in `.agent-docs/` must stay separate; file takeover denies
 `unmanaged` / `modified` targets by default, and cross-adapter operations must fully preflight first and support
 rollback; a Task's `complete` can only pass through the acceptance gate, and concurrent writes must hold the task
 lock. Stable rules go in the compact instruction template while detailed workflows go in routed documents;

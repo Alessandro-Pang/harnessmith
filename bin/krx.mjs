@@ -2,7 +2,7 @@
 
 import { machineErrorReport } from '../dist/shared/errors.js';
 
-const runtimeUrl = new URL('../dist/harness.mjs', import.meta.url).href;
+const runtimeUrl = new URL('../dist/krx.mjs', import.meta.url).href;
 const args = process.argv.slice(2);
 const jsonRequested = args.includes('--json');
 const io = jsonRequested ? { log: console.log, error: () => {} } : console;

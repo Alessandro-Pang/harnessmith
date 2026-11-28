@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function centralMoveFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-move-tx-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-move-tx-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');
@@ -131,12 +131,12 @@ test('central move recovery fails closed when the store identity is lost', () =>
   const fixture = centralMoveFixture();
   const { runtime, oldRoot, newRoot, proposal } = fixture;
   crashMove(fixture, 'beforeBindingPublish');
-  rmSync(join(projectMemoryStoreRoot(runtime), '.harnessmith-store.json'), { force: true });
+  rmSync(join(projectMemoryStoreRoot(runtime), '.kyrbis-store.json'), { force: true });
   expect(() => applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId)).toThrow(
     /store identity/i,
   );
   // Recovery must never create a replacement store.
-  expect(existsSync(join(projectMemoryStoreRoot(runtime), '.harnessmith-store.json'))).toBe(false);
+  expect(existsSync(join(projectMemoryStoreRoot(runtime), '.kyrbis-store.json'))).toBe(false);
   expect(readProjectBinding(runtime.stateRoot, oldRoot)).toBeDefined();
 });
 
@@ -189,7 +189,7 @@ test('central move migrates a valid projection to the new checkout', () => {
 });
 
 test('central move keeps Task evidence bindings through normalization before rebasing', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-move-v3-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-move-v3-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');
@@ -263,7 +263,7 @@ test('central move keeps Task evidence bindings through normalization before reb
 });
 
 test('central move rejects a legacy v1 Task ledger instead of migrating it', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-move-v1-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-move-v1-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');

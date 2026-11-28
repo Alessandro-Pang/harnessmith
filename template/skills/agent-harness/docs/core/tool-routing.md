@@ -32,10 +32,10 @@ P1/P2/P3 只是在同一场景、证据质量和能力适配相近时的建议�
 纯问答、已有明确工具或无需外部能力时不调用 `tools`。首次需要某能力、缓存失效、调用失败、执行环境变化或用户要求盘点时：
 
 1. 定义当前 claim、OS、workspace、读写边界、认证和成本约束，先看当前宿主实际 advertised tools/skills/MCP schema 与项目脚本。
-2. 运行 `harness tools select <capability> --project <path> --json --limit 3`。**select 只读缓存，不扫描**；没有匹配时返回
+2. 运行 `krx tools select <capability> --project <path> --json --limit 3`。**select 只读缓存，不扫描**；没有匹配时返回
    `discovery-required` 和少量 `unknown` 候选，不把它们当成已安装。
 3. 命中 matching scope 的 detected/verified 可先用最小安全操作验证。缓存是历史观察，不能证明本回合仍可调用或已获授权。
-4. 没有匹配或证据变化时，运行 `harness tools refresh <capability> --project <path> --json` 获取只读 proposal。
+4. 没有匹配或证据变化时，运行 `krx tools refresh <capability> --project <path> --json` 获取只读 proposal。
    `check` 也只探测不写状态；只有当前任务明确允许写入时，才审阅 proposal 后附 `--apply`。
 5. 固定候选未覆盖、全部 missing/degraded 或不适配 provider/OS/session 时，枚举当前宿主**已经 advertised** 的额外能力；
    不凭工具名猜用途。额外观察可用 `tools record` 登记，`tier` 保持 `unranked`，不反向修改受管 catalog。

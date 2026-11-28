@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Harnessmith. Keep changes small, portable, and evidence-backed.
+Thanks for helping improve Kyrbis. Keep changes small, portable, and evidence-backed.
 
 ## Development
 

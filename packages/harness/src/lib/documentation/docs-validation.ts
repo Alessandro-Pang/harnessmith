@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import { parse } from 'yaml';
 import type { Runtime, ValidationReport } from '../../types.js';
 import { parseFrontmatter } from '../contract/frontmatter.js';

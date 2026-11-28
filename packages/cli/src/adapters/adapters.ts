@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
-import { HarnessmithError } from '../shared/errors.js';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
+import { KyrbisError } from '../shared/errors.js';
 import type { Adapter, AdapterCapabilities } from '../shared/types.js';
 import { resolveUserData } from '../shared/user-data-paths.js';
 import { type AgentName, getAdapterDefinition } from './adapter-registry.js';
@@ -94,7 +94,7 @@ export function createAdapter(
 ): Adapter {
   const resolver = adapterResolvers[name];
   if (!resolver) {
-    throw new HarnessmithError('CLI_USAGE', `Unsupported agent: ${name}`, 2, {
+    throw new KyrbisError('CLI_USAGE', `Unsupported agent: ${name}`, 2, {
       reason: 'unsupported-agent',
     });
   }

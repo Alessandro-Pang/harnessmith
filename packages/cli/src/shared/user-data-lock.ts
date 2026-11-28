@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { lockStaleMilliseconds } from '@harnessmith/shared/locking/stale';
-import { userDataCoordinationTargets } from '@harnessmith/shared/locking/user-data-coordination';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { lockStaleMilliseconds } from '@kyrbis/shared/locking/stale';
+import { userDataCoordinationTargets } from '@kyrbis/shared/locking/user-data-coordination';
 import lockfile from 'proper-lockfile';
-import { HarnessmithError } from './errors.js';
+import { KyrbisError } from './errors.js';
 
 function handoffPath(target: string, nonce: string): string {
   return `${target}.handoff-${nonce}.json`;
@@ -33,9 +33,9 @@ export function withUserDataCoordinationLocks<T>(
           }),
         });
       } catch (error) {
-        throw new HarnessmithError(
+        throw new KyrbisError(
           'OPERATION_LOCKED',
-          `Another Harnessmith process is initializing user data at ${root}: ${errorMessage(error)}`,
+          `Another Kyrbis process is initializing user data at ${root}: ${errorMessage(error)}`,
           4,
           { cause: error },
         );

@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-memory-context-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-memory-context-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');

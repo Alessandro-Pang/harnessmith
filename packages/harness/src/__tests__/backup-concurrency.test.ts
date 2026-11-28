@@ -59,7 +59,7 @@ async function waitForBinding(stateRoot: string): Promise<void> {
 test('two restore processes cannot overwrite each other when planning the same new targets', {
   timeout: 15_000,
 }, async () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-concurrency-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-concurrency-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const planRuntime = harnessRuntime(join(root, 'worker'));

@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import {
   canonicalTemporaryDirectory,
   readTemporaryResourceMarker,
@@ -189,13 +189,13 @@ export function scanTemporaryResources(
     if (!consumeEntry(budget)) break;
     if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
     const path = join(root, entry.name);
-    if (entry.name.startsWith('harnessmith-user-data-locks-')) {
+    if (entry.name.startsWith('kyrbis-user-data-locks-')) {
       scanLockNamespace(path, now, sizeLimits, budget, resources);
       if (budget.truncated) break;
       continue;
     }
     const marker = join(path, temporaryResourceMarkerName);
-    if (!entry.name.startsWith('harnessmith-') || !existsSync(marker)) continue;
+    if (!entry.name.startsWith('kyrbis-') || !existsSync(marker)) continue;
     try {
       if (!addResource(resources, workspaceResource(path, now, sizeLimits), budget)) break;
     } catch (error) {

@@ -7,7 +7,7 @@ import type { AdapterCapabilities, AgentName } from '../shared/scope-types.js';
  */
 
 const defaultAdapterEnforcement = {
-  fileOwnership: 'harnessmith',
+  fileOwnership: 'kyrbis',
   instructions: 'advisory',
   permissions: 'host-owned',
 } as const satisfies AdapterCapabilities['enforcement'];

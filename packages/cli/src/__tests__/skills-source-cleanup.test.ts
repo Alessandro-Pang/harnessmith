@@ -18,7 +18,7 @@ vi.mock('node:fs', async (importOriginal) => {
     ...actual,
     mkdtempSync: ((prefix: string, options?: unknown) => {
       const path = actual.mkdtempSync(prefix, options as never);
-      if (String(prefix).includes('harnessmith-skill-source-')) probe.stages.push(path);
+      if (String(prefix).includes('kyrbis-skill-source-')) probe.stages.push(path);
       return path;
     }) as typeof actual.mkdtempSync,
     cpSync: ((...args: Parameters<typeof actual.cpSync>) => {
@@ -31,7 +31,7 @@ vi.mock('node:fs', async (importOriginal) => {
       options?: Parameters<typeof actual.writeFileSync>[2],
     ) => {
       const target = String(path);
-      if (target.endsWith('.harnessmith-temp-resource.json')) {
+      if (target.endsWith('.kyrbis-temp-resource.json')) {
         probe.markers.push({ path: target, content: String(data) });
       }
       if (probe.failRender && target.includes(`${sep}agent-harness${sep}`)) {
@@ -62,10 +62,10 @@ vi.mock('fdir', async (importOriginal) => {
 
 import { createAdapter } from '../adapters/adapters.js';
 import { installSkills } from '../installation/skills.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-skills-cleanup-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-skills-cleanup-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -95,7 +95,7 @@ function assertCleanFailure(env: NodeJS.ProcessEnv, injected: RegExp) {
   assert.throws(
     () => installSkills([adapter], env),
     (error: unknown) =>
-      error instanceof HarnessmithError &&
+      error instanceof KyrbisError &&
       error.code === 'INTEGRITY_ERROR' &&
       error.exitCode === 3 &&
       /skills add failed/.test(error.message) &&
@@ -143,5 +143,5 @@ test('a successful skill install disposes the staging workspace and keeps the ma
   assert.equal(existsSync(stage), false);
   const skill = join(root, '.agents', 'skills', 'agent-harness');
   assert.ok(existsSync(join(skill, 'SKILL.md')));
-  assert.equal(existsSync(join(skill, '.harnessmith-temp-resource.json')), false);
+  assert.equal(existsSync(join(skill, '.kyrbis-temp-resource.json')), false);
 });

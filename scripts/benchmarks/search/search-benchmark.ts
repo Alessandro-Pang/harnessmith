@@ -183,7 +183,7 @@ function runSize(documents: number, iterations: number, chunksPerFile: number): 
 const iterations = positiveInteger(option('--iterations'), 100, 'Iterations');
 const chunksPerFile = positiveInteger(option('--chunks-per-file'), 10, 'Chunks per file');
 const results = benchmarkSizes().map((size) => runSize(size, iterations, chunksPerFile));
-const bundlePath = join('dist', 'harness.mjs');
+const bundlePath = join('dist', 'krx.mjs');
 console.log(
   JSON.stringify(
     {

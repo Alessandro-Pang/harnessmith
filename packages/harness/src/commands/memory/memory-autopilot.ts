@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { parseFrontmatter, updateFrontmatter } from '../../lib/contract/frontmatter.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { withMemoryLock } from '../../lib/filesystem/memory-lock.js';

@@ -1,6 +1,6 @@
 ---
 title: Responsibility boundaries
-description: What Harnessmith can guarantee, what the host is responsible for, and which outcomes still require user judgment
+description: What Kyrbis can guarantee, what the host is responsible for, and which outcomes still require user judgment
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -10,20 +10,20 @@ lang: en
 
 # Responsibility boundaries
 
-Harnessmith is not another coding agent; it is a personal work layer around the agent. This page divides
-responsibility into three layers: what Harnessmith can mechanically guarantee with code, what the host itself is
+Kyrbis is not another coding agent; it is a personal work layer around the agent. This page divides
+responsibility into three layers: what Kyrbis can mechanically guarantee with code, what the host itself is
 responsible for, and what only the user or an external trusted system can confirm. That way, when a problem arises,
 readers can first find the right responsible party and will not misread guidance as an enforced capability.
 
 The sections below describe the implementation scope, the responsible party, and the evidence boundaries for each of
 these three categories of responsibility.
 
-## What Harnessmith can guarantee
+## What Kyrbis can guarantee
 
 Within its authorized roots and supported platform models, the repository implementation and tests cover the
 following properties. Each item explains what it concretely means and where its boundary lies:
 
-- **The Adapter resolves host paths and rule formats as declared.** When you run `npx harnessmith setup --agent codex`
+- **The Adapter resolves host paths and rule formats as declared.** When you run `npx kyrbis setup --agent codex`
   for Codex, the Adapter determines the target location from Codex's official path contract
   (`${CODEX_HOME:-~/.codex}/AGENTS.md`) instead of guessing. Path differences across operating systems (for example,
   Zed uses `~/.config/zed/AGENTS.md` on macOS and `%APPDATA%\Zed\AGENTS.md` on Windows) are handled inside the
@@ -36,7 +36,7 @@ following properties. Each item explains what it concretely means and where its 
   half-completed state is left behind.
 
 - **`unmanaged` or `modified` targets are never silently overwritten by default.** If your `~/.codex/AGENTS.md`
-  already has content and is not managed by Harnessmith, the install refuses to write and tells you why. You can
+  already has content and is not managed by Kyrbis, the install refuses to write and tells you why. You can
   choose the `adopt` flow (scan first, then propose, then confirm) or `--force` (back up first, then replace), but
   nothing is overwritten without your knowledge.
 
@@ -56,21 +56,21 @@ following properties. Each item explains what it concretely means and where its 
 
 These are code-level guarantees and should be understood against the implementation and tests of a specific version;
 they are not permanent promises across versions. For the precise claims of each version, see the
-[capability claims—evidence matrix](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml).
+[capability claims—evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml).
 
 ## What the coding agent host guarantees
 
 The model loop, context compression, tool/MCP scheduling, sandboxing, network access, permission prompts, credential
 management, tokens/costs, and event authenticity belong to Codex, Cursor, Claude Code, OpenCode, Kimi Code CLI, Zed
-Agent, DeepSeek Harness, or Pi Agent. Harnessmith can provide guidance and integration points, but it cannot carry out these responsibilities on
+Agent, DeepSeek Harness, or Pi Agent. Kyrbis can provide guidance and integration points, but it cannot carry out these responsibilities on
 the host's behalf.
 
-A concrete example: Harnessmith can state in its rules that "remote writes require explicit authorization", but what
+A concrete example: Kyrbis can state in its rules that "remote writes require explicit authorization", but what
 actually stops an unapproved network call is the host's permission system and your approval. Markdown itself is not a
 sandbox. Writing that sentence into a document and turning it into a mechanism are two completely different things.
 
 When the host explicitly provides permission, approval, question, or elicitation capabilities, the agent can call that
-capability first to obtain a decision for the exact action, then continue or stay blocked; Harnessmith does not assume
+capability first to obtain a decision for the exact action, then continue or stay blocked; Kyrbis does not assume
 these tools exist, nor does it extend a single approval into future authorization. When the host lacks the capability,
 or returns denied, cancelled, or timeout, the agent should produce a concrete `nextAction` instead of ending silently
 and waiting for a new ordinary message.
@@ -82,13 +82,13 @@ merges, releases, production changes, and message sending. Project business fact
 acceptance also cannot be automatically replaced by Memory or local records — those are inputs, not verdicts.
 
 Trusted real-host attestation, remote CI identity, and supply-chain signatures require external services.
-Harnessmith's local gate can verify whether a record is self-consistent, but it cannot prove that whoever wrote the
+Kyrbis's local gate can verify whether a record is self-consistent, but it cannot prove that whoever wrote the
 record did not forge it. Between "structurally correct" and "content is true" stand signatures and identity, and that
 gap can only be closed by external trusted systems.
 
 ## One responsibility table
 
-| Area | Harnessmith | Coding agent host | User or external systems |
+| Area | Kyrbis | Coding agent host | User or external systems |
 | --- | --- | --- | --- |
 | Rule distribution | Adapter, rendering, records, backups, and rollback | Loading the native rule entry point | Choosing the host and authorized roots |
 | Model execution | Not implemented | Model loop, context, costs | Choosing the model and budget |
@@ -107,8 +107,8 @@ Capability claims fall into three categories, each with a corresponding evidence
   the repository. For example, Adapter installation, dry run preview, status records, and per-output checksum
   checks — these capabilities have not only code but also preflight and unit test coverage, plus evidence paths
   in `capability-evidence.yaml`.
-- **Delegated to the Host**: Harnessmith only provides rules, interfaces, or record locations; the real capability
-  lives in the host. For example, model execution, tool-call sandboxing, and permission approval — Harnessmith's
+- **Delegated to the Host**: Kyrbis only provides rules, interfaces, or record locations; the real capability
+  lives in the host. For example, model execution, tool-call sandboxing, and permission approval — Kyrbis's
   documentation can state "remote writes require authorization", but what actually prevents the write is the host's
   permission system.
 - **Unsupported**: explicitly not claimed at present, for example a general Agent Runtime, Policy Engine, Registry,
@@ -116,7 +116,7 @@ Capability claims fall into three categories, each with a corresponding evidence
   for hidden features.
 
 For the machine-readable list, see the
-[capability claims—evidence matrix](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml).
+[capability claims—evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml).
 
 ## Authorization does not flow with content
 
@@ -129,9 +129,9 @@ explicit approval in the host can authorize an action. An install authorization 
 writes; a push authorization does not automatically include a merge or a release. Every high-risk action needs its
 own authorization at the moment it happens.
 
-The practical consequence of this design: even if Harnessmith's rule files are filled with "run tests before every
+The practical consequence of this design: even if Kyrbis's rule files are filled with "run tests before every
 release", they cannot stop the agent from executing directly when the user says "release". The real protection lives
-in CI gates and the host's permission system, not in Markdown. Harnessmith's responsibility is to state this clearly
+in CI gates and the host's permission system, not in Markdown. Kyrbis's responsibility is to state this clearly
 and not pretend it can enforce it.
 
 ## Which conclusions must be written as inconclusive

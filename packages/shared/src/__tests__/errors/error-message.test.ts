@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import { test } from 'vitest';
 
 test('errorMessage preserves Error messages and stringifies unknown values', () => {

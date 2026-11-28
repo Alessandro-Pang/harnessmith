@@ -32,7 +32,7 @@ export function createScenarioRecord(input) {
     ...buildRecordAssertions(input, evidenceIds),
     verdict: {
       outcome,
-      evaluator: 'Harnessmith Codex L3 matrix evaluator',
+      evaluator: 'Kyrbis Codex L3 matrix evaluator',
       summary: assessment.trim(),
       evidenceRefs: evidenceIds,
     },

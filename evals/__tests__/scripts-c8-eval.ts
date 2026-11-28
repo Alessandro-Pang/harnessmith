@@ -87,7 +87,7 @@ function coverCoverageAndSuite(): void {
   assert.throws(
     () =>
       verifySuiteEvidence({
-        directory: '/tmp/harnessmith-missing-suite',
+        directory: '/tmp/kyrbis-missing-suite',
         candidateSha256: 'a'.repeat(64),
         maxAgeDays: 7,
       }),

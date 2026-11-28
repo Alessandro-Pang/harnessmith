@@ -23,7 +23,7 @@ function artifactArgument(args: string[]): string {
 }
 
 function writePackage(files: ReadonlyMap<string, Buffer>, root: string): PackageManifest {
-  const packageRoot = join(root, 'node_modules', 'harnessmith');
+  const packageRoot = join(root, 'node_modules', 'kyrbis');
   for (const [path, content] of files) {
     const target = join(packageRoot, path);
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
@@ -47,11 +47,11 @@ function verifyTypeScriptConsumer(root: string): void {
   symlinkSync(resolve(repositoryRoot, 'node_modules', '@types', 'node'), typesTarget, 'junction');
   writeFileSync(
     join(root, 'consumer.mts'),
-    `import { run } from 'harnessmith';
+    `import { run } from 'kyrbis';
 const result: Promise<number> = run([]);
 void result;
 // @ts-expect-error internal deep imports are not part of the public package contract.
-import 'harnessmith/dist/shared/types.js';
+import 'kyrbis/dist/shared/types.js';
 `,
     { mode: 0o600 },
   );
@@ -126,24 +126,23 @@ function verifyGlobalLauncherOffline(
   const home = join(root, 'global-home');
   mkdirSync(home, { recursive: true, mode: 0o700 });
   const libRoot = process.platform === 'win32' ? prefix : join(prefix, 'lib');
-  const packageRoot = join(libRoot, 'node_modules', 'harnessmith');
+  const packageRoot = join(libRoot, 'node_modules', 'kyrbis');
   writePackage(files, libRoot);
   linkRuntimeDependencies(packageRoot, manifest);
   const binDirectory = process.platform === 'win32' ? prefix : join(prefix, 'bin');
   mkdirSync(binDirectory, { recursive: true, mode: 0o700 });
-  for (const name of ['harnessmith', 'harness']) {
-    chmodSync(join(packageRoot, 'bin', `${name}.mjs`), 0o755);
+  // Shim names come from the manifest bin keys; the bin values locate the packaged
+  // launcher files, whose basenames stay technical (bin/kyrbis.mjs, bin/krx.mjs).
+  for (const [name, target] of Object.entries(manifest.bin ?? {})) {
+    chmodSync(join(packageRoot, target), 0o755);
     if (process.platform === 'win32') {
       writeFileSync(
         join(binDirectory, `${name}.cmd`),
-        `@echo off\r\nnode "%~dp0node_modules\\harnessmith\\bin\\${name}.mjs" %*\r\n`,
+        `@echo off\r\nnode "%~dp0node_modules\\kyrbis\\${target.split('/').join('\\')}" %*\r\n`,
         { mode: 0o700 },
       );
     } else {
-      symlinkSync(
-        join('..', 'lib', 'node_modules', 'harnessmith', 'bin', `${name}.mjs`),
-        join(binDirectory, name),
-      );
+      symlinkSync(join('..', 'lib', 'node_modules', 'kyrbis', target), join(binDirectory, name));
     }
   }
   return exerciseGlobalLauncher(binDirectory, home);
@@ -159,10 +158,10 @@ export function verifyPackageSmoke(
   runtimeVersion: string;
 } {
   const tarball = readNpmPackageTarball(artifact);
-  const root = mkdtempSync(join('/tmp', 'harnessmith-package-smoke-'));
+  const root = mkdtempSync(join('/tmp', 'kyrbis-package-smoke-'));
   try {
     const manifest = writePackage(tarball.files, root);
-    if (manifest.name !== 'harnessmith' || !manifest.version)
+    if (manifest.name !== 'kyrbis' || !manifest.version)
       throw new Error('Packed manifest has an invalid package identity');
     const entry = manifest.exports?.['.'];
     if (
@@ -172,29 +171,29 @@ export function verifyPackageSmoke(
     ) {
       throw new Error('Packed manifest does not expose the typed CLI entry');
     }
-    if (manifest.bin?.harnessmith !== 'bin/harnessmith.mjs')
+    if (manifest.bin?.kyrbis !== 'bin/kyrbis.mjs')
       throw new Error('Packed manifest does not expose the outer management launcher');
-    if (manifest.bin?.harness !== 'bin/harness.mjs')
+    if (manifest.bin?.krx !== 'bin/krx.mjs')
       throw new Error('Packed manifest does not expose the Runtime launcher');
-    for (const path of ['bin/harnessmith.mjs', 'bin/harness.mjs']) {
+    for (const path of ['bin/kyrbis.mjs', 'bin/krx.mjs']) {
       if (!tarball.files.has(path)) throw new Error(`Packed package is missing: ${path}`);
     }
-    for (const path of ['dist/cli.d.ts', 'dist/cli.js.map', 'dist/harness.mjs.map']) {
+    for (const path of ['dist/cli.d.ts', 'dist/cli.js.map', 'dist/krx.mjs.map']) {
       if (!tarball.files.has(path)) throw new Error(`Packed package is missing: ${path}`);
     }
     linkRuntimeDependencies(root, manifest);
     verifyTypeScriptConsumer(root);
     const script = `
-      const pkg = await import('harnessmith');
+      const pkg = await import('kyrbis');
       if (typeof pkg.run !== 'function') throw new Error('root import does not expose run');
       try {
-        await import('harnessmith/dist/shared/types.js');
+        await import('kyrbis/dist/shared/types.js');
         throw new Error('internal deep import unexpectedly succeeded');
       } catch (error) {
         if (error?.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw error;
       }
       const version = await import('node:fs').then(({ readFileSync }) =>
-        readFileSync(new URL(import.meta.resolve('harnessmith/package.json')), 'utf8'));
+        readFileSync(new URL(import.meta.resolve('kyrbis/package.json')), 'utf8'));
       if (JSON.parse(version).version !== ${JSON.stringify(manifest.version)})
         throw new Error('root import resolved the wrong package version');
     `;
@@ -212,7 +211,7 @@ export function verifyPackageSmoke(
     return {
       version: manifest.version,
       exported: ['run'],
-      globalBins: ['harnessmith', 'harness'],
+      globalBins: ['kyrbis', 'krx'],
       runtimeVersion,
     };
   } finally {
@@ -223,7 +222,5 @@ export function verifyPackageSmoke(
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const args = process.argv.slice(2);
   const result = verifyPackageSmoke(artifactArgument(args), { online: args.includes('--online') });
-  console.log(
-    `Package smoke passed for harnessmith@${result.version}: ${result.exported.join(', ')}`,
-  );
+  console.log(`Package smoke passed for kyrbis@${result.version}: ${result.exported.join(', ')}`);
 }

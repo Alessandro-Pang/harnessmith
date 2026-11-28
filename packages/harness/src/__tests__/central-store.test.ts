@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-store-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-store-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');
@@ -37,7 +37,7 @@ test('project store init is idempotent and writes a valid manifest', () => {
   const second = command(runtime, ['project', 'store', 'init', '--json']);
   expect(second).toMatchObject({ action: 'unchanged', storeId: first.storeId });
   const manifest = JSON.parse(
-    readFileSync(join(String(first.storeRoot), '.harnessmith-store.json'), 'utf8'),
+    readFileSync(join(String(first.storeRoot), '.kyrbis-store.json'), 'utf8'),
   ) as { schemaVersion: number; storeId: string };
   expect(manifest).toMatchObject({ schemaVersion: 1, storeId: first.storeId });
 });

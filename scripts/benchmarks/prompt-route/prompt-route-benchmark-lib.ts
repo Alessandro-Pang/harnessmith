@@ -152,7 +152,7 @@ export function runPromptRouteBenchmark(): PromptRouteBenchmarkReport {
   ];
   return {
     version: 1,
-    schema: 'urn:harnessmith:prompt-route-benchmark:v1',
+    schema: 'urn:kyrbis:prompt-route-benchmark:v1',
     result: thresholdMetrics.every(({ passed }) => passed) ? 'passed' : 'failed',
     sourceOfTruth: false,
     hostProof: false,

@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync, rmdirSync, statSync } from 'node:fs';
 import { userInfo } from 'node:os';
-import { lockStaleMilliseconds } from '@harnessmith/shared/locking/stale';
-import { userDataCoordinationTargets } from '@harnessmith/shared/locking/user-data-coordination';
+import { lockStaleMilliseconds } from '@kyrbis/shared/locking/stale';
+import { userDataCoordinationTargets } from '@kyrbis/shared/locking/user-data-coordination';
 import lockfile from 'proper-lockfile';
 
 function handoffPath(target: string, nonce: string): string {

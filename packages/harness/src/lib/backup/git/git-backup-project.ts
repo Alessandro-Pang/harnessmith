@@ -1,4 +1,4 @@
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
 import { resolveMemoryRoot } from '../../memory/core/memory-path.js';

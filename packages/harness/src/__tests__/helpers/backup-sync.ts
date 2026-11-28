@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { onTestFinished } from 'vitest';
 import { captureExperience } from '../../commands/memory/memory-experience.js';
 import { captureFinding, type FindingOptions } from '../../commands/memory/memory-finding.js';
@@ -27,7 +27,7 @@ export interface SyncFixture {
   targetRoot: string;
 }
 
-export function syncFixture(prefix = 'harnessmith-backup-sync-'): SyncFixture {
+export function syncFixture(prefix = 'kyrbis-backup-sync-'): SyncFixture {
   const root = mkdtempSync(join(tmpdir(), prefix));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const runtime = harnessRuntime(root);
@@ -113,7 +113,7 @@ export function writeSyncBundle(
     sha256: sha256Text(content),
   }));
   const manifest: ProjectBackupManifest = {
-    format: 'harnessmith-project-backup',
+    format: 'kyrbis-project-backup',
     schemaVersion: 1,
     bundleId: `backup_${randomUUID()}`,
     project: {

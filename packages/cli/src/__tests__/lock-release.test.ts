@@ -20,7 +20,7 @@ function adapter(home: string, name: AgentName): Adapter {
     name,
     label: name,
     home,
-    record: join(home, '.harnessmith', 'install.json'),
+    record: join(home, '.kyrbis', 'install.json'),
     outputs: [],
     userData: {
       home: join(home, 'user-data'),
@@ -34,7 +34,7 @@ function adapter(home: string, name: AgentName): Adapter {
       instructionFormat: 'markdown',
       nativeRuleActivation: 'host-default',
       enforcement: {
-        fileOwnership: 'harnessmith',
+        fileOwnership: 'kyrbis',
         instructions: 'advisory',
         permissions: 'host-owned',
       },
@@ -44,7 +44,7 @@ function adapter(home: string, name: AgentName): Adapter {
 }
 
 test('adapter locks release every acquired lock and preserve the operation failure', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-release-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-release-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const released: string[] = [];
   locks.lockSync
@@ -73,7 +73,7 @@ test('adapter locks release every acquired lock and preserve the operation failu
 });
 
 test('adapter locks sort, acquire, release, and return successful operations', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-success-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-success-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const released: string[] = [];
   locks.lockSync
@@ -92,7 +92,7 @@ test('adapter locks sort, acquire, release, and return successful operations', (
 });
 
 test('adapter locks can inspect an absent home without creating or locking it', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-readonly-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-readonly-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const home = join(root, 'absent');
   locks.lockSync.mockReset();
@@ -105,7 +105,7 @@ test('adapter locks can inspect an absent home without creating or locking it', 
 });
 
 test('adapter lock acquisition failures use the stable operation-locked contract', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-acquire-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-acquire-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   locks.lockSync.mockReset().mockImplementationOnce(() => {
     throw new Error('busy');
@@ -122,7 +122,7 @@ test('adapter lock acquisition failures use the stable operation-locked contract
 });
 
 test('adapter locks preserve a non-Error operation failure after successful release', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-primary-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-primary-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   locks.lockSync.mockReset().mockReturnValueOnce(() => {});
 
@@ -138,7 +138,7 @@ test('adapter locks preserve a non-Error operation failure after successful rele
 });
 
 test('adapter locks do not swallow a falsy thrown value', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-falsy-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-falsy-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   locks.lockSync.mockReset().mockReturnValueOnce(() => {});
   let completed = false;
@@ -156,7 +156,7 @@ test('adapter locks do not swallow a falsy thrown value', () => {
 });
 
 test('adapter locks report a release-only failure and preserve Error cause', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-release-only-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-release-only-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const release = new Error('release only');
   locks.lockSync.mockReset().mockReturnValueOnce(() => {
@@ -175,7 +175,7 @@ test('adapter locks report a release-only failure and preserve Error cause', () 
 });
 
 test('adapter locks report a non-Error release-only failure without a cause', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-release-scalar-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-release-scalar-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   locks.lockSync.mockReset().mockReturnValueOnce(() => {
     throw 'release scalar';
@@ -193,7 +193,7 @@ test('adapter locks report a non-Error release-only failure without a cause', ()
 });
 
 test('adapter locks handle non-Error primary and release failures without synthetic cause', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lock-scalar-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lock-scalar-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   locks.lockSync.mockReset().mockReturnValueOnce(() => {
     throw 'release scalar';
@@ -213,7 +213,7 @@ test('adapter locks handle non-Error primary and release failures without synthe
 });
 
 test('exclusive directory lock preserves the operation failure when release also fails', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-exclusive-release-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-exclusive-release-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(root, { recursive: true });
   locks.lockSync.mockReset().mockReturnValueOnce(() => {

@@ -4,9 +4,9 @@ import { withMermaid } from 'vitepress-plugin-mermaid';
 export default withMermaid(
   defineConfig({
     lang: 'zh-CN',
-    title: 'Harnessmith',
+    title: 'Kyrbis',
     description: '跨宿主分发和安全管理个人 Agent Harness',
-    base: '/harnessmith/',
+    base: '/kyrbis/',
     cleanUrls: true,
     // 中文源码按阅读组放在 zh/ 下，rewrites 将 zh 映射为默认语言根 URL。
     // 开发侧沉淀文档（ADR、内部提案）位于仓库根 docs/，不进入站点源码与构建。
@@ -14,18 +14,18 @@ export default withMermaid(
       'zh/:rest*': ':rest*',
     },
     lastUpdated: true,
-    // GitHub Pages publishes this site below /harnessmith/. Keep the base path in
+    // GitHub Pages publishes this site below /kyrbis/. Keep the base path in
     // generated canonical URLs and sitemap entries, otherwise search engines and
     // shared links point at a different site root.
-    sitemap: { hostname: 'https://alexpang.cn/harnessmith/' },
+    sitemap: { hostname: 'https://alexpang.cn/kyrbis/' },
     locales: {
       root: {
         label: '简体中文',
         lang: 'zh-CN',
         themeConfig: {
-          logoLink: '/harnessmith/',
+          logoLink: '/kyrbis/',
           nav: [
-            { text: '认识 Harnessmith', link: '/guide/why-harnessmith' },
+            { text: '认识 Kyrbis', link: '/guide/why-kyrbis' },
             { text: '开始使用', link: '/guide/getting-started' },
             { text: '理解设计', link: '/concepts/how-it-works' },
             { text: 'CLI', link: '/reference/cli' },
@@ -35,7 +35,7 @@ export default withMermaid(
               {
                 text: '认识与上手',
                 items: [
-                  { text: '解决什么问题', link: '/guide/why-harnessmith' },
+                  { text: '解决什么问题', link: '/guide/why-kyrbis' },
                   { text: '快速开始', link: '/guide/getting-started' },
                   { text: '宿主支持', link: '/guide/hosts' },
                   { text: '生命周期', link: '/guide/lifecycle' },
@@ -76,8 +76,7 @@ export default withMermaid(
             ],
           },
           editLink: {
-            pattern:
-              'https://github.com/Alessandro-Pang/harnessmith/edit/main/apps/docs/site/:path',
+            pattern: 'https://github.com/Alessandro-Pang/kyrbis/edit/main/apps/docs/site/:path',
             text: '在 GitHub 上编辑此页',
           },
         },
@@ -87,9 +86,9 @@ export default withMermaid(
         lang: 'en',
         link: '/en/',
         themeConfig: {
-          logoLink: '/harnessmith/en/',
+          logoLink: '/kyrbis/en/',
           nav: [
-            { text: 'Why Harnessmith', link: '/en/guide/why-harnessmith' },
+            { text: 'Why Kyrbis', link: '/en/guide/why-kyrbis' },
             { text: 'Get started', link: '/en/guide/getting-started' },
             { text: 'Design', link: '/en/concepts/how-it-works' },
             { text: 'CLI', link: '/en/reference/cli' },
@@ -100,7 +99,7 @@ export default withMermaid(
                 text: 'Get started',
                 items: [
                   { text: 'Overview', link: '/en/' },
-                  { text: 'Why Harnessmith', link: '/en/guide/why-harnessmith' },
+                  { text: 'Why Kyrbis', link: '/en/guide/why-kyrbis' },
                   { text: 'Getting started', link: '/en/guide/getting-started' },
                   { text: 'Host support', link: '/en/guide/hosts' },
                   { text: 'Lifecycle', link: '/en/guide/lifecycle' },
@@ -141,8 +140,7 @@ export default withMermaid(
             ],
           },
           editLink: {
-            pattern:
-              'https://github.com/Alessandro-Pang/harnessmith/edit/main/apps/docs/site/:path',
+            pattern: 'https://github.com/Alessandro-Pang/kyrbis/edit/main/apps/docs/site/:path',
             text: 'Edit this page on GitHub',
           },
         },
@@ -155,7 +153,7 @@ export default withMermaid(
         {
           rel: 'icon',
           type: 'image/svg+xml',
-          href: '/harnessmith/brand/harnessmith-logo.svg',
+          href: '/kyrbis/brand/kyrbis-logo.svg',
         },
       ],
       [
@@ -163,7 +161,7 @@ export default withMermaid(
         {
           rel: 'icon',
           type: 'image/svg+xml',
-          href: '/harnessmith/brand/harnessmith-logo-dark.svg',
+          href: '/kyrbis/brand/kyrbis-logo-dark.svg',
           media: '(prefers-color-scheme: dark)',
         },
       ],
@@ -196,14 +194,14 @@ export default withMermaid(
       // 只链到各语言首页，而不是当前页面的对应译文。
       i18nRouting: true,
       logo: {
-        light: '/brand/harnessmith-logo.svg',
-        dark: '/brand/harnessmith-logo-dark.svg',
+        light: '/brand/kyrbis-logo.svg',
+        dark: '/brand/kyrbis-logo-dark.svg',
       },
       search: { provider: 'local' },
-      socialLinks: [{ icon: 'github', link: 'https://github.com/Alessandro-Pang/harnessmith' }],
+      socialLinks: [{ icon: 'github', link: 'https://github.com/Alessandro-Pang/kyrbis' }],
       footer: {
         message: 'Released under the MIT License.',
-        copyright: 'Harnessmith contributors',
+        copyright: 'Kyrbis contributors',
       },
     },
   }),

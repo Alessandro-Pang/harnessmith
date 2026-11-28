@@ -23,7 +23,7 @@ import { restoreAll, uninstallAll } from '../installation/lifecycle.js';
  * directory refusal is covered by lifecycle-transaction.test.ts.
  */
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lifecycle-symlink-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lifecycle-symlink-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env = {
     ...process.env,

@@ -1,5 +1,5 @@
 import { existsSync, statSync } from 'node:fs';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
 import { validateMemoryPreflight } from '../memory/core/memory-preflight.js';

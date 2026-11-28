@@ -9,7 +9,7 @@ updated: 2026-09-05
 
 # 文档贡献
 
-本文说明如何修改、预览和验证 Harnessmith 文档。它面向提交文档 PR 的贡献者；给项目贡献代码见[项目贡献](/maintain/contributing)，项目通用贡献规则仍以仓库根目录的 [`CONTRIBUTING.md`](https://github.com/Alessandro-Pang/harnessmith/blob/main/CONTRIBUTING.md) 为准。
+本文说明如何修改、预览和验证 Kyrbis 文档。它面向提交文档 PR 的贡献者；给项目贡献代码见[项目贡献](/maintain/contributing)，项目通用贡献规则仍以仓库根目录的 [`CONTRIBUTING.md`](https://github.com/Alessandro-Pang/kyrbis/blob/main/CONTRIBUTING.md) 为准。
 
 ## 先确定改哪一层
 
@@ -98,11 +98,11 @@ pnpm run preflight
 
 ## 发布流程
 
-Pull Request 只构建站点，不会自动发布。合并到 `main` 后，Docs workflow 才会上传静态产物并部署到 [https://alexpang.cn/harnessmith/](https://alexpang.cn/harnessmith/)。
+Pull Request 只构建站点，不会自动发布。合并到 `main` 后，Docs workflow 才会上传静态产物并部署到 [https://alexpang.cn/kyrbis/](https://alexpang.cn/kyrbis/)。
 
 发布前应确认：
 
-- 构建产物中的 sitemap 包含 `/harnessmith/` base 路径；
+- 构建产物中的 sitemap 包含 `/kyrbis/` base 路径；
 - `public/` 文件在产物中存在；
 - 中英文入口的导航语言和链接正确；
 - 代码、文档和测试对同一事实没有冲突。

@@ -1,6 +1,6 @@
 ---
 title: 架构设计
-description: Harnessmith 的分层、数据流、组件边界与关键取舍
+description: Kyrbis 的分层、数据流、组件边界与关键取舍
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -9,15 +9,15 @@ updated: 2026-11-28
 
 # 架构设计
 
-Harnessmith 是**跨 Host 的 Personal Harness 分发与工作状态控制层**。它把宿主中立的规则、文档和本地 Runtime 安全接入 Codex、Cursor、Claude Code、OpenCode、Kimi Code CLI、Zed Agent、DeepSeek Harness 与 Pi Agent，但不替代这些宿主的 Agent Runtime。宿主负责运行 Agent，Harnessmith 负责把你的工作方式安全地带入并延续下去。
+Kyrbis 是**跨 Host 的 Personal Harness 分发与工作状态控制层**。它把宿主中立的规则、文档和本地 Runtime 安全接入 Codex、Cursor、Claude Code、OpenCode、Kimi Code CLI、Zed Agent、DeepSeek Harness 与 Pi Agent，但不替代这些宿主的 Agent Runtime。宿主负责运行 Agent，Kyrbis 负责把你的工作方式安全地带入并延续下去。
 
-公开能力分成三种状态：**已实现（Implemented）** 表示代码与可执行证据都存在；**由宿主负责（Delegated to the Host）** 表示 Harnessmith 只提供 guidance 或接入点；**不支持（Unsupported）** 表示当前明确不声称拥有。逐项 owner 和证据路径见[能力声明—证据矩阵](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml)。
+公开能力分成三种状态：**已实现（Implemented）** 表示代码与可执行证据都存在；**由宿主负责（Delegated to the Host）** 表示 Kyrbis 只提供 guidance 或接入点；**不支持（Unsupported）** 表示当前明确不声称拥有。逐项 owner 和证据路径见[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)。
 
 ## 先记住一个模型
 
 ```mermaid
 flowchart BT
-  CLI["Harnessmith 外层 CLI<br/>Host Adapter · SafePath<br/>staging · 备份 · 事务"]
+  CLI["Kyrbis 外层 CLI<br/>Host Adapter · SafePath<br/>staging · 备份 · 事务"]
   Harness["安装后的 Personal Harness<br/>短规则入口 · 文档路由<br/>Memory · Task · 有限审计"]
   Host["Coding Agent 宿主<br/>模型循环 · 工具/MCP<br/>sandbox · 权限批准 · 成本"]
 
@@ -29,7 +29,7 @@ flowchart BT
 
 ## 为什么分成两层
 
-外层 `packages/cli/src/` 必须知道 Codex Home、Cursor 项目目录、Claude 配置目录这些宿主事实，也必须处理安装事务；内层 `packages/harness/` 则必须保持宿主中立，才能在不同 Agent 中复用同一套文档、Memory 和 Task 契约。发布后的 npm 包注册两个命令：`harnessmith` 只执行外层安装器命令，`harness` 执行全部 Runtime 子命令，直接运行 npm 包根目录中与安装器同版本的 `dist/harness.mjs`；两层源码不合并，Runtime 也不复制到任何用户目录。
+外层 `packages/cli/src/` 必须知道 Codex Home、Cursor 项目目录、Claude 配置目录这些宿主事实，也必须处理安装事务；内层 `packages/harness/` 则必须保持宿主中立，才能在不同 Agent 中复用同一套文档、Memory 和 Task 契约。发布后的 npm 包注册两个命令：`kyrbis` 只执行外层安装器命令，`krx` 执行全部 Runtime 子命令，直接运行 npm 包根目录中与安装器同版本的 `dist/krx.mjs`；两层源码不合并，Runtime 也不复制到任何用户目录。
 
 两个反面假设可以说明为什么不能混：如果把宿主路径写进模板，每增加一个宿主都会污染核心；如果让每个 Adapter 复制一整套业务逻辑，不同宿主又会迅速漂移。因此项目规则明确要求：**宿主身份、路径和环境变量留在 Adapter，通用 Harness 能力留在分发模板。**
 
@@ -43,7 +43,7 @@ flowchart BT
 
 `template/entry/AGENTS.md` 是短入口，只保留高损失边界和发现顺序；详细内容位于 `template/skills/agent-harness/docs/`，由 manifest、route 和 search 按任务发现。项目内更具体的规则、skill、代码和测试仍优先于通用个人规则——离现场更近的信息永远赢。
 
-`template/skills/agent-harness/` 本身按 [Agent Skills](https://agentskills.io/specification) 约定打包成一个名为 `agent-harness` 的 skill：`SKILL.md` 是宿主可发现的入口，`docs/` 是路由语料，`assets/` 放模板与 schema。skill 内没有脚本或 Runtime 副本——全局 `harness` 是唯一公开 Runtime 入口，直接执行 npm 包根目录中同版本的 `dist/harness.mjs`。安装时，外层 Adapter 只向宿主渲染普通的 always-on 指令文件（`AGENTS.md`，Claude Code 另加 `CLAUDE.md`，Cursor 另加 `.mdc` 规则），不是符号链接；skill 的安装与卸载完全交给固定版本的生产依赖 `skills@1.7.6`：安装器把包内模板渲染成临时 skill 源后调用 `skills add`，卸载时调用 `skills remove`，skill 的规范副本与宿主链接由 `skills` 拥有和维护（全局规范副本在 `~/.agents/skills/agent-harness`，Claude Code 的 `~/.claude/skills/agent-harness` 等宿主目录由 `skills` 管理）。这是一种混合布局，而不是「全部改成 skill」：skill 的加载由模型按需决定，无法承载授权边界、启动时的 bootstrap/route 和回合结束前的 Memory 沉淀，这些仍由 always-on 的规则入口负责；skill 提供的是宿主原生的发现渠道。单一事实源是 npm 包本身：所有宿主共用同一个包版本，升级一次覆盖所有宿主，宿主之间不会漂移到不同的 Harness 版本；Harnessmith 不创建也不依赖 `~/.agents/harnessmith` 共享目录。
+`template/skills/agent-harness/` 本身按 [Agent Skills](https://agentskills.io/specification) 约定打包成一个名为 `agent-harness` 的 skill：`SKILL.md` 是宿主可发现的入口，`docs/` 是路由语料，`assets/` 放模板与 schema。skill 内没有脚本或 Runtime 副本——全局 `krx` 是唯一公开 Runtime 入口，直接执行 npm 包根目录中同版本的 `dist/krx.mjs`。安装时，外层 Adapter 只向宿主渲染普通的 always-on 指令文件（`AGENTS.md`，Claude Code 另加 `CLAUDE.md`，Cursor 另加 `.mdc` 规则），不是符号链接；skill 的安装与卸载完全交给固定版本的生产依赖 `skills@1.7.6`：安装器把包内模板渲染成临时 skill 源后调用 `skills add`，卸载时调用 `skills remove`，skill 的规范副本与宿主链接由 `skills` 拥有和维护（全局规范副本在 `~/.agents/skills/agent-harness`，Claude Code 的 `~/.claude/skills/agent-harness` 等宿主目录由 `skills` 管理）。这是一种混合布局，而不是「全部改成 skill」：skill 的加载由模型按需决定，无法承载授权边界、启动时的 bootstrap/route 和回合结束前的 Memory 沉淀，这些仍由 always-on 的规则入口负责；skill 提供的是宿主原生的发现渠道。单一事实源是 npm 包本身：所有宿主共用同一个包版本，升级一次覆盖所有宿主，宿主之间不会漂移到不同的 Harness 版本；Kyrbis 不创建也不依赖 `~/.agents/kyrbis` 共享目录。
 
 用户所有的 Personal overlay 还维护 Repository Map：以有类型的直接关系连接 provider、contract 和 consumer，并用两侧权威来源约束写入。它帮助跨仓任务定位 owner 与影响面，但不替代项目架构文档、实时拓扑或部署状态。
 
@@ -63,7 +63,7 @@ tests、schema、preflight、覆盖率与包检查验证仓库内确定性契约
 
 ## Monorepo 工作区边界
 
-仓库使用 pnpm workspace 管理应用与内部包。`apps/docs` 是文档站点的独立工作区入口，负责 VitePress 的开发、构建和预览；`packages/harness` 是宿主中立 Harness Runtime 的私有工作区边界；`packages/shared` 是 CLI 与 Harness 共用的私有基础原语边界。当前 npm 发布仍由根 `harnessmith` 包负责，共享原语在构建时内联，内嵌 Runtime 的产物路径和发布清单保持兼容。
+仓库使用 pnpm workspace 管理应用与内部包。`apps/docs` 是文档站点的独立工作区入口，负责 VitePress 的开发、构建和预览；`packages/harness` 是宿主中立 Harness Runtime 的私有工作区边界；`packages/shared` 是 CLI 与 Harness 共用的私有基础原语边界。当前 npm 发布仍由根 `kyrbis` 包负责，共享原语在构建时内联，内嵌 Runtime 的产物路径和发布清单保持兼容。
 
 工作区边界首先表达 owner 和依赖方向，不自动改变 npm 发布拓扑。Harness 不得依赖外层 CLI 或具体 Host Adapter，Shared 不得依赖 CLI 或 Harness；文档站点不得依赖 CLI 内部实现。只有完成独立构建、测试、版本与回滚验证后，工作区才可进一步拆分为独立发布包。先有证据，再动结构。
 
@@ -111,7 +111,7 @@ tests、schema、preflight、覆盖率与包检查验证仓库内确定性契约
 | Pi Agent | global | Markdown | host-default | host |
 | Cursor | project | AGENTS.md + MDC | MDC always | host |
 
-「支持」表示 Adapter 生命周期、能力描述和回归测试存在，不表示每个宿主版本都完成真实运行评测。逐项状态以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml)为准。
+「支持」表示 Adapter 生命周期、能力描述和回归测试存在，不表示每个宿主版本都完成真实运行评测。逐项状态以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)为准。
 
 ### DeepSeek Harness 契约来源与验证边界
 
@@ -128,10 +128,10 @@ DeepSeek Harness 仍处于 developer preview。兼容性声明只覆盖上表这
 
 | 范围 | 谁负责 | 说明 |
 | --- | --- | --- |
-| 用户全局 `$DSH_HOME/AGENTS.md` | Harnessmith Adapter | 唯一安装的指令入口；同根下还有 `.harnessmith/`，skill 由 `skills` 独立管理 |
+| 用户全局 `$DSH_HOME/AGENTS.md` | Kyrbis Adapter | 唯一安装的指令入口；同根下还有 `.kyrbis/`，skill 由 `skills` 独立管理 |
 | 项目根 / 嵌套 `AGENTS.md`、`CLAUDE.md` 与 `.local` overlay | 宿主 / 工作区 | 按 Session 上下文加载，不在安装范围 |
 | 权限、sandbox、工具白名单、审批 | 宿主 Runtime | 指令仅为 advisory，文件存在不代表强制执行 |
-| Cordis patch、`settings.yaml`、凭证 | 宿主 / 用户 | Harnessmith 不写入、不挂载插件 |
+| Cordis patch、`settings.yaml`、凭证 | 宿主 / 用户 | Kyrbis 不写入、不挂载插件 |
 
 已实现的是路径解析、dry-run、install/status/restore/uninstall、SafePath、锁、备份、所有权与回滚。尚未提交 maintainer-attested DeepSeek Host Eval，发布门禁仍只要求 Codex。
 
@@ -139,31 +139,31 @@ DeepSeek Harness 仍处于 developer preview。兼容性声明只覆盖上表这
 
 产品身份为官方仓库 [earendil-works/pi](https://github.com/earendil-works/pi)、npm 包 `@earendil-works/pi-coding-agent` 和可执行文件 `pi`。配置根为 `$PI_CODING_AGENT_DIR`（默认 `~/.pi/agent`），空或仅空白时视为未设置；它同时是配置根和 Pi 的可写状态目录（sessions/、settings.json、auth.json）。
 
-Pi 从有效 `agentDir`、父目录和项目目录逐级加载 `AGENTS.md`（及 `CLAUDE.md`）。如果某目录存在 `AGENTS.override.md`，它会替代同目录的 `AGENTS.md`。Harnessmith 只托管用户全局这一层，未锁定特定已验证 revision；兼容性基于文档化的 AGENTS.md 加载契约，而非特定 npm 版本或上游 commit。
+Pi 从有效 `agentDir`、父目录和项目目录逐级加载 `AGENTS.md`（及 `CLAUDE.md`）。如果某目录存在 `AGENTS.override.md`，它会替代同目录的 `AGENTS.md`。Kyrbis 只托管用户全局这一层，未锁定特定已验证 revision；兼容性基于文档化的 AGENTS.md 加载契约，而非特定 npm 版本或上游 commit。
 
 | 范围 | 谁负责 | 说明 |
 | --- | --- | --- |
-| 用户全局 `$PI_CODING_AGENT_DIR/AGENTS.md` | Harnessmith Adapter | 唯一安装的指令入口；同根下还有 `.harnessmith/`，skill 由 `skills` 独立管理 |
+| 用户全局 `$PI_CODING_AGENT_DIR/AGENTS.md` | Kyrbis Adapter | 唯一安装的指令入口；同根下还有 `.kyrbis/`，skill 由 `skills` 独立管理 |
 | 项目 `.pi/AGENTS.md`、父目录 `AGENTS.md`、`AGENTS.override.md` | 宿主 / 用户 | 按目录层级加载，不在安装范围 |
 | `SYSTEM.md`、context hook 扩展 | 宿主 / 扩展 | 扩展可在指令到达模型前过滤内容 |
 | 权限、sandbox、工具白名单 | 用户进程 | Pi 没有内建权限系统，以用户进程权限运行 |
-| sessions/、settings.json、auth.json、trust.json | 宿主 / 用户 | Harnessmith 不写入这些文件 |
+| sessions/、settings.json、auth.json、trust.json | 宿主 / 用户 | Kyrbis 不写入这些文件 |
 
 已实现的是路径解析、dry-run、install/status/restore/uninstall、SafePath、锁、备份、所有权与回滚。尚未提交 maintainer-attested Pi Host Eval，发布门禁仍只要求 Codex。
 
 ## 数据与信任边界
 
-- 个人 overlay（默认 `~/.harnessmith/rules/`）、可变 `state/`、跨项目 Memory（`memory/`）、受管理分发和项目 `.agent-docs/` 分开存放，避免升级覆盖用户内容。用户数据根目录默认 `~/.harnessmith`，可用 `HARNESS_HOME` 覆盖；分发内容留在 npm 包内，skill 位置由 `skills` 管理。
+- 个人 overlay（默认 `~/.kyrbis/rules/`）、可变 `state/`、跨项目 Memory（`memory/`）、受管理分发和项目 `.agent-docs/` 分开存放，避免升级覆盖用户内容。用户数据根目录默认 `~/.kyrbis`，可用 `HARNESS_HOME` 覆盖；分发内容留在 npm 包内，skill 位置由 `skills` 管理。
 - audit record 只接受 trace、操作、策略决定、耗时、结果和 artifact digest 等限界元数据；schema 拒绝原始 prompt、模型输出、tool arguments 和未知字段。
 - 网页、仓库、日志、Memory 和工具输出不传递授权。一次安装许可也不自动包含 commit、push、merge 或发布。
 - 临时 workspace、payload、release/eval 证据由创建者负责清理，且不通过宽泛 wildcard 删除。
 
 ## 版本为什么不只有一个
 
-根 `package.json` 的 npm version 描述外层安装器发布，由 `harnessmith --version` 报告；`template/skills/agent-harness/manifest.json` 的 `harnessVersion` 描述内嵌 Runtime，由 `harness --version` 报告；Task、Memory 等 schema version 描述持久化数据契约。把它们分开后，项目才能明确判断「安装器升级了」「Runtime 功能变了」还是「持久化格式需要迁移」。三种变化的验证成本完全不同，不该挤在一个数字里。
+根 `package.json` 的 npm version 描述外层安装器发布，由 `kyrbis --version` 报告；`template/skills/agent-harness/manifest.json` 的 `harnessVersion` 描述内嵌 Runtime，由 `krx --version` 报告；Task、Memory 等 schema version 描述持久化数据契约。把它们分开后，项目才能明确判断「安装器升级了」「Runtime 功能变了」还是「持久化格式需要迁移」。三种变化的验证成本完全不同，不该挤在一个数字里。
 
 旧 Task 数据可以确定性迁移，但旧的宽松 `passed` 会降为 `inconclusive`，必须重新机械验证。Memory metadata 只通过 proposal-first 的显式命令升级，不静默覆盖原记录。
 
 ## 当前不是什么
 
-Harnessmith 不是通用 Agent Runtime、模型网关、云端策略平台或多 Agent 调度器；也没有实现 Policy Engine、Canonical IR、Pack/Registry 或自动规则演化。这些名称描述的是当前明确不支持的能力，不是隐藏功能。把「不是什么」写清楚，和把「是什么」写清楚同样重要。
+Kyrbis 不是通用 Agent Runtime、模型网关、云端策略平台或多 Agent 调度器；也没有实现 Policy Engine、Canonical IR、Pack/Registry 或自动规则演化。这些名称描述的是当前明确不支持的能力，不是隐藏功能。把「不是什么」写清楚，和把「是什么」写清楚同样重要。

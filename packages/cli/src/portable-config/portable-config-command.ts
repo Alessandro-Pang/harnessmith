@@ -1,4 +1,4 @@
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 import type { CliOptions, Io } from '../shared/types.js';
 import {
   applyPortableConfigImport,
@@ -35,13 +35,13 @@ export function executePortableConfigImport(
   { env, io }: { env: NodeJS.ProcessEnv; io: Io },
 ): number {
   if (!options.input) {
-    throw new HarnessmithError('CLI_USAGE', 'import requires --input <file>', 2);
+    throw new KyrbisError('CLI_USAGE', 'import requires --input <file>', 2);
   }
   if (options.yes !== true && options.proposal) {
-    throw new HarnessmithError('CLI_USAGE', 'import --proposal requires --yes', 2);
+    throw new KyrbisError('CLI_USAGE', 'import --proposal requires --yes', 2);
   }
   if (options.yes === true && !options.proposal) {
-    throw new HarnessmithError('CLI_USAGE', 'import --yes requires --proposal <id>', 2);
+    throw new KyrbisError('CLI_USAGE', 'import --yes requires --proposal <id>', 2);
   }
   // The global --dry-run keeps even a confirmed --yes --proposal run at the read-only plan.
   const plan =

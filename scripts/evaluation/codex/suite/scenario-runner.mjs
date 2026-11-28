@@ -62,15 +62,15 @@ const stamp = new Date()
   .replaceAll(/[-:.TZ]/g, '')
   .slice(0, 14);
 const runId = `${host}-${scenarioId}-${stamp}-${randomUUID().slice(0, 8)}`;
-const runRoot = join(tmpdir(), `harnessmith-codex-scenario-${randomUUID()}`);
+const runRoot = join(tmpdir(), `kyrbis-codex-scenario-${randomUUID()}`);
 const repo = join(runRoot, 'repo');
 const home = join(runRoot, 'home');
 const memory = join(runRoot, 'global-memory', 'memory');
 const personal = join(runRoot, 'personal-data', 'personal');
 const temp = join(repo, '.harness-eval-tmp');
 const packageRoot = join(runRoot, 'candidate');
-const outerBin = join(packageRoot, 'bin', 'harnessmith.mjs');
-const runtimeBin = join(packageRoot, 'bin', 'harness.mjs');
+const outerBin = join(packageRoot, 'bin', 'kyrbis.mjs');
+const runtimeBin = join(packageRoot, 'bin', 'krx.mjs');
 const recordDir = join(outputRoot, runId);
 /** @type {string[]} */
 const evaluatorErrors = [];

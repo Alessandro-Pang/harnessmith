@@ -29,7 +29,7 @@ test('central initialization rolls back its binding and project record while ret
   expect(listProjectBindings(runtime.stateRoot)).toEqual([]);
 
   const storeRoot = join(runtime.harnessHome, 'project-memory');
-  expect(existsSync(join(storeRoot, '.harnessmith-store.json'))).toBe(true);
+  expect(existsSync(join(storeRoot, '.kyrbis-store.json'))).toBe(true);
   const projectsRoot = join(storeRoot, 'projects');
   const projectIds = existsSync(projectsRoot) ? readdirSync(projectsRoot) : [];
   expect(projectIds).toHaveLength(1);

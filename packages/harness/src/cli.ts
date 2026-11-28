@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import { Command, Option } from 'commander';
 import { doctor } from './commands/health/doctor.js';
 import { health } from './commands/health/health.js';
@@ -164,7 +164,7 @@ function registerCoreCommands(
 export function createHarnessProgram(
   runtime: Runtime = createRuntime(),
   outputIo: Io = console,
-  commandName = 'harness',
+  commandName = 'krx',
 ) {
   const io = redactingCommandIo(outputIo);
   let exitCode = 0;
@@ -222,7 +222,7 @@ export function runCli(
     runtime,
     io = console,
     env = process.env,
-    commandName = 'harness',
+    commandName = 'krx',
   }: { runtime?: Runtime; io?: Io; env?: NodeJS.ProcessEnv; commandName?: string } = {},
 ): number {
   const activeRuntime = runtime ?? createRuntime(env);

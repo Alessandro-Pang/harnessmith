@@ -9,12 +9,14 @@ updated: 2026-11-28
 
 # 运行时 CLI
 
-外层 `harnessmith` 负责「装进去」；本页的 Runtime 命令由同一个 npm 包注册的 `harness` 命令承载，直接执行 npm 包根目录中与安装器同版本的自包含 bundle `dist/harness.mjs`。这个本地、宿主中立的工作层用来发现文档、维护非权威 Memory、记录长任务状态、检查跨仓库关系和接收受限审计事件。它不启动宿主、不做模型调用，只在你的文件系统上提供可验证的工作状态。
+外层 `kyrbis` 负责「装进去」；本页的 Runtime 命令由同一个 npm 包注册的 `krx` 命令承载，直接执行 npm 包根目录中与安装器同版本的自包含 bundle `dist/krx.mjs`。这个本地、宿主中立的工作层用来发现文档、维护非权威 Memory、记录长任务状态、检查跨仓库关系和接收受限审计事件。它不启动宿主、不做模型调用，只在你的文件系统上提供可验证的工作状态。
 
-未全局安装 npm 包时，用 `npx --yes --package harnessmith harness ...` 代替 `harness ...`。Runtime 不复制到 skill 或用户数据目录；skill 内没有脚本入口，Agent 日常操作只需使用全局 `harness` 命令。
+未全局安装 npm 包时，用 `npx --yes --package kyrbis krx ...` 代替 `krx ...`。Runtime 不复制到 skill 或用户数据目录；skill 内没有脚本入口，Agent 日常操作只需使用全局 `krx` 命令。
+
+另一个 npm 包 `krx-cli` 也注册了 `krx` 命令。若 PATH 解析到的 `krx` 来源不符，用 `command -v krx`（Windows 用 `where.exe krx`）检查实际入口；需要确保来源时，改用 `npx --yes --package kyrbis krx ...` 或直接执行包内绝对路径。
 
 ```bash
-harness --help
+krx --help
 ```
 
 ## 先判断该用哪个命令
@@ -41,8 +43,8 @@ harness --help
 被有意省略的 metadata/core/maintenance、active task 和 recommendation 数量通过 `omitted` 报告，不与「没有数据」混淆：省略是呈现决策，空是事实状态，两者语义不同。审计或诊断时显式请求完整结构（最多 32 个 recommendations）：
 
 ```bash
-harness bootstrap --project /path/to/project --detail brief --json
-harness bootstrap --project /path/to/project --detail full --json
+krx bootstrap --project /path/to/project --detail brief --json
+krx bootstrap --project /path/to/project --detail full --json
 ```
 
 `truncated` 只表示底层有界扫描或推荐结果被截断；detail 模式的主动省略进入 `omitted`。两种模式都不执行修复、归档、迁移或索引写入。
@@ -52,14 +54,14 @@ harness bootstrap --project /path/to/project --detail full --json
 `route` 和 `explain` 根据显式 intent、manifest 的 `actionAliases` 与 `conceptAliases` 返回命中的文档名称、路径和 alias，不加载正文。能够可靠判断动作时使用受限 `--intent`；未提供时只做保守自动推断。JSON 报告保留调用方的 `rawQuery` 与匹配用的 `normalizedQuery`，显式区分 `matched`、`unmatched` 与 `ambiguous`，并只在唯一动作时给出 `primaryPlaybook`；未命中或多个真实动作返回 exit 2，不按条目顺序猜测（manifest 不含 priority 字段）。宁可让你再问一次，不给一个貌似确定的错误答案。Supporting topics 按匹配 alias 数量稳定排序并最多返回四个；required topic 有独立的四个预算、不占用 supporting 名额，超出的进入 `omittedRequiredTopics` 并返回 exit 2，可选候选进入 `omittedTopics`。低频 deferred reference 单独进入 `references`/`omittedReferences`，省略只表示延迟加载，不表示不存在。该结构化契约为 version 4。路由只负责文档发现，不传递授权：
 
 ```bash
-harness route --intent diagnose payment callback --json
-harness explain --intent release-and-external release external write
+krx route --intent diagnose payment callback --json
+krx explain --intent release-and-external release external write
 ```
 
 `search` 才会扫描 Harness 文档、项目文档和项目 Memory：
 
 ```bash
-harness search "operation lock" --project /path/to/project --json
+krx search "operation lock" --project /path/to/project --json
 ```
 
 结果数量、单行长度和扫描预算彼此独立。默认扫描最多深入 8 层，访问 5000 个目录条目、1000 个目录和 1000 个普通文件；单文件最多读取 1 MiB，总计最多 8 MiB，时间预算 2 秒。JSON 输出中的 `scanLimits`、`scanStats`、`scanTruncated` 和结构化跳过原因用于判断结果是否完整。预算内的沉默截断是最难察觉的坑，所以每一项都显式报告。项目文档与 Memory 默认是不可信输入，命中后仍要回到代码、配置、测试或 schema 核对。
@@ -67,13 +69,13 @@ harness search "operation lock" --project /path/to/project --json
 ## 健康检查与兼容性
 
 ```bash
-harness version --json
-harness doctor
-harness health --json
-harness validate --project /path/to/project --json
+krx version --json
+krx doctor
+krx health --json
+krx validate --project /path/to/project --json
 ```
 
-- `version --json` 返回 Harness、Task schema、Memory schema 与 Node 契约版本。`harness --version` 输出 Runtime harnessVersion；npm 包版本用 `harnessmith --version` 查看。
+- `version --json` 返回 Harness、Task schema、Memory schema 与 Node 契约版本。`krx --version` 输出 Runtime harnessVersion；npm 包版本用 `kyrbis --version` 查看。
 - `doctor` 检查 Runtime、共享 Memory 与 personal overlay 是否可用。
 - `health` 聚合 Runtime 身份、安装记录、全局 Memory 和 audit；只有项目已经初始化时，才传 `--project <absolute-path>` 检查项目 Memory。
 - `validate` 检查内容、文档路由、结构和可选项目接入；未知 schema 会 fail closed。
@@ -83,10 +85,10 @@ warning 不等于失败；受限环境中无法完成的阴性检查应解释为
 ## 初始化与项目上下文
 
 ```bash
-harness init global
-harness init personal
-harness init project /path/to/project
-harness project inspect /path/to/project --json
+krx init global
+krx init personal
+krx init project /path/to/project
+krx project inspect /path/to/project --json
 ```
 
 - `init global` 初始化共享全局 Memory：只创建缺失文件，不覆盖已有内容，必要时修复 `core.md` 中的 profile 路由。
@@ -99,10 +101,10 @@ harness project inspect /path/to/project --json
 `project list/status` 只读查看本机项目关联。`project bind <projectId>` 显式绑定一个已知身份，并初始化与 `init project` 相同的中央 context（binding、store manifest、project record 与 Memory 脚手架），不会留下只有 binding 没有中央 context 的半状态；`project reconcile --roots <paths...>` 只扫描明确授权的 roots，唯一 remote 候选可以批量形成一个 proposal，缺 remote、多候选或既有冲突不会被静默选中。只有同时传入同一个 `--proposal <id> --yes` 才写入 binding。binding 与搜索索引只存本机 state，不是项目 Memory 正文。
 
 ```bash
-harness project list --json
-harness project status --project /path/to/project --json
-harness project reconcile --roots /path/to/work --json
-harness project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
+krx project list --json
+krx project status --project /path/to/project --json
+krx project reconcile --roots /path/to/work --json
+krx project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
 ```
 
 ## Durable Memory 选择性同步
@@ -110,8 +112,8 @@ harness project reconcile --roots /path/to/work --proposal <proposalId> --yes --
 `backup sync` 对本地 bundle 提供 pull-only 的 staging/proposal/apply。只允许带有效 `finding-digest` 或 `experience-digest` 的 typed durable Memory；Task、Handoff、原始 inputs/sessions/evidence、当前 core 和旧验收 evidence 不同步。默认不修改 `core.md`，远端删除不删除本地，本地删除不自动复活，身份重复、双方变更、路径碰撞、secret 或目标 drift 均阻止整个项目的 apply。
 
 ```bash
-harness backup sync /path/to/bundle --project /path/to/project --json
-harness backup sync /path/to/bundle --project /path/to/project --proposal <proposalId> --yes --json
+krx backup sync /path/to/bundle --project /path/to/project --json
+krx backup sync /path/to/bundle --project /path/to/project --proposal <proposalId> --yes --json
 ```
 
 apply 使用同一 proposal，在 Memory 锁内重算 staging、base 与目标 digest，并保存 pre-image 和设备本地 journal。该能力不是多主实时同步或自动收敛。
@@ -121,26 +123,26 @@ apply 使用同一 proposal，在 Memory 锁内重算 staging、base 与目标 d
 所有项目统一使用中央 `projectMemoryStore`，不再提供 legacy 布局、迁移命令或 checkout Memory 回退。普通项目初始化通过同一事务创建 schema 2 binding、store manifest、project record 和 Memory 脚手架。`project store init` 只初始化共享 store manifest；`project verify` 核对当前 context、record 与 Memory 内容。已有 `<project>/.agent-docs` 实体目录属于未接管内容，直接 fail closed，不读取、不移动、不删除。
 
 ```bash
-harness project store init --json
-harness project verify /path/to/project --json
+krx project store init --json
+krx project verify /path/to/project --json
 ```
 
 `project move --from <old> --to <new>` 使用同样的 proposal/apply 边界，只改 checkout binding 与 projection 所有权。Task rebase 保留 evidence 及其原始 cwd，但 active Task 的 passed 验收变为 inconclusive，必须在新工作区重新验证。受控 projection 还要求独立的 create/remove `--yes` 和本机身份记录，普通或漂移的 `.agent-docs` symlink 不会被跟随。
 
 ```bash
-harness project move --from /path/to/old --to /path/to/new --json
-harness project move --from /path/to/old --to /path/to/new --proposal <proposalId> --yes --json
-harness project projection create --project /path/to/project --yes --json
-harness project projection remove --project /path/to/project --yes --json
+krx project move --from /path/to/old --to /path/to/new --json
+krx project move --from /path/to/old --to /path/to/new --proposal <proposalId> --yes --json
+krx project projection create --project /path/to/project --yes --json
+krx project projection remove --project /path/to/project --yes --json
 ```
 
 `backup export` 生成一个不可覆盖的目录型 bundle：`manifest.json` 和普通资源文件。默认只选择 `distilled/`、合法归档与 active Task 的 transfer brief，不包含原始 `inputs/`、`sessions/`、`evidence/`、当前 `core.md`、索引、锁、凭据或 active Task 账本。原始历史只有显式选择 `--profile full --include-sensitive` 才会进入 bundle，并在恢复时转为归档文档。inspect 会重算 manifest、资源集合、路径类型与全部 digest，不写出状态。
 
 ```bash
-harness backup export /path/to/project --output /path/to/new-backup --json
-harness backup inspect /path/to/new-backup --json
-harness backup restore /path/to/new-backup --project /path/to/target --json
-harness backup restore /path/to/new-backup --project /path/to/target --proposal <proposalId> --yes --json
+krx backup export /path/to/project --output /path/to/new-backup --json
+krx backup inspect /path/to/new-backup --json
+krx backup restore /path/to/new-backup --project /path/to/target --json
+krx backup restore /path/to/new-backup --project /path/to/target --proposal <proposalId> --yes --json
 ```
 
 restore 默认只生成 proposal，必须复用同一个 `--proposal <id> --yes` 才写入。bundle 或目标状态变化、目标内容冲突、无效路径、未知 schema 或 digest 不符均 fail closed。active Task 只恢复 objective、acceptance、checkpoint 和 nextAction，并创建新的 Task：所有验收重新为 `pending`、旧 evidence 不参与完成判定，必须在目标工作区重新执行验证。`distilled` 文档和 core 引用在同一 Memory 事务中提交。重复 apply 只允许与上次成功 journal 一致且目标内容未变化的幂等结果。
@@ -148,12 +150,12 @@ restore 默认只生成 proposal，必须复用同一个 `--proposal <id> --yes`
 Git 备份默认关闭。`backup remote set` 只保存本机配置；`backup enable` 才允许指定项目上传，full 模式还必须同时提供 `--include-sensitive`。`backup run` 重算当前 source digest、检查 staging bundle，再普通 push 到 `devices/<deviceId>/main`，不会 force push；`backup status` 不联网，只报告 drift、最近尝试与最近成功状态。写命令结束后会 best-effort 尝试已启用的备份，失败不改变主命令结果或本地内容。
 
 ```bash
-harness backup remote set /path/to/backup.git --project /path/to/project --json
-harness backup enable --project /path/to/project --json
-harness backup run --project /path/to/project --json
-harness backup status --project /path/to/project --json
-harness backup disable --project /path/to/project --json
-harness backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
+krx backup remote set /path/to/backup.git --project /path/to/project --json
+krx backup enable --project /path/to/project --json
+krx backup run --project /path/to/project --json
+krx backup status --project /path/to/project --json
+krx backup disable --project /path/to/project --json
+krx backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
 ```
 
 Git 恢复只物化指定设备 ref 的不可变 bundle，完整 inspect 后仍使用上述 proposal/apply 语义。中央 store 仍只保存在本机，不提供 active Task/Handoff 的多设备自动同步或 durable 双向合并。
@@ -161,7 +163,7 @@ Git 恢复只物化指定设备 ref 的不可变 bundle，完整 inspect 后仍�
 ## Host signal replay：只读幂等判定
 
 ```bash
-harness replay verify --payload-file /absolute/replay-evidence.json --json
+krx replay verify --payload-file /absolute/replay-evidence.json --json
 ```
 
 `replay verify` 区分 `new-mutation` 与 `identical-replay`。新 mutation 只能使用没有 previous payload 的新 identity；失败或未完成 attempt 必须换新 payload。identical replay 必须复用相同 path 与 SHA-256、相同命令，并证明目标 artifact、workspace 和 verifier candidate 未漂移。stdout 不可见时不会自动判失败或成功：只有上述持久化状态和精确 identity 全部成立才返回 `verified / skip-duplicate`；证据不足返回 `inconclusive` 与非零退出码。报告本身只读，不执行或重放 mutation，也不把 Host signal 视为额外授权。报告校验调用方提供的证据一致性，`sourceOfTruth: false`；事件真实性仍由 Host/evaluator attestation 负责。
@@ -173,14 +175,14 @@ Memory 不是事实数据库。它保存来源、上下文、任务恢复信息�
 ### 查询、检查与生命周期
 
 ```bash
-harness memory list /path/to/project --json
-harness memory search /path/to/project "npm cache" --json
-harness memory check /path/to/project --indexed --json
-harness memory relationships /absolute/project/path --json
-harness memory maintain /path/to/project --json
-harness memory repair /path/to/project --json
-harness memory curate /path/to/project --task task-id --json
-harness memory curate /path/to/project --task task-id --apply-file /tmp/curation-selection.json --yes --json
+krx memory list /path/to/project --json
+krx memory search /path/to/project "npm cache" --json
+krx memory check /path/to/project --indexed --json
+krx memory relationships /absolute/project/path --json
+krx memory maintain /path/to/project --json
+krx memory repair /path/to/project --json
+krx memory curate /path/to/project --task task-id --json
+krx memory curate /path/to/project --task task-id --apply-file /tmp/curation-selection.json --yes --json
 ```
 
 `memory relationships` 是项目级只读报告：统一列出 Task、默认 phase/workstream、Memory owner、session 与 lifecycle role，并报告 orphan task reference 和 cross-workstream binding。它不把 Task 完成推断为 workstream 完成，也不把 Handoff 当作 acceptance evidence 或事实源。关系归关系，验收归验收。
@@ -196,7 +198,7 @@ harness memory curate /path/to/project --task task-id --apply-file /tmp/curation
 `capture-finding` 只接受有来源的分析、评审或研究结论。它不是随手记录区：命令要求写清结论、理由、应用方式、证据和来源，后续仍需回到代码、配置、测试或 schema 核对。
 
 ```bash
-harness memory capture-finding /path/to/project \
+krx memory capture-finding /path/to/project \
   --kind review --retention workstream --workstream docs-review --expires 2026-12-31 \
   --fact-class verification-pointer \
   --title "文档命令与实现一致性" \
@@ -233,13 +235,13 @@ profile-autopilot   暂停或恢复自动画像协调
 Personal overlay 中的 `projects/repository-map.yaml` 保存仓库职责和有类型的直接关系；Markdown 文件只是确定性生成视图。事实源只有 YAML，视图可以随时重新渲染。
 
 ```bash
-harness repository-map check --json
-harness repository-map render --write
-harness repository-map discover packages --apply
-harness repository-map verify --record --json
-harness repository-map maintain --json
-harness repository-map reconcile /absolute/observations.json --json
-harness repository-map reconcile /absolute/observations.json --apply --json
+krx repository-map check --json
+krx repository-map render --write
+krx repository-map discover packages --apply
+krx repository-map verify --record --json
+krx repository-map maintain --json
+krx repository-map reconcile /absolute/observations.json --json
+krx repository-map reconcile /absolute/observations.json --apply --json
 ```
 
 `check` 与 `maintain` 只读；`render --write` 更新视图；内置 `discover packages --apply` 只根据本地 package manifest 维护可确定的直接依赖；`verify --record` 把来源 fingerprint 与时效记录写入 Runtime state。外部或启发式 observation 只能形成 review proposal，不能因为 extractor 自称 deterministic 就自动写回。「自称确定」和「可验证确定」之间隔着人工复核。
@@ -249,19 +251,19 @@ harness repository-map reconcile /absolute/observations.json --apply --json
 ## 本地工具：发现与设备本机清单
 
 ```bash
-harness tools list --json
-harness tools select content-search --project /path/to/project --json --limit 3
-harness tools check content-search --project /path/to/project --json
-harness tools refresh content-search --project /path/to/project --json
-harness tools refresh content-search --project /path/to/project --apply --json
-harness tools record custom-linter --capabilities security-scan --status verified --json
+krx tools list --json
+krx tools select content-search --project /path/to/project --json --limit 3
+krx tools check content-search --project /path/to/project --json
+krx tools refresh content-search --project /path/to/project --json
+krx tools refresh content-search --project /path/to/project --apply --json
+krx tools record custom-linter --capabilities security-scan --status verified --json
 ```
 
 `list`、`select`、`check` 都只读，不会每个任务都重新扫描。`select` 只返回当前 scope 匹配的少量记录，不要求模型读取完整的分发 catalog；`list` 只有附 `--all` 才展示 missing/degraded/blocked/unknown。
 
 `refresh` 默认只输出 observation 和 proposal，不写状态。只有显式 `--apply` 才经由 owning store、schema、Runtime identity、SafePath、锁与原子写处理工具出现、消失和证据变化。不支持的 inventory 版本、损坏 YAML、未知字段、重复记录与并发冲突全部 fail closed，不覆盖旧文件。
 
-inventory 位于 `~/.harnessmith/state/tools/inventory.yaml`（schemaVersion 1），只是设备本机证据，不是共享 registry、长期授权、项目 Memory 事实或 backup/sync 内容。`detected` 表示发现可执行文件、依赖声明或 advertised capability；只有真实使用、宿主 evidence 或显式 `record` 才表达验证。机器 PATH、项目依赖与宿主 MCP 分开推断，互不证明。不会保存 token、凭据、完整环境变量/PATH、原始输出或私有连接串。
+inventory 位于 `~/.kyrbis/state/tools/inventory.yaml`（schemaVersion 1），只是设备本机证据，不是共享 registry、长期授权、项目 Memory 事实或 backup/sync 内容。`detected` 表示发现可执行文件、依赖声明或 advertised capability；只有真实使用、宿主 evidence 或显式 `record` 才表达验证。机器 PATH、项目依赖与宿主 MCP 分开推断，互不证明。不会保存 token、凭据、完整环境变量/PATH、原始输出或私有连接串。
 
 MCP/skills/applications/providers/apiTools 必须使用 `--evidence <json>`，并同时提供明确 `--host <id>`。没有这份受限且当前的证据时，host 渠道保持 `unknown`，不能推断消失；只有实际 advertised 且 `authorizedRuntime: false` 的渠道才记为 `blocked`。安装、启动服务、读取凭据、修改客户端配置和远端写入不在这些命令的职责内。
 
@@ -281,11 +283,11 @@ task close       通过 gate 完成任务，或记录 blocked 状态
 ## Audit：受限元数据，不是完整录像
 
 ```bash
-harness audit record --payload-file /absolute/event.json --json
-harness audit list --json
-harness audit summary --json
-harness audit maintain --json
-harness audit archive --before 2026-08-01
+krx audit record --payload-file /absolute/event.json --json
+krx audit list --json
+krx audit summary --json
+krx audit maintain --json
+krx audit archive --before 2026-08-01
 ```
 
 `audit record` 是 Host-neutral 的显式接入点，不是自动 hook。schema 只接受 trace、操作、policy decision、耗时、结果、artifact digest 和可选 token/成本，拒绝原始 prompt、模型输出、tool arguments 与未知字段。`audit maintain` 只读报告保留候选；`archive` 默认生成 proposal，只有显式 `--apply` 才移动完整日文件。事件真实性仍由宿主或外部 attestation 负责。本地账本记的是「有人这样上报」，不是「事情确实如此」。
@@ -294,10 +296,10 @@ harness audit archive --before 2026-08-01
 
 | 变量 | 用途 | 默认值 |
 | --- | --- | --- |
-| `HARNESS_HOME` | 用户数据根目录，存放 state、rules 与 memory（不含分发内容） | `~/.harnessmith` |
-| `HARNESS_STATE_HOME` | 可变运行状态（Task ledger、索引、audit） | `~/.harnessmith/state` |
-| `HARNESS_MEMORY_HOME` | 跨项目个人 Memory | `~/.harnessmith/memory` |
-| `HARNESS_PERSONAL_HOME` | 个人规则与 Repository Map | `~/.harnessmith/rules` |
+| `HARNESS_HOME` | 用户数据根目录，存放 state、rules 与 memory（不含分发内容） | `~/.kyrbis` |
+| `HARNESS_STATE_HOME` | 可变运行状态（Task ledger、索引、audit） | `~/.kyrbis/state` |
+| `HARNESS_MEMORY_HOME` | 跨项目个人 Memory | `~/.kyrbis/memory` |
+| `HARNESS_PERSONAL_HOME` | 个人规则与 Repository Map | `~/.kyrbis/rules` |
 | `HARNESS_REPOSITORY_ROOT` | 本地仓库集合根 | `~/git-repo` |
 | `HARNESS_OWNER` | Memory 模板 owner | 当前用户 |
 

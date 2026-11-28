@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath, isPathInside } from '@harnessmith/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath, isPathInside } from '@kyrbis/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Runtime } from '../../../types.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
@@ -69,7 +69,7 @@ export function exportProjectBackup({
         content: resource.content,
       }));
       const manifest: ProjectBackupManifest = {
-        format: 'harnessmith-project-backup',
+        format: 'kyrbis-project-backup',
         schemaVersion: 1,
         bundleId: `backup_${randomUUID()}`,
         project: {

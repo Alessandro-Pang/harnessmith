@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:schema:project-backup-manifest:v1",
+  "$id": "urn:kyrbis:schema:project-backup-manifest:v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,7 +14,7 @@
     "bundleDigest"
   ],
   "properties": {
-    "format": { "const": "harnessmith-project-backup" },
+    "format": { "const": "kyrbis-project-backup" },
     "schemaVersion": { "const": 1 },
     "bundleId": { "type": "string", "pattern": "^backup_[a-f0-9-]{36}$" },
     "project": {

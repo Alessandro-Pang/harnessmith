@@ -74,7 +74,7 @@ test('release attestation rejects a candidate digest that differs from local gat
       verifyReleaseAttestation(
         {
           schemaVersion: 5,
-          packageName: 'harnessmith',
+          packageName: 'kyrbis',
           packageVersion: '0.5.0',
           tag: 'v0.5.0',
           artifactSha256: 'a'.repeat(64),
@@ -96,7 +96,7 @@ test('release attestation rejects a candidate digest that differs from local gat
           preparedAt: '2026-08-24T12:00:00.000Z',
         },
         {
-          packageName: 'harnessmith',
+          packageName: 'kyrbis',
           packageVersion: '0.5.0',
           tag: 'v0.5.0',
           artifactSha256: 'c'.repeat(64),
@@ -114,7 +114,7 @@ test('release attestation rejects a candidate digest that differs from local gat
 test('release attestation preserves an explicit risk exception without claiming full coverage', async () => {
   const { verifyReleaseAttestation } = await import('../../scripts/release/release-version.js');
   const subject = {
-    packageName: 'harnessmith',
+    packageName: 'kyrbis',
     packageVersion: '0.6.0',
     tag: 'v0.6.0',
     artifactSha256: 'a'.repeat(64),
@@ -193,7 +193,7 @@ test('release finalization rejects changelog edits because release notes live on
   const fingerprint = currentFingerprint();
   writeFileSync(
     join(fixture, 'package.json'),
-    `${JSON.stringify({ name: 'harnessmith', version: fingerprint.packageVersion })}\n`,
+    `${JSON.stringify({ name: 'kyrbis', version: fingerprint.packageVersion })}\n`,
   );
   const artifact = join(directory, 'candidate.tgz');
   copyFileSync(candidateArtifact, artifact);
@@ -254,7 +254,7 @@ async function finalizeFixture() {
   const preparedHead = 'a'.repeat(40);
   writeFileSync(
     join(fixture, 'package.json'),
-    `${JSON.stringify({ name: 'harnessmith', version: fingerprint.packageVersion })}\n`,
+    `${JSON.stringify({ name: 'kyrbis', version: fingerprint.packageVersion })}\n`,
   );
   const artifact = join(directory, 'candidate.tgz');
   copyFileSync(candidateArtifact, artifact);

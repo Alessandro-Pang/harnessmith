@@ -12,8 +12,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { onTestFinished, test, vi } from 'vitest';
 import { inspectProject } from '../commands/project/project.js';
 import {
@@ -239,7 +239,7 @@ test('runtime rendering keeps unknown tokens and formats stable dates', () => {
   assert.equal(Object.isFrozen(created), true);
 });
 
-test('bundled standalone runtime defaults user data to ~/.harnessmith and honors HARNESS_HOME', () => {
+test('bundled standalone runtime defaults user data to ~/.kyrbis and honors HARNESS_HOME', () => {
   const root = temporaryRoot('harness-runtime-home-');
   const home = join(root, 'home');
   const defaults = createRuntime({ HOME: home });
@@ -248,10 +248,10 @@ test('bundled standalone runtime defaults user data to ~/.harnessmith and honors
   assert.equal(defaults.distributionRoot, packageRoot);
   assert.equal(defaults.harnessRoot, join(packageRoot, 'template', 'skills', 'agent-harness'));
   assert.equal(defaults.docsRoot, join(defaults.harnessRoot, 'docs'));
-  assert.equal(defaults.harnessHome, join(home, '.harnessmith'));
-  assert.equal(defaults.stateRoot, join(home, '.harnessmith', 'state'));
-  assert.equal(defaults.memoryHome, canonicalPath(join(home, '.harnessmith', 'memory')));
-  assert.equal(defaults.personalHome, canonicalPath(join(home, '.harnessmith', 'rules')));
+  assert.equal(defaults.harnessHome, join(home, '.kyrbis'));
+  assert.equal(defaults.stateRoot, join(home, '.kyrbis', 'state'));
+  assert.equal(defaults.memoryHome, canonicalPath(join(home, '.kyrbis', 'memory')));
+  assert.equal(defaults.personalHome, canonicalPath(join(home, '.kyrbis', 'rules')));
   assert.equal(existsSync(join(home, '.agents', 'harnessmith')), false);
 
   const overridden = createRuntime({ HOME: home, HARNESS_HOME: join(root, 'custom-data') });

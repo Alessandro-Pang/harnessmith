@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-export-validation-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-export-validation-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source-project');

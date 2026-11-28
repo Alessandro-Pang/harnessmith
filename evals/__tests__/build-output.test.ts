@@ -24,13 +24,13 @@ const sandboxes: string[] = [];
 // tsup resolves entries and outDir against the process cwd, so an isolated cwd with
 // symlinked sources reproduces the real build without touching the repository dist.
 function makeSandbox(): string {
-  const sandbox = mkdtempSync(join(tmpdir(), 'harnessmith-build-output-'));
+  const sandbox = mkdtempSync(join(tmpdir(), 'kyrbis-build-output-'));
   sandboxes.push(sandbox);
   symlinkSync(join(root, 'node_modules'), join(sandbox, 'node_modules'), 'junction');
   symlinkSync(join(root, 'packages'), join(sandbox, 'packages'), 'junction');
   writeFileSync(
     join(sandbox, 'package.json'),
-    `${JSON.stringify({ name: 'harnessmith-build-sandbox', private: true, type: 'module' })}\n`,
+    `${JSON.stringify({ name: 'kyrbis-build-sandbox', private: true, type: 'module' })}\n`,
   );
   return sandbox;
 }
@@ -81,8 +81,8 @@ test('repeated isolated builds keep every expected CLI and Runtime artifact', ()
   const expectedFiles = [
     'dist/cli.js',
     'dist/cli.js.map',
-    'dist/harness.mjs',
-    'dist/harness.mjs.map',
+    'dist/krx.mjs',
+    'dist/krx.mjs.map',
     'dist/shared/types.js',
     'dist/shared/errors.js',
   ];
@@ -129,16 +129,16 @@ test('repeated isolated builds keep every expected CLI and Runtime artifact', ()
       false,
       `build run ${run} must start from a cleaned shared outDir`,
     );
-    const runtime = readFileSync(join(sandbox, 'dist', 'harness.mjs'), 'utf8');
+    const runtime = readFileSync(join(sandbox, 'dist', 'krx.mjs'), 'utf8');
     assert.ok(
       runtime.startsWith("import { createRequire } from 'node:module';"),
       `build run ${run} lost the bundled Runtime compatibility banner`,
     );
     assert.ok(runtime.length > 100_000, `build run ${run} produced a truncated Runtime bundle`);
-    for (const artifact of ['dist/cli.js', 'dist/shared/files.js', 'dist/harness.mjs']) {
+    for (const artifact of ['dist/cli.js', 'dist/shared/files.js', 'dist/krx.mjs']) {
       const output = readFileSync(join(sandbox, artifact), 'utf8');
       assert.equal(
-        output.includes('@harnessmith/shared'),
+        output.includes('@kyrbis/shared'),
         false,
         `${artifact} must inline the private shared workspace instead of retaining a runtime import`,
       );

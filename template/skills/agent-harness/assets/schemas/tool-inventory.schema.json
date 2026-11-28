@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:tool-inventory:v1",
+  "$id": "urn:kyrbis:tool-inventory:v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "records"],

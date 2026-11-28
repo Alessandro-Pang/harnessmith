@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
 import {
@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-handoff-negative-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-handoff-negative-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source-project');
@@ -63,7 +63,7 @@ function activeHandoffDocument(
 
 function baseBrief(): HandoffTransferBrief {
   return {
-    format: 'harnessmith-handoff-transfer',
+    format: 'kyrbis-handoff-transfer',
     schemaVersion: 1,
     sourceTaskId: 'source-task',
     sourcePath: sessionPath,

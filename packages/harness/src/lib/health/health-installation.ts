@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import type { Runtime } from '../../types.js';
 import { installationIdentityHealth } from './health-runtime.js';
 import type { HealthCheck } from './health-types.js';
@@ -16,7 +16,7 @@ export function installationHealth(runtime: Runtime): HealthCheck {
   if (identityFailure) return identityFailure;
   const manifestPath = join(runtime.harnessRoot, 'manifest.json');
   const required = [
-    join(runtime.distributionRoot, 'dist', 'harness.mjs'),
+    join(runtime.distributionRoot, 'dist', 'krx.mjs'),
     manifestPath,
     join(runtime.personalHome, 'AGENTS.md'),
   ];

@@ -10,11 +10,11 @@ import {
   isSymlink,
   sameCanonicalPath,
   sameExistingPath,
-} from '@harnessmith/shared/filesystem/path';
+} from '@kyrbis/shared/filesystem/path';
 import { onTestFinished, test } from 'vitest';
 
 test('path primitives handle missing suffixes, dangling links, aliases, and containment', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-shared-path-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-shared-path-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const target = join(root, 'nested', 'file.txt');
   mkdirSync(join(root, 'nested'));

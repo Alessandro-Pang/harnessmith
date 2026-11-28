@@ -1,6 +1,6 @@
 ---
 title: Migration guide
-description: Checks and recovery steps when upgrading Harnessmith, the Runtime, and Memory
+description: Checks and recovery steps when upgrading Kyrbis, the Runtime, and Memory
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -11,20 +11,20 @@ lang: en
 # Migration guide
 
 The current public npm version changes with each release; long-lived documentation does not duplicate current
-version numbers. Before upgrading, rely on `npx --yes harnessmith --version` (the npm package version) and the
+version numbers. Before upgrading, rely on `npx --yes kyrbis --version` (the npm package version) and the
 release notes.
 
-When upgrading, look at three versions at once: the outer installer (`harnessmith --version`), the installed
-Runtime (`harness --version`), and the Memory/Task data formats. They can change independently; a successful
+When upgrading, look at three versions at once: the outer installer (`kyrbis --version`), the installed
+Runtime (`krx --version`), and the Memory/Task data formats. They can change independently; a successful
 installer upgrade does not mean old Memory has been migrated, nor that a real Host has verified anything.
 
 ## Capture evidence before migrating
 
 ```bash
-npx --yes harnessmith --version
-npx --yes harnessmith status --agent codex --explain --json
-npx --yes --package harnessmith harness version --json
-npx --yes --package harnessmith harness memory check /path/to/project --indexed --json
+npx --yes kyrbis --version
+npx --yes kyrbis status --agent codex --explain --json
+npx --yes --package kyrbis krx version --json
+npx --yes --package kyrbis krx memory check /path/to/project --indexed --json
 ```
 
 Save the JSON above and the current Git/workspace state. Run `setup --dry-run --json` first, confirm the target
@@ -35,21 +35,21 @@ files are `managed` with no unexpected `modified` or `unmanaged` entries, then d
 Recommended path:
 
 ```bash
-npx --yes harnessmith setup --agent codex --dry-run --json
-npx --yes harnessmith setup --agent codex --yes --json
-npx --yes harnessmith status --agent codex --explain --json
+npx --yes kyrbis setup --agent codex --dry-run --json
+npx --yes kyrbis setup --agent codex --yes --json
+npx --yes kyrbis status --agent codex --explain --json
 ```
 
-### Current layout: the `harnessmith` and `harness` commands, skill delegated to `skills`
+### Current layout: the `kyrbis` and `krx` commands, skill delegated to `skills`
 
-The complete operational protocol for the current layout (the `harnessmith` outer installer and `harness`
+The complete operational protocol for the current layout (the `kyrbis` outer installer and `krx`
 Runtime commands, ordinary instruction files, the separate
 `skills` transaction, and the package-bundled Runtime) lives in
-[llms.txt](https://github.com/Alessandro-Pang/harnessmith/blob/main/llms.txt) shipped with the release; host paths are
+[llms.txt](https://github.com/Alessandro-Pang/kyrbis/blob/main/llms.txt) shipped with the release; host paths are
 in [Host support](/en/guide/hosts) and the layering design in [Architecture](/en/concepts/architecture).
 
-User data defaults to `~/.harnessmith` (`HARNESS_HOME` overrides it). Harnessmith does not create, read, or delete
-`~/.agents/harnessmith` or old Runtime copies inside Host directories. Move personal rules and Memory yourself, or
+User data defaults to `~/.kyrbis` (`HARNESS_HOME` overrides it). Kyrbis does not create, read, or delete
+`~/.agents/kyrbis` or old Runtime copies inside Host directories. Move personal rules and Memory yourself, or
 point the environment overrides at their existing locations. Personal overlay initialization (`init personal`) only
 creates missing files and never overwrites existing user content.
 
@@ -59,7 +59,7 @@ Only `schemaVersion: 3` single-layer, regular-file records are read. Schema 1/2,
 multi-layer installation chains are no longer supported: they cannot be upgraded, inspected, restored, or uninstalled
 by this version. Old files are not deleted to force adoption.
 
-Back up your own rules and configuration first. To remove an old installation cleanly, use the Harnessmith version that
+Back up your own rules and configuration first. To remove an old installation cleanly, use the Kyrbis version that
 created it; otherwise identify its managed artifacts and manually move those artifacts and records aside before running
 the current `setup --dry-run` and `setup`. Never use `--force` to bypass an unknown record or overwrite files whose
 ownership you have not verified.
@@ -70,10 +70,10 @@ and Memory are never deleted by these operations.
 
 Host instruction files and the skills-managed skill are separate transactions. A Host failure attempts Host rollback;
 a skill failure after Host commit is explicitly reported as partial completion, not as a rollback or complete install.
-Replace commands that hard-code old Hub or per-Host Runtime scripts with the global `harness` command.
+Replace commands that hard-code old Hub or per-Host Runtime scripts with the global `krx` command.
 
 Stop at unexpected conflicts. `restore` handles only the current record and cannot recover unknown records or files
-that Harnessmith never adopted.
+that Kyrbis never adopted.
 
 ## Runtime and schema migration
 
@@ -81,10 +81,10 @@ The Runtime's `version --json` reports the Harness, Task, and Memory schema vers
 read-only checks first:
 
 ```bash
-npx --yes --package harnessmith harness version --json
-npx --yes --package harnessmith harness doctor
-npx --yes --package harnessmith harness validate --project /absolute/project/path --json
-npx --yes --package harnessmith harness memory check /absolute/project/path --indexed --json
+npx --yes --package kyrbis krx version --json
+npx --yes --package kyrbis krx doctor
+npx --yes --package kyrbis krx validate --project /absolute/project/path --json
+npx --yes --package kyrbis krx memory check /absolute/project/path --indexed --json
 ```
 
 For unknown schemas, missing owners, or broken references, keep the original directory and output first; do not
@@ -93,7 +93,7 @@ metadata migration command, and old formats are never repaired by inference. Re-
 upgrading to confirm the baseline:
 
 ```bash
-npx --yes --package harnessmith harness memory check /absolute/project/path --indexed --json
+npx --yes --package kyrbis krx memory check /absolute/project/path --indexed --json
 ```
 
 If the check reports an unknown schema or a validation failure, record the result as `inconclusive`, keep the

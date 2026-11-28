@@ -11,7 +11,7 @@ import {
 import { evalAdapterEnum } from '../adapters/adapter-registry.js';
 
 test('generate and check rewrite a drifted eval run schema from the registry', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-eval-schema-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-eval-schema-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'evals'), { recursive: true });
   const path = join(root, 'evals', 'run.schema.json');
@@ -68,7 +68,7 @@ test('rewrite fails closed when the adapter enum target is missing', () => {
 });
 
 test('check and generate fail closed when the schema file is missing', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-eval-schema-missing-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-eval-schema-missing-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
   const missing = checkEvalRunSchemaAdapterEnum(root);

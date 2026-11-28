@@ -59,7 +59,7 @@ function primaryInstruction(adapter: Adapter): string {
 
 for (const entry of adapterRegistry) {
   test(`conformance ${entry.name}: dry-run describes outputs without creating the agent home`, () => {
-    const { project, env } = fixture(`harnessmith-conform-dry-${entry.name}-`);
+    const { project, env } = fixture(`kyrbis-conform-dry-${entry.name}-`);
     const adapter = adapterFor(entry.name, env, project);
     const plan = describeInstall(adapter);
 
@@ -73,7 +73,7 @@ for (const entry of adapterRegistry) {
   });
 
   test(`conformance ${entry.name}: install, status, upgrade, restore, and uninstall`, () => {
-    const { root, project, env } = fixture(`harnessmith-conform-life-${entry.name}-`);
+    const { root, project, env } = fixture(`kyrbis-conform-life-${entry.name}-`);
     const adapter = adapterFor(entry.name, env, project);
 
     assert.equal(elementAt(statusAll([adapter]), 0).installed, false);
@@ -88,12 +88,12 @@ for (const entry of adapterRegistry) {
     );
     assert.ok(existsSync(adapter.record));
     assert.equal(lstatSync(primaryInstruction(adapter)).isSymbolicLink(), false);
-    assert.match(readFileSync(primaryInstruction(adapter), 'utf8'), /managed-by: harnessmith/);
+    assert.match(readFileSync(primaryInstruction(adapter), 'utf8'), /managed-by: kyrbis/);
     const record = readInstallRecord(adapter);
     assert.equal(record?.schemaVersion, 3);
     assert.equal(record?.adapter, entry.name);
     assert.equal(
-      existsSync(join(adapter.userData.home, '.harnessmith', 'install.json')),
+      existsSync(join(adapter.userData.home, '.kyrbis', 'install.json')),
       false,
       'user data is not a managed scope and carries no record',
     );
@@ -129,7 +129,7 @@ for (const entry of adapterRegistry) {
   });
 
   test(`conformance ${entry.name}: refuses unmanaged conflicts without force`, () => {
-    const { project, env } = fixture(`harnessmith-conform-conflict-${entry.name}-`);
+    const { project, env } = fixture(`kyrbis-conform-conflict-${entry.name}-`);
     const adapter = adapterFor(entry.name, env, project);
     const instruction = primaryInstruction(adapter);
     mkdirSync(dirname(instruction), { recursive: true });
@@ -140,13 +140,13 @@ for (const entry of adapterRegistry) {
     assert.equal(existsSync(adapter.record), false);
 
     installAll([adapter], { env, force: true, noInitGlobal: true });
-    assert.match(readFileSync(instruction, 'utf8'), /managed-by: harnessmith/);
+    assert.match(readFileSync(instruction, 'utf8'), /managed-by: kyrbis/);
     assert.ok(existsSync(adapter.record));
   });
 }
 
 test('schema 3 installation records reject unknown fields', () => {
-  const { project, env } = fixture('harnessmith-conform-record-');
+  const { project, env } = fixture('kyrbis-conform-record-');
   const adapter = adapterFor('codex', env, project);
   installAll([adapter], { env, noInitGlobal: true });
   const record = JSON.parse(readFileSync(adapter.record, 'utf8')) as Record<string, unknown>;
@@ -156,7 +156,7 @@ test('schema 3 installation records reject unknown fields', () => {
 });
 
 test('conformance multi-adapter: install preflight rejects a conflicted peer before committing any adapter', () => {
-  const { project, env } = fixture('harnessmith-conform-multi-install-preflight-');
+  const { project, env } = fixture('kyrbis-conform-multi-install-preflight-');
   const first = adapterFor('codex', env, project);
   const second = adapterFor('claude', env, project);
   const peerInstruction = primaryInstruction(second);
@@ -171,11 +171,11 @@ test('conformance multi-adapter: install preflight rejects a conflicted peer bef
   );
   assert.equal(existsSync(primaryInstruction(first)), false);
   assert.equal(readFileSync(peerInstruction, 'utf8'), 'unmanaged peer rules\n');
-  assert.equal(existsSync(join(first.userData.home, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(first.userData.home, '.kyrbis', 'install.json')), false);
 });
 
 test('conformance multi-adapter: preflight rejects a modified peer without mutating others', () => {
-  const { project, env } = fixture('harnessmith-conform-multi-preflight-');
+  const { project, env } = fixture('kyrbis-conform-multi-preflight-');
   const adapters = adapterRegistry.map(({ name }) => adapterFor(name, env, project));
   installAll(adapters, { env, noInitGlobal: true });
 
@@ -198,7 +198,7 @@ test('conformance multi-adapter: preflight rejects a modified peer without mutat
 });
 
 test('conformance multi-adapter: later failure rolls back earlier adapter mutations', () => {
-  const { root, project, env } = fixture('harnessmith-conform-multi-rollback-');
+  const { root, project, env } = fixture('kyrbis-conform-multi-rollback-');
   const first = adapterFor('codex', env, project);
   const second = adapterFor('cursor', env, project);
   installAll([first, second], { env, noInitGlobal: true });
@@ -217,9 +217,9 @@ test('conformance multi-adapter: later failure rolls back earlier adapter mutati
   assert.equal(readFileSync(firstRules, 'utf8'), firstRulesBefore);
   assert.ok(existsSync(second.record));
   assert.equal(lstatSync(primaryInstruction(second)).isSymbolicLink(), false);
-  assert.equal(existsSync(join(first.userData.home, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(first.userData.home, '.kyrbis', 'install.json')), false);
   assert.deepEqual(
-    readdirSync(second.home).filter((name) => name.startsWith('.harnessmith-restore-')),
+    readdirSync(second.home).filter((name) => name.startsWith('.kyrbis-restore-')),
     [],
   );
   assert.ok(existsSync(root));

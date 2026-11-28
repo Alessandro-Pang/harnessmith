@@ -23,7 +23,7 @@ function command(runtime: ReturnType<typeof harnessRuntime>, args: string[]) {
 }
 
 test('central move rebases Tasks and invalidates old acceptance evidence', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-project-move-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-project-move-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');
@@ -89,7 +89,7 @@ test('central move rebases Tasks and invalidates old acceptance evidence', () =>
 });
 
 test('central move keeps the store root and only changes checkout binding and Task identity', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-move-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-move-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-central-checkout');
@@ -143,7 +143,7 @@ test('central move keeps the store root and only changes checkout binding and Ta
 });
 
 test('move rejects a target inside the central Memory root without deleting either side', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-move-containment-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-move-containment-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-checkout');
@@ -169,7 +169,7 @@ test('move rejects a target inside the central Memory root without deleting eith
 });
 
 test('central move excludes stale Task read-modify-write during rebase', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-move-lock-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-move-lock-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const oldRoot = join(root, 'old-central-checkout');

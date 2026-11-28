@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
-import { assertSafePath, sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import memoryPromotionSchema from '../../../../../template/skills/agent-harness/assets/schemas/memory-promotion.schema.json' with {
   type: 'json',
 };

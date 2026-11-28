@@ -1,5 +1,5 @@
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { HarnessmithError } from '../shared/errors.js';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { KyrbisError } from '../shared/errors.js';
 import type { Adapter, InstallOptions } from '../shared/types.js';
 import { installAll } from './install.js';
 import { uninstallAll } from './lifecycle.js';
@@ -21,7 +21,7 @@ export function installWithSkills(adapters: Adapter[], options: InstallOptions) 
     try {
       installSkills(adapters, options.env || process.env);
     } catch (error) {
-      throw new HarnessmithError(
+      throw new KyrbisError(
         'INTERNAL_ERROR',
         `Host instructions and user data were installed, but skill installation failed: ${errorMessage(error)}. The Host files remain installed; retry install to complete the skill, or uninstall to remove the Host files.`,
         1,
@@ -43,7 +43,7 @@ export function uninstallWithSkills(
     try {
       uninstallSkills(adapters, env, installedPeers);
     } catch (error) {
-      throw new HarnessmithError(
+      throw new KyrbisError(
         'INTERNAL_ERROR',
         `Host instructions were uninstalled, but skill removal failed: ${errorMessage(error)}. The Host changes remain committed and the skill may remain installed; inspect or remove it with the skills CLI.`,
         1,

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:memory-eval-scenarios:v1",
+  "$id": "urn:kyrbis:memory-eval-scenarios:v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "scenarios"],

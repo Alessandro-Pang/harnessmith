@@ -38,20 +38,20 @@ export function firstValuePreview(adapters: Adapter[]) {
   const agents = selector(adapters);
   return {
     ...base({
-      installed: state('not-checked', 'harnessmith-installer', 'INSTALL_NOT_RUN'),
+      installed: state('not-checked', 'kyrbis-installer', 'INSTALL_NOT_RUN'),
       healthy: state('not-checked', 'embedded-runtime', 'HEALTH_NOT_RUN'),
     }),
     currentStage: 'previewed' as const,
     nextAction: {
       code: 'CONFIRM_INSTALL' as const,
-      command: `harnessmith setup --agent ${agents} --yes`,
+      command: `kyrbis setup --agent ${agents} --yes`,
       owner: 'user' as const,
     },
     recovery: {
       status: 'presented' as const,
       owner: 'user' as const,
-      inspect: `harnessmith status --agent ${agents} --explain`,
-      restore: `harnessmith restore --agent ${agents} --dry-run`,
+      inspect: `kyrbis status --agent ${agents} --explain`,
+      restore: `kyrbis restore --agent ${agents} --dry-run`,
     },
   };
 }
@@ -64,7 +64,7 @@ export function firstValueFromSetupVerification(verification: VerificationItem[]
     ...base({
       installed: state(
         installed ? 'passed' : 'failed',
-        'harnessmith-installer',
+        'kyrbis-installer',
         installed ? 'MANAGED_INSTALLATION' : 'INSTALLATION_NOT_MANAGED',
       ),
       healthy: state(
@@ -86,14 +86,14 @@ export function firstValueFromSetupVerification(verification: VerificationItem[]
       code: healthy ? ('RUN_CONTROLLED_HOST_TASK' as const) : ('INSPECT_STATUS' as const),
       command: healthy
         ? 'Run the documented read-only first task in the selected real Host and retain verifier evidence.'
-        : 'harnessmith status --agent <agent> --explain',
+        : 'kyrbis status --agent <agent> --explain',
       owner: healthy ? ('host-and-user' as const) : ('user' as const),
     },
     recovery: {
       status: 'presented' as const,
       owner: 'user' as const,
-      inspect: 'harnessmith status --agent <agent> --explain',
-      restore: 'harnessmith restore --agent <agent> --dry-run',
+      inspect: 'kyrbis status --agent <agent> --explain',
+      restore: 'kyrbis restore --agent <agent> --dry-run',
     },
   };
 }
@@ -109,7 +109,7 @@ export function firstValueFromStatus(
     ...base({
       installed: state(
         installed ? 'passed' : 'failed',
-        'harnessmith-installer',
+        'kyrbis-installer',
         installed ? 'MANAGED_INSTALLATION' : `INSTALLATION_${observedState.toUpperCase()}`,
       ),
       healthy: state('not-checked', 'embedded-runtime', 'STATUS_DOES_NOT_RUN_HEALTH'),
@@ -124,19 +124,19 @@ export function firstValueFromStatus(
             ? ('PREVIEW_SETUP' as const)
             : ('INSPECT_STATUS' as const),
       command: installed
-        ? `harnessmith diagnostics --agent ${adapter} --json`
+        ? `kyrbis diagnostics --agent ${adapter} --json`
         : unsupported
-          ? 'harnessmith capabilities --json'
+          ? 'kyrbis capabilities --json'
           : missing
-            ? `harnessmith setup --agent ${adapter} --dry-run --json`
-            : `harnessmith status --agent ${adapter} --explain`,
+            ? `kyrbis setup --agent ${adapter} --dry-run --json`
+            : `kyrbis status --agent ${adapter} --explain`,
       owner: 'user' as const,
     },
     recovery: {
       status: 'presented' as const,
       owner: 'user' as const,
-      inspect: `harnessmith status --agent ${adapter} --explain`,
-      restore: `harnessmith restore --agent ${adapter} --dry-run`,
+      inspect: `kyrbis status --agent ${adapter} --explain`,
+      restore: `kyrbis restore --agent ${adapter} --dry-run`,
     },
   };
 }

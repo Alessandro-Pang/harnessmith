@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
+import { sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import {
@@ -109,7 +109,7 @@ export function ensureCentralProjectContext(
   try {
     const store = initializeCentralStore(runtime);
     if (store.action === 'initialized') {
-      const manifestPath = join(store.storeRoot, '.harnessmith-store.json');
+      const manifestPath = join(store.storeRoot, '.kyrbis-store.json');
       const manifestContent = `${JSON.stringify(
         { schemaVersion: 1, storeId: store.storeId, createdAt: store.createdAt },
         null,

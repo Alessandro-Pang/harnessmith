@@ -193,7 +193,7 @@ test('bounded host process applies the same hard cap to stderr', async () => {
 test('bounded host process classifies a missing executable as transport failure', async () => {
   const result = await transport.runBoundedHostProcess({
     invocation: {
-      executable: 'harnessmith-missing-host-fixture',
+      executable: 'kyrbis-missing-host-fixture',
       args: [],
       cwd: process.cwd(),
     },

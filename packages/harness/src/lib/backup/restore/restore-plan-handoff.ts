@@ -8,7 +8,7 @@ import { readTransferBrief, transferTaskId } from './task-restore.js';
 export function handoffTransferFormat(source: BackupResourceContent): boolean {
   try {
     const value = JSON.parse(source.content) as { format?: unknown };
-    return value.format === 'harnessmith-handoff-transfer';
+    return value.format === 'kyrbis-handoff-transfer';
   } catch {
     return false;
   }

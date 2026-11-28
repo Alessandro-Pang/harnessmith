@@ -1,6 +1,6 @@
 ---
 title: 设计原则
-description: 用问题、决策与代价解释 Harnessmith 的关键取舍
+description: 用问题、决策与代价解释 Kyrbis 的关键取舍
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -17,9 +17,9 @@ updated: 2026-09-05
 
 **问题。** 个人规则、任务历史和项目线索可能包含敏感路径或工作习惯；如果核心流程必须连接远端服务，离线、隐私和可迁移性都会变差，而且你无法审计数据去了哪里。举个实际的场景：你在飞机上打开 Codex，想继续昨天的跨仓库重构。如果规则路由和 Memory 在远端，你连「上次做到哪了」都查不到。
 
-**决策。** Harness、Memory、Task 与受限 audit 默认保存在本地文件系统，用 schema 和 CLI 管理。所有状态都是你能打开看的文件，不是远端黑盒。`~/.harnessmith/rules` 是你的个人规则与跨仓库关系，`~/.harnessmith/memory` 是你的跨项目 Memory，`~/.harnessmith/project-memory/projects/<projectId>/agent-docs` 是项目工作状态；checkout 可以选择通过受控 `.agent-docs` projection 查看同一份中央数据。全部是本地目录，你可以用 `ls`、`cat`、`grep` 直接查看，也可以用 `export` 打包带走。
+**决策。** Harness、Memory、Task 与受限 audit 默认保存在本地文件系统，用 schema 和 CLI 管理。所有状态都是你能打开看的文件，不是远端黑盒。`~/.kyrbis/rules` 是你的个人规则与跨仓库关系，`~/.kyrbis/memory` 是你的跨项目 Memory，`~/.kyrbis/project-memory/projects/<projectId>/agent-docs` 是项目工作状态；checkout 可以选择通过受控 `.agent-docs` projection 查看同一份中央数据。全部是本地目录，你可以用 `ls`、`cat`、`grep` 直接查看，也可以用 `export` 打包带走。
 
-**代价。** Harnessmith 不提供多主实时云同步、集中式团队策略或可信远程 attestation。项目 Git 备份默认关闭、逐项目显式启用；durable sync 只允许 typed durable Memory 的显式 proposal/apply，不包含 active Task、实时收敛或自动合并。没有账号体系或必需云端控制面，离线 Memory、Task 与验收仍完全可用。
+**代价。** Kyrbis 不提供多主实时云同步、集中式团队策略或可信远程 attestation。项目 Git 备份默认关闭、逐项目显式启用；durable sync 只允许 typed durable Memory 的显式 proposal/apply，不包含 active Task、实时收敛或自动合并。没有账号体系或必需云端控制面，离线 Memory、Task 与验收仍完全可用。
 
 ## 宿主中立，但不假装宿主相同
 
@@ -41,9 +41,9 @@ updated: 2026-09-05
 
 **问题。** 自然语言规则很有用，却不能保证模型每次都遵循。把「文档写了」说成「系统强制」，会制造虚假安全感，出事时才会发现文档本身没有约束力。比如你在规则里写了「禁止执行 `git push --force`」，Agent 在对话里也确认了这条规则，但宿主权限系统没有限制网络访问，模型在某个版本的推理中仍然可能执行。
 
-**决策。** 建议写入规则和 playbook；必须成立的约束写入 SafePath、schema、状态机、测试、CI 或宿主权限系统。哪一层保证什么，就明说在哪一层。Harnessmith 的文档可能说「远端写入需要明确授权」，但真正阻止写入的是宿主 sandbox 和权限系统。Harnessmith 在文档里写清楚这一点，不假装自己有能力强制。
+**决策。** 建议写入规则和 playbook；必须成立的约束写入 SafePath、schema、状态机、测试、CI 或宿主权限系统。哪一层保证什么，就明说在哪一层。Kyrbis 的文档可能说「远端写入需要明确授权」，但真正阻止写入的是宿主 sandbox 和权限系统。Kyrbis 在文档里写清楚这一点，不假装自己有能力强制。
 
-**代价。** 某些跨宿主行为只能声明为 advisory 或 delegated，无法靠统一 Markdown 获得强制性。比如「发布前必须通过全部测试」这条规则，在 Codex 里是自然语言建议，在 CI 里是机械门禁。Harnessmith 可以帮你把测试命令写进规则，但真正挡住未通过测试的发布，靠的是 CI 配置里的 `&&`，不是 Markdown 里的文字。
+**代价。** 某些跨宿主行为只能声明为 advisory 或 delegated，无法靠统一 Markdown 获得强制性。比如「发布前必须通过全部测试」这条规则，在 Codex 里是自然语言建议，在 CI 里是机械门禁。Kyrbis 可以帮你把测试命令写进规则，但真正挡住未通过测试的发布，靠的是 CI 配置里的 `&&`，不是 Markdown 里的文字。
 
 ## 安全失败与可恢复变更
 
@@ -63,7 +63,7 @@ updated: 2026-09-05
 
 ## 声明必须绑定相称证据
 
-**问题。** 「本地测试通过」「真实 Host 运行过」和「候选可以发布」回答的是三个不同的问题，混用它们就会得到一个什么都证明不了的「全部通过」。比如在一次发布中，单元测试全绿、lint 无警告、覆盖率达标，但从来没有人在真实宿主里跑过安装流程。这三个绿色检查加起来，证明不了「用户运行 `npx harnessmith` 能成功」。
+**问题。** 「本地测试通过」「真实 Host 运行过」和「候选可以发布」回答的是三个不同的问题，混用它们就会得到一个什么都证明不了的「全部通过」。比如在一次发布中，单元测试全绿、lint 无警告、覆盖率达标，但从来没有人在真实宿主里跑过安装流程。这三个绿色检查加起来，证明不了「用户运行 `npx kyrbis` 能成功」。
 
 **决策。** 公开能力分为 implemented、delegated 与 unsupported；验证分为确定性仓库门禁、Host Eval、记录校验和人工复核。受限阴性结果使用 `inconclusive`，不冒充结论。四个验证层级各司其职：门禁管仓库内部一致性，Host Eval 管真实宿主行为，记录校验管证据格式，人工复核管语义判断。
 

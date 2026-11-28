@@ -9,10 +9,10 @@ vi.mock('../installation/skills.js', () => skills);
 
 import { createAdapter } from '../adapters/adapters.js';
 import { applyAdoptPlan, createAdoptPlan } from '../adoption/adopt.js';
-import { HarnessmithError } from '../shared/errors.js';
+import { KyrbisError } from '../shared/errors.js';
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-adopt-skill-failure-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-adopt-skill-failure-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env = {
     ...process.env,
@@ -44,14 +44,14 @@ test('a failed skill install during adopt keeps the committed Host files and ove
     caught = error;
   }
 
-  assert.ok(caught instanceof HarnessmithError);
+  assert.ok(caught instanceof KyrbisError);
   assert.equal(caught.code, 'INTERNAL_ERROR');
   assert.equal(caught.reason, 'skill-install-failed');
   assert.match(caught.message, /skill installation failed.*remain installed/s);
-  assert.match(readFileSync(source, 'utf8'), /managed-by: harnessmith/);
-  assert.ok(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')));
+  assert.match(readFileSync(source, 'utf8'), /managed-by: kyrbis/);
+  assert.ok(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')));
   const personal = readFileSync(join(root, 'personal-harness', 'AGENTS.md'), 'utf8');
   assert.match(personal, /Existing rules/);
-  assert.match(personal, /harnessmith-adopt:start/);
+  assert.match(personal, /kyrbis-adopt:start/);
   assert.ok(proposal.backups.every(({ path }: { path: string }) => existsSync(path)));
 });

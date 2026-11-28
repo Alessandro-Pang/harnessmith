@@ -82,7 +82,7 @@ assert.equal(
 );
 assert.deepEqual(
   await runBoundedHostProcess({
-    invocation: { executable: 'harnessmith-missing-host-fixture', args: [], cwd },
+    invocation: { executable: 'kyrbis-missing-host-fixture', args: [], cwd },
     prompt: 'fixture prompt',
     signal,
     maxOutputBytes: 1024,

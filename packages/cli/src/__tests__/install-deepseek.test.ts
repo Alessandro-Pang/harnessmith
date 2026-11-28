@@ -17,7 +17,7 @@ import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function execute(root: string, args: string[]) {
   return spawnSync(process.execPath, [cli, ...args], {
@@ -37,7 +37,7 @@ function execute(root: string, args: string[]) {
 }
 
 test('DeepSeek install, status, restore, and uninstall use the effective DSH home', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-deepseek-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-deepseek-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const agentHome = join(root, 'dsh-home');
   const rules = join(agentHome, 'AGENTS.md');
@@ -65,7 +65,7 @@ test('DeepSeek install, status, restore, and uninstall use the effective DSH hom
   assert.equal(installResult.results[0].adapter, 'deepseek');
   assert.equal(installResult.results[0].home, join(realpathSync.native(root), 'dsh-home'));
   assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), true);
-  assert.match(readFileSync(rules, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
   const backup = readdirSync(agentHome).find((name) => name.startsWith('AGENTS.md.backup-'));
   assert.ok(backup);
   assert.equal(readFileSync(join(agentHome, backup), 'utf8'), 'existing deepseek rules');
@@ -78,17 +78,17 @@ test('DeepSeek install, status, restore, and uninstall use the effective DSH hom
   assert.equal(upgraded.status, 0, upgraded.stderr);
   const restored = execute(root, ['restore', '--agent', 'deepseek', '--json']);
   assert.equal(restored.status, 0, restored.stderr);
-  assert.match(readFileSync(rules, 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
 
   const uninstalled = execute(root, ['uninstall', '--agent', 'deepseek', '--json']);
   assert.equal(uninstalled.status, 0, uninstalled.stderr);
   assert.equal(readFileSync(rules, 'utf8'), 'existing deepseek rules');
   assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
-  assert.equal(existsSync(join(agentHome, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(agentHome, '.kyrbis', 'install.json')), false);
 });
 
 test('DeepSeek aliases resolve to the deepseek adapter', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-deepseek-alias-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-deepseek-alias-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
   for (const agent of ['dsh', 'deepseek-harness']) {
@@ -102,7 +102,7 @@ test('DeepSeek aliases resolve to the deepseek adapter', () => {
 });
 
 test('DeepSeek is preflighted before another target is changed', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-deepseek-lifecycle-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-deepseek-lifecycle-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex,deepseek', '--no-init-global']);
   const codexRules = join(root, 'codex-home', 'AGENTS.md');
@@ -113,6 +113,6 @@ test('DeepSeek is preflighted before another target is changed', () => {
   assert.equal(result.status, 3);
   assert.match(result.stderr, /modified/);
   assert.ok(existsSync(codexRules));
-  assert.ok(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')));
-  assert.ok(existsSync(join(root, 'dsh-home', '.harnessmith', 'install.json')));
+  assert.ok(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')));
+  assert.ok(existsSync(join(root, 'dsh-home', '.kyrbis', 'install.json')));
 });

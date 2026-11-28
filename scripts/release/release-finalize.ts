@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
+import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
 import { execaSync } from 'execa';
 import writeFileAtomic from 'write-file-atomic';
 import {
@@ -123,7 +123,7 @@ export function finalizeReleaseVersion(
     root,
     runner,
   );
-  checked('Signed release tag', ['tag', '-s', tag, '-m', `harnessmith ${tag}`], root, runner);
+  checked('Signed release tag', ['tag', '-s', tag, '-m', `kyrbis ${tag}`], root, runner);
   return {
     pushCommand: `git push --atomic origin main refs/tags/${tag}`,
     tag,

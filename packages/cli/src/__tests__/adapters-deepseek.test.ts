@@ -31,8 +31,8 @@ test('DeepSeek adapter installs its global rule under DSH_HOME when set', () => 
     adapter.outputs,
     adapter.instructions.map(({ path }) => ({ path })),
   );
-  assert.equal(adapter.userData.home, join(canonicalRoot, '.harnessmith'));
-  assert.equal(adapter.record, join(canonicalRoot, 'custom-dsh', '.harnessmith', 'install.json'));
+  assert.equal(adapter.userData.home, join(canonicalRoot, '.kyrbis'));
+  assert.equal(adapter.record, join(canonicalRoot, 'custom-dsh', '.kyrbis', 'install.json'));
   assert.equal(adapter.capabilities.scope, 'global');
   assert.equal(adapter.capabilities.instructionFormat, 'markdown');
   assert.equal(adapter.capabilities.nativeRuleActivation, 'host-default');

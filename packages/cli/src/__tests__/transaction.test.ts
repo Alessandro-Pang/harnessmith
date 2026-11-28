@@ -39,7 +39,7 @@ function fixture(prefix: string): {
   }
   const home = join(root, 'host');
   mkdirSync(home, { recursive: true });
-  const userDataHome = join(root, '.harnessmith');
+  const userDataHome = join(root, '.kyrbis');
   const userData: UserDataPaths = {
     home: userDataHome,
     userHome: root,
@@ -51,7 +51,7 @@ function fixture(prefix: string): {
 }
 
 test('rolls back every committed output when a later destination fails', () => {
-  const { home, userData, env } = fixture('harnessmith-rollback-');
+  const { home, userData, env } = fixture('kyrbis-rollback-');
   writeFileSync(join(home, 'AGENTS.md'), 'old rules');
   writeFileSync(join(home, 'blocked'), 'not a directory');
   const adapter: Adapter = hostAdapter('codex', home, userData, {
@@ -61,11 +61,11 @@ test('rolls back every committed output when a later destination fails', () => {
   assert.throws(() => installAll([adapter], { env, force: true, noInitGlobal: true }));
   assert.equal(readFileSync(join(home, 'AGENTS.md'), 'utf8'), 'old rules');
   assert.equal(existsSync(adapter.record), false);
-  assert.equal(existsSync(join(home, '.harnessmith')), false);
+  assert.equal(existsSync(join(home, '.kyrbis')), false);
 });
 
 test('commit rechecks staged destinations when a parent becomes a symlink', () => {
-  const { root, home, userData, env } = fixture('harnessmith-race-');
+  const { root, home, userData, env } = fixture('kyrbis-race-');
   const outside = join(root, 'outside');
   mkdirSync(outside, { recursive: true });
   writeFileSync(join(home, 'AGENTS.md'), 'old rules');
@@ -83,7 +83,7 @@ test('commit rechecks staged destinations when a parent becomes a symlink', () =
 });
 
 test('host outputs are independently rendered regular instruction files', () => {
-  const { home, userData, env } = fixture('harnessmith-render-');
+  const { home, userData, env } = fixture('kyrbis-render-');
   const adapter: Adapter = hostAdapter('claude', home, userData, {
     instructionFiles: ['AGENTS.md', 'CLAUDE.md'],
   });
@@ -92,7 +92,7 @@ test('host outputs are independently rendered regular instruction files', () => 
 
   for (const path of [join(home, 'AGENTS.md'), join(home, 'CLAUDE.md')]) {
     assert.equal(lstatSync(path).isSymbolicLink(), false);
-    assert.match(readFileSync(path, 'utf8'), /<!-- managed-by: harnessmith -->/);
+    assert.match(readFileSync(path, 'utf8'), /<!-- managed-by: kyrbis -->/);
   }
   assert.equal(existsSync(join(home, 'skills', 'agent-harness')), false);
   assert.ok(existsSync(join(userData.home, 'rules')), 'user data holds personal rules');
@@ -103,10 +103,10 @@ test('host outputs are independently rendered regular instruction files', () => 
 });
 
 test('install refuses to run while another process holds the Adapter operation lock', () => {
-  const { home, userData, env } = fixture('harnessmith-lock-');
+  const { home, userData, env } = fixture('kyrbis-lock-');
   const adapter: Adapter = hostAdapter('codex', home, userData);
   const release = lockfile.lockSync(home, {
-    lockfilePath: join(home, '.harnessmith-operation.lock'),
+    lockfilePath: join(home, '.kyrbis-operation.lock'),
     realpath: false,
     retries: 0,
   });
@@ -114,7 +114,7 @@ test('install refuses to run while another process holds the Adapter operation l
 
   assert.throws(
     () => installAll([adapter], { env, noInitGlobal: true }),
-    /another Harnessmith process|operation lock/i,
+    /another Kyrbis process|operation lock/i,
   );
   assert.equal(existsSync(adapter.record), false);
 });

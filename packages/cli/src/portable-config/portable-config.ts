@@ -1,10 +1,10 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { errorMessage } from '@harnessmith/shared/errors/error-message';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath, entryExists } from '@harnessmith/shared/filesystem/path';
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
-import { HarnessmithError } from '../shared/errors.js';
+import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath, entryExists } from '@kyrbis/shared/filesystem/path';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
+import { KyrbisError } from '../shared/errors.js';
 import { atomicWriteExclusive } from '../shared/files.js';
 import { restoreSnapshots, snapshotFiles } from '../shared/snapshots.js';
 import { withUserDataCoordinationLocks } from '../shared/user-data-lock.js';
@@ -48,9 +48,9 @@ function personalRoot(env: NodeJS.ProcessEnv): string {
 function regularFile(path: string, context: string) {
   const entry = lstatSync(path);
   if (entry.isSymbolicLink()) {
-    throw new HarnessmithError('UNSAFE_PATH', `${context} is a symbolic link`, 3);
+    throw new KyrbisError('UNSAFE_PATH', `${context} is a symbolic link`, 3);
   }
-  if (!entry.isFile()) throw new HarnessmithError('INTEGRITY_ERROR', `${context} is not a file`, 3);
+  if (!entry.isFile()) throw new KyrbisError('INTEGRITY_ERROR', `${context} is not a file`, 3);
   return entry;
 }
 
@@ -59,7 +59,7 @@ function readUtf8(path: string): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
   } catch (error) {
-    throw new HarnessmithError('INTEGRITY_ERROR', 'Portable config file is not valid UTF-8', 3, {
+    throw new KyrbisError('INTEGRITY_ERROR', 'Portable config file is not valid UTF-8', 3, {
       cause: error,
     });
   }
@@ -91,7 +91,7 @@ export function createPortableConfigBundle({
   }
   const body = {
     schemaVersion: 1,
-    kind: 'harnessmith-portable-config',
+    kind: 'kyrbis-portable-config',
     rootKind: 'personal-overlay',
     collectionResult: exclusions.length > 0 ? ('partial' as const) : ('complete' as const),
     resources,
@@ -110,14 +110,14 @@ export function writePortableConfigBundle(
   const target = resolve(path);
   if (entryExists(target)) {
     regularFile(target, 'Portable config output');
-    throw new HarnessmithError('SAFETY_CONFLICT', 'Portable config output already exists', 3);
+    throw new KyrbisError('SAFETY_CONFLICT', 'Portable config output already exists', 3);
   }
   beforePublish?.(target);
   try {
     atomicWriteExclusive(target, `${JSON.stringify(bundle, null, 2)}\n`, 0o600);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-      throw new HarnessmithError('SAFETY_CONFLICT', 'Portable config output already exists', 3, {
+      throw new KyrbisError('SAFETY_CONFLICT', 'Portable config output already exists', 3, {
         cause: error,
       });
     }
@@ -129,13 +129,13 @@ function readBundle(path: string): PortableConfigBundle {
   const input = resolve(path);
   const entry = regularFile(input, 'Portable config input');
   if (entry.size > 1024 * 1024) {
-    throw new HarnessmithError('INTEGRITY_ERROR', 'Portable config input exceeds byte budget', 3);
+    throw new KyrbisError('INTEGRITY_ERROR', 'Portable config input exceeds byte budget', 3);
   }
   try {
     return parsePortableConfigBundle(JSON.parse(readUtf8(input)));
   } catch (error) {
-    if (error instanceof HarnessmithError) throw error;
-    throw new HarnessmithError('INTEGRITY_ERROR', 'Portable config input is not valid JSON', 3, {
+    if (error instanceof KyrbisError) throw error;
+    throw new KyrbisError('INTEGRITY_ERROR', 'Portable config input is not valid JSON', 3, {
       cause: error,
     });
   }
@@ -211,10 +211,10 @@ export function applyPortableConfigImport(
   return withUserDataCoordinationLocks([root], () => {
     const plan = importPlan(bundle, env);
     if (plan.proposalId !== proposalId) {
-      throw new HarnessmithError('STATE_CONFLICT', 'Portable config import proposal changed', 3);
+      throw new KyrbisError('STATE_CONFLICT', 'Portable config import proposal changed', 3);
     }
     if (plan.changes.some(({ action }) => action === 'conflict')) {
-      throw new HarnessmithError(
+      throw new KyrbisError(
         'SAFETY_CONFLICT',
         'Portable config import only creates missing files or accepts identical files. Move or back up each conflicting target, or edit the bundle before creating a new proposal. Adopt does not merge portable config bundles.',
         3,

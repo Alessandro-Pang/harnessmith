@@ -23,7 +23,7 @@ interface RecoveryError extends Error {
 }
 
 function withIsolatedTmp<T>(operation: (root: string, transactionTmp: string) => T): T {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-transaction-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-transaction-test-'));
   const transactionTmp = join(root, 'tmp');
   mkdirSync(transactionTmp);
   const names = ['TMPDIR', 'TMP', 'TEMP'] as const;

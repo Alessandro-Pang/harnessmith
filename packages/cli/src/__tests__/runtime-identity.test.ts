@@ -10,7 +10,7 @@ const packageRoot = join(dirname(dirname(dirname(fileURLToPath(import.meta.url))
 const bundledSkill = join(packageRoot, 'template', 'skills', 'agent-harness');
 
 test('bundled runtime identity accepts the package source and a canonical alias', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-runtime-alias-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-runtime-alias-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const alias = join(root, 'package-alias');
   symlinkSync(packageRoot, alias, process.platform === 'win32' ? 'junction' : 'dir');
@@ -27,7 +27,7 @@ test('bundled runtime identity accepts the package source and a canonical alias'
 });
 
 test('bundled runtime identity rejects copied or missing installation contexts outside the package', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-runtime-copy-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-runtime-copy-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const copiedHarness = join(root, 'copied-host', 'skills', 'agent-harness');
   const recordedHub = join(root, 'recorded-hub');

@@ -90,7 +90,7 @@ export async function selectAgents({
   }
   return stopOnCancel(
     await multiselect({
-      message: 'Which coding agents should Harnessmith configure?',
+      message: 'Which coding agents should Kyrbis configure?',
       options: agents,
       initialValues: ['codex'],
       required: true,
@@ -161,7 +161,7 @@ export async function confirmAdopt(
 }
 
 export function startInteractive(output: PromptOutput): void {
-  intro(pc.bgCyan(pc.black(' Harnessmith ')), { output });
+  intro(pc.bgCyan(pc.black(' Kyrbis ')), { output });
 }
 
 export function finishInteractive(message: string, output: PromptOutput): void {

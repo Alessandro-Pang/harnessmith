@@ -1,4 +1,4 @@
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { withExclusiveDirectoryLock } from './exclusive-lock.js';
 import { withUserDataCoordinationLocks } from './user-data-lock.js';
 

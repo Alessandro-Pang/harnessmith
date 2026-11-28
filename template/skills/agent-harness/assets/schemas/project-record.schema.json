@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://harnessmith.dev/schemas/project-record.json",
-  "title": "Harnessmith central project record",
+  "$id": "https://kyrbis.dev/schemas/project-record.json",
+  "title": "Kyrbis central project record",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "projectId", "displayName", "remoteAliases"],

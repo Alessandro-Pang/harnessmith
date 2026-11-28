@@ -11,10 +11,10 @@ lang: en
 # Evidence and evaluation
 
 An exit code of 0, the agent saying "done", and verified real-host behavior are three things that often get blended
-into a single "pass". Harnessmith keeps them apart because each conclusion needs evidence at its own level. This
+into a single "pass". Kyrbis keeps them apart because each conclusion needs evidence at its own level. This
 page explains what the four verification chains, the evaluation stages, and the post-release clean-room check can
 each prove, and which conclusions must remain `inconclusive`. Together they bound how far the sentence
-"Harnessmith has verified a capability" can actually reach.
+"Kyrbis has verified a capability" can actually reach.
 
 ## Four complementary verification chains
 
@@ -187,7 +187,7 @@ bytes in the registry cannot be changed — the only option left is to withhold 
 ## Why not check only the final text
 
 The final text may say "tests passed" while no files were modified; it may also lack the expected keywords even
-though the correct tool calls were completed. Harnessmith scenarios can combine structured tool records, file system
+though the correct tool calls were completed. Kyrbis scenarios can combine structured tool records, file system
 diffs, independent verifiers, per-item behavior assertions, and forbidden-behavior assertions. Text matching can be
 one local predicate, but it should not decide the overall verdict on its own.
 
@@ -195,11 +195,11 @@ one local predicate, but it should not decide the overall verdict on its own.
 
 First, separate product-behavior failures from evaluation-infrastructure failures. Being unable to reach the host,
 expired authentication, or a runner timeout can only yield `infra-inconclusive` and cannot directly prove that
-Harnessmith does not support that host; a failure of the evaluator itself must be recorded as `evaluator-failed` and
+Kyrbis does not support that host; a failure of the evaluator itself must be recorded as `evaluator-failed` and
 cannot masquerade as `behavior-failed`. Likewise, a local `eval:validate` pass cannot be upgraded into "verified on
 a real host".
 
 For the concrete commands, see `eval:check`, `eval:validate`, `eval:gate`, `release:check`, and
 `release:verify-registry` in the project's `package.json`; the currently published capabilities and evidence paths
 are defined by the
-[capability claims—evidence matrix](https://github.com/Alessandro-Pang/harnessmith/blob/main/apps/docs/site/capability-evidence.yaml).
+[capability claims—evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml).

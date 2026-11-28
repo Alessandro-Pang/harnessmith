@@ -26,7 +26,7 @@ function exactKeys(value: Record<string, unknown>, allowed: Set<string>): boolea
 export function readTransferBrief(resource: BackupResourceContent): TaskTransferBrief {
   const value = JSON.parse(resource.content) as Record<string, unknown>;
   if (
-    value.format !== 'harnessmith-task-transfer' ||
+    value.format !== 'kyrbis-task-transfer' ||
     value.schemaVersion !== 1 ||
     !exactKeys(value, briefKeys) ||
     typeof value.sourceTaskId !== 'string' ||
@@ -79,7 +79,7 @@ export function readTransferBrief(resource: BackupResourceContent): TaskTransfer
     };
   });
   return {
-    format: 'harnessmith-task-transfer',
+    format: 'kyrbis-task-transfer',
     schemaVersion: 1,
     sourceTaskId: value.sourceTaskId,
     objective: value.objective,

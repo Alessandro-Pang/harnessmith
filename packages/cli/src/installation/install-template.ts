@@ -1,6 +1,6 @@
 import { homedir, userInfo } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
-import { replaceTemplateTokens } from '@harnessmith/shared/text/template-tokens';
+import { replaceTemplateTokens } from '@kyrbis/shared/text/template-tokens';
 import type { UserDataPaths } from '../shared/types.js';
 
 function owner(env: NodeJS.ProcessEnv): string {

@@ -18,8 +18,8 @@ import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
-const runtimeCli = join(packageRoot, '..', '..', 'bin', 'harness.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
+const runtimeCli = join(packageRoot, '..', '..', 'bin', 'krx.mjs');
 
 function testEnv(root: string, overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return {
@@ -76,7 +76,7 @@ function backupWithContent(directory: string, prefix: string, expected: string):
 test('installs all adapters, renders instruction files, and preserves legacy user data', {
   timeout: 60_000,
 }, () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const project = join(root, 'project');
   const codex = join(root, 'codex-home');
@@ -109,7 +109,7 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   const cursorRules = readFileSync(join(cursor, 'rules', 'agent-harness.mdc'), 'utf8');
   assert.doesNotMatch(codexRules, /\{\{HARNESS_[A-Z_]+\}\}/);
   assert.ok(codexRules.includes(join(root, 'agent-docs', 'profile.md')));
-  assert.match(codexRules, /`harness`/);
+  assert.match(codexRules, /`krx`/);
   for (const instruction of [
     join(codex, 'AGENTS.md'),
     join(claude, 'AGENTS.md'),
@@ -122,14 +122,14 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   assert.match(claudeRules, /宿主原生 memory 只是待核对线索/);
   assert.match(cursorRules, /^---\ndescription: Personal coding agent harness/m);
   assert.match(cursorRules, /alwaysApply: true/);
-  assert.match(cursorRules, /managed-by: harnessmith/);
-  assert.ok(existsSync(join(codex, '.harnessmith', 'install.json')));
+  assert.match(cursorRules, /managed-by: kyrbis/);
+  assert.ok(existsSync(join(codex, '.kyrbis', 'install.json')));
   assert.ok(existsSync(join(root, 'agent-docs', 'README.md')));
   assert.ok(existsSync(join(root, 'agent-docs', 'profile.md')));
   assert.ok(existsSync(join(root, 'personal-harness', 'AGENTS.md')));
-  assert.equal(existsSync(join(root, '.harnessmith', 'dist')), false);
-  assert.equal(existsSync(join(root, '.harnessmith', 'scripts')), false);
-  assert.equal(existsSync(join(root, '.harnessmith', '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(root, '.kyrbis', 'dist')), false);
+  assert.equal(existsSync(join(root, '.kyrbis', 'scripts')), false);
+  assert.equal(existsSync(join(root, '.kyrbis', '.kyrbis', 'install.json')), false);
 
   const projectStatus = spawnSync('git', ['-C', project, 'status', '--short'], {
     encoding: 'utf8',
@@ -148,7 +148,7 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   );
   assert.equal(readFileSync(join(legacyHub, 'state', 'keep.txt'), 'utf8'), 'preserved state');
   assert.equal(existsSync(join(legacyHub, 'entry')), false);
-  assert.equal(existsSync(join(legacyHub, '.harnessmith')), false);
+  assert.equal(existsSync(join(legacyHub, '.kyrbis')), false);
 
   for (const skill of [
     join(root, '.agents', 'skills', 'agent-harness'),
@@ -175,7 +175,7 @@ test('installs all adapters, renders instruction files, and preserves legacy use
 });
 
 test('refuses unmanaged files without force and restores them on uninstall', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-conflict-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-conflict-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const codex = join(root, 'codex-home');
   mkdirSync(codex, { recursive: true });
@@ -187,18 +187,18 @@ test('refuses unmanaged files without force and restores them on uninstall', () 
   assert.equal(readFileSync(join(codex, 'AGENTS.md'), 'utf8'), 'personal rules');
 
   execute(root, ['--agent', 'codex', '--force']);
-  assert.match(readFileSync(join(codex, 'AGENTS.md'), 'utf8'), /managed-by: harnessmith/);
+  assert.match(readFileSync(join(codex, 'AGENTS.md'), 'utf8'), /managed-by: kyrbis/);
   const uninstalled = execute(root, ['uninstall', '--agent', 'codex']);
   assert.match(uninstalled, /Uninstalled codex/);
   assert.equal(readFileSync(join(codex, 'AGENTS.md'), 'utf8'), 'personal rules');
   assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
-  assert.equal(existsSync(join(codex, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(codex, '.kyrbis', 'install.json')), false);
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
-  assert.equal(existsSync(join(root, '.harnessmith', 'skills')), false);
+  assert.equal(existsSync(join(root, '.kyrbis', 'skills')), false);
 });
 
 test('requires force when a managed file was modified and restore returns the previous layer', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-restore-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-restore-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex']);
   const rules = join(root, 'codex-home', 'AGENTS.md');
@@ -214,7 +214,7 @@ test('requires force when a managed file was modified and restore returns the pr
 });
 
 test('json restore refusal uses the stable safety error contract', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-restore-json-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-restore-json-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex']);
   const rules = join(root, 'codex-home', 'AGENTS.md');
@@ -230,10 +230,10 @@ test('json restore refusal uses the stable safety error contract', () => {
 });
 
 test('rejects a tampered installation record before recovery touches paths', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-record-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-record-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex']);
-  const recordPath = join(root, 'codex-home', '.harnessmith', 'install.json');
+  const recordPath = join(root, 'codex-home', '.kyrbis', 'install.json');
   const victim = join(root, 'victim.txt');
   writeFileSync(victim, 'keep me');
   const record = JSON.parse(readFileSync(recordPath, 'utf8'));
@@ -247,7 +247,7 @@ test('rejects a tampered installation record before recovery touches paths', () 
 });
 
 test('dry-run reports destinations without creating agent homes', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-dry-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-dry-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'project'));
   const output = execute(root, ['--agent', 'all', '--project', join(root, 'project'), '--dry-run']);
@@ -271,7 +271,7 @@ test('dry-run reports destinations without creating agent homes', () => {
 });
 
 test('json mode emits parseable automation output without terminal decoration', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-json-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-json-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'project'));
   const preview = execute(root, [
@@ -306,7 +306,7 @@ test('json mode emits parseable automation output without terminal decoration', 
 });
 
 test('json mode emits a structured safety error and a distinct exit code', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-json-error-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-json-error-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const codex = join(root, 'codex-home');
   mkdirSync(codex, { recursive: true });
@@ -325,7 +325,7 @@ test('json mode emits a structured safety error and a distinct exit code', () =>
 });
 
 test('json mode converts Commander usage failures into one structured error', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-json-usage-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-json-usage-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
   const result = executeResult(root, ['install', '--agent', 'codex', '--unknown', '--json']);
@@ -340,7 +340,7 @@ test('json mode converts Commander usage failures into one structured error', ()
 });
 
 test('json mode never prompts when the target agent is missing', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-json-agent-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-json-agent-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
   const result = executeResult(root, ['install', '--dry-run', '--json']);
@@ -353,7 +353,7 @@ test('json mode never prompts when the target agent is missing', () => {
 });
 
 test('no-init-global installs files without creating shared memory', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-no-init-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-no-init-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex', '--no-init-global']);
   const skill = join(root, '.agents', 'skills', 'agent-harness');
@@ -366,7 +366,7 @@ test('no-init-global installs files without creating shared memory', () => {
 });
 
 test('global-memory initialization failure rolls back installed files', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-init-failure-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-init-failure-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const codex = join(root, 'codex-home');
   mkdirSync(codex, { recursive: true });
@@ -377,16 +377,16 @@ test('global-memory initialization failure rolls back installed files', () => {
   assert.equal(result.status, 1);
   assert.equal(readFileSync(join(codex, 'AGENTS.md'), 'utf8'), 'original rules');
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
-  assert.equal(existsSync(join(root, '.harnessmith', 'skills')), false);
+  assert.equal(existsSync(join(root, '.kyrbis', 'skills')), false);
   assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
   assert.equal(readFileSync(join(root, 'agent-docs'), 'utf8'), 'path blocker');
 });
 
 test('mutable Harness state stays managed across status and upgrade', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-state-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-state-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex']);
-  const state = join(root, '.harnessmith', 'state');
+  const state = join(root, '.kyrbis', 'state');
   mkdirSync(state, { recursive: true });
   writeFileSync(join(state, 'runtime.json'), '{"checkpoint":1}\n');
 
@@ -397,7 +397,7 @@ test('mutable Harness state stays managed across status and upgrade', () => {
 });
 
 test('multi-Agent uninstall preflights every target before changing any target', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-lifecycle-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-lifecycle-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex,claude']);
   const codexRules = join(root, 'codex-home', 'AGENTS.md');
@@ -408,12 +408,12 @@ test('multi-Agent uninstall preflights every target before changing any target',
   assert.equal(result.status, 3);
   assert.match(result.stderr, /modified/);
   assert.ok(existsSync(codexRules));
-  assert.ok(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')));
-  assert.ok(existsSync(join(root, 'claude-home', '.harnessmith', 'install.json')));
+  assert.ok(existsSync(join(root, 'codex-home', '.kyrbis', 'install.json')));
+  assert.ok(existsSync(join(root, 'claude-home', '.kyrbis', 'install.json')));
 });
 
 test('overlapping Agent homes are rejected before creating files', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-overlap-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-overlap-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const shared = join(root, 'shared-home');
   const result = executeResult(root, ['--agent', 'codex,claude', '--dry-run'], {
@@ -426,7 +426,7 @@ test('overlapping Agent homes are rejected before creating files', () => {
 });
 
 test('rejects a symlinked Cursor rules directory before writing outside the project', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-symlink-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-symlink-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const project = join(root, 'project');
   const cursor = join(project, '.cursor');
@@ -450,11 +450,11 @@ test('rejects a symlinked Cursor rules directory before writing outside the proj
   assert.match(result.stderr, /symlink|symbolic link/i);
   assert.equal(existsSync(join(outside, 'agent-harness.mdc')), false);
   assert.equal(existsSync(join(cursor, 'skills', 'agent-harness')), false);
-  assert.equal(existsSync(join(cursor, '.harnessmith', 'install.json')), false);
+  assert.equal(existsSync(join(cursor, '.kyrbis', 'install.json')), false);
 });
 
 test('uninstall preserves customized personal overlay', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-personal-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-personal-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex']);
   const personalRules = join(root, 'personal-harness', 'AGENTS.md');

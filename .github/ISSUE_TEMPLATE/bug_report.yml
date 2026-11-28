@@ -1,18 +1,18 @@
 name: '🐞 Bug Report / 缺陷报告'
-description: Report a reproducible Harnessmith problem / 报告可复现的 Harnessmith 问题
+description: Report a reproducible Kyrbis problem / 报告可复现的 Kyrbis 问题
 title: '[Bug]: '
 body:
   - type: markdown
     attributes:
       value: |
-        Search existing issues first. For security vulnerabilities, use [Private Vulnerability Reporting](https://github.com/Alessandro-Pang/harnessmith/security/advisories/new) instead of a public issue.
-        请先搜索已有 Issue。安全漏洞请通过[私有安全公告](https://github.com/Alessandro-Pang/harnessmith/security/advisories/new)报告，不要公开提交。
+        Search existing issues first. For security vulnerabilities, use [Private Vulnerability Reporting](https://github.com/Alessandro-Pang/kyrbis/security/advisories/new) instead of a public issue.
+        请先搜索已有 Issue。安全漏洞请通过[私有安全公告](https://github.com/Alessandro-Pang/kyrbis/security/advisories/new)报告，不要公开提交。
 
   - type: textarea
     id: description
     attributes:
       label: Problem Description / 问题描述
-      description: What happened, and which Harnessmith behavior is incorrect? / 实际发生了什么，哪项 Harnessmith 行为不符合预期？
+      description: What happened, and which Kyrbis behavior is incorrect? / 实际发生了什么，哪项 Kyrbis 行为不符合预期？
       placeholder: Provide a clear and concise description. / 请清晰、简洁地描述问题。
     validations:
       required: true
@@ -23,7 +23,7 @@ body:
       label: Minimal Reproduction / 最小复现
       description: Provide exact commands and the smallest safe reproduction. Do not include secrets or personal memory content. / 请提供准确命令和最小安全复现，不要包含凭据或个人记忆正文。
       placeholder: |
-        1. Run / 执行：npx harnessmith ...
+        1. Run / 执行：npx kyrbis ...
         2. Inspect / 检查：...
         3. Observe / 结果：...
     validations:
@@ -50,7 +50,7 @@ body:
       label: Environment / 运行环境
       description: Provide what you know; use “unknown” when unavailable. / 请填写已知信息，不清楚的项目可写“未知”。
       placeholder: |
-        Harnessmith version / 版本：
+        Kyrbis version / 版本：
         Host: Codex / Cursor / Claude Code / OpenCode / Kimi Code CLI / Zed Agent / DeepSeek Harness / Pi Agent / installer only
         Scope / 范围：global / project
         OS：

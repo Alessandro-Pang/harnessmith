@@ -12,7 +12,7 @@ lang: en
 
 Chat history is good for conversation, but it is not a reliable long-term work database: it expires, it gets
 truncated by compression, and it does not automatically distinguish "what we believed at the time" from "what has
-been proven". Harnessmith splits cross-session state into two roles: Memory helps you find history worth
+been proven". Kyrbis splits cross-session state into two roles: Memory helps you find history worth
 re-checking, and Task records objectives, progress, next steps, and completion conditions. They are separate because
 leads and task contracts carry different levels of trust.
 
@@ -93,10 +93,10 @@ verification".
 | Location | Contents | Boundary |
 | --- | --- | --- |
 | Host-native memory | Historical leads the host recalls automatically | Input to verify only |
-| `~/.harnessmith/rules` | User-maintained personal rules and cross-repository relationships | Personal overlay; upgrades and uninstalls never overwrite it |
-| `~/.harnessmith/memory/profile.md` | Current identity, working style, and long-term preferences | The only canonical user profile in the Harness |
-| `~/.harnessmith/memory/core.md` and other global Memory | Cross-project topics and high-value distilled entry points | Never stores a second current profile |
-| `~/.harnessmith/project-memory/projects/<projectId>/agent-docs` | Inputs, sessions, work state, evidence, and distilled findings | Reviewable but non-authoritative; a checkout projection is only an entry to the same data |
+| `~/.kyrbis/rules` | User-maintained personal rules and cross-repository relationships | Personal overlay; upgrades and uninstalls never overwrite it |
+| `~/.kyrbis/memory/profile.md` | Current identity, working style, and long-term preferences | The only canonical user profile in the Harness |
+| `~/.kyrbis/memory/core.md` and other global Memory | Cross-project topics and high-value distilled entry points | Never stores a second current profile |
+| `~/.kyrbis/project-memory/projects/<projectId>/agent-docs` | Inputs, sessions, work state, evidence, and distilled findings | Reviewable but non-authoritative; a checkout projection is only an entry to the same data |
 | `docs/`, code, tests, schemas, CI | The project's current facts and executable constraints | The authoritative layer |
 
 Inside the project's central `agent-docs` there is a further split: `core.md` is the active index; `inputs/` stores user
@@ -106,7 +106,7 @@ stores closed or superseded content. When reading, look at the index and metadat
 whole directory or the archive by default.
 
 One honest limitation must be stated: there is currently no stable session-end or compaction-before host hook, so
-Harnessmith cannot mechanically guarantee that a handoff is written before every context compression. The rules
+Kyrbis cannot mechanically guarantee that a handoff is written before every context compression. The rules
 require updates on known compaction signals, when a phase completes and follow-up work remains, or when the recovery
 snapshot is insufficient, but this still falls within the host's execution boundary. What documentation can require
 and what a mechanism can guarantee are two different things.
@@ -141,9 +141,9 @@ traceability would require a different system, not a loosened version of this sc
 
 Commands, schemas, and state machines are defined by the Runtime distributed with the npm package:
 
-- [Harness CLI architecture](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md)
-- [Project Memory standard](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/standards/project-agent-docs.md)
-- [Long-running task protocol](https://github.com/Alessandro-Pang/harnessmith/blob/main/template/skills/agent-harness/docs/core/long-running-tasks.md)
+- [Harness CLI architecture](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/core/harness-cli-architecture.md)
+- [Project Memory standard](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/standards/project-agent-docs.md)
+- [Long-running task protocol](https://github.com/Alessandro-Pang/kyrbis/blob/main/template/skills/agent-harness/docs/core/long-running-tasks.md)
 
 This site helps people understand the concepts; the installed template documentation and the code and schemas of
 the corresponding version are that version's operational contract.

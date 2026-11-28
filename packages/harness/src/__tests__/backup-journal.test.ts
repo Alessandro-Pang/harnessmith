@@ -44,7 +44,7 @@ Journal content.
 }
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-journal-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-journal-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'source');

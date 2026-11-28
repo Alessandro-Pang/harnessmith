@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { canonicalPath, isPathInside } from '@harnessmith/shared/filesystem/path';
-import { HarnessmithError } from '../shared/errors.js';
+import { canonicalPath, isPathInside } from '@kyrbis/shared/filesystem/path';
+import { KyrbisError } from '../shared/errors.js';
 import { type GitInspection, inspectGit } from '../shared/git-inspection.js';
 import type {
   Adapter,
@@ -23,21 +23,21 @@ export interface AdapterResolveContext {
 export type AdapterResolver = (context: AdapterResolveContext) => Adapter;
 
 function gitInspectionError(action: string, result: Exclude<GitInspection, { ok: true }>): never {
-  throw new HarnessmithError('INTEGRITY_ERROR', `Unable to ${action}: ${result.message}`, 3);
+  throw new KyrbisError('INTEGRITY_ERROR', `Unable to ${action}: ${result.message}`, 3);
 }
 
 export function projectRoot(input: string): string {
   const requested = resolve(input);
   if (!existsSync(requested))
-    throw new HarnessmithError('CLI_USAGE', `Project path does not exist: ${requested}`, 2);
+    throw new KyrbisError('CLI_USAGE', `Project path does not exist: ${requested}`, 2);
   if (!statSync(requested).isDirectory())
-    throw new HarnessmithError('CLI_USAGE', `Project path is not a directory: ${requested}`, 2);
+    throw new KyrbisError('CLI_USAGE', `Project path is not a directory: ${requested}`, 2);
   const canonicalRequested = canonicalPath(requested);
   const inspection = inspectGit(canonicalRequested, ['rev-parse', '--show-toplevel']);
   if (inspection.ok) {
     const root = canonicalPath(inspection.stdout.trim());
     if (!isPathInside(root, canonicalRequested)) {
-      throw new HarnessmithError(
+      throw new KyrbisError(
         'INTEGRITY_ERROR',
         `Git root is outside the requested project boundary: ${root}`,
         3,
@@ -91,7 +91,7 @@ export function hostAdapter(
     label: definition.label,
     home,
     userData,
-    record: join(home, '.harnessmith', 'install.json'),
+    record: join(home, '.kyrbis', 'install.json'),
     outputs,
     capabilities: definition.capabilities,
     ...(project ? { project } : {}),
@@ -115,7 +115,7 @@ export function gitExcludePath(root: string): { path: string; root: string } | n
   const path = canonicalPath(resolve(root, pathInspection.stdout.trim()));
   const expected = canonicalPath(join(commonRoot, 'info', 'exclude'));
   if (!isPathInside(commonRoot, path) || path !== expected) {
-    throw new HarnessmithError(
+    throw new KyrbisError(
       'INTEGRITY_ERROR',
       `Git exclude path is outside the Git common directory: ${path}`,
       3,

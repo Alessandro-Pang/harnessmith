@@ -1,6 +1,6 @@
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
-import { sha256Prefixed } from '@harnessmith/shared/text/sha256';
-import { HarnessmithError } from '../shared/errors.js';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
+import { sha256Prefixed } from '@kyrbis/shared/text/sha256';
+import { KyrbisError } from '../shared/errors.js';
 
 export const portableConfigPaths = [
   'AGENTS.md',
@@ -32,7 +32,7 @@ export interface PortableConfigExclusion {
 
 export interface PortableConfigBundle {
   schemaVersion: 1;
-  kind: 'harnessmith-portable-config';
+  kind: 'kyrbis-portable-config';
   rootKind: 'personal-overlay';
   collectionResult: 'complete' | 'partial';
   resources: PortableConfigResource[];
@@ -52,7 +52,7 @@ export function portableBundleDigest(bundle: Omit<PortableConfigBundle, 'bundleD
 }
 
 function integrity(message: string): never {
-  throw new HarnessmithError('INTEGRITY_ERROR', message, 3);
+  throw new KyrbisError('INTEGRITY_ERROR', message, 3);
 }
 
 function object(value: unknown, name: string): Record<string, unknown> {
@@ -120,7 +120,7 @@ export function parsePortableConfigBundle(value: unknown): PortableConfigBundle 
     'bundle',
   );
   if (bundle.schemaVersion !== 1) integrity('Unsupported portable config schema version');
-  if (bundle.kind !== 'harnessmith-portable-config' || bundle.rootKind !== 'personal-overlay') {
+  if (bundle.kind !== 'kyrbis-portable-config' || bundle.rootKind !== 'personal-overlay') {
     integrity('Invalid portable config kind');
   }
   if (!Array.isArray(bundle.resources) || !Array.isArray(bundle.exclusions)) {
@@ -149,7 +149,7 @@ export function parsePortableConfigBundle(value: unknown): PortableConfigBundle 
   }
   const normalized = {
     schemaVersion: 1,
-    kind: 'harnessmith-portable-config',
+    kind: 'kyrbis-portable-config',
     rootKind: 'personal-overlay',
     collectionResult: expectedResult,
     resources,

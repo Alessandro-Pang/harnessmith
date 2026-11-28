@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
 import {

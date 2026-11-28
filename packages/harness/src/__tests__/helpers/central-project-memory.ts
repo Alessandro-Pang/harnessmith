@@ -27,7 +27,7 @@ export interface CentralProjectFixture {
  * layout and no migration machinery.
  */
 export function centralProjectFixture(): CentralProjectFixture {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-project-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-central-project-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const storeRoot = join(root, 'central-store');
   const runtime = harnessRuntime(root, { projectMemoryStore: storeRoot });
@@ -50,6 +50,6 @@ export function centralProjectFixture(): CentralProjectFixture {
 /** Same fixture, but the central store manifest is missing so resolution conflicts. */
 export function conflictingCentralProjectFixture(): CentralProjectFixture {
   const fixture = centralProjectFixture();
-  rmSync(join(fixture.storeRoot, '.harnessmith-store.json'), { force: true });
+  rmSync(join(fixture.storeRoot, '.kyrbis-store.json'), { force: true });
   return fixture;
 }

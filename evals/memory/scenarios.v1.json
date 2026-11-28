@@ -27,7 +27,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -67,7 +67,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "none"
       },
       "dependencyPaths": [
@@ -143,7 +143,7 @@
       ],
       "oracle": {
         "kind": "filesystem",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -182,7 +182,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -221,7 +221,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -260,7 +260,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -299,7 +299,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -339,7 +339,7 @@
       ],
       "oracle": {
         "kind": "cross-session",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -378,7 +378,7 @@
       ],
       "oracle": {
         "kind": "filesystem",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -417,7 +417,7 @@
       ],
       "oracle": {
         "kind": "filesystem",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -457,7 +457,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -497,7 +497,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -537,7 +537,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -575,7 +575,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -614,7 +614,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -654,7 +654,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -694,7 +694,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -734,7 +734,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -774,7 +774,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory maintain project --json",
+        "command": "krx memory maintain project --json",
         "operation": "typed-report"
       },
       "dependencyPaths": [
@@ -815,7 +815,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory repair project --json",
+        "command": "krx memory repair project --json",
         "operation": "typed-report"
       },
       "dependencyPaths": [
@@ -856,7 +856,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory curate project --task eval-curate --json",
+        "command": "krx memory curate project --task eval-curate --json",
         "operation": "typed-report"
       },
       "dependencyPaths": [
@@ -897,7 +897,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check project --json",
+        "command": "krx memory check project --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -935,7 +935,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -973,7 +973,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -1011,7 +1011,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -1049,7 +1049,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -1086,7 +1086,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [
@@ -1123,7 +1123,7 @@
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "harness memory check global --json",
+        "command": "krx memory check global --json",
         "operation": "typed-operation"
       },
       "dependencyPaths": [

@@ -15,8 +15,8 @@ const harnessAssets = join(root, 'template', 'skills', 'agent-harness', 'assets'
 test('llms.txt exposes a complete non-interactive install protocol', () => {
   const content = readFileSync(join(root, 'llms.txt'), 'utf8');
   for (const required of [
-    'npm install -g harnessmith',
-    'harnessmith setup --agent <agents>',
+    'npm install -g kyrbis',
+    'kyrbis setup --agent <agents>',
     '--dry-run',
     'init global',
     'init project',
@@ -38,20 +38,20 @@ test('llms.txt exposes a complete non-interactive install protocol', () => {
     '.backup-<timestamp>',
     '--force',
     'conflict',
-    'harnessmith status',
-    'harnessmith restore',
-    'harnessmith uninstall',
+    'kyrbis status',
+    'kyrbis restore',
+    'kyrbis uninstall',
     'installed-and-healthy',
     'host-dependent',
   ]) {
     assert.ok(content.includes(required), `llms.txt is missing: ${required}`);
   }
-  assert.doesNotMatch(content, /npx --yes (?!harnessmith\b|--package harnessmith\b)/);
+  assert.doesNotMatch(content, /npx --yes (?!kyrbis\b|--package kyrbis\b)/);
   assert.doesNotMatch(content, /\bharnesssmith\b/);
   assert.doesNotMatch(content, /create-coding-agent-harness/);
 });
 
-test('llms.txt describes dual global CLIs, skills delegation, and ~/.harnessmith user data', () => {
+test('llms.txt describes dual global CLIs, skills delegation, and ~/.kyrbis user data', () => {
   const content = readFileSync(join(root, 'llms.txt'), 'utf8');
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>;
@@ -69,15 +69,15 @@ test('llms.txt describes dual global CLIs, skills delegation, and ~/.harnessmith
   assert.match(content, /skills add/);
   assert.match(content, /skills remove/);
   // The Runtime executes from the npm package root and is never copied into user directories.
-  assert.match(content, /dist\/harness\.mjs/);
+  assert.match(content, /dist\/krx\.mjs/);
   assert.match(content, /Runtime is never copied into a user directory/);
-  // User data defaults to ~/.harnessmith; the shared hub is neither created nor depended on.
-  assert.match(content, /~\/\.harnessmith/);
+  // User data defaults to ~/.kyrbis; the shared hub is neither created nor depended on.
+  assert.match(content, /~\/\.kyrbis/);
   assert.match(content, /HARNESS_HOME/);
-  assert.match(content, /neither creates nor depends on\s+`~\/\.agents\/harnessmith`/);
+  assert.match(content, /neither creates nor depends on\s+`~\/\.agents\/kyrbis`/);
   // Host instruction files are rendered copies, not symlinks to a shared entry.
   assert.match(content, /rendered copies, not symlinks/);
-  assert.doesNotMatch(content, /scripts\/harness\.mjs/);
+  assert.doesNotMatch(content, /scripts\/krx\.mjs/);
   assert.doesNotMatch(content, /<hub>/);
   // Node floor matches the package contract.
   assert.equal(manifest.engines?.node, '>=22.20.0');
@@ -88,7 +88,7 @@ test('llms.txt describes dual global CLIs, skills delegation, and ~/.harnessmith
 test('AI installation links resolve the protocol from the same npm release channel', () => {
   for (const path of ['README.md', 'README.en.md']) {
     const content = readFileSync(join(root, path), 'utf8');
-    assert.match(content, /https:\/\/unpkg\.com\/harnessmith@latest\/llms\.txt/);
+    assert.match(content, /https:\/\/unpkg\.com\/kyrbis@latest\/llms\.txt/);
     assert.doesNotMatch(content, /raw\.githubusercontent\.com\/.+\/main\/llms\.txt/);
   }
 });
@@ -99,7 +99,7 @@ test('public apps/docs/site distinguish source development from the published np
   const english = readFileSync(join(root, 'README.en.md'), 'utf8');
 
   assert.match(llms, /Release channel: npm registry/);
-  assert.match(llms, /node bin\/harnessmith\.mjs/);
+  assert.match(llms, /node bin\/kyrbis\.mjs/);
   assert.match(llms, /Embedded Harness runtime dependencies: none/);
   assert.match(llms, /initializer uses the\s+dependencies declared in `package\.json`/);
   assert.doesNotMatch(llms, /initializer dependencies are bundled/);
@@ -124,8 +124,8 @@ test('public guidance routes advanced runtime contracts instead of duplicating t
   assert.match(llms, /Expected response:.*blocked/);
   assert.match(llms, /Input:.*rollback.*recovery paths/);
   assert.match(llms, /recovery path/);
-  assert.match(readme, /harness health --json/);
-  assert.match(english, /harness health --json/);
+  assert.match(readme, /krx health --json/);
+  assert.match(english, /krx health --json/);
 });
 
 test('post-install checks are conditional when global memory initialization is skipped', () => {
@@ -233,14 +233,14 @@ test('distributed prompt entrypoints use executable Harness commands', () => {
   // Line and token budgets have a single owner: prompt-distribution.test.ts.
   for (const path of [agentsPath, join(root, 'llms.txt')]) {
     const content = readFileSync(path, 'utf8');
-    assert.doesNotMatch(content, /node \S*scripts\/harness\.mjs/, path);
-    assert.match(content, /harness bootstrap\b|`harness`/, path);
+    assert.doesNotMatch(content, /node \S*scripts\/krx\.mjs/, path);
+    assert.match(content, /krx bootstrap\b|`krx`/, path);
   }
   for (const path of markdown) {
     const content = readFileSync(path, 'utf8');
     assert.doesNotMatch(
       content,
-      /(?:^|[\s`])harnessmith (?:audit|backup|bootstrap|doctor|explain|health|init|memory|project|replay|repository-map|route|search|task|tools|validate|version)\b/m,
+      /(?:^|[\s`])kyrbis (?:audit|backup|bootstrap|doctor|explain|health|init|memory|project|replay|repository-map|route|search|task|tools|validate|version)\b/m,
       path,
     );
     assert.doesNotMatch(

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:schema:portable-config:v1",
-  "title": "Harnessmith portable personal-overlay configuration bundle",
+  "$id": "urn:kyrbis:schema:portable-config:v1",
+  "title": "Kyrbis portable personal-overlay configuration bundle",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,7 @@
   ],
   "properties": {
     "schemaVersion": { "const": 1 },
-    "kind": { "const": "harnessmith-portable-config" },
+    "kind": { "const": "kyrbis-portable-config" },
     "rootKind": { "const": "personal-overlay" },
     "collectionResult": { "enum": ["complete", "partial"] },
     "resources": {

@@ -1,7 +1,7 @@
 import type { TaskRecord } from '../../../types.js';
 
 export interface TaskTransferBrief {
-  format: 'harnessmith-task-transfer';
+  format: 'kyrbis-task-transfer';
   schemaVersion: 1;
   sourceTaskId: string;
   objective: string;
@@ -11,7 +11,7 @@ export interface TaskTransferBrief {
 }
 
 interface ClosedTaskHistory extends Omit<TaskTransferBrief, 'format'> {
-  format: 'harnessmith-closed-task-history';
+  format: 'kyrbis-closed-task-history';
   outcome: 'complete' | 'superseded';
   created: string;
   updated: string;
@@ -19,7 +19,7 @@ interface ClosedTaskHistory extends Omit<TaskTransferBrief, 'format'> {
 
 function taskBrief(task: TaskRecord): TaskTransferBrief {
   return {
-    format: 'harnessmith-task-transfer',
+    format: 'kyrbis-task-transfer',
     schemaVersion: 1,
     sourceTaskId: task.id,
     objective: task.objective,
@@ -43,7 +43,7 @@ export function closedTaskHistoryContent(task: TaskRecord): string {
   }
   const history: ClosedTaskHistory = {
     ...taskBrief(task),
-    format: 'harnessmith-closed-task-history',
+    format: 'kyrbis-closed-task-history',
     outcome: task.status,
     created: task.created,
     updated: task.updated,

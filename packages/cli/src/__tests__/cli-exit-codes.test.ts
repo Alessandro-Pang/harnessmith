@@ -8,7 +8,7 @@ import lockfile from 'proper-lockfile';
 import { onTestFinished, test } from 'vitest';
 
 const packageRoot = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
-const cli = join(packageRoot, 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, 'bin', 'kyrbis.mjs');
 
 function fixture(prefix: string) {
   const root = mkdtempSync(join(tmpdir(), prefix));
@@ -47,7 +47,7 @@ function assertTextAndJsonExitCode(
 }
 
 test('real bin maps Commander failures to CLI_USAGE in text and JSON modes', () => {
-  const { root, env } = fixture('harnessmith-bin-usage-exit-');
+  const { root, env } = fixture('kyrbis-bin-usage-exit-');
   assertTextAndJsonExitCode(
     root,
     env,
@@ -58,7 +58,7 @@ test('real bin maps Commander failures to CLI_USAGE in text and JSON modes', () 
 });
 
 test('real bin maps safety refusals to SAFETY_CONFLICT in text and JSON modes', () => {
-  const { root, env } = fixture('harnessmith-bin-safety-exit-');
+  const { root, env } = fixture('kyrbis-bin-safety-exit-');
   mkdirSync(env.CODEX_HOME as string, { recursive: true });
   writeFileSync(join(env.CODEX_HOME as string, 'AGENTS.md'), 'unmanaged rules\n');
 
@@ -72,7 +72,7 @@ test('real bin maps safety refusals to SAFETY_CONFLICT in text and JSON modes', 
 });
 
 test('real bin maps missing lifecycle state to STATE_CONFLICT in text and JSON modes', () => {
-  const { root, env } = fixture('harnessmith-bin-state-exit-');
+  const { root, env } = fixture('kyrbis-bin-state-exit-');
   assertTextAndJsonExitCode(
     root,
     env,
@@ -83,12 +83,12 @@ test('real bin maps missing lifecycle state to STATE_CONFLICT in text and JSON m
 });
 
 test('real bin maps contended operations to OPERATION_LOCKED in text and JSON modes', () => {
-  const { root, env } = fixture('harnessmith-bin-lock-exit-');
+  const { root, env } = fixture('kyrbis-bin-lock-exit-');
   const installed = run(root, env, ['install', '--agent', 'codex', '--no-init-global']);
   assert.equal(installed.status, 0, `${installed.stdout}\n${installed.stderr}`);
   const codexHome = env.CODEX_HOME as string;
   const release = lockfile.lockSync(codexHome, {
-    lockfilePath: join(codexHome, '.harnessmith-operation.lock'),
+    lockfilePath: join(codexHome, '.kyrbis-operation.lock'),
     realpath: false,
     retries: 0,
   });

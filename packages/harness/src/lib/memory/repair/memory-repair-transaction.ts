@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
-import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Io, Runtime } from '../../../types.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
 import { withExclusiveDirectoryLock } from '../../filesystem/exclusive-lock.js';

@@ -1,5 +1,5 @@
 import { lstatSync, readFileSync } from 'node:fs';
-import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import type { Io, Runtime } from '../../../types.js';
 import { withExclusiveDirectoryLock } from '../../filesystem/exclusive-lock.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';

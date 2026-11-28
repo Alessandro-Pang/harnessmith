@@ -38,7 +38,7 @@ function lockNamespace(): string {
   } catch {
     if (process.platform === 'win32') base = homedir();
   }
-  const namespace = join(base, `harnessmith-user-data-locks-${userScope()}`);
+  const namespace = join(base, `kyrbis-user-data-locks-${userScope()}`);
   mkdirSync(namespace, { recursive: true, mode: 0o700 });
   const entry = lstatSync(namespace);
   if (!entry.isDirectory() || entry.isSymbolicLink()) {

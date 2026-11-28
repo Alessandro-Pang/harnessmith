@@ -28,11 +28,11 @@ export const requiredEvaluationAdapters = ['codex'] as const satisfies readonly 
 
 const requiredDistributionFiles = [
   'package.json',
-  'bin/harnessmith.mjs',
-  'bin/harness.mjs',
+  'bin/kyrbis.mjs',
+  'bin/krx.mjs',
   'dist/cli.js',
   'template/entry/AGENTS.md',
-  'dist/harness.mjs',
+  'dist/krx.mjs',
   'template/skills/agent-harness/manifest.json',
   'template/skills/agent-harness/assets/schemas/task.schema.json',
   'evals/scenarios.json',

@@ -12,7 +12,7 @@ import { explainStatus } from '../status/status-explanation.js';
 import { inspectStatusAll } from '../status/status-inspection.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
 
 function fixture(prefix: string) {
   const root = mkdtempSync(join(tmpdir(), prefix));
@@ -30,7 +30,7 @@ function fixture(prefix: string) {
 }
 
 test('status explanation classifies missing and unmanaged targets without writing', () => {
-  const { adapter } = fixture('harnessmith-status-uninstalled-');
+  const { adapter } = fixture('kyrbis-status-uninstalled-');
   const missing = explainStatus(elementAt(inspectStatusAll([adapter]), 0));
   assert.equal(missing.observedState, 'missing');
   assert.equal(missing.reasonCode, 'INSTALLATION_MISSING');
@@ -52,7 +52,7 @@ test('status explanation classifies missing and unmanaged targets without writin
 });
 
 test('status explanation reports managed, modified, partial, and backup evidence', () => {
-  const { env, adapter } = fixture('harnessmith-status-installed-');
+  const { env, adapter } = fixture('kyrbis-status-installed-');
   mkdirSync(adapter.home, { recursive: true });
   writeFileSync(elementAt(adapter.instructions, 0).path, 'original instructions\n');
   installAll([adapter], { env, force: true, noInitGlobal: true });
@@ -78,7 +78,7 @@ test('status explanation reports managed, modified, partial, and backup evidence
 });
 
 test('status explain JSON and text share state, reason, and safe next action semantics', () => {
-  const { root, env } = fixture('harnessmith-status-cli-');
+  const { root, env } = fixture('kyrbis-status-cli-');
   const adapter = createAdapter('codex', { env });
   installAll([adapter], { env, noInitGlobal: true });
   const baseArgs = ['status', '--agent', 'codex', '--explain'];
@@ -110,7 +110,7 @@ test('status explain JSON and text share state, reason, and safe next action sem
 });
 
 test('status explain reports unsupported adapters without resolving or writing paths', () => {
-  const { root, env } = fixture('harnessmith-status-unsupported-');
+  const { root, env } = fixture('kyrbis-status-unsupported-');
   const result = spawnSync(
     process.execPath,
     [cli, 'status', '--agent', 'windsurf', '--explain', '--json'],

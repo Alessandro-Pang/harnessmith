@@ -1,7 +1,7 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { assertSafePath, canonicalPath, isPathInside } from '@harnessmith/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
+import { assertSafePath, canonicalPath, isPathInside } from '@kyrbis/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
 import { listFiles } from '../../filesystem/file-discovery.js';

@@ -10,7 +10,7 @@ lang: en
 
 # Content and bilingual strategy
 
-This page defines how the Harnessmith documentation is layered, how facts are determined, how Chinese and English
+This page defines how the Kyrbis documentation is layered, how facts are determined, how Chinese and English
 content is maintained, and when tests need to be kept in sync. It is both a maintenance convention and the basis for
 readers to resolve conflicts.
 

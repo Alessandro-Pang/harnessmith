@@ -1,4 +1,4 @@
-import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { entryExists } from '@kyrbis/shared/filesystem/path';
 import { firstValueFromStatus } from '../shared/first-value.js';
 import { stateDefinitions } from '../shared/state-definitions.js';
 import type { Adapter, AdapterStatus, AdapterStatusInspection } from '../shared/types.js';
@@ -40,26 +40,26 @@ function safeActions(adapter: Adapter, state: ObservedState): SafeAction[] {
   const selector = `--agent ${adapter.name}${adapter.project ? ` --project ${adapter.project}` : ''}`;
   if (state === 'managed') {
     return [
-      action('STATUS_RECHECK', `harnessmith status ${selector} --explain`),
+      action('STATUS_RECHECK', `kyrbis status ${selector} --explain`),
       action('HOST_VERIFY', 'Verify behavior in a real Host session', true),
     ];
   }
   if (state === 'modified') {
     return [
-      action('INSPECT_DIFF', `harnessmith status ${selector} --explain`),
-      action('VERIFY_BACKUPS', `harnessmith restore ${selector} --dry-run`),
+      action('INSPECT_DIFF', `kyrbis status ${selector} --explain`),
+      action('VERIFY_BACKUPS', `kyrbis restore ${selector} --dry-run`),
     ];
   }
   if (state === 'partial') {
     return [
-      action('RESTORE_PREVIEW', `harnessmith restore ${selector} --dry-run`),
-      action('SETUP_PREVIEW', `harnessmith setup ${selector} --dry-run`),
+      action('RESTORE_PREVIEW', `kyrbis restore ${selector} --dry-run`),
+      action('SETUP_PREVIEW', `kyrbis setup ${selector} --dry-run`),
     ];
   }
   if (state === 'unmanaged') {
-    return [action('INSPECT_OWNERSHIP', `harnessmith setup ${selector} --dry-run`)];
+    return [action('INSPECT_OWNERSHIP', `kyrbis setup ${selector} --dry-run`)];
   }
-  return [action('SETUP_PREVIEW', `harnessmith setup ${selector} --dry-run`)];
+  return [action('SETUP_PREVIEW', `kyrbis setup ${selector} --dry-run`)];
 }
 
 export function explainStatus({ adapter, status, record }: AdapterStatusInspection) {
@@ -78,7 +78,7 @@ export function explainStatus({ adapter, status, record }: AdapterStatusInspecti
     adapter: adapter.name,
     observedState: state,
     reasonCode: reasonCode(state),
-    owner: 'harnessmith-installer' as const,
+    owner: 'kyrbis-installer' as const,
     risk:
       state === 'managed'
         ? ('low' as const)
@@ -99,7 +99,7 @@ export function explainStatus({ adapter, status, record }: AdapterStatusInspecti
     boundaries: {
       harnessCapability: {
         state: 'supported' as const,
-        owner: 'harnessmith-adapter' as const,
+        owner: 'kyrbis-adapter' as const,
         evidence: adapter.capabilities,
       },
       hostConfiguration: {
@@ -130,7 +130,7 @@ export function explainUnsupportedStatus(requestedAgents: string[]) {
     owner: 'none' as const,
     risk: 'unsupported' as const,
     evidence: { requestedAgents },
-    actions: [action('LIST_SUPPORTED_ADAPTERS', 'harnessmith capabilities --json')],
+    actions: [action('LIST_SUPPORTED_ADAPTERS', 'kyrbis capabilities --json')],
     boundaries: {
       harnessCapability: {
         state: 'unsupported' as const,

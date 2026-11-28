@@ -1,6 +1,6 @@
 ---
 title: 安装器 CLI
-description: Harnessmith 外层 CLI 的命令、选项与示例
+description: Kyrbis 外层 CLI 的命令、选项与示例
 owner: maintainers
 audience: users-and-maintainers
 status: active
@@ -9,9 +9,9 @@ updated: 2026-11-28
 
 # 安装器 CLI
 
-Harnessmith 有两条 CLI，分工不同：外层 `harnessmith` 负责「装进去、装得安全」——宿主 Adapter、安装事务、备份与恢复；安装后日常使用的路由、检索、Memory、Task 命令属于内嵌 Runtime，由独立的 `harness` 命令承载，见[运行时 CLI](/reference/runtime-cli)。这一页只讲外层 `harnessmith`。
+Kyrbis 有两条 CLI，分工不同：外层 `kyrbis` 负责「装进去、装得安全」——宿主 Adapter、安装事务、备份与恢复；安装后日常使用的路由、检索、Memory、Task 命令属于内嵌 Runtime，由独立的 `krx` 命令承载，见[运行时 CLI](/reference/runtime-cli)。这一页只讲外层 `kyrbis`。
 
-所有命令都用 `npx harnessmith <command>` 运行。`harnessmith --version` 输出 npm 包版本；Runtime 的 harnessVersion 用 `harness --version` 查看。先看全量命令表，再按场景展开。
+所有命令都用 `npx kyrbis <command>` 运行。`kyrbis --version` 输出 npm 包版本；Runtime 的 harnessVersion 用 `krx --version` 查看。先看全量命令表，再按场景展开。
 
 ## 命令总览
 
@@ -19,7 +19,7 @@ Harnessmith 有两条 CLI，分工不同：外层 `harnessmith` 负责「装进�
 | --- | --- | --- |
 | `setup` | 预览、确认、安装并验证首个 Harness | dry-run 否；确认后是 |
 | `adopt` | 盘点并安全导入已有 Host 规则 | 默认否；确认精确提案后是 |
-| `harnessmith` / `install` | 安装或升级 Harness | 是 |
+| `kyrbis` / `install` | 安装或升级 Harness | 是 |
 | `status` | 检查安装所有权与完整性 | 否 |
 | `restore` | 恢复当前记录指向的文件备份 | 是 |
 | `uninstall` | 恢复当前记录的备份并移除当前指令和记录 | 是 |
@@ -53,9 +53,9 @@ Harnessmith 有两条 CLI，分工不同：外层 `harnessmith` 负责「装进�
 `setup` 把 Host 选择、目标根、Adapter 能力边界、文件状态、预期变更、不变项和恢复命令组织成一份共享计划。`--dry-run`、交互确认和 `--json` 使用完全相同的计划结构。预览看到什么，写入就发生什么；非交互实际写入必须显式提供 `--yes`。
 
 ```bash
-npx harnessmith setup --agent codex --dry-run --json
-npx harnessmith setup --agent codex
-npx harnessmith setup --agent cursor --project /path/to/project --yes --json
+npx kyrbis setup --agent codex --dry-run --json
+npx kyrbis setup --agent codex
+npx kyrbis setup --agent cursor --project /path/to/project --yes --json
 ```
 
 计划把目标区分为 `missing`、`managed`、`unmanaged` 和 `modified`，并明确 `unsupported` 与 `host-dependent` 边界。确认步骤不会绕过安全策略：`unmanaged` / `modified` 默认拒绝，只有审阅所有权和备份行为后才能显式使用 `--force`。Host 文件事务失败会尝试回滚；skill 在 Host 提交后失败则明确报告部分完成，并保留已提交的 Host 文件。
@@ -68,11 +68,11 @@ npx harnessmith setup --agent cursor --project /path/to/project --yes --json
 
 ```bash
 # 第一步只读预览
-npx harnessmith adopt --agent codex --json
-npx harnessmith adopt --agent cursor --project /path/to/project --json
+npx kyrbis adopt --agent codex --json
+npx kyrbis adopt --agent cursor --project /path/to/project --json
 
 # 审阅后，以原样 proposalId 明确确认
-npx harnessmith adopt --agent codex --proposal <proposalId> --yes --json
+npx kyrbis adopt --agent codex --proposal <proposalId> --yes --json
 ```
 
 非交互写入必须同时提供 `--yes` 和精确 `--proposal`。文件在预览后发生变化时，提案失效并停止；secret、symlink、未知格式、越界路径与已修改的受管文件一律 fail closed。确认后的接管复用安装事务的完整预检、operation lock、精确备份与回滚，并只把可移植规则追加到用户所有的 personal overlay；Host frontmatter、受管理分发、可变 state 与项目 `.agent-docs` 不会混入 overlay。成功后再次运行只返回幂等的 `already-adopted`。
@@ -80,8 +80,8 @@ npx harnessmith adopt --agent codex --proposal <proposalId> --yes --json
 ## 可解释状态 `status --explain`
 
 ```bash
-npx harnessmith status --agent codex --explain
-npx harnessmith status --agent codex --explain --json
+npx kyrbis status --agent codex --explain
+npx kyrbis status --agent codex --explain --json
 ```
 
 解释输出包含 `observedState`、`reasonCode` 和 action `code`，逐项列出安装记录、受管理输出与备份证据。破坏性版本可能调整 JSON 契约，消费者应以发布的 schema 3 输出为准。
@@ -93,7 +93,7 @@ npx harnessmith status --agent codex --explain --json
 ## 脱敏诊断 `diagnostics`
 
 ```bash
-npx harnessmith diagnostics --agent codex --json
+npx kyrbis diagnostics --agent codex --json
 ```
 
 报告只包含 allowlist 中的版本、Adapter capability、状态码、计数、SHA-256 摘要、采集预算、失败分类和复核命令。原始 prompt、模型输出、tool arguments、文件正文、环境变量、secret、用户标识符和本地路径不能进入报告；未知字段由 schema 拒绝。命令只把报告预览到 stdout，不写文件也不上传，分享前由你审阅。默认把「能不能给别人看」的决定留在你手里。
@@ -104,14 +104,14 @@ npx harnessmith diagnostics --agent codex --json
 
 ```bash
 # 预览并可选写入一个新文件；不会覆盖已有输出
-npx harnessmith export --json
-npx harnessmith export --output ./harness-config.json --json
+npx kyrbis export --json
+npx kyrbis export --output ./harness-config.json --json
 
 # 第一步只校验 bundle、digest、目标状态并返回 proposalId
-npx harnessmith import --input ./harness-config.json --json
+npx kyrbis import --input ./harness-config.json --json
 
 # 审阅后确认完全相同的 bundle 与目标状态
-npx harnessmith import --input ./harness-config.json --proposal <proposalId> --yes --json
+npx kyrbis import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
 v1 bundle 只允许 personal overlay 的 `AGENTS.md` 和 Repository Map 两种表示；managed distribution、可变 state、全局/项目 Memory、Host credential、cache、临时文件和任意 workspace 内容始终排除。allowlist 文件含高置信 secret 或超过 256 KiB 时不会进入 bundle，并将导出标记为 `partial`。宁缺毋滥。
@@ -122,30 +122,30 @@ import 对未知 schema、未知字段、digest 不一致、路径越界、symli
 
 ```bash
 # 交互式安装
-npx harnessmith
+npx kyrbis
 
 # 首次配置引导
-npx harnessmith setup --agent codex --dry-run
-npx harnessmith setup --agent codex
+npx kyrbis setup --agent codex --dry-run
+npx kyrbis setup --agent codex
 
 # 多宿主安装前预览
-npx harnessmith --dry-run --agent codex,opencode,kimi-code
+npx kyrbis --dry-run --agent codex,opencode,kimi-code
 
 # Cursor 项目安装
-npx harnessmith install --agent cursor --project /path/to/project
+npx kyrbis install --agent cursor --project /path/to/project
 
 # 自动化检查
-npx harnessmith status --agent codex --json
-npx harnessmith status --agent codex --explain --json
-npx harnessmith adopt --agent codex --json
-npx harnessmith capabilities --json
-npx harnessmith diagnostics --agent codex --json
-npx harnessmith export --output ./harness-config.json --json
-npx harnessmith import --input ./harness-config.json --json
+npx kyrbis status --agent codex --json
+npx kyrbis status --agent codex --explain --json
+npx kyrbis adopt --agent codex --json
+npx kyrbis capabilities --json
+npx kyrbis diagnostics --agent codex --json
+npx kyrbis export --output ./harness-config.json --json
+npx kyrbis import --input ./harness-config.json --json
 
 # 回退生命周期
-npx harnessmith restore --agent codex
-npx harnessmith uninstall --agent codex
+npx kyrbis restore --agent codex
+npx kyrbis uninstall --agent codex
 ```
 
 ## 自动化输出与退出码
@@ -160,4 +160,4 @@ npx harnessmith uninstall --agent codex
 | 4 | operation lock 冲突 |
 | 5 | 没有可操作的安装状态（如 restore 找不到安装记录） |
 
-命令行参数是外层分发器契约。内嵌 Harness CLI 由独立的 `harness` 命令承载，负责文档路由、Memory、Task、仓库关系与审计；完整用户命令见[运行时 CLI](/reference/runtime-cli)，设计边界见[记忆与任务](/concepts/memory-and-tasks)。
+命令行参数是外层分发器契约。内嵌 Harness CLI 由独立的 `krx` 命令承载，负责文档路由、Memory、Task、仓库关系与审计；完整用户命令见[运行时 CLI](/reference/runtime-cli)，设计边界见[记忆与任务](/concepts/memory-and-tasks)。

@@ -1,4 +1,4 @@
-import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import type { Io } from '../../../types.js';
 import { type FrontmatterResult, parseFrontmatterDocument } from '../../contract/frontmatter.js';
 import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
@@ -126,7 +126,7 @@ function discoveredMemoryFiles(
         : `Invalid managed memory tree: ${message}`,
     );
     throw new Error(
-      'Memory check failed: 1 issue(s); typed writers are closed until the listed documents are repaired (harness memory check)',
+      'Memory check failed: 1 issue(s); typed writers are closed until the listed documents are repaired (krx memory check)',
       {
         cause: error instanceof Error ? error : undefined,
       },
@@ -232,7 +232,7 @@ export function validateMemoryRoot(
   } catch (error) {
     safeIo.error(`Memory secret scan failed: ${String(error)}`);
     throw new Error(
-      `Memory check failed: ${failures + 1} issue(s); typed writers are closed until the listed documents are repaired (harness memory check)`,
+      `Memory check failed: ${failures + 1} issue(s); typed writers are closed until the listed documents are repaired (krx memory check)`,
     );
   }
   for (const path of secretFiles) {
@@ -242,7 +242,7 @@ export function validateMemoryRoot(
   failures += validateMemoryReferences(root, state.references, entries, safeIo);
   if (failures > 0) {
     throw new Error(
-      `Memory check failed: ${failures} issue(s); typed writers are closed until the listed documents are repaired (harness memory check)`,
+      `Memory check failed: ${failures} issue(s); typed writers are closed until the listed documents are repaired (krx memory check)`,
     );
   }
   if (!quietSuccess) safeIo.log(`Memory check passed: ${root}`);

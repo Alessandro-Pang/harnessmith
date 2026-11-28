@@ -57,7 +57,7 @@ importers:
       '@commitlint/config-conventional':
         specifier: 21.2.2
         version: 21.2.2
-      '@harnessmith/shared':
+      '@kyrbis/shared':
         specifier: workspace:*
         version: link:packages/shared
       '@secretlint/secretlint-rule-preset-recommend':
@@ -143,13 +143,13 @@ importers:
 
   packages/cli:
     dependencies:
-      '@harnessmith/shared':
+      '@kyrbis/shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/harness:
     dependencies:
-      '@harnessmith/shared':
+      '@kyrbis/shared':
         specifier: workspace:*
         version: link:../shared
 

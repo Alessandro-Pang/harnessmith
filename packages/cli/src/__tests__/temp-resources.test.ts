@@ -7,7 +7,7 @@ import { temporaryResourceReport } from '../../../../scripts/temporary-resources
 import { createTemporaryWorkspace } from '../temporary-resources/temporary-resource.js';
 
 function fixture(): string {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-temp-report-test-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-temp-report-test-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   return root;
 }

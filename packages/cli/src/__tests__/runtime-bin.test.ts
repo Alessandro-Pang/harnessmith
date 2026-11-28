@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
 
 const packageRoot = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
-const outerBin = join(packageRoot, 'bin', 'harnessmith.mjs');
-const runtimeBin = join(packageRoot, 'bin', 'harness.mjs');
+const outerBin = join(packageRoot, 'bin', 'kyrbis.mjs');
+const runtimeBin = join(packageRoot, 'bin', 'krx.mjs');
 
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'harnessmith-runtime-bin-'));
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-runtime-bin-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const env: NodeJS.ProcessEnv = {
     ...process.env,
@@ -49,7 +49,7 @@ test('Runtime help names the harness executable', () => {
   const result = run(runtimeBin, root, env, ['health', '--help']);
 
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
-  assert.match(result.stdout, /Usage: harness health/);
+  assert.match(result.stdout, /Usage: krx health/);
 });
 
 test('Runtime bin maps Commander failures to CLI_USAGE in text and JSON modes', () => {
@@ -120,9 +120,9 @@ test('Runtime bin reports a missing bundle in text and JSON modes', () => {
   cpSync(join(packageRoot, 'bin'), join(isolated, 'bin'), { recursive: true });
   cpSync(join(packageRoot, 'dist'), join(isolated, 'dist'), {
     recursive: true,
-    filter: (path) => path !== join(packageRoot, 'dist', 'harness.mjs'),
+    filter: (path) => path !== join(packageRoot, 'dist', 'krx.mjs'),
   });
-  const isolatedBin = join(isolated, 'bin', 'harness.mjs');
+  const isolatedBin = join(isolated, 'bin', 'krx.mjs');
 
   const text = run(isolatedBin, root, env, ['version']);
   const json = run(isolatedBin, root, env, ['version', '--json']);

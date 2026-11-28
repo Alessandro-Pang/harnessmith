@@ -82,7 +82,7 @@ export function selectToolReport(runtime: Runtime, options: ToolQueryOptions, io
     source: candidate.source,
   }));
   const nextAction = {
-    command: `harness tools refresh ${options.capability} --json`,
+    command: `krx tools refresh ${options.capability} --json`,
     reason: 'No matching current inventory record exists; review the proposal before applying it',
   };
   const report = {

@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { onTestFinished, test, vi } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { type CurationApplySelection, curateMemory } from '../commands/memory/memory-curation.js';

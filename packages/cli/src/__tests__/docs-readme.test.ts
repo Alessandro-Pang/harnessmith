@@ -17,17 +17,17 @@ test('concise bilingual READMEs preserve onboarding and safety while routing dep
 
   assert.ok(chinese.split('\n').length <= 180, 'README.md must stay concise');
   assert.ok(english.split('\n').length <= 180, 'README.en.md must stay concise');
-  assert.match(chinese, /https:\/\/alexpang\.cn\/harnessmith\//);
-  assert.match(english, /https:\/\/alexpang\.cn\/harnessmith\/en\//);
+  assert.match(chinese, /https:\/\/alexpang\.cn\/kyrbis\//);
+  assert.match(english, /https:\/\/alexpang\.cn\/kyrbis\/en\//);
   // Canonical positioning prose is owned by public-positioning.test.ts; the READMEs only
   // need the onboarding path, safety commands, host list, and the evidence pointer.
 
   for (const content of [chinese, english]) {
-    assert.match(content, /npm install -g harnessmith/);
-    assert.match(content, /npx --yes harnessmith/);
-    assert.match(content, /harnessmith status/);
-    assert.match(content, /harnessmith restore/);
-    assert.match(content, /harnessmith uninstall/);
+    assert.match(content, /npm install -g kyrbis/);
+    assert.match(content, /npx --yes kyrbis/);
+    assert.match(content, /kyrbis status/);
+    assert.match(content, /kyrbis restore/);
+    assert.match(content, /kyrbis uninstall/);
     assert.match(content, /Codex/);
     assert.match(content, /Cursor/);
     assert.match(content, /Claude Code/);
@@ -51,8 +51,8 @@ test('READMEs state skills-delegated installation and a package-bundled Runtime 
   assert.match(english, /pinned `skills` package/);
   assert.match(english, /Runtime bundle shipped in the npm package/);
   for (const content of [chinese, english]) {
-    assert.doesNotMatch(content, /~\/\.agents\/harnessmith/);
-    assert.doesNotMatch(content, /scripts\/harness\.mjs/);
+    assert.doesNotMatch(content, /~\/\.agents\/kyrbis/);
+    assert.doesNotMatch(content, /scripts\/krx\.mjs/);
   }
 });
 

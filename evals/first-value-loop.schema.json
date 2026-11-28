@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:harnessmith:first-value-loop-scenario:v1",
+  "$id": "urn:kyrbis:first-value-loop-scenario:v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -83,7 +83,7 @@
           ]
         },
         "owner": {
-          "enum": ["docs", "user", "harnessmith-installer", "embedded-runtime", "host", "host-and-user"]
+          "enum": ["docs", "user", "kyrbis-installer", "embedded-runtime", "host", "host-and-user"]
         },
         "localObservable": { "type": "boolean" },
         "successSignals": { "$ref": "#/$defs/textList" },

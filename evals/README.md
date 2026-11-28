@@ -22,7 +22,7 @@ Run the real unified Codex evaluation suite against one immutable candidate tarb
 
 ```bash
 pnpm run eval:codex -- \
-  --package-artifact /absolute/path/harnessmith-x.y.z.tgz \
+  --package-artifact /absolute/path/kyrbis-x.y.z.tgz \
   --expected-package-sha256 <sha256> \
   --model <model> \
   --output-dir /absolute/new/codex-eval-suite
@@ -133,7 +133,7 @@ deliberate: copying or renaming it cannot satisfy the validator or release gate.
 
    ```bash
    npm pack --pack-destination /absolute/path/to/release-candidate
-   export HARNESS_RELEASE_ARTIFACT=/absolute/path/to/release-candidate/harnessmith-x.y.z.tgz
+   export HARNESS_RELEASE_ARTIFACT=/absolute/path/to/release-candidate/kyrbis-x.y.z.tgz
    ```
 
 2. Fingerprint that exact tarball and print the expected subject fingerprints:
@@ -156,7 +156,7 @@ deliberate: copying or renaming it cannot satisfy the validator or release gate.
 
    ```bash
    pnpm run eval:codex -- \
-     --package-artifact /absolute/path/to/release-candidate/harnessmith-x.y.z.tgz \
+     --package-artifact /absolute/path/to/release-candidate/kyrbis-x.y.z.tgz \
      --expected-package-sha256 <sha256> \
      --model gpt-5.6-sol \
      --output-dir /absolute/new/codex-eval-suite
@@ -183,7 +183,7 @@ The host capability matrix report selects, for each host/scenario cell, only the
 therefore cannot mask a newer failed or inconclusive evaluation.
 
 The rule fingerprint covers the files that are actually packaged: the outer `bin/` and compiled root `dist/`
-(including the bundled Runtime `dist/harness.mjs`), `template/entry/AGENTS.md`, the `agent-harness` skill's
+(including the bundled Runtime `dist/krx.mjs`), `template/entry/AGENTS.md`, the `agent-harness` skill's
 `SKILL.md` and `manifest.json`, routed Harness docs under `template/skills/agent-harness/docs`, and the skill's
 packaged schemas and generated personal/project rule templates under `assets/`. The fingerprint output lists package-relative paths read from the candidate;
 changing packaged executable behavior invalidates prior host records even if a maintainer forgets to bump a
@@ -248,7 +248,7 @@ workers, at most 15 minutes per scenario, at most 60 minutes for the suite, one 
 
 ```bash
 pnpm run eval:codex -- \
-  --package-artifact /absolute/path/harnessmith-x.y.z.tgz \
+  --package-artifact /absolute/path/kyrbis-x.y.z.tgz \
   --expected-package-sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
   --model gpt-5.6-sol \
   --concurrency 2 \

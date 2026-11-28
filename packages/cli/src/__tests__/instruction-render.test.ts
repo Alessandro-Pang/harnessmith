@@ -28,7 +28,7 @@ function fixture(prefix: string) {
 }
 
 test('every adapter instruction renders byte-identical managed output', () => {
-  const { project, env } = fixture('harnessmith-instruction-bytes-');
+  const { project, env } = fixture('kyrbis-instruction-bytes-');
   for (const entry of adapterRegistry) {
     const adapter = createAdapter(entry.name, { env, project });
     assert.ok(adapter.instructions.length > 0, `${entry.name} has instructions`);
@@ -38,14 +38,14 @@ test('every adapter instruction renders byte-identical managed output', () => {
         ? renderMdcInstructions(body)
         : renderMarkdownInstructions(body);
       assert.equal(rendered, expected, `${entry.name} ${instruction.path}`);
-      assert.ok(rendered.includes('managed-by: harnessmith'));
+      assert.ok(rendered.includes('managed-by: kyrbis'));
       assert.ok(rendered.includes(body));
     }
   }
 });
 
 test('cursor keeps a markdown entry and a distinct mdc native rule', () => {
-  const { project, env } = fixture('harnessmith-cursor-bytes-');
+  const { project, env } = fixture('kyrbis-cursor-bytes-');
   const adapter = createAdapter('cursor', { env, project });
   const entryInstruction = adapter.instructions.find(({ path }) => path.endsWith('AGENTS.md'));
   const mdcInstruction = adapter.instructions.find(({ path }) => path.endsWith('.mdc'));

@@ -220,7 +220,7 @@ test('release notes are categorized and only created after npm publication is ve
   const verificationCommand = text(verification?.run);
   assert.match(verificationCommand, /scripts\/release\/registry-verify\.ts/);
   assert.match(verificationCommand, /--version "\$\{GITHUB_REF_NAME#v\}"/);
-  assert.match(verificationCommand, /--expected-artifact \.release-ci\/harnessmith-\*\.tgz/);
+  assert.match(verificationCommand, /--expected-artifact \.release-ci\/kyrbis-\*\.tgz/);
   assert.match(verificationCommand, /--require-provenance/);
   assert.match(verificationCommand, /--evidence-file \.release-ci\/registry-verification\.json/);
   assert.doesNotMatch(verificationCommand, /npm view/);
@@ -241,7 +241,7 @@ test('release notes are categorized and only created after npm publication is ve
 
 test('changelog is a fixed pointer to GitHub Releases instead of an append-only history', () => {
   const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
-  assert.match(changelog, /github\.com\/Alessandro-Pang\/harnessmith\/releases/);
+  assert.match(changelog, /github\.com\/Alessandro-Pang\/kyrbis\/releases/);
   assert.doesNotMatch(changelog, /^## Unreleased$/m);
   assert.doesNotMatch(changelog, /^## \d+\.\d+\.\d+/m);
 });
