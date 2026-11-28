@@ -12,6 +12,7 @@ const rulePrefixes = [
   'bin',
   'dist',
   'template/skills/agent-harness/docs',
+  'template/skills/agent-harness/assets/data',
   'template/skills/agent-harness/assets/schemas',
   'template/skills/agent-harness/assets/templates',
 ];
@@ -113,6 +114,7 @@ function worktreeRuleFiles(root: string): Map<string, Buffer> {
     ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'docs')),
     ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'docs')),
     join(root, 'template', 'skills', 'agent-harness', 'manifest.json'),
+    ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'assets', 'data')),
     ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'assets', 'schemas')),
     ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'assets', 'templates')),
   ].sort();

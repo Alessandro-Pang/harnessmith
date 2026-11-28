@@ -4,7 +4,7 @@ description: The post-install Harness CLI for docs routing, Memory, Task, reposi
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-28
 lang: en
 ---
 
@@ -36,6 +36,7 @@ harnessmith --help
 | Continue a long-running task and verify acceptance items | `task` | Modifies the Task ledger |
 | Verify a Host signal replay | `replay` | Read-only; returns non-zero when evidence is insufficient |
 | Maintain responsibilities and relationships across repositories | `repository-map` | Checks read-only; writes require explicit arguments |
+| Discover local tools and maintain device-local inventory | `tools` | `list`, `select`, `check` read-only; `refresh` requires `--apply` to write; `record` writes explicitly |
 | Receive and summarize restricted run metadata | `audit` | `record` writes; queries read-only |
 
 This table captures the default posture of the entire command surface: read-only whenever possible, and writes
@@ -342,6 +343,38 @@ stands human review.
 eligible observations from built-in deterministic extractors, and everything else still forms proposals. It
 is proposal-only by default, and `--json` writes a machine-readable report. There is no legacy Markdown view
 migration command; an existing view without the generated marker is never overwritten.
+
+## Local tools: discovery and device-local inventory
+
+```bash
+harnessmith tools list --json
+harnessmith tools select content-search --project /path/to/project --json --limit 3
+harnessmith tools check content-search --project /path/to/project --json
+harnessmith tools refresh content-search --project /path/to/project --json
+harnessmith tools refresh content-search --project /path/to/project --apply --json
+harnessmith tools record custom-linter --capabilities security-scan --status verified --json
+```
+
+`list`, `select`, and `check` are read-only: they do not rescan on every task. `select` returns only a bounded set of
+currently matching records rather than requiring the model to read the full distributed catalog. `list` exposes
+missing/degraded/blocked/unknown records only with `--all`.
+
+`refresh` emits the same observation and applies no change by default. `--apply` is required to reconcile appearances,
+disappearances, and current evidence through the owning store, schema validation, runtime identity, SafePath, locks,
+and an atomic write. Unsupported inventory versions, malformed YAML, unknown fields, duplicate records, and conflicts
+fail closed instead of overwriting the prior file.
+
+Inventory lives in `~/.harnessmith/state/tools/inventory.yaml` (schemaVersion 1). It is device-local evidence, not a
+shared tool registry, a durable authorization, a project Memory fact, or backup/sync content. `detected` records an
+observed executable, dependency declaration, or advertised capability; only real use, host evidence, or an explicit
+`record` represents verification. Machine PATH, project dependency, and host-scoped MCP evidence stay separate and
+are never inferred from each other. Tokens, credentials, complete environment variables/PATH, raw output, and private
+connection strings are not stored.
+
+MCP/skills/applications/providers/apiTools use `--evidence <json>` together with a specific `--host <id>`. Without
+that bounded current evidence, host channels remain `unknown` and cannot be marked missing. Only an actually
+advertised capability paired with `authorizedRuntime: false` becomes `blocked`. Installation, service startup,
+credential inspection, client configuration mutation, and remote writes are deliberately outside these commands.
 
 ## Task: the long-running task ledger with acceptance criteria
 

@@ -31,14 +31,14 @@ metadata:
 
 | 路径 | 内容 | 何时读取 |
 | --- | --- | --- |
-| 全局 `harnessmith` | 与 skill 同包、同版本的自包含 Runtime 入口 | bootstrap、route、search、task、memory、health、validate |
+| 全局 `harnessmith` | 与 skill 同包、同版本的自包含 Runtime 入口 | bootstrap、route、search、task、memory、tools、health、validate |
 | `docs/README.md` | 快速路由表、目录职责和加载层级 | 需要人工挑选文档，或核对路由结果时 |
 | `docs/core/` | 跨任务稳定原则：operating model、execution loop、tool routing、safety、Git、长任务 | 路由返回 `topics` 命中时 |
 | `docs/playbooks/` | 七类任务动作的执行流程 | 路由返回 `primaryPlaybook` 时 |
 | `docs/references/` | CLI/Memory/Task/Repository Map 契约、reasoning modes、prompt 示例 | 路由或诊断明确需要时 |
 | `docs/standards/` | 项目 `AGENTS.md`、`.agent-docs/`、用户画像的设计标准 | 新建或精简这些文件时 |
 | `assets/templates/` | 个人 overlay、项目入口、`.agent-docs/` 骨架模板 | 由 `init`/`project init` 使用，不直接加载 |
-| `assets/schemas/` | Task、Replay、Repository Map、Memory promotion 的 JSON Schema | 校验或调试数据时 |
+| `assets/schemas/` | Task、Replay、Repository Map、Memory promotion、Tool Inventory 的 JSON Schema | 校验或调试数据时 |
 
 不要整体加载 `docs/`；路由和检索只决定发现，不授予权限。
 

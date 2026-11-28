@@ -11,10 +11,7 @@ import {
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-const documentPath = join(
-  root,
-  'template/skills/agent-harness/docs/references/git-project-overrides.md',
-);
+const documentPath = join(root, 'CONTRIBUTING.md');
 
 function documentedBranchPattern(document: string): string {
   const fences = [...document.matchAll(/```text\n([^\n]+)\n```/g)].map((match) =>

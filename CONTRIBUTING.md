@@ -54,8 +54,10 @@ host-neutrality test passing.
   Changes to the embedded runtime require focused tests under its own `__tests__/` directory; run them with
   `pnpm run test:harness`. End-to-end installation tests do not replace source-level command and library tests.
 - `template/` is the portable Harness core and must not identify a specific host product.
-- Stable rules go in the compact instruction template; detailed workflows go in the routed Harness docs under
-  `template/skills/agent-harness/docs`.
+- Stable installed-Agent rules go in the compact instruction template and routed Harness docs under
+  `template/skills/agent-harness/docs`. Runtime backend data belongs under `assets/`; maintainer research and design
+  records belong in the repository's `docs/design/` or documentation site, not in the distributed skill. Repository-only
+  rules belong in root `AGENTS.md` or this guide.
 - `.agent-docs` is non-authoritative memory, never the only source of project facts or rules. The personal
   overlay is user-owned and lives outside managed installation outputs.
 - Prefer maintained libraries for generic infrastructure, but keep Harness domain rules local. Dependencies used
@@ -79,5 +81,18 @@ host-neutrality test passing.
    remains a fixed pointer rather than accumulating release history.
 
 Commitlint enforces Conventional Commits through the Husky `commit-msg` hook. The `pre-commit` hook checks
-staged code and documentation; `pre-push` runs the full `pnpm run preflight`. Preflight accepts long-lived
-branches, Dependabot branches, and the Issue-linked branch contract above.
+staged code and documentation; `pre-push` runs the full `pnpm run preflight`. The exact branch contract is:
+
+```text
+^(?:feat|fix|docs|refactor|perf|test|build|ci|chore|revert)\/(\d+)-[a-z0-9][a-z0-9-]*$
+```
+
+This means `<type>/<issue-number>-<kebab-case-goal>`. `main`, `master`, `develop`, and branches under the
+`dependabot/` prefix are exempt. The mechanical source is `issueBranchPattern` in
+`scripts/preflight/branch-contract.ts`; `packages/cli/src/__tests__/git-project-overrides-doc.test.ts` verifies
+that this guide stays aligned with it.
+
+`config/commitlint.config.mjs` additionally limits the header to 100 characters, requires `kebab-case` scope,
+and rejects an empty subject. Before committing, inspect the resolved rules with
+`pnpm exec commitlint --config config/commitlint.config.mjs --print-config json`. Passing validation does not
+authorize commit, push, merge, rebase, publication, or branch deletion.

@@ -13,6 +13,7 @@ import { validatePullRequest } from '../../scripts/evaluation/contracts/pr-contr
 
 import { coverMemoryFixtures, coverMemoryReport, coverMemoryState } from './scripts-c8-memory.js';
 import { coverMemoryContract } from './scripts-c8-memory-contract.js';
+import { coverToolCatalog } from './tool-catalog-c8-eval.js';
 
 function coverPullRequest(): void {
   assert.ok(validatePullRequest({ title: 'nope', body: '', headRef: 'main' }).length > 0);
@@ -168,3 +169,4 @@ coverMemoryState();
 coverMemoryContract();
 coverMemoryFixtures();
 coverMemoryReport();
+coverToolCatalog();

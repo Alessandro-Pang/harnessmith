@@ -19,6 +19,7 @@ import { registerReplayCommands } from './program/replay/replay.js';
 import { registerRepositoryMapCommands } from './program/repository-map/repository-map.js';
 import { addSearchOptions, type SearchCommandOptions } from './program/search/search-options.js';
 import { registerTaskCommands } from './program/task/task.js';
+import { registerToolsCommands } from './program/tools/tools.js';
 import type { CommandRunner } from './program/types.js';
 import { createRuntime } from './runtime.js';
 import type { Io, Runtime } from './types.js';
@@ -196,6 +197,7 @@ export function createHarnessProgram(
   registerBackupCommands(program, runtime, io, run);
   registerAuditCommands(program, runtime, io, run);
   registerTaskCommands(program, runtime, io, run);
+  registerToolsCommands(program, runtime, io, run);
   registerMemoryCommands(program, runtime, io, run);
   registerRepositoryMapCommands(program, runtime, io, run);
   registerReplayCommands(program, io, run);

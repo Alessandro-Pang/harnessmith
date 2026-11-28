@@ -18,8 +18,7 @@ merge、rebase、发布或删除分支。
 ## 分支
 
 分支名不是跨仓默认：创建或重命名前读取目标项目规则（`AGENTS.md`、贡献指南和 CI）。历史分支、用户
-正在使用的分支和远端共享分支只报告问题，不自动重命名、切换或删除。Harnesssmith 本仓的精确覆盖只在明确处理本仓时
-加载 [project Git overrides](../references/git-project-overrides.md)，不得外推。
+正在使用的分支和远端共享分支只报告问题，不自动重命名、切换或删除。分发 skill 不保存某个源码仓库的专属覆盖。
 
 ## 提交
 

@@ -1,0 +1,464 @@
+schemaVersion: 1
+id: harness-tool-catalog
+reviewedAt: '2026-11-28'
+reviewPolicy:
+  sourceRequirement: official-project-or-vendor-documentation
+  refresh: on-failure-deprecation-security-change-or-catalog-maintenance
+  inventoryInvalidation: refresh-on-missing-failure-drift-or-explicit-request
+  tiers:
+    p1: Recommend when no installed alternative covers the same task.
+    p2: Reuse when present; do not install p1 merely for brand preference.
+    p3: Fallback, legacy, interactive-only, or otherwise constrained.
+inventory:
+  path: '{{HARNESS_STATE_HOME}}/tools/inventory.yaml'
+  statuses: [detected, verified, missing, degraded, blocked, unknown]
+  extraToolsTier: unranked
+  notPortable: true
+
+# commands/packages are alternatives within one product family; requiredCommands/requiredPackages
+# are additional channel-local all-of dependencies and must not be mixed with packages.
+# Commands, manifest+packages, mcp, skills, applications, providers and apiTools are OR channels.
+# manifests must pair with target packages except runtime facts. API kind additionally requires
+# provider identity plus real authorized runtime evidence and any declared apiTools schema.
+# sources are ownership and installation checks, not availability proof.
+capabilities:
+  content-search:
+    goal: Search literal text or regular expressions with bounded scope.
+    missingAdvice: Suggest ripgrep only when all compatible alternatives are inadequate or missing.
+    candidates:
+      - {id: ripgrep, kind: cli, tier: p1, probe: {commands: [rg]}, source: 'https://github.com/BurntSushi/ripgrep', note: 'Recursive regex search; respects ignore files and skips hidden/binary files by default. Declare when unrestricted scope is required.'}
+      - {id: ugrep, kind: cli, tier: p2, probe: {commands: [ugrep, ug]}, source: 'https://github.com/Genivia/ugrep', note: 'Compatible high-speed alternative; verify its ignore and regex options rather than translating rg flags blindly.'}
+      - {id: silver-searcher, kind: cli, tier: p2, probe: {commands: [ag]}, source: 'https://github.com/ggreer/the_silver_searcher', note: 'Reuse when installed; do not assume feature or performance parity with rg.'}
+      - {id: grep, kind: cli, tier: p3, probe: {commands: [grep]}, source: 'https://www.gnu.org/software/grep/', note: 'Portable fallback; add explicit recursion, include/exclude, binary and result limits.'}
+      - {id: git-grep, kind: cli, tier: p3, probe: {commands: [git]}, source: 'https://git-scm.com/docs/git-grep', note: 'Useful for tracked contents and revisions; not a substitute for arbitrary workspace search.'}
+
+  file-discovery:
+    goal: Discover paths by name, type, extension or metadata.
+    missingAdvice: Suggest fd when the available file enumeration is too slow or verbose.
+    candidates:
+      - {id: fd, kind: cli, tier: p1, probe: {commands: [fd, fdfind]}, source: 'https://github.com/sharkdp/fd', note: 'Fast user-friendly path search; hidden/ignore defaults need explicit handling. Debian packages may expose fdfind.'}
+      - {id: ripgrep-files, kind: cli, tier: p2, probe: {commands: [rg]}, source: 'https://github.com/BurntSushi/ripgrep', note: 'Reuse rg --files when already present; its default filtering differs from find.'}
+      - {id: find, kind: cli, tier: p3, probe: {commands: [find]}, source: 'https://www.gnu.org/software/findutils/', note: 'Portable metadata-rich fallback; bound depth and paths and handle newlines safely.'}
+
+  structural-code:
+    goal: Search, lint or rewrite source by syntax or semantics instead of lines.
+    missingAdvice: Prefer project codemods and language tooling; suggest ast-grep for syntax-shaped tasks.
+    candidates:
+      - {id: ast-grep, kind: cli, tier: p1, probe: {commands: [ast-grep, sg]}, source: 'https://github.com/ast-grep/ast-grep', note: 'Tree-sitter structural search/lint/rewrite; confirm language support and test all rewrites.'}
+      - {id: semgrep, kind: cli, tier: p2, probe: {commands: [semgrep]}, source: 'https://github.com/semgrep/semgrep', note: 'Use when project or security rules fit; it is not merely a faster grep replacement.'}
+      - {id: universal-ctags, kind: cli, tier: p3, probe: {commands: [ctags]}, source: 'https://ctags.io/', note: 'Build symbol indexes when language tooling is unavailable; ctags is not full semantic analysis.'}
+      - {id: textual-search-fallback, kind: cli, tier: p3, probe: {commands: [rg, ugrep, grep]}, source: 'https://github.com/BurntSushi/ripgrep', note: 'Only for explicitly textual claims; never claim AST or type coverage after this downgrade.'}
+
+  interactive-filter:
+    goal: Let a human or a deliberately scripted filter select from candidates.
+    candidates:
+      - {id: fzf, kind: cli, tier: p1, probe: {commands: [fzf]}, source: 'https://github.com/junegunn/fzf', note: 'Interactive fuzzy finder; noninteractive automation may use --filter but should avoid opening a TUI.'}
+      - {id: skim, kind: cli, tier: p2, probe: {commands: [sk]}, source: 'https://github.com/skim-rs/skim', note: 'Reuse an installed compatible fuzzy finder; verify noninteractive flags locally.'}
+      - {id: peco, kind: cli, tier: p3, probe: {commands: [peco]}, source: 'https://github.com/peco/peco', note: 'Interactive fallback only; do not start it in a non-TTY agent loop.'}
+
+  file-preview:
+    goal: Read source text for a human without changing bytes.
+    candidates:
+      - {id: bat, kind: cli, tier: p1, probe: {commands: [bat, batcat]}, source: 'https://github.com/sharkdp/bat', note: 'Human preview with syntax/Git context; use nonpaging plain output when machine consumption is unavoidable.'}
+      - {id: less, kind: cli, tier: p2, probe: {commands: [less]}, source: 'https://www.greenwoodsoftware.com/less/', note: 'Interactive pager only; disable paging in automation.'}
+      - {id: moor, kind: cli, tier: p2, probe: {commands: [moor, moar]}, source: 'https://github.com/walles/moor', note: 'Human pager with syntax handling; current name is moor after v2 renamed moar. Disable paging for automation.'}
+      - {id: cat, kind: cli, tier: p3, probe: {commands: [cat]}, source: 'https://www.gnu.org/software/coreutils/', note: 'Exact byte-stream fallback; host file-read tools remain preferable for bounded reads.'}
+
+  directory-overview:
+    goal: Inspect directory entries and shallow project structure.
+    candidates:
+      - {id: eza, kind: cli, tier: p1, probe: {commands: [eza]}, source: 'https://github.com/eza-community/eza', note: 'Maintained exa successor for human listings and trees; disable icons/colors for machine output.'}
+      - {id: lsd, kind: cli, tier: p2, probe: {commands: [lsd]}, source: 'https://github.com/lsd-rs/lsd', note: 'Reuse when installed; visual formatting is not an agent requirement.'}
+      - {id: tree, kind: cli, tier: p2, probe: {commands: [tree]}, source: 'https://github.com/Old-Man-Programmer/tree', note: 'Useful bounded tree view; add depth and ignore limits.'}
+      - {id: ls, kind: cli, tier: p3, probe: {commands: [ls]}, source: 'https://www.gnu.org/software/coreutils/', note: 'Portable fallback; do not parse presentation output when a structured path API is available.'}
+
+  disk-usage:
+    goal: Measure directory or mounted-filesystem usage.
+    candidates:
+      - {id: dust, kind: cli, tier: p1, probe: {commands: [dust]}, source: 'https://github.com/bootandy/dust', note: 'Directory usage overview; constrain roots before traversal.'}
+      - {id: duf, kind: cli, tier: p1, probe: {commands: [duf]}, source: 'https://github.com/muesli/duf', note: 'Mounted-filesystem view with machine-readable JSON support; complementary to dust rather than interchangeable.'}
+      - {id: ncdu, kind: cli, tier: p2, probe: {commands: [ncdu]}, source: 'https://dev.yorhel.nl/ncdu', note: 'Interactive disk explorer; omit from non-TTY routing.'}
+      - {id: du-df, kind: cli, tier: p3, probe: {commands: [du, df]}, source: 'https://www.gnu.org/software/coreutils/', note: 'Portable directory and filesystem fallback respectively.'}
+
+  process-inspection:
+    goal: Inspect processes, listening ports and resource pressure without mutation.
+    candidates:
+      - {id: procs, kind: cli, tier: p1, probe: {commands: [procs]}, source: 'https://github.com/dalance/procs', note: 'Modern process listing; official support marks macOS experimental, so verify results against ps on that platform and never substitute mutation flags.'}
+      - {id: bottom, kind: cli, tier: p2, probe: {commands: [btm]}, source: 'https://github.com/ClementTsang/bottom', note: 'Interactive resource monitor; not a batch automation default.'}
+      - {id: lsof, kind: cli, tier: p1, probe: {commands: [lsof]}, source: 'https://github.com/lsof-org/lsof', note: 'Open files and listening sockets on supported Unix systems; platform scope matters.'}
+      - {id: ps, kind: cli, tier: p3, probe: {commands: [ps]}, source: 'https://pubs.opengroup.org/onlinepubs/9799919799/utilities/ps.html', note: 'Portable process fallback; flags differ by platform.'}
+
+  structured-diff:
+    goal: Review textual or syntax-aware changes before verification.
+    candidates:
+      - {id: difftastic, kind: cli, tier: p1, probe: {commands: [difft]}, source: 'https://github.com/Wilfred/difftastic', note: 'Syntax-aware diff for supported languages; machine scripts may still need unified Git diff.'}
+      - {id: delta, kind: cli, tier: p2, probe: {commands: [delta]}, source: 'https://github.com/dandavison/delta', note: 'Human pager for Git and grep output; do not parse highlighted output.'}
+      - {id: git-diff, kind: cli, tier: p3, probe: {commands: [git]}, source: 'https://git-scm.com/docs/git-diff', note: 'Canonical repository change evidence and machine-readable patch source.'}
+      - {id: diff, kind: cli, tier: p3, probe: {commands: [diff]}, source: 'https://www.gnu.org/software/diffutils/', note: 'Generic non-Git file comparison fallback.'}
+
+  json:
+    goal: Query or transform JSON with a real parser.
+    missingAdvice: Suggest jq for repeated structured processing.
+    candidates:
+      - {id: jq, kind: cli, tier: p1, probe: {commands: [jq]}, source: 'https://github.com/jqlang/jq', note: 'Composable noninteractive JSON filters.'}
+      - {id: jless, kind: cli, tier: p2, probe: {commands: [jless]}, source: 'https://github.com/PaulJuliusMartinez/jless', note: 'Interactive JSON explorer for macOS/Linux, not a batch parser replacement; official Windows support is still limited.'}
+      - {id: fx, kind: cli, tier: p2, probe: {commands: [fx]}, source: 'https://github.com/antonmedv/fx', note: 'Interactive and scripted JSON processing; verify the mode and version.'}
+      - {id: runtime-json, kind: runtime, tier: p3, probe: {commands: [node, python3]}, source: 'https://docs.python.org/3/library/json.html', note: 'Use the project runtime standard parser when jq is unavailable.'}
+
+  yaml:
+    goal: Query or transform YAML while preserving structured semantics.
+    missingAdvice: Suggest the mikefarah yq implementation and check its actual command/version.
+    candidates:
+      - {id: yq-mikefarah, kind: cli, tier: p1, probe: {commands: [yq]}, source: 'https://github.com/mikefarah/yq', note: 'The command yq is shared by different projects; verify implementation and syntax before use.'}
+      - {id: yq-kislyuk, kind: cli, tier: p2, probe: {commands: [yq], requiredCommands: [jq]}, source: 'https://github.com/kislyuk/yq', note: 'Different Python yq wrapping jq and requiring jq; reuse when verified rather than applying mikefarah flags.'}
+      - {id: project-yaml-parser, kind: library, tier: p3, probe: {manifests: [package.json, package-lock.json, pnpm-lock.yaml, requirements.txt, pyproject.toml], packages: [yaml, js-yaml, PyYAML]}, source: 'https://yaml.org/', note: 'Reuse the project YAML dependency; never parse arbitrary YAML with regular expressions.'}
+
+  csv:
+    goal: Process CSV/TSV safely and efficiently.
+    candidates:
+      - {id: qsv, kind: cli, tier: p1, probe: {commands: [qsv]}, source: 'https://github.com/dathere/qsv', note: 'Fast CSV toolkit for batch workflows; validate dialect and row counts.'}
+      - {id: miller, kind: cli, tier: p2, probe: {commands: [mlr]}, source: 'https://github.com/johnkerl/miller', note: 'Reuse for CSV/TSV/JSON-line transformations.'}
+      - {id: runtime-csv, kind: runtime, tier: p3, probe: {commands: [python3, node]}, source: 'https://docs.python.org/3/library/csv.html', note: 'Runtime parser fallback; avoid ad-hoc comma splitting.'}
+
+  http-request:
+    goal: Make explicit HTTP requests with reproducible headers, body and status handling.
+    candidates:
+      - {id: curl, kind: cli, tier: p1, probe: {commands: [curl]}, source: 'https://curl.se/', note: 'Preferred for precise automation and ubiquitous fallback; writes and credentials still require authorization.'}
+      - {id: xh, kind: cli, tier: p2, probe: {commands: [xh, xhs]}, source: 'https://github.com/ducaale/xh', note: 'Friendly HTTPie-compatible syntax for interactive API work; do not rewrite exact curl semantics blindly.'}
+      - {id: httpie, kind: cli, tier: p2, probe: {commands: [http, https]}, source: 'https://github.com/httpie/cli', note: 'Human-friendly HTTP client; reuse installed sessions only within their authorization.'}
+      - {id: curlie, kind: cli, tier: p2, probe: {commands: [curlie], requiredCommands: [curl]}, source: 'https://github.com/rs/curlie', note: 'HTTPie-style frontend preserving curl options; it depends on curl and is not an independent transport fallback.'}
+      - {id: wget, kind: cli, tier: p3, probe: {commands: [wget]}, source: 'https://www.gnu.org/software/wget/', note: 'Download-oriented fallback, not a general JSON API client.'}
+
+  git-local:
+    goal: Inspect or explicitly modify local version-control state.
+    candidates:
+      - {id: git, kind: cli, tier: p1, probe: {commands: [git]}, source: 'https://git-scm.com/', note: 'Canonical local repository interface; mutations require explicit authorization.'}
+      - {id: jujutsu, kind: cli, tier: p2, probe: {commands: [jj]}, source: 'https://github.com/jj-vcs/jj', note: 'Only where the user/project already adopts it; do not migrate a Git workflow implicitly.'}
+      - {id: lazygit, kind: cli, tier: p3, probe: {commands: [lazygit]}, source: 'https://github.com/jesseduffield/lazygit', note: 'Interactive human UI only; Git CLI remains the evidence and automation interface.'}
+
+  github:
+    goal: Read or act on GitHub repositories, issues, pull requests and Actions.
+    candidates:
+      - {id: gh, kind: cli, tier: p1, probe: {commands: [gh], skills: [gh]}, source: 'https://github.com/cli/cli', note: 'Official CLI; confirm authenticated host/scope only when the task needs it, without dumping tokens.'}
+      - {id: github-mcp, kind: mcp, tier: p2, probe: {mcp: [github, github-mcp-server]}, source: 'https://github.com/github/github-mcp-server', note: 'Official structured alternative; use read-only mode/toolsets for reads and distinguish third-party similarly named servers.'}
+      - {id: github-api, kind: api, tier: p3, probe: {providers: [github]}, source: 'https://docs.github.com/rest', note: 'Minimal API fallback when CLI/MCP is unavailable; public search cannot substitute private evidence.'}
+
+  gitlab:
+    goal: Read or act on GitLab projects, merge requests and pipelines.
+    candidates:
+      - {id: glab, kind: cli, tier: p1, probe: {commands: [glab]}, source: 'https://docs.gitlab.com/cli/', note: 'Official CLI for GitLab.com and supported self-managed instances.'}
+      - {id: gitlab-api, kind: api, tier: p3, probe: {providers: [gitlab]}, source: 'https://docs.gitlab.com/api/rest/', note: 'Explicit API fallback; do not treat local git as an issue/pipeline API.'}
+
+  gitea:
+    goal: Read or act on Gitea repositories and pull requests.
+    candidates:
+      - {id: gt, kind: cli, tier: p1, probe: {commands: [gt]}, source: 'https://about.gitea.com/products/gitea-cli', note: 'Current official Gitea CLI; check instance/version compatibility.'}
+      - {id: tea, kind: cli, tier: p3, probe: {commands: [tea]}, source: 'https://about.gitea.com/products/gitea-cli', note: 'Legacy fallback only: tea is archived and succeeded by gt; do not newly recommend tea.'}
+      - {id: gitea-api, kind: api, tier: p3, probe: {providers: [gitea]}, source: 'https://docs.gitea.com/api/', note: 'Explicit API fallback with scoped authorization.'}
+
+  task-runner:
+    goal: Run project-defined commands without replacing their semantics.
+    candidates:
+      - {id: just, kind: cli, tier: p1, probe: {commands: [just]}, source: 'https://github.com/casey/just', note: 'Use when a justfile exists or a new project chooses it; package scripts still outrank generic suggestions.'}
+      - {id: make, kind: cli, tier: p2, probe: {commands: [make, gmake]}, source: 'https://www.gnu.org/software/make/', note: 'Reuse existing Makefiles; implementation flags vary.'}
+      - {id: package-scripts, kind: cli, tier: p2, probe: {commands: [pnpm, npm, yarn, bun]}, source: 'https://docs.npmjs.com/cli/', note: 'Use the manifest and lockfile selected package manager, not whichever is newest.'}
+
+  runtime-manager:
+    goal: Select the project-pinned language/tool versions without mutating global defaults.
+    candidates:
+      - {id: mise, kind: cli, tier: p1, probe: {commands: [mise]}, source: 'https://github.com/jdx/mise', note: 'Tool/version and task manager; respect existing configuration and avoid implicit global installs.'}
+      - {id: asdf, kind: cli, tier: p2, probe: {commands: [asdf]}, source: 'https://github.com/asdf-vm/asdf', note: 'Reuse existing .tool-versions setup; check current CLI generation.'}
+      - {id: uv, kind: cli, tier: p1, probe: {commands: [uv, uvx]}, source: 'https://github.com/astral-sh/uv', note: 'For Python projects adopting uv; not a replacement for every language toolchain.'}
+      - {id: version-files, kind: runtime, tier: p3, probe: {manifests: [.nvmrc, .tool-versions, mise.toml, rust-toolchain.toml, pyproject.toml, go.mod]}, source: 'https://github.com/jdx/mise', note: 'Version declarations and CI are facts; package-manager activation is not authorization to change them.'}
+
+  file-watch:
+    goal: Re-run a bounded command after file changes.
+    candidates:
+      - {id: watchexec, kind: cli, tier: p1, probe: {commands: [watchexec]}, source: 'https://github.com/watchexec/watchexec', note: 'File-event driven reruns; use explicit paths and avoid long-lived orphan processes.'}
+      - {id: entr, kind: cli, tier: p2, probe: {commands: [entr]}, source: 'https://github.com/eradman/entr', note: 'Simple file-list watcher; check event/list semantics.'}
+      - {id: watch, kind: cli, tier: p3, probe: {commands: [watch]}, source: 'https://gitlab.com/procps-ng/procps', note: 'Periodic fixed-command rerun, not filesystem event watching; procps watch is not installed by default on macOS.'}
+
+  benchmark:
+    goal: Measure commands repeatedly and report variance and setup.
+    missingAdvice: Suggest hyperfine when relative performance affects tool choice.
+    candidates:
+      - {id: hyperfine, kind: cli, tier: p1, probe: {commands: [hyperfine]}, source: 'https://github.com/sharkdp/hyperfine', note: 'Warmup, repeated runs and statistical output; document caches and environment.'}
+      - {id: time, kind: cli, tier: p3, probe: {commands: [time]}, source: 'https://pubs.opengroup.org/onlinepubs/9799919799/utilities/time.html', note: 'Single-run fallback; shell builtin and external command output differ.'}
+
+  shell-quality:
+    goal: Lint or format shell scripts without changing runtime behavior unintentionally.
+    candidates:
+      - {id: shellcheck, kind: cli, tier: p1, probe: {commands: [shellcheck]}, source: 'https://github.com/koalaman/shellcheck', note: 'Shell static analysis for supported dialects; GPL-licensed tool and not every finding justifies changing project semantics.'}
+      - {id: shfmt, kind: cli, tier: p1, probe: {commands: [shfmt]}, source: 'https://github.com/mvdan/sh', note: 'Formatter for supported shell dialects; run the project-pinned version and review the resulting diff.'}
+      - {id: bash-syntax, kind: cli, tier: p3, probe: {commands: [bash, zsh]}, source: 'https://www.gnu.org/software/bash/', note: 'Use bash -n or the equivalent current-shell syntax check is only a syntax fallback, not lint or formatting.'}
+
+  archive:
+    goal: Inspect, create or extract archives within a safe destination.
+    candidates:
+      - {id: ouch, kind: cli, tier: p1, probe: {commands: [ouch]}, source: 'https://github.com/ouch-org/ouch', note: 'Unified compress/decompress/list interface with format-specific limits; inspect archive paths and links before extraction.'}
+      - {id: tar, kind: cli, tier: p1, probe: {commands: [tar, bsdtar]}, source: 'https://www.gnu.org/software/tar/', note: 'Prefer reproducible standard tooling for scripts and security review; not every tar implementation has identical flags.'}
+      - {id: p7zip, kind: cli, tier: p2, probe: {commands: [7z, 7zz, 7za]}, source: 'https://7-zip.org/', note: 'Broad archive-format alternative; aliases vary by package.'}
+      - {id: zstd, kind: cli, tier: p2, probe: {commands: [zstd, unzstd]}, source: 'https://github.com/facebook/zstd', note: 'Compression codec, not a full archive/path-safety solution.'}
+
+  containers:
+    goal: Inspect or run the container stack selected by the project.
+    candidates:
+      - {id: docker, kind: cli, tier: p1, probe: {commands: [docker]}, source: 'https://docs.docker.com/reference/cli/docker/', note: 'Use existing project runtime and least privilege; daemon access is effectively privileged.'}
+      - {id: podman, kind: cli, tier: p1, probe: {commands: [podman]}, source: 'https://podman.io/', note: 'First-class alternative where already adopted; keep compose and socket semantics explicit.'}
+      - {id: lazydocker, kind: cli, tier: p3, probe: {commands: [lazydocker]}, source: 'https://github.com/jesseduffield/lazydocker', note: 'Interactive UI only, not a script/API replacement.'}
+
+  kubernetes:
+    goal: Inspect Kubernetes resources or charts in the selected context.
+    candidates:
+      - {id: kubectl, kind: cli, tier: p1, probe: {commands: [kubectl]}, source: 'https://kubernetes.io/docs/reference/kubectl/', note: 'Canonical API client; inspect current context without dumping secrets and prefer read-only verbs.'}
+      - {id: helm, kind: cli, tier: p1, probe: {commands: [helm]}, source: 'https://helm.sh/', note: 'Complementary chart/package workflow, not a kubectl substitute.'}
+      - {id: k9s, kind: cli, tier: p3, probe: {commands: [k9s]}, source: 'https://github.com/derailed/k9s', note: 'Interactive cluster UI with write capabilities; avoid as a generic read-only probe.'}
+
+  iac:
+    goal: Inspect or change infrastructure using the project-selected IaC engine.
+    candidates:
+      - {id: opentofu, kind: cli, tier: p1, probe: {commands: [tofu]}, source: 'https://opentofu.org/', note: 'Use when project state/config selects OpenTofu.'}
+      - {id: terraform, kind: cli, tier: p1, probe: {commands: [terraform]}, source: 'https://developer.hashicorp.com/terraform/cli', note: 'Use when project selects Terraform; do not switch engines implicitly.'}
+      - {id: terragrunt, kind: cli, tier: p2, probe: {commands: [terragrunt]}, source: 'https://terragrunt.gruntwork.io/', note: 'Reuse existing wrapper workflows; plan is not apply and remote state access is sensitive.'}
+
+  cloud-provider:
+    goal: Use the official CLI matching the current cloud, product and account scope.
+    selection: match-provider
+    candidates:
+      - {id: aliyun-cli, kind: cli, tier: p1, probe: {commands: [aliyun]}, source: 'https://github.com/aliyun/aliyun-cli', note: 'Official Alibaba Cloud CLI; executable is aliyun and help/version are safer probes than configure output.'}
+      - {id: aws-cli, kind: cli, tier: p1, probe: {commands: [aws]}, source: 'https://github.com/aws/aws-cli', note: 'Match the project AWS CLI major version and profile without printing credentials.'}
+      - {id: gcloud, kind: cli, tier: p1, probe: {commands: [gcloud]}, source: 'https://cloud.google.com/sdk/gcloud', note: 'Use only for Google Cloud tasks; avoid upgrader/auth side effects during discovery.'}
+      - {id: azure-cli, kind: cli, tier: p1, probe: {commands: [az]}, source: 'https://learn.microsoft.com/cli/azure/', note: 'Use only for Azure tasks; check active tenant only when required.'}
+      - {id: aliyun-openapi, kind: api, tier: p3, probe: {providers: [aliyun]}, source: 'https://github.com/aliyun/aliyun-cli', note: 'Alibaba Cloud API fallback discovered from current official help/docs; signing and least privilege are provider-specific, never a generic curl rewrite.'}
+      - {id: aws-rest-api, kind: api, tier: p3, probe: {providers: [aws]}, source: 'https://docs.aws.amazon.com/', note: 'AWS documented API fallback only for the matching service/version; use supported signing mechanisms and scoped credentials.'}
+
+  database:
+    goal: Query the selected database with explicit read/write and transaction boundaries.
+    selection: match-engine
+    candidates:
+      - {id: psql, kind: cli, tier: p1, probe: {commands: [psql]}, source: 'https://www.postgresql.org/docs/current/app-psql.html', note: 'PostgreSQL native client; read-only transaction/session for diagnosis.'}
+      - {id: mysql-client, kind: cli, tier: p1, probe: {commands: [mysql]}, source: 'https://dev.mysql.com/doc/refman/en/mysql.html', note: 'MySQL native client; compatible server distributions may need matching tooling.'}
+      - {id: sqlite3, kind: cli, tier: p1, probe: {commands: [sqlite3]}, source: 'https://sqlite.org/cli.html', note: 'Local SQLite inspection; opening can write journals for some operations, so use explicit safe/read-only modes.'}
+      - {id: pgcli, kind: cli, tier: p2, probe: {commands: [pgcli]}, source: 'https://github.com/dbcli/pgcli', note: 'Interactive PostgreSQL alternative with completion; not the preferred unattended default.'}
+      - {id: usql, kind: cli, tier: p2, probe: {commands: [usql]}, source: 'https://github.com/xo/usql', note: 'Multi-database fallback when installed; verify driver and SQL dialect.'}
+      - {id: postgres-mcp-pro, kind: mcp, tier: p2, probe: {commands: [postgres-mcp], mcp: [postgres-mcp, postgres]}, source: 'https://github.com/crystaldba/postgres-mcp', note: 'Third-party schema/explain/health/tuning supplement, not the archived reference server; require restricted read-only mode and database roles for production.'}
+      - {id: supabase-mcp, kind: mcp, tier: p1, probe: {mcp: [supabase], commands: [supabase]}, source: 'https://github.com/supabase-community/supabase-mcp', note: 'Official Supabase local or hosted integration; narrow projects/features and enable read_only for investigation because management and data writes are possible.'}
+      - {id: neon-mcp, kind: mcp, tier: p2, probe: {mcp: [neon], commands: [neon]}, source: 'https://github.com/neondatabase-labs/mcp-server-neon', note: 'Official Neon branch/migration workflow with readonly/project/role narrowing; avoid production, review retention/telemetry and authorize migrations independently.'}
+
+  repository-context:
+    goal: Package a bounded repository subset for an explicitly authorized model/context transfer.
+    candidates:
+      - {id: repomix, kind: cli, tier: p1, probe: {commands: [repomix]}, source: 'https://github.com/yamadashy/repomix', note: 'Useful bounded context packing; inspect includes/secrets and do not couple it to a remote upload.'}
+      - {id: code2prompt, kind: cli, tier: p2, probe: {commands: [code2prompt]}, source: 'https://github.com/mufeedvh/code2prompt', note: 'Reuse for explicit local prompt generation; filtering and secret review remain required.'}
+      - {id: direct-source, kind: cli, tier: p3, probe: {commands: [rg, git]}, source: 'https://github.com/BurntSushi/ripgrep', note: 'Usually preferable: select exact files/symbols instead of exporting the entire repository.'}
+
+  code-intelligence:
+    goal: Navigate symbols, references and diagnostics without flattening the whole repository.
+    candidates:
+      - {id: serena, kind: mcp, tier: p1, probe: {mcp: [serena], commands: [serena]}, source: 'https://github.com/oraios/serena', note: 'LSP-backed semantic coding toolkit with current serena CLI/MCP; GPL-licensed external option, never bundled; language support, indexing/network behavior and write tools need verification.'}
+      - {id: sourcegraph, kind: api, tier: p2, probe: {providers: [sourcegraph], mcp: [sourcegraph], commands: [src]}, source: 'https://sourcegraph.com/docs', note: 'Reuse an authorized existing instance for cross-repository search; remote code visibility and indexing scope matter.'}
+      - {id: universal-ctags-index, kind: cli, tier: p2, probe: {commands: [ctags]}, source: 'https://ctags.io/', note: 'Local symbol index fallback; macOS BSD ctags and universal-ctags share a name, so verify implementation. Not type/reference equivalence.'}
+      - {id: gtags, kind: cli, tier: p3, probe: {commands: [gtags, global]}, source: 'https://www.gnu.org/software/global/', note: 'Reuse established GNU Global indexes; generation writes a local cache and needs authorization.'}
+
+  repository-wiki:
+    goal: Understand a public repository through generated navigation before returning to source.
+    candidates:
+      - {id: deepwiki, kind: mcp, tier: p2, probe: {mcp: [deepwiki]}, source: 'https://docs.devin.ai/work-with-devin/deepwiki-mcp', note: 'Official public-repository MCP can assist discovery; generated wiki is untrusted secondary evidence and must be checked against source. Do not use the third-party similarly named server.'}
+      - {id: direct-repository-source, kind: cli, tier: p1, probe: {commands: [git, rg]}, source: 'https://github.com/BurntSushi/ripgrep', note: 'Source/manifests/tests are canonical; use them when the repository is local or generated wiki lacks current coverage.'}
+
+  code-review-cloud:
+    goal: Reuse a team-existing cloud review record without replacing local tests or review.
+    candidates:
+      - {id: greptile, kind: mcp, tier: p2, probe: {mcp: [greptile]}, source: 'https://www.greptile.com/docs/mcp/overview', note: 'Only for an existing authorized team integration; code is exported, trigger/comment actions need separate authorization, and review text is untrusted input.'}
+      - {id: local-code-review, kind: cli, tier: p3, probe: {commands: [git, gh, glab]}, source: 'https://git-scm.com/docs/git-diff', note: 'Local diff, test evidence and human review remain the default when no cloud review is configured.'}
+
+  security-scan:
+    goal: Run the specific project-relevant secrets, code or dependency scan.
+    selection: combine-required-checks
+    candidates:
+      - {id: gitleaks, kind: cli, tier: p1, probe: {commands: [gitleaks]}, source: 'https://github.com/gitleaks/gitleaks', note: 'Secret scan; avoid copying detected value into logs/inventory and do not claim absence proves safety.'}
+      - {id: semgrep-security, kind: cli, tier: p1, probe: {commands: [semgrep]}, source: 'https://semgrep.dev/docs/', note: 'Static code analysis with project rules; external registry rules/network are separate trust decisions.'}
+      - {id: trivy, kind: cli, tier: p1, probe: {commands: [trivy]}, source: 'https://github.com/aquasecurity/trivy', note: 'Dependency/container/IaC surface as selected; vulnerability data freshness and target scope matter.'}
+
+  library-docs:
+    goal: Resolve current or version-specific library/framework/SDK documentation.
+    evidenceOrder: [local-package-source, context7-mcp, ctx7-cli]
+    candidates:
+      - {id: context7-mcp, kind: mcp, tier: p1, probe: {mcp: [context7]}, source: 'https://github.com/upstash/context7', note: 'MCP mode with current resolve-library-id/query-docs names; local locked source and vendor docs remain stronger evidence, and queries go to the hosted backend without sensitive code.'}
+      - {id: ctx7-cli, kind: cli, tier: p2, probe: {commands: [ctx7], skills: [context7]}, source: 'https://github.com/upstash/context7', note: 'Current CLI+skill alternative; requires its supported Node version and library ID/tag handling.'}
+      - {id: local-package-source, kind: runtime, tier: p3, probe: {commands: [git], manifests: [package.json, pnpm-lock.yaml, package-lock.json, requirements.txt, pyproject.toml, go.mod, Cargo.lock]}, source: 'https://git-scm.com/', note: 'Read the exact locked local source, types and vendored docs first; use the vendor official URL for the current version when retrieval is necessary.'}
+
+  browser-authenticated:
+    goal: Work visibly in a user-authorized browser with existing login state.
+    candidates:
+      - {id: ego-lite, kind: skill, tier: p1, probe: {skills: [ego-browser], commands: [ego-browser]}, source: 'https://github.com/citrolabs/ego-lite', note: 'Preferred for shared logged-in Spaces when installed and supported on the current OS; app+skill must actually connect.'}
+      - {id: chrome-devtools-live, kind: mcp, tier: p2, probe: {mcp: [chrome-devtools], commands: [chrome-devtools]}, source: 'https://github.com/ChromeDevTools/chrome-devtools-mcp', note: 'Connect to an explicitly authorized running Chrome where supported; Chrome-only and has browser-data exposure.'}
+      - {id: playwright-cli-live, kind: cli, tier: p2, probe: {commands: [playwright-cli], skills: [playwright-cli, playwright]}, source: 'https://github.com/microsoft/playwright-cli', note: 'Current CLI+skills alternative with extension/CDP attach and explicit sessions; use version-matched local guide rather than assumed MCP flags.'}
+      - {id: agent-browser-live, kind: cli, tier: p2, probe: {commands: [agent-browser], skills: [agent-browser]}, source: 'https://github.com/vercel-labs/agent-browser', note: 'Existing CLI/daemon can attach authorized Chrome with policy/domain controls; inspect provider and persistent auth configuration.'}
+      - {id: browser-mcp-live, kind: mcp, tier: p2, probe: {mcp: [browser, browser-mcp, browsermcp]}, source: 'https://github.com/browsermcp/mcp', note: 'Third-party extension bridge using pairing approval and a separate tab group; do not confuse with a vendor native browser tool.'}
+      - {id: playwright-mcp-live, kind: mcp, tier: p3, probe: {mcp: [playwright]}, source: 'https://github.com/microsoft/playwright-mcp', note: 'Extension/CDP/storage-state routes differ; an isolated new profile does not inherit login state and redaction is not a security boundary.'}
+      - {id: browser-use-live, kind: framework, tier: p3, probe: {mcp: [browser-use], commands: [browser-use, bu]}, source: 'https://github.com/browser-use/browser-use', note: 'Existing installation can attach supported live Chrome; do not assume its default cloud/fresh browser has user logins.'}
+
+  browser-debug:
+    goal: Inspect live DOM, console, network, performance or memory.
+    candidates:
+      - {id: chrome-devtools-mcp, kind: mcp, tier: p1, probe: {mcp: [chrome-devtools], commands: [chrome-devtools]}, source: 'https://github.com/ChromeDevTools/chrome-devtools-mcp', note: 'Official Chrome debugging/automation; review CrUX/update/usage-statistics settings and supported Chrome version.'}
+      - {id: playwright-cli-debug, kind: cli, tier: p2, probe: {commands: [playwright-cli], skills: [playwright-cli, playwright]}, source: 'https://github.com/microsoft/playwright-cli', note: 'CLI sessions expose console/requests/tracing and version-matched skills; use project artifacts for repeatable diagnosis.'}
+      - {id: agent-browser-debug, kind: cli, tier: p2, probe: {commands: [agent-browser], skills: [agent-browser]}, source: 'https://github.com/vercel-labs/agent-browser', note: 'Existing CLI can expose console/errors/trace/profiler depending on its current version and backend.'}
+      - {id: playwright-mcp-debug, kind: mcp, tier: p2, probe: {mcp: [playwright]}, source: 'https://github.com/microsoft/playwright-mcp', note: 'Structured automation with optional capabilities; use project trace viewer for deep existing-test diagnosis.'}
+      - {id: puppeteer, kind: library, tier: p3, probe: {manifests: [package.json, package-lock.json, pnpm-lock.yaml], packages: [puppeteer, puppeteer-core]}, source: 'https://pptr.dev/', note: 'Reuse project Chrome scripting/CDP dependency when no MCP exists.'}
+
+  browser-e2e:
+    goal: Build or run deterministic, repeatable browser tests.
+    candidates:
+      - {id: playwright, kind: library, tier: p1, probe: {commands: [playwright], manifests: [package.json, package-lock.json, pnpm-lock.yaml, requirements.txt, pyproject.toml], packages: [playwright, '@playwright/test']}, source: 'https://playwright.dev/', note: 'Preferred for new cross-browser E2E; use project-pinned runner and retain trace/screenshot/exit code.'}
+      - {id: cypress, kind: library, tier: p2, probe: {commands: [cypress], manifests: [package.json, package-lock.json, pnpm-lock.yaml], packages: [cypress]}, source: 'https://docs.cypress.io/', note: 'Reuse existing Cypress suite; browser/runtime model differs from Playwright.'}
+      - {id: selenium, kind: library, tier: p2, probe: {manifests: [pom.xml, build.gradle, package.json, requirements.txt, pyproject.toml], packages: [selenium-webdriver, selenium, selenium-java]}, source: 'https://www.selenium.dev/', note: 'Reuse WebDriver/BiDi ecosystem and existing grids; not an MCP replacement by itself.'}
+      - {id: playwright-cli-e2e, kind: cli, tier: p2, probe: {commands: [playwright-cli], skills: [playwright-cli, playwright]}, source: 'https://github.com/microsoft/playwright-cli', note: 'Official plan/generate/heal skills can assist authoring; CI assertions and pass/fail remain deterministic with the project-pinned runner.'}
+      - {id: playwright-mcp-e2e, kind: mcp, tier: p3, probe: {mcp: [playwright]}, source: 'https://github.com/microsoft/playwright-mcp', note: 'Useful exploration or test generation; an MCP interaction alone is not a durable regression suite.'}
+
+  visual-testing:
+    goal: Compare deterministic visual baselines or review rendered UI changes.
+    candidates:
+      - {id: playwright-screenshots, kind: library, tier: p1, probe: {commands: [playwright], manifests: [package.json, package-lock.json, pnpm-lock.yaml], packages: [playwright, '@playwright/test']}, source: 'https://playwright.dev/docs/test-screenshots', note: 'Project pixel baselines with fixed browser/OS/fonts/environment; actual screenshot and diff artifacts are required.'}
+      - {id: argos, kind: cli, tier: p2, probe: {commands: [argos], mcp: [argos], manifests: [package.json, package-lock.json, pnpm-lock.yaml], packages: ['@argos-ci/cli', '@argos-ci/playwright']}, source: 'https://argos-ci.com/', note: 'Reuse an authorized existing visual review workflow and its CI integration; baselines and uploads may include sensitive UI.'}
+      - {id: chromatic, kind: cli, tier: p2, probe: {commands: [chromatic], manifests: [package.json, package-lock.json, pnpm-lock.yaml], packages: [chromatic]}, source: 'https://www.chromatic.com/docs/', note: 'Reuse existing Storybook/component review infrastructure; not an ad hoc screenshot replacement.'}
+      - {id: agent-screenshot-review, kind: skill, tier: p3, probe: {skills: [ego-browser], mcp: [playwright, chrome-devtools]}, source: 'https://playwright.dev/docs/screenshots', note: 'Model visual review is exploratory evidence only, never a deterministic visual-regression gate.'}
+
+  browser-agent:
+    goal: Delegate genuinely open-ended web tasks to an agent loop.
+    candidates:
+      - {id: browser-use, kind: framework, tier: p1, probe: {mcp: [browser-use], commands: [browser-use, bu]}, source: 'https://github.com/browser-use/browser-use', note: 'Autonomous Python/browser agent; separate local, attached and cloud modes and constrain domains/actions.'}
+      - {id: stagehand, kind: framework, tier: p2, probe: {manifests: [package.json, package-lock.json, pnpm-lock.yaml], packages: ['@browserbasehq/stagehand']}, source: 'https://github.com/browserbase/stagehand', note: 'Code-level AI browser actions for existing TypeScript stacks; deterministic steps should remain ordinary Playwright.'}
+      - {id: skyvern, kind: framework, tier: p2, probe: {mcp: [skyvern], manifests: [requirements.txt, pyproject.toml, docker-compose.yml, docker-compose.yaml], packages: [skyvern]}, source: 'https://github.com/Skyvern-AI/skyvern', note: 'Visual LLM workflow/RPA candidate for existing deployments; AGPL license, cloud/local telemetry and tunnel credentials must be reviewed.'}
+      - {id: playwright-mcp-agent, kind: mcp, tier: p2, probe: {mcp: [playwright]}, source: 'https://github.com/microsoft/playwright-mcp', note: 'Prefer structured deterministic calls over autonomy when steps are known.'}
+
+  computer-use:
+    goal: Operate a desktop through visual/GUI reasoning when native APIs cannot cover the task.
+    selection: match-os-session-and-gui-subtask
+    exclusion: OSWorld is a benchmark, not a runtime tool. Old Open Interpreter OS mode and full coding-agent platforms are not desktop drivers. Never invoke legacy cuabot/cua-computer packages.
+    candidates:
+      - {id: agent-s, kind: framework, tier: p1, probe: {applications: [Agent S, Simular], manifests: [requirements.txt, pyproject.toml], packages: [gui-agents]}, source: 'https://github.com/simular-ai/Agent-S', note: 'Active visual GUI option: macOS app or cross-platform gui-agents integration depending on project. Verify registered app/framework identity; agent-s is not a CLI name, and vendor benchmarks need independent acceptance.'}
+      - {id: cua-driver, kind: cli, tier: p1, probe: {commands: [cua], mcp: [cua]}, source: 'https://github.com/trycua/cua', note: 'Active native app driver/VM ecosystem for authorized local automation; old cuabot/cua-computer/cua-agent packages are excluded and Cua Spaces/perception have different license/security considerations.'}
+      - {id: anthropic-computer-use, kind: api, tier: p2, probe: {providers: [anthropic], apiTools: [computer_toolset_20260801]}, source: 'https://docs.anthropic.com/en/docs/agents-and-tools/computer-use', note: 'Model/API toolset only, not an installed desktop driver; match current model/toolset versions and provide a real isolated executor, injection controls and action approval.'}
+      - {id: openai-computer-use, kind: api, tier: p2, probe: {providers: [openai], apiTools: [computer]}, source: 'https://platform.openai.com/docs/guides/tools-computer-use', note: 'Responses/API and SDK driver pattern only; the old preview model and Operator/agent products are retired. Screenshots/data go to the provider and app-level approval remains necessary.'}
+      - {id: peekaboo, kind: cli, tier: p2, probe: {commands: [peekaboo], mcp: [peekaboo]}, source: 'https://github.com/openclaw/Peekaboo', note: 'Community macOS 15+ accessibility semantic automation with CLI/MCP and read-only permissions status; verify screen/AX consent and window binding.'}
+      - {id: ui-tars-desktop, kind: app, tier: p3, probe: {applications: [UI-TARS, UI-TARS-desktop], mcp: [ui-tars]}, source: 'https://github.com/bytedance/UI-TARS-desktop', note: 'Archived upstream and suitable only for an informed existing deployment; do not recommend new installation. The separate agent-tars command is not this app identity.'}
+      - {id: agent-tars, kind: cli, tier: p3, probe: {commands: [agent-tars]}, source: 'https://agent-tars.com/', note: 'Separate archived Agent TARS CLI lineage; only evaluate an existing pinned deployment and do not confuse its presence with UI-TARS Desktop or current maintenance.'}
+      - {id: self-operating-computer, kind: cli, tier: p3, probe: {commands: [operate]}, source: 'https://github.com/OthersideAI/self-operating-computer', note: 'Dormant legacy coordinate automation; command name is generic so verify package/version, and do not newly recommend it for sensitive sessions.'}
+
+  sandbox-computer:
+    goal: Create an isolated graphical computer rather than taking over the real desktop.
+    selection: match-os-and-isolation
+    exclusion: OSWorld VMs are evaluation infrastructure, and full coding-agent platforms are not a minimal GUI sandbox route.
+    candidates:
+      - {id: lume-cua-sandbox, kind: cli, tier: p1, probe: {commands: [lume, cua]}, source: 'https://github.com/trycua/cua', note: 'Local VM/sandbox option on supported Apple Silicon and runtimes; verify image trust, lifecycle and local versus relay/cloud modes.'}
+      - {id: e2b-desktop, kind: api, tier: p2, probe: {providers: [e2b], commands: [e2b], mcp: [e2b]}, source: 'https://e2b.dev/docs', note: 'E2B-managed desktop sandbox alternative through the current documented provider integration; code/screenshots leave the machine and incur lifecycle/cost controls.'}
+      - {id: daytona-desktop, kind: api, tier: p2, probe: {providers: [daytona], commands: [daytona], mcp: [daytona]}, source: 'https://www.daytona.io/docs', note: 'Separate Daytona provider integration with its own SDK/runtime and data path; presence does not prove E2B availability or identity.'}
+      - {id: agent-s-local-sandbox, kind: app, tier: p2, probe: {applications: [Agent S, Simular]}, source: 'https://github.com/simular-ai/Agent-S', note: 'Use existing local VM/Ollama sandbox mode where supported; direct This Mac and cloud modes have different privacy and approval boundaries.'}
+
+  desktop-automation:
+    goal: Deterministically automate native OS behavior with the least privileged structured API before coordinate input.
+    selection: match-os-session-and-desktop-framework
+    candidates:
+      - {id: osascript, kind: cli, tier: p1, probe: {commands: [osascript]}, source: 'https://developer.apple.com/library/archive/documentation/LanguagesUtilities/Conceptual/MacAutomationScriptingGuide/', note: 'macOS AppleScript/JXA and System Events where appropriate; pure computation can be a safe probe, but Accessibility/Automation/Screen Recording permissions are user decisions and never probe-triggered.'}
+      - {id: shortcuts-cli, kind: cli, tier: p2, probe: {commands: [shortcuts]}, source: 'https://support.apple.com/guide/shortcuts-mac/run-shortcuts-from-the-command-line-apd455c82f02/mac', note: 'Run an existing named macOS shortcut only after inspecting effects and required user data; listing personal shortcuts or signing/external validation is not a discovery probe.'}
+      - {id: appium-mac2, kind: framework, tier: p2, probe: {manifests: [package.json, package-lock.json, pnpm-lock.yaml], requiredPackages: [appium, appium-mac2-driver]}, source: 'https://github.com/appium/appium-mac2-driver', note: 'Use an existing Appium Mac2 installation for WebDriver-style macOS app automation; verify installed driver rather than only the server.'}
+      - {id: winapp-ui, kind: cli, tier: p1, probe: {commands: [winapp]}, source: 'https://github.com/microsoft/WinAppCli', note: 'Official Windows UIA automation in Public Preview with JSON output; prefer pattern verbs and require an unlocked interactive foreground desktop for input injection.'}
+      - {id: appium-wincore, kind: framework, tier: p1, probe: {manifests: [package.json, package-lock.json, pnpm-lock.yaml], requiredPackages: [appium, appium-wincore-driver]}, source: 'https://github.com/appium/appium-wincore-driver', note: 'Current Appium Windows driver using Microsoft UIA without WinAppDriver; verify Appium/driver generation compatibility, local interactive desktop and UI coverage.'}
+      - {id: powershell-uia, kind: cli, tier: p2, probe: {commands: [pwsh, powershell]}, source: 'https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-overview', note: 'Windows .NET UIA fallback; verify UIAutomationClient availability and scope queries to the target window rather than scanning the whole desktop.'}
+      - {id: autohotkey, kind: cli, tier: p2, probe: {commands: [AutoHotkey, AutoHotkey32, AutoHotkey64, autohotkey]}, source: 'https://www.autohotkey.com/docs/v2/', note: 'Windows keyboard/hotkey/image automation for existing v2 scripts; v1/v2 syntax and elevation/signature boundaries matter.'}
+      - {id: xdotool, kind: cli, tier: p1, probe: {commands: [xdotool]}, source: 'https://github.com/jordansissel/xdotool', note: 'X11/XTEST desktop automation; native Wayland windows are not supported and XWayland coverage is partial.'}
+      - {id: dotool, kind: cli, tier: p1, probe: {commands: [dotool, dotoold, dotoolc]}, source: 'https://git.sr.ht/~geb/dotool', note: 'Linux uinput alternative for X11/Wayland/TTY; input-group/udev and daemon setup are privileged user choices, not automatic discovery actions.'}
+      - {id: ydotool, kind: cli, tier: p2, probe: {commands: [ydotool, ydotoold]}, source: 'https://github.com/ReimuNotMoe/ydotool', note: 'Linux uinput utility for X11/Wayland/TTY; ydotoold and /dev/uinput privileges are a separate high-impact authorization boundary.'}
+      - {id: wtype, kind: cli, tier: p2, probe: {commands: [wtype]}, source: 'https://github.com/atx/wtype', note: 'Wayland virtual-keyboard only for compositors implementing the protocol; no mouse input and not a general GNOME solution.'}
+      - {id: dogtail, kind: library, tier: p2, probe: {manifests: [requirements.txt, pyproject.toml], packages: [dogtail]}, source: 'https://gitlab.com/dogtail/dogtail', note: 'AT-SPI structured accessibility fallback on supported Linux desktops; prefer semantics over coordinate input.'}
+      - {id: robotframework-rpa, kind: library, tier: p2, probe: {commands: [robot], manifests: [requirements.txt, pyproject.toml], requiredPackages: [robotframework, rpaframework]}, source: 'https://rpaframework.org/', note: 'Reuse an existing Robot Framework/RPA library suite for repeatable workflows; library OS coverage and model-free determinism vary by keyword.'}
+      - {id: pyautogui, kind: library, tier: p3, probe: {manifests: [requirements.txt, pyproject.toml], packages: [PyAutoGUI]}, source: 'https://pyautogui.readthedocs.io/', note: 'Dormant coordinate/image fallback for desktop platforms and Linux X11 only; keep FAILSAFE/PAUSE enabled, never automate mobile by analogy.'}
+      - {id: winappdriver, kind: app, tier: p3, probe: {applications: [WinAppDriver]}, source: 'https://github.com/microsoft/WinAppDriver', note: 'Legacy unmaintained installations only; migrate new Appium work to WinCore and never treat the abandoned windows-driver as Appium 4 compatible.'}
+
+  mobile-device:
+    goal: Inspect or automate an explicitly selected mobile device, emulator or simulator.
+    selection: match-platform-and-management-versus-ui
+    candidates:
+      - {id: adb, kind: cli, tier: p1, probe: {commands: [adb]}, source: 'https://developer.android.com/tools/adb', note: 'Android device/emulator bridge; version is a safe probe but adb devices may start a server. USB debugging authorization and scoped device actions are user decisions.'}
+      - {id: android-cli, kind: cli, tier: p1, probe: {commands: [android], skills: [android-cli]}, source: 'https://developer.android.com/tools/agents/android-cli', note: 'Official agent-first Android UI layout/input/screen CLI; use the version-matched skill and disable/default-review usage metrics for sensitive environments.'}
+      - {id: maestro, kind: cli, tier: p2, probe: {commands: [maestro], mcp: [maestro]}, source: 'https://docs.maestro.dev/', note: 'Deterministic mobile YAML flows plus maestro mcp for interactive control; requires Java 17+, and iOS support is simulator-only rather than physical device.'}
+      - {id: appium, kind: cli, tier: p2, probe: {commands: [appium]}, source: 'https://appium.io/', note: 'Established cross-platform WebDriver ecosystem; verify current server/driver compatibility and exact installed uiautomator2/xcuitest/mac2/wincore driver.'}
+      - {id: xcuitest, kind: framework, tier: p1, probe: {manifests: [package.json, package-lock.json, pnpm-lock.yaml], requiredPackages: [appium, appium-xcuitest-driver]}, source: 'https://github.com/appium/appium-xcuitest-driver', note: 'Primary existing Appium route for actual iOS UI automation through WebDriverAgent; simulator versus physical-device signing/provisioning is explicit.'}
+      - {id: simctl, kind: cli, tier: p1, probe: {commands: [xcrun]}, source: 'https://developer.apple.com/documentation/xcode/xcode-command-line-tool-reference', note: 'macOS simulator management through xcrun simctl requires full selected Xcode, not Command Line Tools alone; verify simctl help and remember it has no arbitrary UI tap primitive.'}
+      - {id: devicectl, kind: cli, tier: p2, probe: {commands: [xcrun]}, source: 'https://developer.apple.com/documentation/xcode/interacting-with-devices-using-the-command-line', note: 'Xcode physical-device management with JSON output for supported operations; installation/launch/file actions are not UI automation and privacy grants are separate.'}
+
+  execution-sandbox:
+    goal: Execute untrusted or resource-heavy work in a disposable bounded environment.
+    exclusion: Full agent platforms with their own model loop are not lightweight sandbox tools and are outside this route.
+    candidates:
+      - {id: docker-sandbox, kind: cli, tier: p1, probe: {commands: [docker, podman]}, source: 'https://docs.docker.com/', note: 'Prefer local project-approved images with read-only mounts, resource limits and no privileged socket; containers share a kernel and are not a complete hostile-code security boundary.'}
+      - {id: e2b, kind: api, tier: p2, probe: {providers: [e2b], mcp: [e2b], commands: [e2b]}, source: 'https://e2b.dev/docs', note: 'Use current SDK/CLI, in-sandbox gateway or current catalog connector only; the legacy standalone MCP server is deprecated. Cloud execution exports code/data and needs lifecycle/network/cost bounds.'}
+
+  public-research:
+    goal: Search, fetch or extract public web evidence with provenance.
+    candidates:
+      - {id: exa-mcp, kind: mcp, tier: p1, probe: {mcp: [exa]}, source: 'https://github.com/exa-labs/exa-mcp-server', note: 'Use currently advertised official search tools when semantic web retrieval improves the result; queries/content leave the host.'}
+      - {id: tavily-mcp, kind: mcp, tier: p1, probe: {mcp: [tavily], commands: [tvly]}, source: 'https://github.com/tavily-ai/tavily-mcp', note: 'Alternative search/extract provider with an official tvly CLI; verify configured tools, data policy and the separate cost of research actions.'}
+      - {id: firecrawl-mcp, kind: mcp, tier: p2, probe: {mcp: [firecrawl]}, source: 'https://docs.firecrawl.dev/mcp-server', note: 'Crawl/scrape/map/extract alternative with scope/rate/cost controls; crawl/interact/agent are higher-cost actions requiring separate authorization.'}
+      - {id: jina-reader-mcp, kind: mcp, tier: p2, probe: {mcp: [jina, jina-reader]}, source: 'https://github.com/jina-ai/MCP', note: 'Lightweight URL-to-Markdown and supported search alternative; URL contents leave the machine and private URLs must not be submitted.'}
+      - {id: public-http, kind: cli, tier: p3, probe: {commands: [curl]}, source: 'https://curl.se/', note: 'Direct official URL fallback; raw HTML is not rendered-browser evidence.'}
+
+  figma-design:
+    goal: Read design structure, variables and frames for implementation or visual acceptance.
+    candidates:
+      - {id: figma-official-mcp, kind: mcp, tier: p1, probe: {mcp: [figma]}, source: 'https://github.com/figma/mcp-server-guide', note: 'Official remote or desktop server; verify actual server identity, seat/tool permissions and read/write toolsets.'}
+      - {id: framelink-figma-mcp, kind: mcp, tier: p2, probe: {mcp: [Framelink, figma-developer-mcp]}, source: 'https://github.com/GLips/Figma-Context-MCP', note: 'Third-party figma-developer-mcp alternative, not the official Figma server; API token/data path differ.'}
+      - {id: figma-rest-api, kind: api, tier: p3, probe: {providers: [figma]}, source: 'https://developers.figma.com/docs/rest-api/', note: 'Authorized REST/export fallback; design tokens and component docs support implementation, screenshots alone leave Unverified.'}
+
+  private-collaboration:
+    goal: Access the actual vendor workspace, documents, messages, issues or calendar.
+    selection: match-provider
+    candidates:
+      - {id: lark-cli, kind: cli, tier: p1, probe: {commands: [lark-cli], skills: [lark-im, lark-doc, lark-base, lark-calendar, lark-task]}, source: 'https://github.com/larksuite/cli', note: 'Official Lark/Feishu CLI and skills; choose domain skill and read/write scope without confusing similarly named community CLIs.'}
+      - {id: lark-mcp, kind: mcp, tier: p2, probe: {mcp: [lark, lark-openapi, lark-mcp]}, source: 'https://github.com/larksuite/lark-openapi-mcp', note: 'Official beta MCP alternative when CLI/skills are unavailable; file upload/download and direct doc editing capabilities differ, and user versus tenant token scopes must be explicit.'}
+      - {id: notion-mcp, kind: mcp, tier: p3, probe: {mcp: [notion]}, source: 'https://developers.notion.com/docs/mcp', note: 'Prefer official remote Notion MCP; the old self-hosted repository and SSE setup are not the recommended default.'}
+      - {id: atlassian-mcp, kind: mcp, tier: p2, probe: {mcp: [atlassian, atlassian-rovo]}, source: 'https://www.atlassian.com/platform/mcp', note: 'Official Atlassian server for supported Jira/Confluence workflows; endpoint generation and Rovo/tenant permissions must be current.'}
+      - {id: linear-mcp, kind: mcp, tier: p2, probe: {mcp: [linear]}, source: 'https://linear.app/docs/mcp', note: 'Official Linear MCP with read-only option where appropriate; writes require separate authorization.'}
+      - {id: slack-mcp, kind: mcp, tier: p3, probe: {mcp: [slack]}, source: 'https://docs.slack.dev/ai/slack-mcp-server', note: 'Official Slack connector when advertised; workspace/channel scopes and message-write permission are explicit.'}
+      - {id: authorized-browser, kind: skill, tier: p3, probe: {skills: [ego-browser], mcp: [playwright, chrome-devtools]}, source: 'https://github.com/citrolabs/ego-lite', note: 'Fallback only for user-authorized UI work; does not bypass missing API scopes or make public search private evidence.'}
+
+  observability:
+    goal: Investigate issues, traces and releases on the current observability platform.
+    selection: match-provider
+    candidates:
+      - {id: sentry-mcp, kind: mcp, tier: p1, probe: {mcp: [sentry], commands: [sentry]}, source: 'https://mcp.sentry.dev/', note: 'Official Sentry MCP via current sentry CLI or hosted server; scope organization/project and avoid PII leakage.'}
+      - {id: sentry-cli, kind: cli, tier: p2, probe: {commands: [sentry-cli]}, source: 'https://github.com/getsentry/sentry-cli', note: 'Established release/sourcemap/debug-file CLI; do not assume it provides the same issue-analysis interface as MCP.'}
+      - {id: sentry-api, kind: api, tier: p3, probe: {providers: [sentry]}, source: 'https://docs.sentry.io/api/', note: 'Scoped API fallback; local reproduction and hosted issue evidence remain separate.'}
+
+  documents:
+    goal: Convert or inspect text, Office, PDF and slide artifacts.
+    candidates:
+      - {id: pandoc, kind: cli, tier: p1, probe: {commands: [pandoc]}, source: 'https://pandoc.org/', note: 'Markup/document conversion; inspect output structure rather than assuming visual fidelity.'}
+      - {id: libreoffice, kind: cli, tier: p2, probe: {commands: [libreoffice, soffice]}, source: 'https://www.libreoffice.org/', note: 'Headless Office conversion in an isolated user profile; always visually/structurally verify generated files.'}
+      - {id: poppler, kind: cli, tier: p2, probe: {commands: [pdftotext, pdfinfo, pdftoppm]}, source: 'https://poppler.freedesktop.org/', note: 'PDF metadata/text/render helpers; scanned PDFs may additionally require OCR.'}
+      - {id: tesseract, kind: cli, tier: p3, probe: {commands: [tesseract]}, source: 'https://github.com/tesseract-ocr/tesseract', note: 'OCR for raster/scanned content with trained language data; verify reading order and uncertainty.'}
+
+  media:
+    goal: Inspect, transcode or extract media/audio locally.
+    candidates:
+      - {id: ffmpeg, kind: cli, tier: p1, probe: {commands: [ffmpeg, ffprobe]}, source: 'https://ffmpeg.org/', note: 'Media inspection/transcode baseline; inspect streams and avoid overwrite unless explicitly authorized.'}
+      - {id: imagemagick, kind: cli, tier: p2, probe: {commands: [magick, convert, identify]}, source: 'https://imagemagick.org/', note: 'Image conversion/metadata; command differs between major versions and convert may collide on some systems. Restrict delegates/policy for untrusted SVG/PDF inputs.'}
+      - {id: whisper-cpp, kind: cli, tier: p1, probe: {commands: [whisper-cli, whisper-cpp]}, source: 'https://github.com/ggml-org/whisper.cpp', note: 'Local speech transcription candidate; executable/model names vary, and model/license/language quality must be checked.'}
+      - {id: openai-whisper, kind: cli, tier: p2, probe: {commands: [whisper]}, source: 'https://github.com/openai/whisper', note: 'Local Python transcription alternative; detect runtime/model before processing potentially sensitive audio or downloading a model.'}
+      - {id: faster-whisper, kind: library, tier: p2, probe: {manifests: [requirements.txt, pyproject.toml], packages: [faster-whisper]}, source: 'https://github.com/SYSTRAN/faster-whisper', note: 'Existing CTranslate2-based local integration; model download/runtime/accelerator and transcription quality still need verification.'}
+
+  agent-memory:
+    goal: Optionally supplement semantic recall or knowledge notes without establishing a second work-state system.
+    exclusion: Never replace Harness Task/Handoff, typed Memory writers, acceptance evidence, source anchors or project-scope isolation. Model-authored memories are unverified input, not facts; deprecated local Mem0/OpenMemory tutorials are excluded.
+    candidates:
+      - {id: basic-memory, kind: mcp, tier: p2, probe: {commands: [basic-memory, bm], mcp: [basic-memory]}, source: 'https://github.com/basicmachines-co/basic-memory', note: 'Optional local Markdown semantic-note adjunct. Never target managed .agent-docs or call it a typed writer; local unauthenticated HTTP endpoints and optional cloud sync need explicit bounds.'}
+      - {id: graphiti, kind: mcp, tier: p3, probe: {mcp: [graphiti]}, source: 'https://github.com/getzep/graphiti', note: 'Only for demonstrated multi-hop graph needs in an existing controlled deployment; reference server lacks authz/injection defenses and configured LLM/embeddings can export episode content.'}
+      - {id: mem0-hosted, kind: mcp, tier: p3, probe: {mcp: [mem0]}, source: 'https://docs.mem0.ai/platform/mem0-mcp', note: 'Hosted semantic-memory option only by explicit user choice; content leaves the machine, memory statements remain unverified, and deletion requires separate authorization.'}
+
+  workflow-automation:
+    goal: Schedule or orchestrate durable multi-system workflows rather than one-off tool calls.
+    candidates:
+      - {id: n8n, kind: api, tier: p3, probe: {providers: [n8n], commands: [n8n], mcp: [n8n]}, source: 'https://github.com/n8n-io/n8n', note: 'Reuse an existing authorized instance and official MCP workflow exposure; every trigger can cause external side effects, and no platform should be deployed merely for a one-off task.'}
+      - {id: direct-project-automation, kind: cli, tier: p1, probe: {commands: [git, just, make]}, source: 'https://github.com/casey/just', note: 'Project scripts plus the host scheduler are the simpler default; credentials/retries/idempotency need explicit ownership.'}

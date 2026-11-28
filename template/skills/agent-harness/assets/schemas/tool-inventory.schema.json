@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:harnessmith:tool-inventory:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "records"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "records": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "capabilities",
+        "tier",
+        "invocation",
+        "status",
+        "source",
+        "scope",
+        "scopeKey",
+        "executionId",
+        "os",
+        "checkedAt"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,127}$" },
+        "kind": {
+          "enum": ["cli", "library", "runtime", "mcp", "skill", "api", "app", "framework"]
+        },
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "tier": { "enum": ["p1", "p2", "p3", "unranked"] },
+        "invocation": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "command": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "package": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "advertisedName": { "type": "string", "minLength": 1, "maxLength": 128 }
+          }
+        },
+        "status": {
+          "enum": ["detected", "verified", "missing", "degraded", "blocked", "unknown"]
+        },
+        "source": { "enum": ["path-scan", "project-manifest", "host-evidence", "user-record"] },
+        "scope": { "enum": ["machine", "project", "host"] },
+        "scopeKey": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "executionId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$" },
+        "os": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "projectId": { "type": "string", "pattern": "^[a-f0-9]{16}$" },
+        "host": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9.-]{0,63}$" },
+        "checkedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -76,6 +76,21 @@ test('global options may precede a Runtime command', async () => {
   assert.equal(JSON.parse(output.logs.join('\n')).harnessVersion, '3.0.0');
 });
 
+test('tools commands pass through the outer Runtime dispatcher with their options', async () => {
+  const { root, env } = fixture();
+  const output = capturedIo();
+
+  const status = await run(
+    ['tools', 'select', 'content-search', '--project', root, '--json', '--limit', '1'],
+    context(env, output.io),
+  );
+
+  assert.equal(status, 0, output.errors.join('\n'));
+  const result = JSON.parse(output.logs.join('\n')) as { action: string; status: string };
+  assert.equal(result.action, 'select');
+  assert.equal(result.status, 'discovery-required');
+});
+
 test('global Runtime help names the harnessmith executable', async () => {
   const { env } = fixture();
   const output = capturedIo();

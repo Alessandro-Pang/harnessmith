@@ -11,45 +11,11 @@ import type {
   PromptRouteBenchmarkReport,
   PromptRouteCorpus,
 } from './prompt-route-benchmark-types.js';
+import { rulesSources } from './prompt-route-sources.js';
 
 export const repositoryRoot = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const corpusRelative = 'evals/prompt-route-corpus.v1.json';
 const schemaRelative = 'evals/prompt-route-corpus.schema.json';
-const rulesSources = [
-  'template/entry/AGENTS.md',
-  'template/skills/agent-harness/docs/README.md',
-  'template/skills/agent-harness/docs/core/operating-model.md',
-  'template/skills/agent-harness/docs/core/execution-loop.md',
-  'template/skills/agent-harness/docs/core/harness-cli-architecture.md',
-  'template/skills/agent-harness/docs/core/long-running-tasks.md',
-  'template/skills/agent-harness/docs/core/observability.md',
-  'template/skills/agent-harness/docs/core/safety-and-verification.md',
-  'template/skills/agent-harness/docs/core/tool-routing.md',
-  'template/skills/agent-harness/docs/core/git-conventions.md',
-  'template/skills/agent-harness/docs/references/git-project-overrides.md',
-  'template/skills/agent-harness/docs/manifest.yaml',
-  'template/skills/agent-harness/docs/prompt-rules.yaml',
-  'template/skills/agent-harness/docs/standards/project-agent-docs.md',
-  'template/skills/agent-harness/docs/standards/user-profile-memory.md',
-  'template/skills/agent-harness/docs/standards/project-agents.md',
-  'template/skills/agent-harness/docs/standards/prompt-rule-contract.md',
-  'template/skills/agent-harness/docs/playbooks/change.md',
-  'template/skills/agent-harness/docs/playbooks/diagnose.md',
-  'template/skills/agent-harness/docs/playbooks/release-and-external.md',
-  'template/skills/agent-harness/docs/playbooks/research-and-design.md',
-  'template/skills/agent-harness/docs/playbooks/review.md',
-  'template/skills/agent-harness/docs/playbooks/understand-and-map.md',
-  'template/skills/agent-harness/docs/playbooks/verify-and-accept.md',
-  'template/skills/agent-harness/docs/projects/repository-map.md',
-  'template/skills/agent-harness/docs/references/cli-contracts.md',
-  'template/skills/agent-harness/docs/references/memory-contracts.md',
-  'template/skills/agent-harness/docs/references/profile-contracts.md',
-  'template/skills/agent-harness/docs/references/repository-map-contracts.md',
-  'template/skills/agent-harness/docs/references/search-and-benchmarks.md',
-  'template/skills/agent-harness/docs/references/task-and-replay-contracts.md',
-  'template/skills/agent-harness/docs/references/prompt-examples.md',
-  'template/skills/agent-harness/docs/references/reasoning-modes.md',
-] as const;
 const candidateSources = [
   ...rulesSources,
   'packages/harness/src/lib/documentation/docs-routing.ts',

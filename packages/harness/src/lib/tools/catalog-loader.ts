@@ -1,0 +1,25 @@
+import { join } from 'node:path';
+import { parse } from 'yaml';
+import type { Runtime } from '../../types.js';
+import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
+import { toolCatalogIssues } from './catalog.js';
+import type { ToolCapability, ToolCatalogData } from './model.js';
+
+export function loadToolCatalog(runtime: Runtime): ToolCatalogData {
+  const path = join(runtime.harnessRoot, 'assets', 'data', 'tool-catalog.yaml');
+  const value = parse(
+    readBoundedRegularFile(path, { maxBytes: 256 * 1024, subject: 'Tool catalog' }).content,
+  ) as unknown;
+  const issues = toolCatalogIssues(value);
+  if (issues.length > 0) throw new Error(`Tool catalog is invalid: ${issues.join('; ')}`);
+  return value as ToolCatalogData;
+}
+
+export function requireToolCapability(
+  catalog: ToolCatalogData,
+  capability: string,
+): ToolCapability {
+  const match = catalog.capabilities[capability];
+  if (!match) throw new Error(`Unknown tool capability: ${capability}`);
+  return match;
+}

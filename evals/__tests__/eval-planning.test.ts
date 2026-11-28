@@ -35,6 +35,19 @@ test('planner fails closed to the complete L3 matrix for an unmapped behavior so
   assert.deepEqual(output.scenarios, Object.keys(currentFingerprint().scenarios));
 });
 
+test('planner treats backend tool catalog changes as behavior changes', () => {
+  const result = run([
+    'plan',
+    '--changed-file',
+    'template/skills/agent-harness/assets/data/tool-catalog.yaml',
+    '--json',
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout) as { tier: string };
+  assert.notEqual(output.tier, 'L1');
+});
+
 test('planner keeps non-behavior changes in deterministic L1', () => {
   const result = run(['plan', '--changed-file', 'README.md', '--json']);
 

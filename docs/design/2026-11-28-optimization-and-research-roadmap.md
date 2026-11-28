@@ -435,7 +435,7 @@ forget 只处理当前授权的中央项目 store、全局 Memory 和其派生�
 
 ### 6.8 Guidance：分别约束输出体积与启动计算量
 
-2026-11-28 在当前大型脏工作树中，`bootstrap --detail brief --json` 实测为 77,334 bytes、1,567 行，其中 `project` 为 35,938 bytes、含 600 个 status entries，`tasks` 为 19,743 bytes、含 2 个 active Tasks。该测量只证明此工作树中的问题，不能外推为所有项目的固定开销；Memory recommendations 本身不是主要体积来源。
+2026-11-28 在当前大型脏工作树中，`bootstrap --detail brief --json` 实测为 84,071 bytes、1,547 行，其中 `project` 为 42,815 bytes、含 580 个 status entries，`tasks` 为 19,743 bytes、含 2 个 active Tasks。该测量只证明此工作树中的问题，不能外推为所有项目的固定开销；Memory recommendations 本身不是主要体积来源。
 
 同一基线下，现有 deterministic route corpus 为 116/116 整例 adherent、100/100 action Top-1、ambiguity 3/3；但一份长元评审原文仍实测为 `ambiguous`。这说明已有评测可复用，短板是 held-out 真实长输入覆盖，而不是“路由没有任何评测”。
 

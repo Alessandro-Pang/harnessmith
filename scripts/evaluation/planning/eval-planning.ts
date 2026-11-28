@@ -18,6 +18,7 @@ const behaviorPrefixes = [
   'packages/cli/src/',
   'packages/harness/src/',
   'template/skills/agent-harness/docs/',
+  'template/skills/agent-harness/assets/data/',
   'template/skills/agent-harness/assets/schemas/',
   'template/skills/agent-harness/assets/templates/',
 ];

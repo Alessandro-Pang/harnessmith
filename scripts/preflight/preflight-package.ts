@@ -80,6 +80,7 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     'template/skills/agent-harness/SKILL.md',
     'template/skills/agent-harness/docs',
     'template/skills/agent-harness/manifest.json',
+    'template/skills/agent-harness/assets/data',
     'template/skills/agent-harness/assets/schemas',
     'template/skills/agent-harness/assets/templates',
     'config/contracts/diagnostics-report.schema.json',

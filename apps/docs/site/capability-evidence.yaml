@@ -394,6 +394,22 @@ claims:
     verification:
       - packages/harness/src/__tests__/memory-repair.test.ts
 
+  - id: local-tool-inventory-and-selection
+    status: implemented
+    owner: embedded Harness runtime
+    claim: Select bounded candidates from a validated catalog, inspect PATH/project/host evidence, and reconcile only schema-valid device-local inventory with explicit apply; remote capability and permission truth remain host responsibilities.
+    implementation:
+      - packages/harness/src/lib/tools/catalog-loader.ts
+      - packages/harness/src/lib/tools/discovery.ts
+      - packages/harness/src/lib/tools/operations.ts
+      - packages/harness/src/lib/tools/inventory.ts
+      - packages/harness/src/commands/tools/tools.ts
+      - packages/harness/src/program/tools/tools.ts
+      - template/skills/agent-harness/assets/schemas/tool-inventory.schema.json
+    verification:
+      - packages/harness/src/__tests__/tools-runtime.test.ts
+      - packages/harness/src/__tests__/tools-cli.test.ts
+
   - id: model-loop-tools-and-permissions
     status: delegated
     owner: host Agent Runtime

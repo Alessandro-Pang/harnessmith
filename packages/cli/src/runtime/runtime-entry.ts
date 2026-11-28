@@ -18,6 +18,7 @@ const runtimeCommands = new Set([
   'route',
   'search',
   'task',
+  'tools',
   'validate',
   'version',
 ]);

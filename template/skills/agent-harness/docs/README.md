@@ -2,7 +2,7 @@
 title: Personal Agent Harness Index
 type: harness-index
 status: active
-updated: 2026-09-04
+updated: 2026-11-28
 ---
 
 # Personal Agent Harness Docs
@@ -15,7 +15,7 @@ updated: 2026-09-04
 | --- | --- |
 | 涉及信任、授权、只读边界，或不确定 Agent 如何推进与判定事实 | [operating model](core/operating-model.md) |
 | 需要拆分阶段、组织工具循环、处理验证失败或恢复任务 | [execution loop](core/execution-loop.md) |
-| 需要选择 MCP、浏览器、Figma、文档或 Shell 能力 | [tool routing](core/tool-routing.md) |
+| 需要选择 CLI、MCP、浏览器、computer-use、设备、沙箱、文档或 Shell 能力 | [tool routing](core/tool-routing.md)；本机清单的精确命令与证据契约见 [CLI contracts](references/cli-contracts.md) |
 | 涉及权限、破坏性操作、验证范围或交付证据 | [safety and verification](core/safety-and-verification.md) |
 | 新建/检查分支，编写/校验提交信息，设计 Git 规范 | [Git conventions](core/git-conventions.md) |
 | 扩展、测试或调试 personal Harness CLI | [Harness CLI architecture](core/harness-cli-architecture.md) |
@@ -32,7 +32,7 @@ updated: 2026-09-04
 | 新建或精简项目 `AGENTS.md` | [project AGENTS standard](standards/project-agents.md) |
 | 创建或维护项目 `.agent-docs/` | [project memory standard](standards/project-agent-docs.md) |
 | 读取或更新紧凑用户画像、处理偏好变化与冲突 | [user profile standard](standards/user-profile-memory.md) |
-| 调试 CLI、搜索 benchmark、Git 项目覆盖或设计 Prompt 示例 | [references](references/)（按需读取对应文件） |
+| 调试 CLI、搜索 benchmark 或设计 Prompt 示例 | [references](references/)（按需读取对应文件） |
 
 ## 目录职责
 

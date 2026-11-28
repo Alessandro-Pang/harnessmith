@@ -14,6 +14,7 @@ import {
   type ManifestEntry,
   missingCanonicalRouteIds,
 } from './preflight-docs-manifest.js';
+import { toolCatalogIssues } from './preflight-tool-catalog.js';
 
 export {
   documentRouteOwnershipIssues,
@@ -170,6 +171,16 @@ export function checkDocs({ root, harnessRoot, check }: DocsContext): void {
   if (existsSync(promptRulesPath)) {
     const contract = parse(readFileSync(promptRulesPath, 'utf8')) as unknown;
     for (const issue of promptRuleContractIssues(root, manifest, contract)) check(false, issue);
+  }
+  const toolCatalogPath = join(harnessRoot, 'assets', 'data', 'tool-catalog.yaml');
+  check(existsSync(toolCatalogPath), 'agent-harness tool catalog is missing');
+  if (existsSync(toolCatalogPath)) {
+    try {
+      const catalog = parse(readFileSync(toolCatalogPath, 'utf8')) as unknown;
+      for (const issue of toolCatalogIssues(catalog)) check(false, issue);
+    } catch (error) {
+      check(false, `agent-harness tool catalog is not valid YAML: ${String(error)}`);
+    }
   }
   checkMarkdownDocs(docsRoot, routed, check);
   checkPortableTemplate(root, check);

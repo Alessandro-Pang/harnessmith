@@ -54,7 +54,17 @@ function checkCliHelp(cli: string): void {
   checkHelp(
     help,
     'Harness CLI help',
-    'init memory project task validate doctor health route explain search',
+    'init memory project task validate doctor health route explain search tools',
+  );
+  checkHelp(
+    runNode(cli, ['tools', '--help']),
+    'Harness tools help',
+    'list select check refresh record',
+  );
+  checkHelp(
+    runNode(cli, ['tools', 'refresh', '--help']),
+    'Harness tools refresh help',
+    '--apply --json',
   );
   const memoryHelp = runNode(cli, ['memory', '--help']);
   checkHelp(

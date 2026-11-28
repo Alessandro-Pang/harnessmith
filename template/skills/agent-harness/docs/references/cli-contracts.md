@@ -2,7 +2,7 @@
 title: Harness CLI Contracts
 type: harness-reference
 status: active
-updated: 2026-11-21
+updated: 2026-11-28
 owner: harness-cli-architecture
 ---
 
@@ -50,6 +50,25 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
   topic、required topic 与 deferred reference。
 - required topic 与 supporting topic 各有最多四个的独立预算；required 超出时列入 `omittedRequiredTopics` 并返回非零，可选 topic 与 reference 的省略只表示延迟加载。
 - 任何会写入托管状态的命令都必须经过 owning store/transaction、SafePath、锁、原子写和结果校验。
+
+## 本地工具目录与 inventory
+
+- `tools list [--all] [--limit <n>]` 只读当前 profile 的 inventory；默认只列 detected/verified，`--all` 才包含 missing、degraded、blocked、unknown。
+- `tools select <capability> [--limit 1..10]` 只读本机已确认记录，输出少量可用候选，不执行任何探测。没有匹配时返回 `discovery-required`、`matches: []` 和不带 `--apply` 的刷新命令，**不会把默认 catalog 中的名字谎称为已安装，也不把状态写入设为默认下一步**。
+- `tools check [capability]` 只执行当前证据探测并输出报告，不写 state；`tools refresh [capability]` 生成同样的 `changes`，但只有显式 `--apply` 才执行 reconcile。`check`、`list`、`select` 和无 `--apply` 的 `refresh` 均只读。
+- `tools record <id> --capabilities <ids...> --status detected|verified|missing|degraded [--command <cmd>] [--kind <kind>] [--scope machine|project|host]` 显式登记 Agent/用户观察或额外发现的工具。未知候选保持 `tier: unranked`；手工记录不会把它升级为官方候选或 Runtime 实证。
+- `machine` 记录只匹配当前 executionId/OS，`project` 记录只匹配当前项目根 SHA-256 派生的 16 位 local ID，`host` 还区分 host/project。选用的是匹配 scope 的活跃记录，不能因为同 ID 在另一个 scope 缺失就否定一个当前可用实例。
+- inventory 位于 `state/tools/inventory.yaml`，schemaVersion 只接受 1，字段为 schema 定义的记录数组。检测时间、scope、tier、非敏感 invocation 和 evidence source 会持久化；不存完整 PATH、token、cookie、Authorization、secret/env、连接串、原始工具输出或绝对 home 路径。
+- 默认 catalog 在 Runtime 内按 capability 加载并已通过校验，不要求 Agent 直接阅读整份 YAML。`check/refresh` 的公开结果是受限数组与 `truncated` 标记；`select` 待发现候选也最多 3 条。完整 note/官方来源只在维护者与必要的单项推荐中使用，不注入通用上下文。
+- 机器 CLI 使用 `which-command` 在可信 cwd 探测 PATH，不执行工具的自定义参数，不 source shell、登录、安装、启动服务或 ping 远程 endpoint。项目声明只从已绑定的 `package.json` 等当前根 manifest 读取，`detected` 不意味着依赖已经安装到 store、脚本可运行或项目类型/服务可用。
+- MCP/skills/applications/providers/apiTools 只接受 `--evidence <path>` 的受限 JSON，且必须同时给 `--host <id>`。可含各渠道字符串数组与可选布尔 `authorizedRuntime`，拒绝未知 key、secret 或错误类型。无 evidence 的 host 渠道为 `unknown`，不能推断消失或拒绝；只有实际 advertised 且 runtime=false 才可记 `blocked`。
+- reconcile 只修改同 `id + scopeKey` 的记录，保留其他 profile 和 capabilities 并集；本次重新检测为 `missing` 会覆盖旧可用状态，重新出现则从 missing/degraded 变为 detected。只有用户证据或显式 record 才升级为 verified；不存在 `unknown` 写入覆盖既有证据的路径。
+- 写前通过 Runtime identity、SafePath、Ajv、secret、重复 ID/scope、输入预算检查，再用 coordination lock + exclusive directory lock + atomic write 更新并回读。不支持 schema、损坏 YAML、未知字段和并发冲突必须 fail closed，绝不静默替换旧清单。安装、升级、MCP client 配置启动和远程写不在这些命令职责内。
+- capability 可提供 `evidenceOrder`；先完成项目锁定依赖/源码/脚本检查，再按该顺序和 P1 → P2 → P3 缩小探测。确认更高质量事实已覆盖 claim 即可停止，不完整扫描不代表工具不存在。
+- `commands` 是同一产品的可替代命令，任一项即可；`requiredCommands` 是必须另行满足的依赖。`packages` 是一组目标依赖，`requiredPackages` 全部必需；两组不得混用。`manifests` 只是声明位置，必须结合目标 package 精确匹配，不能用任意 `package.json` 代替目标能力。
+- `commands`、manifest/package、`mcp`、`skills`、`applications`、`providers`、`apiTools` 分 channel 求值，默认是 OR；required 字段只在所属 channel 内追加 AND，不能用 Appium server CLI 越过目标 driver，或用通用 `curl` 代替指定 provider API。
+- API 需要命中对应 provider、已授权的实际 endpoint/runtime、声明时的 apiTools schema 和实际 invocation channel。kind=runtime 的版本文件本身是待读取事实；kind=framework 仍要验证目标包及 runtime。应用清单只读，不启动应用、不请求 OS Automation/Accessibility 权限。
+- PATH、应用、MCP 等探测限定当前授权目录、execution 和预算，不启动服务、不读 credential、不调用远程 API。声明或文件存在只产生 detected；本地 `--version`、`--help`、真实任务或显式记录才支持 verified，且厂商命令可能联网或改状态时不得作为通用探测。
 
 ## 项目 Memory Bundle 与身份关联
 

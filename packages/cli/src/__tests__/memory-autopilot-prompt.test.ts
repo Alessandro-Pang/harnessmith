@@ -56,18 +56,7 @@ const gitConventions = readFileSync(
   join(root, 'template', 'skills', 'agent-harness', 'docs', 'core', 'git-conventions.md'),
   'utf8',
 );
-const gitConventionsReference = readFileSync(
-  join(
-    root,
-    'template',
-    'skills',
-    'agent-harness',
-    'docs',
-    'references',
-    'git-project-overrides.md',
-  ),
-  'utf8',
-);
+const gitConventionsReference = readFileSync(join(root, 'CONTRIBUTING.md'), 'utf8');
 const cliContracts = readFileSync(
   join(root, 'template', 'skills', 'agent-harness', 'docs', 'references', 'cli-contracts.md'),
   'utf8',
@@ -255,7 +244,7 @@ test('CLI and search references keep low-frequency schemas, diagnostics, and rec
 test('Git prompt names its standard and states project-specific deltas', () => {
   assert.match(gitConventions, /Conventional Commits 1\.0\.0/);
   assert.match(gitConventions, /分支名.*不是跨仓默认.*读取.*项目规则/s);
-  assert.match(gitConventions, /git-project-overrides\.md/);
+  assert.doesNotMatch(gitConventions, /git-project-overrides\.md/);
   assert.match(gitConventionsReference, /header.*100|100.*header/s);
   assert.match(gitConventionsReference, /scope.*kebab-case/s);
   assert.match(gitConventionsReference, /--print-config json/);

@@ -2,7 +2,7 @@
 title: Harness CLI Architecture
 type: harness-core
 status: active
-updated: 2026-11-14
+updated: 2026-11-28
 owner: harness-cli-architecture
 ---
 
@@ -65,6 +65,7 @@ Memory repair 只在对应 owner 中定义 `diagnose-only → content-bound prop
 ## 按需加载的 owner
 
 - CLI 参数、payload、退出码、Runtime identity 和安装记录：[`cli-contracts`](../references/cli-contracts.md)。
+- catalog/manifest、PATH/项目/宿主 evidence、Tool Inventory schema 与 reconcile 安全事务：`lib/tools/`、`commands/tools/`、`program/tools/`、`assets/data/tool-catalog.yaml` 和 `assets/schemas/tool-inventory.schema.json`；Agent 运行规则与精确命令分别归 `core/tool-routing.md` 和 [`cli-contracts`](../references/cli-contracts.md)。
 - Task、Handoff、Replay 和 acceptance evidence：[`task-and-replay-contracts`](../references/task-and-replay-contracts.md)。
 - Memory 资格、curation、repair 和维护：[`project-agent-docs`](../standards/project-agent-docs.md) 及其
   [`memory-contracts`](../references/memory-contracts.md)。

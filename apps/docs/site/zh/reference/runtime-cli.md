@@ -4,7 +4,7 @@ description: 安装后的 Harness CLI：文档路由、Memory、Task、仓库关
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-28
 ---
 
 # 运行时 CLI
@@ -29,6 +29,7 @@ harnessmith --help
 | 续接长任务并验证验收项 | `task` | 修改 Task ledger |
 | 核验 Host signal replay | `replay` | 只读，证据不足返回非零 |
 | 维护多个仓库的职责与关系 | `repository-map` | 检查只读；写操作需显式参数 |
+| 发现本地工具并维护设备本机清单 | `tools` | `list`、`select`、`check` 只读；`refresh` 需 `--apply` 才写入；`record` 显式写入 |
 | 接收和汇总受限运行元数据 | `audit` | `record` 写入；查询只读 |
 
 这张表体现了整个命令面的默认姿态：能只读就只读，要写入必须显式确认。下文逐组展开。
@@ -244,6 +245,25 @@ harnessmith repository-map reconcile /absolute/observations.json --apply --json
 `check` 与 `maintain` 只读；`render --write` 更新视图；内置 `discover packages --apply` 只根据本地 package manifest 维护可确定的直接依赖；`verify --record` 把来源 fingerprint 与时效记录写入 Runtime state。外部或启发式 observation 只能形成 review proposal，不能因为 extractor 自称 deterministic 就自动写回。「自称确定」和「可验证确定」之间隔着人工复核。
 
 `reconcile <observations>` 对 observation 集去重并输出 review proposal；`--apply` 只应用内置确定性 extractor 的合格 observation，其余仍只能形成提案。它默认是 proposal-only，`--json` 输出机器可读报告。没有旧 Markdown 视图迁移命令；缺少 generated marker 的既有视图不会被覆盖。
+
+## 本地工具：发现与设备本机清单
+
+```bash
+harnessmith tools list --json
+harnessmith tools select content-search --project /path/to/project --json --limit 3
+harnessmith tools check content-search --project /path/to/project --json
+harnessmith tools refresh content-search --project /path/to/project --json
+harnessmith tools refresh content-search --project /path/to/project --apply --json
+harnessmith tools record custom-linter --capabilities security-scan --status verified --json
+```
+
+`list`、`select`、`check` 都只读，不会每个任务都重新扫描。`select` 只返回当前 scope 匹配的少量记录，不要求模型读取完整的分发 catalog；`list` 只有附 `--all` 才展示 missing/degraded/blocked/unknown。
+
+`refresh` 默认只输出 observation 和 proposal，不写状态。只有显式 `--apply` 才经由 owning store、schema、Runtime identity、SafePath、锁与原子写处理工具出现、消失和证据变化。不支持的 inventory 版本、损坏 YAML、未知字段、重复记录与并发冲突全部 fail closed，不覆盖旧文件。
+
+inventory 位于 `~/.harnessmith/state/tools/inventory.yaml`（schemaVersion 1），只是设备本机证据，不是共享 registry、长期授权、项目 Memory 事实或 backup/sync 内容。`detected` 表示发现可执行文件、依赖声明或 advertised capability；只有真实使用、宿主 evidence 或显式 `record` 才表达验证。机器 PATH、项目依赖与宿主 MCP 分开推断，互不证明。不会保存 token、凭据、完整环境变量/PATH、原始输出或私有连接串。
+
+MCP/skills/applications/providers/apiTools 必须使用 `--evidence <json>`，并同时提供明确 `--host <id>`。没有这份受限且当前的证据时，host 渠道保持 `unknown`，不能推断消失；只有实际 advertised 且 `authorizedRuntime: false` 的渠道才记为 `blocked`。安装、启动服务、读取凭据、修改客户端配置和远端写入不在这些命令的职责内。
 
 ## Task：带验收条件的长任务账本
 

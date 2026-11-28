@@ -1,5 +1,5 @@
 version: 1
-updated: 2026-09-04
+updated: 2026-11-28
 root: docs
 principle: progressive-disclosure
 entries:
@@ -15,7 +15,7 @@ entries:
   tool-routing:
     kind: topic
     path: core/tool-routing.md
-    conceptAliases: [mcp, browser, figma, documentation, connector, search, provenance, approval, approvals, question, ask-user, elicitation, human-in-the-loop, 工具, 浏览器, 设计稿, 文档, 连接器, 搜索, 来源, 授权, 审批, 用户提问, 人在回路]
+    conceptAliases: [mcp, tool-cli, cli-tools, command-line-tools, tool-catalog, computer-use, desktop-automation, mobile-device, execution-sandbox, browser, figma, context7, lark-cli, documentation, connector, search, provenance, approval, approvals, question, ask-user, elicitation, human-in-the-loop, 工具, 工具清单, 工具路由, 浏览器, 桌面自动化, 移动设备, 沙箱, 设计稿, 文档, 连接器, 搜索, 来源, 授权, 审批, 用户提问, 人在回路]
   safety-and-verification:
     kind: topic
     path: core/safety-and-verification.md
@@ -24,12 +24,6 @@ entries:
     kind: topic
     path: core/git-conventions.md
     conceptAliases: [git, branch, commit, commitlint, conventional-commits, 分支, 提交, 提交规范]
-  git-project-overrides:
-    kind: topic
-    load: reference
-    owner: git-conventions
-    path: references/git-project-overrides.md
-    conceptAliases: [git-project-overrides, branch-regex, commitlint-overrides, 仓库 Git 覆盖, 分支正则]
   harness-cli-architecture:
     kind: topic
     path: core/harness-cli-architecture.md
