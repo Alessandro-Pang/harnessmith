@@ -11,7 +11,7 @@ function read(relativePath: string): string {
 }
 
 test('memory-contracts reference owns proposal identity, bounded apply, and typed lifecycle delegation', () => {
-  const reference = read('template/skills/agent-harness/docs/references/memory-contracts.md');
+  const reference = read('template/skills/krx-harness/docs/references/memory-contracts.md');
 
   assert.match(reference, /`memory curate <project> --task <id> --json` 默认只读/);
   assert.match(
@@ -26,7 +26,7 @@ test('memory-contracts reference owns proposal identity, bounded apply, and type
 });
 
 test('project-memory standard keeps curation proposal-first and separate from Task completion', () => {
-  const standard = read('template/skills/agent-harness/docs/standards/project-agent-docs.md');
+  const standard = read('template/skills/krx-harness/docs/standards/project-agent-docs.md');
 
   assert.match(standard, /`memory curate` 默认只读、proposal-first/);
   assert.match(standard, /它不完成或验证 Task/);
@@ -37,7 +37,7 @@ test('project-memory standard keeps curation proposal-first and separate from Ta
 });
 
 test('CLI architecture core states promotion stays a proposal and defers the state machine', () => {
-  const architecture = read('template/skills/agent-harness/docs/core/harness-cli-architecture.md');
+  const architecture = read('template/skills/krx-harness/docs/core/harness-cli-architecture.md');
 
   assert.match(architecture, /Memory curation 的 promotion 只生成 proposal，不直接写入事实源/);
   assert.match(architecture, /本文件不复制这些字段和状态机/);
@@ -59,7 +59,7 @@ test('public runtime CLI reference documents explicit bounded curation apply', (
 });
 
 test('the docs manifest routes curation apply to its owners', () => {
-  const manifest = read('template/skills/agent-harness/docs/manifest.yaml');
+  const manifest = read('template/skills/krx-harness/docs/manifest.yaml');
 
   assert.match(manifest, /curation-apply/);
   assert.match(manifest, /策展执行/);

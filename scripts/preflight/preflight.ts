@@ -21,7 +21,7 @@ import {
 
 type Mode = 'all' | 'cli' | 'docs';
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
-const harnessRoot = join(root, 'template', 'skills', 'agent-harness');
+const harnessRoot = join(root, 'template', 'skills', 'krx-harness');
 const errors: string[] = [];
 let passed = 0;
 
@@ -93,18 +93,18 @@ function checkCliHelp(outerCli: string, runtimeCli: string): void {
 }
 
 function checkCli(): void {
-  // Runtime sources live in packages/harness/src; the only executable bundle is at the package root.
+  // Runtime sources live in packages/krx/src; the only executable bundle is at the package root.
   readHostCapabilityMatrix();
   check(true, 'Host capability matrix contract is valid');
-  checkNoFlatSourceFiles(root, join(root, 'packages', 'harness', 'src', 'lib', 'memory'), check);
-  checkNoFlatSourceFiles(root, join(root, 'packages', 'harness', 'src', 'lib', 'backup'), check);
+  checkNoFlatSourceFiles(root, join(root, 'packages', 'krx', 'src', 'lib', 'memory'), check);
+  checkNoFlatSourceFiles(root, join(root, 'packages', 'krx', 'src', 'lib', 'backup'), check);
   checkNoFlatSourceFiles(root, join(root, 'scripts', 'evaluation', 'codex'), check, [
     '.ts',
     '.mjs',
   ]);
   checkNoFlatSourceFiles(root, join(root, 'scripts', 'evaluation'), check);
-  checkArchitectureImports(join(root, 'packages', 'harness', 'src'), check);
-  checkAreaImportCycles(join(root, 'packages', 'harness', 'src', 'lib'), check);
+  checkArchitectureImports(join(root, 'packages', 'krx', 'src'), check);
+  checkAreaImportCycles(join(root, 'packages', 'krx', 'src', 'lib'), check);
   checkAreaImportEdges(join(root, 'packages', 'cli', 'src'), declaredCliAreaImports, check);
   checkAreaImportCycles(join(root, 'packages', 'cli', 'src'), check);
   checkSharedPackageImports(join(root, 'packages', 'shared', 'src'), check);

@@ -7,7 +7,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'packages/cli/src/__tests__/**/*.test.ts',
-      'packages/harness/src/__tests__/**/*.test.ts',
+      'packages/krx/src/__tests__/**/*.test.ts',
       'packages/shared/src/__tests__/**/*.test.ts',
       'evals/__tests__/**/*.test.ts',
     ],
@@ -18,7 +18,7 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'packages/cli/src/**/*.ts',
-        'packages/harness/src/**/*.ts',
+        'packages/krx/src/**/*.ts',
         'packages/shared/src/**/*.ts',
         'scripts/evaluation/codex/support/eval-codex-support.mjs',
         'scripts/evaluation/codex/scenario/finalization-artifacts.mjs',
@@ -75,19 +75,19 @@ export default defineConfig({
         },
         // Floors track measured coverage with a small margin; the previous 54/39/31 let the Harness
         // runtime fall below the areas nested inside it.
-        'packages/harness/src/**': {
+        'packages/krx/src/**': {
           lines: 90,
           functions: 95,
           branches: 83,
           statements: 88,
         },
-        'packages/harness/src/commands/**': {
+        'packages/krx/src/commands/**': {
           lines: 83,
           functions: 89,
           branches: 76,
           statements: 80,
         },
-        'packages/harness/src/lib/**': {
+        'packages/krx/src/lib/**': {
           lines: 95,
           functions: 100,
           branches: 86,

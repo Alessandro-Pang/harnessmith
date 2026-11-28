@@ -95,7 +95,7 @@ kyrbis import --input ./harness-config.json --json
 kyrbis import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
-`kyrbis install`（或 `setup`）按宿主渲染普通指令文件，再交给固定版本的 `skills` 安装同包的 `agent-harness` skill；两部分是独立事务，skill 失败会明确报告为部分完成。当前只支持 schema 3 单层记录，不自动升级或卸载旧版本、Hub 与 Runtime 副本；已有用户请先阅读[迁移指南](https://alexpang.cn/kyrbis/reference/migrations)。`kyrbis --version` 输出 npm 包版本；`krx --version` 输出 Runtime harnessVersion。Runtime 只执行 npm 包内与 CLI 同版本的 bundle：
+`kyrbis install`（或 `setup`）按宿主渲染普通指令文件，再交给固定版本的 `skills` 安装同包的 `krx-harness` skill；两部分是独立事务，skill 失败会明确报告为部分完成。当前只支持 schema 3 单层记录，不自动升级或卸载旧版本、Hub 与 Runtime 副本；已有用户请先阅读[迁移指南](https://alexpang.cn/kyrbis/reference/migrations)。`kyrbis --version` 输出 npm 包版本；`krx --version` 输出 Runtime harnessVersion。Runtime 只执行 npm 包内与 CLI 同版本的 bundle：
 
 ```bash
 krx health --json

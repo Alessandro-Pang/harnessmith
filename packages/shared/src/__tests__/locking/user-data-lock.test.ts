@@ -19,11 +19,11 @@ import {
   capturedIo,
   elementAt,
   harnessRuntime,
-} from '../../../../harness/src/__tests__/helpers/harness.js';
-import { initGlobal } from '../../../../harness/src/commands/init.js';
-import { checkpointTask, initTask } from '../../../../harness/src/commands/task/task.js';
-import { withUserDataCoordinationLocks as withEmbeddedUserDataCoordinationLocks } from '../../../../harness/src/lib/filesystem/user-data-lock.js';
-import { resolveMemoryRoot } from '../../../../harness/src/lib/memory/core/memory-path.js';
+} from '../../../../krx/src/__tests__/helpers/harness.js';
+import { initGlobal } from '../../../../krx/src/commands/init.js';
+import { checkpointTask, initTask } from '../../../../krx/src/commands/task/task.js';
+import { withUserDataCoordinationLocks as withEmbeddedUserDataCoordinationLocks } from '../../../../krx/src/lib/filesystem/user-data-lock.js';
+import { resolveMemoryRoot } from '../../../../krx/src/lib/memory/core/memory-path.js';
 
 const worker = fileURLToPath(new URL('./fixtures/user-data-worker.ts', import.meta.url));
 

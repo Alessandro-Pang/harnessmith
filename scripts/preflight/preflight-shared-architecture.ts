@@ -24,8 +24,8 @@ export function checkSharedPackageImports(sourceRoot: string, check: Check): voi
       if (
         specifier === '@kyrbis/cli' ||
         specifier.startsWith('@kyrbis/cli/') ||
-        specifier === '@kyrbis/harness' ||
-        specifier.startsWith('@kyrbis/harness/')
+        specifier === '@kyrbis/krx' ||
+        specifier.startsWith('@kyrbis/krx/')
       ) {
         failures += 1;
         check(
@@ -58,7 +58,7 @@ export function checkSharedPackageManifest(manifestPath: string, check: Check): 
   ]) {
     const dependencies = manifest[field];
     if (!dependencies || typeof dependencies !== 'object' || Array.isArray(dependencies)) continue;
-    for (const name of ['@kyrbis/cli', '@kyrbis/harness']) {
+    for (const name of ['@kyrbis/cli', '@kyrbis/krx']) {
       if (!Object.hasOwn(dependencies, name)) continue;
       failures += 1;
       check(false, `${manifestPath}: shared package has reverse dependency ${field}.${name}`);

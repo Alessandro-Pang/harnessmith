@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
 
 test('OpenCode adapter installs its global rule in the effective config directory', () => {

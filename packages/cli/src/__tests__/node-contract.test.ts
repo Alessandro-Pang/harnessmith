@@ -9,7 +9,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..
 test('project declares the Node 22.20 runtime floor consistently across runtime and build contracts', () => {
   const packageManifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const harnessManifest = JSON.parse(
-    readFileSync(join(root, 'template', 'skills', 'agent-harness', 'manifest.json'), 'utf8'),
+    readFileSync(join(root, 'template', 'skills', 'krx-harness', 'manifest.json'), 'utf8'),
   );
   const buildConfig = readFileSync(join(root, 'config', 'tsup.config.ts'), 'utf8');
   const typesVersion = String(packageManifest.devDependencies['@types/node']);
@@ -73,7 +73,7 @@ test('secret scanning covers every shipped guidance and source tree', () => {
 
   for (const path of [
     'packages/cli/src/**/*',
-    'packages/harness/**/*',
+    'packages/krx/**/*',
     'packages/shared/**/*',
     'scripts/**/*',
     'template/**/*',

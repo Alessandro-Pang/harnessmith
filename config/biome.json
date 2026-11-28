@@ -9,7 +9,7 @@
   "files": {
     "includes": [
       "packages/cli/src/**/*.ts",
-      "packages/harness/src/**/*.ts",
+      "packages/krx/src/**/*.ts",
       "packages/shared/src/**/*.ts",
       "scripts/**/*.ts",
       "scripts/**/*.mjs",

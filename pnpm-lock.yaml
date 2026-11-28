@@ -147,7 +147,7 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
-  packages/harness:
+  packages/krx:
     dependencies:
       '@kyrbis/shared':
         specifier: workspace:*

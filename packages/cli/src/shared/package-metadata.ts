@@ -6,14 +6,14 @@ import { findPackageRoot } from '@kyrbis/shared/package/root';
 /**
  * Walk up from this module until the published distribution manifest is found. Workspace
  * manifests (for example `@kyrbis/cli`) do not identify the distribution root; only the
- * `kyrbis` package that ships `template/skills/agent-harness` does.
+ * `kyrbis` package that ships `template/skills/krx-harness` does.
  */
 function resolvePackageRoot(start: string): string {
   const root = findPackageRoot(
     start,
     (candidate, manifest) =>
       manifest.name === 'kyrbis' &&
-      existsSync(join(candidate, 'template', 'skills', 'agent-harness')),
+      existsSync(join(candidate, 'template', 'skills', 'krx-harness')),
   );
   if (!root) throw new Error('Unable to locate Kyrbis package root');
   return root;
@@ -27,5 +27,5 @@ const packageManifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'
 };
 /** Distribution content root (`template/`, `bin/`, `dist/`); identical to the package root. */
 export const templateRoot = packageRoot;
-export const harnessTemplateRoot = join(packageRoot, 'template', 'skills', 'agent-harness');
+export const harnessTemplateRoot = join(packageRoot, 'template', 'skills', 'krx-harness');
 export const packageVersion: string = packageManifest.version;

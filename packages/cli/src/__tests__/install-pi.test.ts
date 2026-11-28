@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
@@ -50,7 +50,7 @@ test('Pi install, status, restore, and uninstall use the effective Pi home', () 
   const dryPlan = JSON.parse(elementAt(dryRun.stdout.trim().split('\n'), 0));
   assert.equal(dryPlan.adapter, 'pi');
   assert.equal(dryPlan.home, join(realpathSync.native(root), 'pi-home'));
-  assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness')), false);
   assert.equal(readFileSync(rules, 'utf8'), 'existing pi rules');
 
   const installed = execute(root, [
@@ -65,7 +65,7 @@ test('Pi install, status, restore, and uninstall use the effective Pi home', () 
   const installResult = JSON.parse(installed.stdout);
   assert.equal(installResult.results[0].adapter, 'pi');
   assert.equal(installResult.results[0].home, join(realpathSync.native(root), 'pi-home'));
-  assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), true);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness')), true);
   assert.match(readFileSync(rules, 'utf8'), /managed-by: kyrbis/);
   const backup = readdirSync(agentHome).find((name) => name.startsWith('AGENTS.md.backup-'));
   assert.ok(backup);
@@ -84,7 +84,7 @@ test('Pi install, status, restore, and uninstall use the effective Pi home', () 
   const uninstalled = execute(root, ['uninstall', '--agent', 'pi', '--json']);
   assert.equal(uninstalled.status, 0, uninstalled.stderr);
   assert.equal(readFileSync(rules, 'utf8'), 'existing pi rules');
-  assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness')), false);
   assert.equal(existsSync(join(agentHome, '.kyrbis', 'install.json')), false);
 });
 

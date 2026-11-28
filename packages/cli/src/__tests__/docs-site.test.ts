@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
@@ -154,11 +154,8 @@ test('history separates project origin from the blind review and keeps canonical
 test('memory and task overview links to the current canonical runtime protocols', () => {
   const overview = read('apps/docs/site/zh/concepts/memory-and-tasks.md');
 
-  assert.match(
-    overview,
-    /template\/skills\/agent-harness\/docs\/standards\/project-agent-docs\.md/,
-  );
-  assert.match(overview, /template\/skills\/agent-harness\/docs\/core\/long-running-tasks\.md/);
+  assert.match(overview, /template\/skills\/krx-harness\/docs\/standards\/project-agent-docs\.md/);
+  assert.match(overview, /template\/skills\/krx-harness\/docs\/core\/long-running-tasks\.md/);
   assert.doesNotMatch(overview, /core\/memory-architecture\.md|topics\/task-lifecycle\.md/);
 });
 
@@ -233,7 +230,7 @@ test('current distribution docs describe the package-bundled Runtime and skills-
   ]) {
     const content = read(path);
     assert.match(content, skillsPattern, path);
-    assert.match(content, /~\/\.agents\/skills\/agent-harness/, path);
+    assert.match(content, /~\/\.agents\/skills\/krx-harness/, path);
   }
   // Existing users must see the incompatibility and the absence of automatic data deletion.
   for (const path of [

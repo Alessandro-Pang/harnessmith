@@ -32,7 +32,7 @@ host only requires adding an Adapter, without touching the template.
 | Host | `--agent` | Default rule entry point | Scope and activation |
 | --- | --- | --- | --- |
 | Codex | `codex` | `${CODEX_HOME:-~/.codex}/AGENTS.md` | Global; host default |
-| Cursor | `cursor` | `<project>/.cursor/AGENTS.md` and `rules/agent-harness.mdc` | Project; MDC always |
+| Cursor | `cursor` | `<project>/.cursor/AGENTS.md` and `rules/krx-harness.mdc` | Project; MDC always |
 | Claude Code | `claude` (alias `claude-code`) | `${CLAUDE_CONFIG_DIR:-~/.claude}/AGENTS.md` and `CLAUDE.md` | Global; host default |
 | OpenCode | `opencode` | `${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-~/.config}/opencode}/AGENTS.md` | Global; host default |
 | Kimi Code CLI | `kimi` (alias `kimi-code`) | `${KIMI_CODE_HOME:-~/.kimi-code}/AGENTS.md` | Global; host default |
@@ -82,9 +82,9 @@ copy; the global `krx` command is the only public Runtime entry and executes the
 at the npm package root. Installing and uninstalling the skill is delegated entirely to the version-pinned production
 dependency `skills@1.7.6`: the installer renders the in-package template and calls `skills add`, and calls `skills remove`
 on uninstall. The canonical copy and any host links are owned by `skills`. Codex, OpenCode, Kimi Code CLI, Zed, and Pi scan
-`~/.agents/skills/` natively, DeepSeek also discovers skills through this shared root, and they share the canonical copy there, `~/.agents/skills/agent-harness`; Claude Code's skill
-lives at `~/.claude/skills/agent-harness`, managed by `skills`; Cursor is project-scoped, with its skill at
-`<project>/.agents/skills/agent-harness`. Cursor's `.cursor/rules/agent-harness.mdc` is still rendered by Kyrbis,
+`~/.agents/skills/` natively, DeepSeek also discovers skills through this shared root, and they share the canonical copy there, `~/.agents/skills/krx-harness`; Claude Code's skill
+lives at `~/.claude/skills/krx-harness`, managed by `skills`; Cursor is project-scoped, with its skill at
+`<project>/.agents/skills/krx-harness`. Cursor's `.cursor/rules/krx-harness.mdc` is still rendered by Kyrbis,
 because MDC frontmatter must be generated per host. The practical consequence: every host shares one npm package version,
 so upgrading once updates every installed host, and you can never end up with two hosts on different Harness versions.
 Kyrbis neither creates nor depends on a `~/.agents/kyrbis` shared directory.

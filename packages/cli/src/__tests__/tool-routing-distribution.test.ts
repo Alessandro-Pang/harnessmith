@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 const repository = join(import.meta.dirname, '..', '..', '..', '..');
-const harnessRoot = join(repository, 'template', 'skills', 'agent-harness');
+const harnessRoot = join(repository, 'template', 'skills', 'krx-harness');
 
 test('maintainer research and repository-only rules stay outside distributed agent docs', () => {
   for (const path of [
@@ -24,7 +24,7 @@ test('maintainer research and repository-only rules stay outside distributed age
   const packageManifest = JSON.parse(readFileSync(join(repository, 'package.json'), 'utf8')) as {
     files: string[];
   };
-  assert.ok(packageManifest.files.includes('template/skills/agent-harness/assets/data'));
+  assert.ok(packageManifest.files.includes('template/skills/krx-harness/assets/data'));
 });
 
 test('the core tool route keeps a bounded prompt and defers detailed contracts', () => {

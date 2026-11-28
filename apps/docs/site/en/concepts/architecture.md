@@ -39,7 +39,7 @@ corresponding implementation or responsible party.
 ## Why two layers
 
 The outer `packages/cli/src/` must know host facts such as Codex Home, the Cursor project directory, and the Claude
-config directory, and it must handle install transactions; the inner `packages/harness/` must stay host-neutral so the
+config directory, and it must handle install transactions; the inner `packages/krx/` must stay host-neutral so the
 same docs, Memory, and Task contracts can be reused across different agents. The published npm package registers
 two commands: `kyrbis` runs only the outer installer commands, while `krx` runs all Runtime subcommands,
 executing `dist/krx.mjs` at the npm package root, bundled at the same version as the installer. The two source
@@ -62,11 +62,11 @@ layouts are not migrated. The dry-run preview in [Getting started](/en/guide/get
 ### 2. Guidance & Context: help the agent find the right information
 
 `template/entry/AGENTS.md` is the short entry point, keeping only high-loss boundaries and the discovery order; detailed
-content lives in `template/skills/agent-harness/docs/` and is discovered per task through the manifest, route, and search.
+content lives in `template/skills/krx-harness/docs/` and is discovered per task through the manifest, route, and search.
 More specific in-project rules, skills, code, and tests still take precedence over general personal rules —
 information closer to the scene always wins.
 
-`template/skills/agent-harness/` itself is packaged as one skill named `agent-harness` following the
+`template/skills/krx-harness/` itself is packaged as one skill named `krx-harness` following the
 [Agent Skills](https://agentskills.io/specification) convention: `SKILL.md` is the host-discoverable entry
 point, `docs/` the routed corpus, and `assets/` the templates and schemas. The skill contains no scripts and no
 Runtime copy — the global `krx` command is the only public Runtime entry and executes the same-version
@@ -75,8 +75,8 @@ instruction files into each host (`AGENTS.md`, plus `CLAUDE.md` for Claude Code 
 these are rendered copies, not symlinks. Installing and uninstalling the skill is delegated entirely to the
 version-pinned production dependency `skills@1.7.6`: the installer renders the in-package template into a
 temporary skill source and calls `skills add`, and calls `skills remove` on uninstall. The canonical skill copy
-and any host links are owned by `skills` (the global canonical copy lives at `~/.agents/skills/agent-harness`;
-host directories such as Claude Code's `~/.claude/skills/agent-harness` are managed by `skills`). This is a
+and any host links are owned by `skills` (the global canonical copy lives at `~/.agents/skills/krx-harness`;
+host directories such as Claude Code's `~/.claude/skills/krx-harness` are managed by `skills`). This is a
 hybrid layout, not "everything becomes a skill": skill loading is decided on demand by the model, so it cannot
 carry authorization boundaries, the startup bootstrap/route sequence, or end-of-turn Memory capture — those stay
 with the always-on rule entry point. What the skill adds is a host-native discovery channel. The single source of
@@ -119,7 +119,7 @@ attestation, and human review. See [Evidence and evaluation](/en/concepts/eviden
 ## Monorepo workspace boundaries
 
 The repository uses a pnpm workspace to manage apps and internal packages. `apps/docs` is the documentation site's
-independent workspace entry, responsible for VitePress dev, build, and preview; `packages/harness` is the private
+independent workspace entry, responsible for VitePress dev, build, and preview; `packages/krx` is the private
 workspace boundary of the host-neutral Harness Runtime; `packages/shared` is the private primitive boundary shared by
 the CLI and Harness. The npm release is still owned by the root `kyrbis` package, shared primitives are inlined at
 build time, and the embedded Runtime's artifact paths and release manifest stay compatible.
@@ -275,7 +275,7 @@ Codex.
 
 The npm version in the root `package.json` describes the outer installer release and is reported by
 `kyrbis --version`; `harnessVersion` in
-`template/skills/agent-harness/manifest.json` describes the embedded Runtime and is reported by
+`template/skills/krx-harness/manifest.json` describes the embedded Runtime and is reported by
 `krx --version`; Task, Memory, and other schema versions describe
 persisted data contracts. Keeping them apart lets the project state clearly whether "the installer was upgraded,"
 "Runtime behavior changed," or "the persisted format needs migration." The three kinds of change have completely

@@ -5,22 +5,22 @@ import { test } from 'vitest';
 
 const root = join(import.meta.dirname, '..', '..', '..', '..');
 const agents = readFileSync(join(root, 'template', 'entry', 'AGENTS.md'), 'utf8');
-const skill = readFileSync(join(root, 'template', 'skills', 'agent-harness', 'SKILL.md'), 'utf8');
+const skill = readFileSync(join(root, 'template', 'skills', 'krx-harness', 'SKILL.md'), 'utf8');
 const projectMemory = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'standards', 'project-agent-docs.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'standards', 'project-agent-docs.md'),
   'utf8',
 );
 const projectMemoryReference = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'references', 'memory-contracts.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'references', 'memory-contracts.md'),
   'utf8',
 );
 const projectMemoryProtocol = [projectMemory, projectMemoryReference].join('\n');
 const architecture = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'core', 'harness-cli-architecture.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'core', 'harness-cli-architecture.md'),
   'utf8',
 );
 const longRunning = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'core', 'long-running-tasks.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'core', 'long-running-tasks.md'),
   'utf8',
 );
 const longRunningReference = readFileSync(
@@ -28,7 +28,7 @@ const longRunningReference = readFileSync(
     root,
     'template',
     'skills',
-    'agent-harness',
+    'krx-harness',
     'docs',
     'references',
     'task-and-replay-contracts.md',
@@ -37,40 +37,32 @@ const longRunningReference = readFileSync(
 );
 const longRunningProtocol = [longRunning, longRunningReference].join('\n');
 const operatingModel = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'core', 'operating-model.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'core', 'operating-model.md'),
   'utf8',
 );
 const executionLoop = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'core', 'execution-loop.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'core', 'execution-loop.md'),
   'utf8',
 );
 const docsIndex = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'README.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'README.md'),
   'utf8',
 );
 const userProfile = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'standards', 'user-profile-memory.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'standards', 'user-profile-memory.md'),
   'utf8',
 );
 const gitConventions = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'core', 'git-conventions.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'core', 'git-conventions.md'),
   'utf8',
 );
 const gitConventionsReference = readFileSync(join(root, 'CONTRIBUTING.md'), 'utf8');
 const cliContracts = readFileSync(
-  join(root, 'template', 'skills', 'agent-harness', 'docs', 'references', 'cli-contracts.md'),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'references', 'cli-contracts.md'),
   'utf8',
 );
 const searchReference = readFileSync(
-  join(
-    root,
-    'template',
-    'skills',
-    'agent-harness',
-    'docs',
-    'references',
-    'search-and-benchmarks.md',
-  ),
+  join(root, 'template', 'skills', 'krx-harness', 'docs', 'references', 'search-and-benchmarks.md'),
   'utf8',
 );
 
@@ -171,7 +163,7 @@ test('the entry runs one unconditional startup command; the skill is the discove
   );
   assert.match(skill, /^description: .*修改.*bug.*评审.*发布.*commit.*Memory/m);
   assert.match(skill, /^description: .*Use for change, diagnose/m);
-  assert.doesNotMatch(skill, /\{\{HARNESS_HOME\}\}\/skills\/agent-harness\/scripts/);
+  assert.doesNotMatch(skill, /\{\{HARNESS_HOME\}\}\/skills\/krx-harness\/scripts/);
   assert.match(docsIndex, /primaryPlaybook/);
   assert.match(docsIndex, /topics/);
   assert.match(docsIndex, /显式.*intent.*唯一.*playbook/s);
@@ -207,8 +199,8 @@ test('operating model makes physical startup order explicit and distinct from lo
 });
 
 test('CLI architecture points at current source ownership and not stale package paths', () => {
-  assert.match(architecture, /packages\/harness\/src\/cli\.ts/);
-  assert.match(architecture, /packages\/harness\/src\/commands/);
+  assert.match(architecture, /packages\/krx\/src\/cli\.ts/);
+  assert.match(architecture, /packages\/krx\/src\/commands/);
   assert.match(architecture, /packages\/cli\/src\/adapters/);
   assert.doesNotMatch(architecture, /packages\/cli\/src\/commands|packages\/cli\/src\/lib/);
   assert.doesNotMatch(architecture, /packages\/cli\/src\/runtime\.ts/);

@@ -94,7 +94,7 @@ test('host outputs are independently rendered regular instruction files', () => 
     assert.equal(lstatSync(path).isSymbolicLink(), false);
     assert.match(readFileSync(path, 'utf8'), /<!-- managed-by: kyrbis -->/);
   }
-  assert.equal(existsSync(join(home, 'skills', 'agent-harness')), false);
+  assert.equal(existsSync(join(home, 'skills', 'krx-harness')), false);
   assert.ok(existsSync(join(userData.home, 'rules')), 'user data holds personal rules');
   const userDataEntries = new Set(['rules', 'state', 'memory']);
   for (const name of readdirSync(userData.home)) {

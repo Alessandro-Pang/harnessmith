@@ -78,7 +78,7 @@ function renderedSkillSource(
   env: NodeJS.ProcessEnv,
   stage: string,
 ): string {
-  const source = join(stage, 'agent-harness');
+  const source = join(stage, 'krx-harness');
   cpSync(harnessTemplateRoot, source, { recursive: true, errorOnExist: true });
   const [adapter] = scope.adapters;
   if (!adapter) throw new Error('Cannot render a skill without an adapter');
@@ -111,8 +111,8 @@ function runSkills(
     const args = [skillsCli, action];
     if (action === 'add') {
       if (!source) throw new Error('Cannot add a skill without a rendered source');
-      args.push(source, '--skill', 'agent-harness');
-    } else args.push('agent-harness');
+      args.push(source, '--skill', 'krx-harness');
+    } else args.push('krx-harness');
     if (scope.global) args.push('--global');
     args.push(
       '--agent',
@@ -158,7 +158,7 @@ export function uninstallSkills(
   installedPeers: Adapter[] = [],
 ): void {
   for (const scope of skillScopes(adapters)) {
-    const sharedSkill = join(resolveSkillsHome(env), '.agents', 'skills', 'agent-harness');
+    const sharedSkill = join(resolveSkillsHome(env), '.agents', 'skills', 'krx-harness');
     const sharedSkillExisted = scope.global && existsSync(sharedSkill);
     runSkills('remove', scope, env);
     const remainingGlobalPeers = installedPeers.filter((adapter) => !adapter.project);

@@ -27,7 +27,7 @@ npm pack --dry-run
 - `preflight`：仓库级完整门禁（类型、包与 CLI 契约、Harness 文档路由、全部测试），`pre-push` 钩子会完整执行一遍；
 - `test:coverage`：覆盖率门禁，阈值是回归下限，只能保持或提高，不能降低；
 - `npm pack --dry-run`：校验 npm 发布清单；仓库自身的依赖与脚本工作流一律使用 pnpm；
-- `test:harness`：嵌入式 Runtime（`packages/harness/`）的定向测试。
+- `test:harness`：嵌入式 Runtime（`packages/krx/`）的定向测试。
 
 每个行为变更都要新增或更新测试。安装类变更应视情况覆盖全新安装、冲突、升级、回滚、恢复和卸载路径；`template/` 下的改动必须保持宿主中立测试通过。端到端安装测试不能替代源码级的命令与库测试。
 
@@ -36,10 +36,10 @@ npm pack --dry-run
 | 位置 | 职责 | 不可破坏的边界 |
 | --- | --- | --- |
 | `packages/cli/src/` | 宿主 Adapter、安装事务、备份、恢复与发布边界 | 宿主身份、路径和环境变量只能进入外层 Adapter |
-| `packages/harness/src/` | 通用 Harness 能力（嵌入式 Runtime） | 源码是严格 TypeScript；改动需配套自身 `__tests__/` 下的定向测试 |
+| `packages/krx/src/` | 通用 Harness 能力（嵌入式 Runtime） | 源码是严格 TypeScript；改动需配套自身 `__tests__/` 下的定向测试 |
 | 根 `dist/`（含 `dist/krx.mjs`） | 构建产物 | 只修改 TypeScript 源码再运行 `pnpm run build`，永远不要直接编辑产物 |
 | `template/` | 随安装分发的可移植 Harness 核心 | 不得标识任何具体宿主产品 |
-| 就近 `__tests__/` | 单元与集成测试 | 测试跟随所属代码，位于 `packages/cli/src/__tests__/`、`packages/harness/src/__tests__/` 或 `evals/__tests__/`；不要在仓库根目录新建 `test/` |
+| 就近 `__tests__/` | 单元与集成测试 | 测试跟随所属代码，位于 `packages/cli/src/__tests__/`、`packages/krx/src/__tests__/` 或 `evals/__tests__/`；不要在仓库根目录新建 `test/` |
 
 新增内置 Adapter 的步骤：在 `packages/cli/src/adapters/adapter-registry.ts` 注册宿主身份（规范名、标签、别名、能力），在 `packages/cli/src/adapters/adapters.ts` 添加穷举路径解析器，markdown/mdc 等指令渲染形状放在 `packages/cli/src/adapters/instruction-formats.ts`；然后运行 `pnpm run eval:schema:generate`，让 `evals/run.schema.json` 的 `host.adapter.enum` 从注册表重新生成。preflight 会运行 `eval:schema:check` 拒绝漂移，共享生命周期覆盖由 `packages/cli/src/__tests__/adapter-conformance.test.ts` 提供。不要添加动态插件加载器或 Pack Registry。
 

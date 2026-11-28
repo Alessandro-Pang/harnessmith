@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { test } from 'vitest';
-import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../packages/krx/src/__tests__/helpers/harness.js';
 import { readNpmPackageTarball } from '../../scripts/release/npm-tarball.js';
 import { run, temporaryDirectory } from './run-fixture.js';
 import { candidateEntries, tarGzip, writeCandidateTarball } from './tarball-fixture.js';

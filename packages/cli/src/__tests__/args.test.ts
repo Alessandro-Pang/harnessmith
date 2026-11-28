@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { test } from 'vitest';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { normalizeAgents } from '../adapters/agent-selection.js';
 import { createProgram, type KyrbisCommand } from '../app/program.js';
 import { executeCommand } from '../application/command-executor.js';

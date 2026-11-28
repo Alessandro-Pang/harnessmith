@@ -10,14 +10,14 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import type { SearchSource } from '../../../packages/harness/src/lib/search/search.js';
-import { searchBackend } from '../../../packages/harness/src/lib/search/search-backend.js';
+import type { SearchSource } from '../../../packages/krx/src/lib/search/search.js';
+import { searchBackend } from '../../../packages/krx/src/lib/search/search-backend.js';
 import {
   searchIndexPath,
   searchWithIndex,
-} from '../../../packages/harness/src/lib/search/search-index.js';
-import { loadCurrentIndex } from '../../../packages/harness/src/lib/search/search-index-store.js';
-import type { Runtime } from '../../../packages/harness/src/types.js';
+} from '../../../packages/krx/src/lib/search/search-index.js';
+import { loadCurrentIndex } from '../../../packages/krx/src/lib/search/search-index-store.js';
+import type { Runtime } from '../../../packages/krx/src/types.js';
 
 interface BenchmarkResult {
   documents: number;
@@ -54,7 +54,7 @@ function benchmarkSizes(): number[] {
 }
 
 function fixtureRuntime(root: string): Runtime {
-  const installedHarness = join(root, 'host', 'skills', 'agent-harness');
+  const installedHarness = join(root, 'host', 'skills', 'krx-harness');
   mkdirSync(installedHarness, { recursive: true });
   return {
     env: { HOME: join(root, 'home'), TZ: 'UTC' },

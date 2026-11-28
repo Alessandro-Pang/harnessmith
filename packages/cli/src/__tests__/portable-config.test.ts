@@ -16,7 +16,7 @@ import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { createProgram } from '../app/program.js';
 import { executeCommand } from '../application/command-executor.js';
 import {
@@ -102,7 +102,7 @@ test('export and import target the default user-data overlay when no personal ho
   delete env.HARNESS_MEMORY_HOME;
   const hubRules = join(root, '.kyrbis', 'rules');
   write(join(hubRules, 'AGENTS.md'), '# 默认 hub 规则\n');
-  write(join(root, '.agent-harness', 'AGENTS.md'), '# 迁移前布局\n');
+  write(join(root, '.krx-harness', 'AGENTS.md'), '# 迁移前布局\n');
 
   const bundle = createPortableConfigBundle({ env });
 

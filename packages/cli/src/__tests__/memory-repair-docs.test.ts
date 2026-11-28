@@ -14,7 +14,7 @@ const stagedProtocol =
   /diagnose-only → content-bound proposal → explicit apply → independent verifier/;
 
 test('memory-contracts reference owns the staged repair protocol and its safety fields', () => {
-  const reference = read('template/skills/agent-harness/docs/references/memory-contracts.md');
+  const reference = read('template/skills/krx-harness/docs/references/memory-contracts.md');
 
   assert.match(reference, /`memory repair` 必须按/);
   assert.match(reference, stagedProtocol);
@@ -35,7 +35,7 @@ test('memory-contracts reference owns the staged repair protocol and its safety 
 });
 
 test('CLI architecture core defers repair fields and state machines to the owner', () => {
-  const architecture = read('template/skills/agent-harness/docs/core/harness-cli-architecture.md');
+  const architecture = read('template/skills/krx-harness/docs/core/harness-cli-architecture.md');
 
   assert.match(architecture, /Memory repair 只在对应 owner 中定义/);
   assert.match(architecture, stagedProtocol);

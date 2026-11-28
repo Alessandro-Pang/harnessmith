@@ -89,7 +89,7 @@ claims:
     implementation:
       - packages/cli/src/temporary-resources/temporary-resource.ts
       - packages/cli/src/shared/user-data-lock.ts
-      - packages/harness/src/lib/filesystem/user-data-lock.ts
+      - packages/krx/src/lib/filesystem/user-data-lock.ts
       - scripts/temporary-resources/temp-resources.ts
     verification:
       - packages/cli/src/__tests__/temporary-resource.test.ts
@@ -113,22 +113,22 @@ claims:
     owner: embedded Harness runtime
     claim: Route tasks to bounded, progressively disclosed guidance without loading the complete handbook.
     implementation:
-      - packages/harness/src/commands/routing/route.ts
+      - packages/krx/src/commands/routing/route.ts
     verification:
-      - packages/harness/src/__tests__/docs-routing.test.ts
-      - packages/harness/src/__tests__/search-budget.test.ts
+      - packages/krx/src/__tests__/docs-routing.test.ts
+      - packages/krx/src/__tests__/search-budget.test.ts
 
   - id: memory-capture-eligibility
     status: implemented
     owner: embedded Harness Memory runtime
     claim: Evaluate Memory capture candidates with negative eligibility first and return stable machine-readable status and reason codes before any typed mutation.
     implementation:
-      - packages/harness/src/lib/memory/input/memory-capture-eligibility.ts
-      - packages/harness/src/program/memory/memory-capture-eligibility.ts
-      - packages/harness/src/lib/memory/core/memory-write.ts
+      - packages/krx/src/lib/memory/input/memory-capture-eligibility.ts
+      - packages/krx/src/program/memory/memory-capture-eligibility.ts
+      - packages/krx/src/lib/memory/core/memory-write.ts
     verification:
-      - packages/harness/src/__tests__/memory-capture-eligibility.test.ts
-      - packages/harness/src/__tests__/memory-finding.test.ts
+      - packages/krx/src/__tests__/memory-capture-eligibility.test.ts
+      - packages/krx/src/__tests__/memory-finding.test.ts
       - packages/cli/src/__tests__/memory-autopilot-prompt.test.ts
 
   - id: cross-repository-map
@@ -136,36 +136,36 @@ claims:
     owner: embedded Harness runtime and user-owned personal overlay
     claim: Maintain evidence-backed repository responsibilities and typed direct relationships without treating discovery as authority.
     implementation:
-      - packages/harness/src/commands/repository-map/repository-map.ts
-      - packages/harness/src/lib/repository-map/repository-map-types.ts
-      - packages/harness/src/lib/repository-map/repository-map-validation.ts
-      - packages/harness/src/lib/repository-map/repository-map-verification.ts
+      - packages/krx/src/commands/repository-map/repository-map.ts
+      - packages/krx/src/lib/repository-map/repository-map-types.ts
+      - packages/krx/src/lib/repository-map/repository-map-validation.ts
+      - packages/krx/src/lib/repository-map/repository-map-verification.ts
     verification:
-      - packages/harness/src/__tests__/repository-map.test.ts
-      - packages/harness/src/__tests__/repository-map-cli.test.ts
+      - packages/krx/src/__tests__/repository-map.test.ts
+      - packages/krx/src/__tests__/repository-map-cli.test.ts
 
   - id: durable-work-state
     status: implemented
     owner: embedded Harness runtime
     claim: Maintain non-authoritative memory and resumable task state with acceptance and write-safety gates.
     implementation:
-      - packages/harness/src/commands/memory/memory.ts
-      - packages/harness/src/commands/task/task.ts
+      - packages/krx/src/commands/memory/memory.ts
+      - packages/krx/src/commands/task/task.ts
     verification:
-      - packages/harness/src/__tests__/memory.test.ts
-      - packages/harness/src/__tests__/task.test.ts
+      - packages/krx/src/__tests__/memory.test.ts
+      - packages/krx/src/__tests__/task.test.ts
 
   - id: explicit-memory-curation-apply
     status: implemented
     owner: embedded Harness Memory runtime
     claim: Keep curation proposal-only by default while explicitly applying bounded, content-bound selections through existing typed lifecycle commands with per-item verification and partial-failure reporting.
     implementation:
-      - packages/harness/src/commands/memory/memory-curation.ts
-      - packages/harness/src/program/memory/memory-curation-apply.ts
-      - packages/harness/src/lib/memory/curation/memory-curation-contract.ts
+      - packages/krx/src/commands/memory/memory-curation.ts
+      - packages/krx/src/program/memory/memory-curation-apply.ts
+      - packages/krx/src/lib/memory/curation/memory-curation-contract.ts
     verification:
-      - packages/harness/src/__tests__/memory-curation.test.ts
-      - packages/harness/src/__tests__/memory-curation-apply.test.ts
+      - packages/krx/src/__tests__/memory-curation.test.ts
+      - packages/krx/src/__tests__/memory-curation-apply.test.ts
       - packages/cli/src/__tests__/memory-curation-apply-docs.test.ts
 
   - id: privacy-safe-runtime-audit
@@ -173,11 +173,11 @@ claims:
     owner: embedded Harness runtime
     claim: Accept, bound, store, query, summarize, health-check, and archive host-supplied runtime metadata without raw content.
     implementation:
-      - packages/harness/src/commands/audit/audit.ts
-      - packages/harness/src/lib/audit/audit-model.ts
-      - packages/harness/src/lib/audit/audit-store.ts
+      - packages/krx/src/commands/audit/audit.ts
+      - packages/krx/src/lib/audit/audit-model.ts
+      - packages/krx/src/lib/audit/audit-store.ts
     verification:
-      - packages/harness/src/__tests__/audit.test.ts
+      - packages/krx/src/__tests__/audit.test.ts
 
   - id: privacy-safe-diagnostics-preview
     status: implemented
@@ -211,22 +211,22 @@ claims:
     owner: embedded Harness project Memory backup runtime
     claim: Export selected project Memory into a versioned create-only bundle, inspect all resources and digests, and restore durable documents, archived history, and fresh Task transfer briefs through proposal-bound transactions without importing old acceptance evidence. Optional per-project Git backup is disabled by default, reconciles current source digests, and pushes only device refs without force; durable selective sync is a separate explicit proposal/apply workflow rather than multi-primary real-time convergence.
     implementation:
-      - packages/harness/src/lib/backup/bundle/backup-contract.ts
-      - packages/harness/src/lib/backup/bundle/backup-export.ts
-      - packages/harness/src/lib/backup/restore/backup-restore.ts
-      - packages/harness/src/lib/backup/git/git-backup.ts
-      - packages/harness/src/lib/backup/git/git-backup-run.ts
-      - packages/harness/src/lib/memory/project/project-binding.ts
-      - packages/harness/src/lib/backup/restore/task-restore.ts
-      - template/skills/agent-harness/assets/schemas/project-backup-manifest.schema.json
+      - packages/krx/src/lib/backup/bundle/backup-contract.ts
+      - packages/krx/src/lib/backup/bundle/backup-export.ts
+      - packages/krx/src/lib/backup/restore/backup-restore.ts
+      - packages/krx/src/lib/backup/git/git-backup.ts
+      - packages/krx/src/lib/backup/git/git-backup-run.ts
+      - packages/krx/src/lib/memory/project/project-binding.ts
+      - packages/krx/src/lib/backup/restore/task-restore.ts
+      - template/skills/krx-harness/assets/schemas/project-backup-manifest.schema.json
     verification:
-      - packages/harness/src/__tests__/backup-bundle.test.ts
-      - packages/harness/src/__tests__/backup-restore.test.ts
-      - packages/harness/src/__tests__/backup-identity.test.ts
-      - packages/harness/src/__tests__/backup-cli.test.ts
-      - packages/harness/src/__tests__/backup-git.test.ts
-      - packages/harness/src/__tests__/backup-git-lifecycle.test.ts
-      - packages/harness/src/__tests__/backup-git-security.test.ts
+      - packages/krx/src/__tests__/backup-bundle.test.ts
+      - packages/krx/src/__tests__/backup-restore.test.ts
+      - packages/krx/src/__tests__/backup-identity.test.ts
+      - packages/krx/src/__tests__/backup-cli.test.ts
+      - packages/krx/src/__tests__/backup-git.test.ts
+      - packages/krx/src/__tests__/backup-git-lifecycle.test.ts
+      - packages/krx/src/__tests__/backup-git-security.test.ts
       - packages/cli/src/__tests__/runtime-bin.test.ts
 
   - id: durable-selective-sync
@@ -234,35 +234,35 @@ claims:
     owner: embedded Harness durable selective sync runtime
     claim: Stage and validate typed durable Memory before proposal-bound apply, enforce identity and conflict matrices, preserve pre-images and per-project journals, and never synchronize active Tasks, Handoffs, core, acceptance evidence, or deletions.
     implementation:
-      - packages/harness/src/lib/backup/sync/sync-plan.ts
-      - packages/harness/src/lib/backup/sync/sync-allowlist.ts
-      - packages/harness/src/lib/backup/sync/sync-matrix.ts
-      - packages/harness/src/lib/backup/sync/sync-apply.ts
-      - packages/harness/src/lib/backup/sync/sync-journal.ts
+      - packages/krx/src/lib/backup/sync/sync-plan.ts
+      - packages/krx/src/lib/backup/sync/sync-allowlist.ts
+      - packages/krx/src/lib/backup/sync/sync-matrix.ts
+      - packages/krx/src/lib/backup/sync/sync-apply.ts
+      - packages/krx/src/lib/backup/sync/sync-journal.ts
     verification:
-      - packages/harness/src/__tests__/backup-sync-allowlist.test.ts
-      - packages/harness/src/__tests__/backup-sync-matrix.test.ts
-      - packages/harness/src/__tests__/backup-sync-apply.test.ts
-      - packages/harness/src/__tests__/backup-sync-cli.test.ts
+      - packages/krx/src/__tests__/backup-sync-allowlist.test.ts
+      - packages/krx/src/__tests__/backup-sync-matrix.test.ts
+      - packages/krx/src/__tests__/backup-sync-apply.test.ts
+      - packages/krx/src/__tests__/backup-sync-cli.test.ts
 
   - id: central-project-memory-store
     status: implemented
     owner: embedded Harness project Memory context and central store
     claim: Use one central project Memory store with schema 2 checkout bindings, atomic initialization, proposal-bound checkout moves with Task rebase, and identity-checked optional projections; legacy directories and records fail closed without migration or fallback.
     implementation:
-      - packages/harness/src/lib/memory/project/project-memory-context.ts
-      - packages/harness/src/lib/memory/project/central-store.ts
-      - packages/harness/src/lib/project/project-memory.ts
-      - packages/harness/src/lib/project/project-move.ts
-      - packages/harness/src/lib/project/project-projection.ts
-      - packages/harness/src/lib/task/task-store.ts
+      - packages/krx/src/lib/memory/project/project-memory-context.ts
+      - packages/krx/src/lib/memory/project/central-store.ts
+      - packages/krx/src/lib/project/project-memory.ts
+      - packages/krx/src/lib/project/project-move.ts
+      - packages/krx/src/lib/project/project-projection.ts
+      - packages/krx/src/lib/task/task-store.ts
     verification:
-      - packages/harness/src/__tests__/project-memory-context.test.ts
-      - packages/harness/src/__tests__/central-store.test.ts
-      - packages/harness/src/__tests__/project-move.test.ts
-      - packages/harness/src/__tests__/project-projection.test.ts
-      - packages/harness/src/__tests__/task-central-commands.test.ts
-      - packages/harness/src/__tests__/backup-restore-central.test.ts
+      - packages/krx/src/__tests__/project-memory-context.test.ts
+      - packages/krx/src/__tests__/central-store.test.ts
+      - packages/krx/src/__tests__/project-move.test.ts
+      - packages/krx/src/__tests__/project-projection.test.ts
+      - packages/krx/src/__tests__/task-central-commands.test.ts
+      - packages/krx/src/__tests__/backup-restore-central.test.ts
 
   - id: first-value-loop
     status: implemented
@@ -386,29 +386,29 @@ claims:
     owner: embedded Harness Memory lifecycle
     claim: Diagnose repair candidates without writing, apply one content-bound proposal with exact authority and paths, and retain or roll back unverifiable recovery state.
     implementation:
-      - packages/harness/src/commands/memory/memory-repair.ts
-      - packages/harness/src/lib/memory/repair/memory-repair-plan.ts
-      - packages/harness/src/lib/memory/repair/memory-repair-apply.ts
-      - packages/harness/src/lib/memory/repair/memory-repair-journal.ts
-      - packages/harness/src/lib/memory/repair/memory-repair-transaction.ts
+      - packages/krx/src/commands/memory/memory-repair.ts
+      - packages/krx/src/lib/memory/repair/memory-repair-plan.ts
+      - packages/krx/src/lib/memory/repair/memory-repair-apply.ts
+      - packages/krx/src/lib/memory/repair/memory-repair-journal.ts
+      - packages/krx/src/lib/memory/repair/memory-repair-transaction.ts
     verification:
-      - packages/harness/src/__tests__/memory-repair.test.ts
+      - packages/krx/src/__tests__/memory-repair.test.ts
 
   - id: local-tool-inventory-and-selection
     status: implemented
     owner: embedded Harness runtime
     claim: Select bounded candidates from a validated catalog, inspect PATH/project/host evidence, and reconcile only schema-valid device-local inventory with explicit apply; remote capability and permission truth remain host responsibilities.
     implementation:
-      - packages/harness/src/lib/tools/catalog-loader.ts
-      - packages/harness/src/lib/tools/discovery.ts
-      - packages/harness/src/lib/tools/operations.ts
-      - packages/harness/src/lib/tools/inventory.ts
-      - packages/harness/src/commands/tools/tools.ts
-      - packages/harness/src/program/tools/tools.ts
-      - template/skills/agent-harness/assets/schemas/tool-inventory.schema.json
+      - packages/krx/src/lib/tools/catalog-loader.ts
+      - packages/krx/src/lib/tools/discovery.ts
+      - packages/krx/src/lib/tools/operations.ts
+      - packages/krx/src/lib/tools/inventory.ts
+      - packages/krx/src/commands/tools/tools.ts
+      - packages/krx/src/program/tools/tools.ts
+      - template/skills/krx-harness/assets/schemas/tool-inventory.schema.json
     verification:
-      - packages/harness/src/__tests__/tools-runtime.test.ts
-      - packages/harness/src/__tests__/tools-cli.test.ts
+      - packages/krx/src/__tests__/tools-runtime.test.ts
+      - packages/krx/src/__tests__/tools-cli.test.ts
 
   - id: model-loop-tools-and-permissions
     status: delegated
@@ -418,7 +418,7 @@ claims:
       - README.md
       - README.en.md
       - apps/docs/site/zh/concepts/architecture.md
-      - template/skills/agent-harness/docs/core/observability.md
+      - template/skills/krx-harness/docs/core/observability.md
 
   - id: trusted-host-execution-attestation
     status: delegated

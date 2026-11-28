@@ -16,12 +16,12 @@ export type EvaluationPlan = {
 
 const behaviorPrefixes = [
   'packages/cli/src/',
-  'packages/harness/src/',
+  'packages/krx/src/',
   'packages/shared/src/',
-  'template/skills/agent-harness/docs/',
-  'template/skills/agent-harness/assets/data/',
-  'template/skills/agent-harness/assets/schemas/',
-  'template/skills/agent-harness/assets/templates/',
+  'template/skills/krx-harness/docs/',
+  'template/skills/krx-harness/assets/data/',
+  'template/skills/krx-harness/assets/schemas/',
+  'template/skills/krx-harness/assets/templates/',
 ];
 const behaviorFiles = new Set([
   'template/entry/AGENTS.md',

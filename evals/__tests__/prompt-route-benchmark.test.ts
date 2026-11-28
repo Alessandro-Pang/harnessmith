@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../packages/krx/src/__tests__/helpers/harness.js';
 import {
   benchmarkMetrics,
   evaluateCorpus,
@@ -45,7 +45,7 @@ test('prompt-examples confusing-behavior few-shots stay locked in the routing co
       repositoryRoot,
       'template',
       'skills',
-      'agent-harness',
+      'krx-harness',
       'docs',
       'references',
       'prompt-examples.md',
@@ -137,7 +137,7 @@ test('corpus references must resolve to manifest route names', () => {
     () =>
       validateCorpusReferences(
         corpus,
-        join(repositoryRoot, 'template', 'skills', 'agent-harness', 'docs'),
+        join(repositoryRoot, 'template', 'skills', 'krx-harness', 'docs'),
       ),
     /unknown playbook: missing-playbook/,
   );

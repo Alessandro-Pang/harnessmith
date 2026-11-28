@@ -9,16 +9,16 @@ import {
 import { instructionRenderer } from './instruction-formats.js';
 
 const cursorIgnoreLines = [
-  '/skills/agent-harness',
-  '/skills/agent-harness.backup-*',
+  '/skills/krx-harness',
+  '/skills/krx-harness.backup-*',
   '/AGENTS.md',
   '/.kyrbis/',
   '/.kyrbis-stage-*',
   '/.kyrbis-restore-*',
   '/.kyrbis-operation.lock',
-  '/rules/agent-harness.mdc',
+  '/rules/krx-harness.mdc',
   '/*.backup-*',
-  '/rules/agent-harness.mdc.backup-*',
+  '/rules/krx-harness.mdc.backup-*',
 ];
 
 /**
@@ -33,7 +33,7 @@ export function resolveCursorAdapter({ project, userData }: AdapterResolveContex
   return hostAdapter('cursor', agentHome, userData, {
     project: root,
     renderInstructions: [
-      { path: join(agentHome, 'rules', 'agent-harness.mdc'), render: instructionRenderer('mdc') },
+      { path: join(agentHome, 'rules', 'krx-harness.mdc'), render: instructionRenderer('mdc') },
     ],
     localIgnoreFiles: [
       ...(excludePath

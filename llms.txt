@@ -36,14 +36,14 @@ absolute path inside the installed package.
 
 ## Supported agents and destinations
 
-The Harness is distributed as one Agent Skill named `agent-harness` (a `SKILL.md` entry point with `docs/` and
+The Harness is distributed as one Agent Skill named `krx-harness` (a `SKILL.md` entry point with `docs/` and
 `assets/`; no scripts and no Runtime copy inside the skill). Installing and uninstalling the skill is delegated
 entirely to the version-pinned production dependency `skills@1.7.6`: the installer renders the in-package template
 into a temporary skill source and calls `skills add`, and calls `skills remove` on uninstall, with telemetry
 disabled. The canonical skill copy and any host links are owned by `skills`, not by Kyrbis install records.
-The global canonical copy lives at `~/.agents/skills/agent-harness` (shared by hosts that scan `~/.agents/skills`);
-Claude Code's skill lives at `~/.claude/skills/agent-harness`; a project-scoped Cursor install places the skill at
-`<project>/.agents/skills/agent-harness`.
+The global canonical copy lives at `~/.agents/skills/krx-harness` (shared by hosts that scan `~/.agents/skills`);
+Claude Code's skill lives at `~/.claude/skills/krx-harness`; a project-scoped Cursor install places the skill at
+`<project>/.agents/skills/krx-harness`.
 
 Each host receives only plain rendered always-on instruction files (`AGENTS.md`, plus `CLAUDE.md` for Claude Code
 and a `.mdc` rule for Cursor). These are rendered copies, not symlinks. Kyrbis neither creates nor depends on
@@ -68,33 +68,33 @@ Uninstall finishes Host-file removal before skill removal.
 
 - `codex`
   - Instructions: `$CODEX_HOME/AGENTS.md` (rendered copy), default `~/.codex/AGENTS.md`
-  - Harness skill: installed by `skills` at `~/.agents/skills/agent-harness`
+  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
 - `claude`
   - Active instructions: `$CLAUDE_CONFIG_DIR/CLAUDE.md` (rendered copy), default `~/.claude/CLAUDE.md`
   - Also rendered: `$CLAUDE_CONFIG_DIR/AGENTS.md`
-  - Harness skill: `~/.claude/skills/agent-harness` (managed by `skills`)
+  - Harness skill: `~/.claude/skills/krx-harness` (managed by `skills`)
 - `cursor`
-  - Active project rule: `<project>/.cursor/rules/agent-harness.mdc` (rendered copy with frontmatter)
+  - Active project rule: `<project>/.cursor/rules/krx-harness.mdc` (rendered copy with frontmatter)
   - Also rendered: `<project>/.cursor/AGENTS.md`
-  - Harness skill: `<project>/.agents/skills/agent-harness` (managed by `skills`)
+  - Harness skill: `<project>/.agents/skills/krx-harness` (managed by `skills`)
   - Cursor installation is project-scoped. Resolve `--project` to the intended repository; Kyrbis
     automatically uses its Git root when possible.
 - `opencode`
   - Instructions: `$OPENCODE_CONFIG_DIR/AGENTS.md` when set (rendered copy)
   - Default instructions: `${XDG_CONFIG_HOME:-~/.config}/opencode/AGENTS.md` (rendered copy)
-  - Harness skill: installed by `skills` at `~/.agents/skills/agent-harness`
+  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
 - `kimi`
   - Alias: `kimi-code`
   - Instructions: `$KIMI_CODE_HOME/AGENTS.md` (rendered copy), default `~/.kimi-code/AGENTS.md`
-  - Harness skill: installed by `skills` at `~/.agents/skills/agent-harness`
+  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
   - Supports Kimi Code CLI `0.12.0` or newer; does not target legacy Python `kimi-cli` data at `~/.kimi/`
 - `zed`
   - Instructions: `~/.config/zed/AGENTS.md` (rendered copy; Windows: `%APPDATA%\Zed\AGENTS.md`)
-  - Harness skill: installed by `skills` at `~/.agents/skills/agent-harness`
+  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
 - `deepseek` (aliases: `dsh`, `deepseek-harness`)
   - Official coordinates: `deepseek-ai/deepseek-harness`, package `@deepseek-ai/dsh`, executable `dsh`
   - Instructions: `$DSH_HOME/AGENTS.md` when set to a non-empty value; otherwise `~/.dsh/AGENTS.md`
-  - Harness skill: installed by `skills` at `~/.agents/skills/agent-harness`
+  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
   - Contract source: `@deepseek-ai/dsh-agent-instructions` user-global baseline only
   - Validated revision (maintainer manual + install lifecycle tests):
     `@deepseek-ai/dsh@0.1.1-rc.2`, `@deepseek-ai/dsh-agent-instructions@0.1.1-rc.2`, upstream tag
@@ -110,7 +110,7 @@ Uninstall finishes Host-file removal before skill removal.
   - Official coordinates: `@earendil-works/pi-coding-agent`, executable `pi`
   - Instructions: `$PI_CODING_AGENT_DIR/AGENTS.md` when set to a non-empty value; otherwise
     `~/.pi/agent/AGENTS.md`
-  - Harness skill: installed by `skills` at `~/.agents/skills/agent-harness`
+  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
   - PI_CODING_AGENT_DIR has a dual role: it serves as both the config root and Pi's writable state
     directory for sessions, settings, and authentication; Kyrbis only writes AGENTS.md and
     `.kyrbis/install.json` metadata into this directory; the skill remains owned by `skills`
@@ -273,9 +273,9 @@ kyrbis uninstall --agent codex
 ## Success criteria
 
 - The requested Agent instruction files exist at the resolved destinations as rendered managed copies (not symlinks).
-- The `agent-harness` skill exists at its `skills`-managed location with `SKILL.md` and `manifest.json`
-  (global canonical `~/.agents/skills/agent-harness`, Claude Code `~/.claude/skills/agent-harness`, or
-  `<project>/.agents/skills/agent-harness` for Cursor).
+- The `krx-harness` skill exists at its `skills`-managed location with `SKILL.md` and `manifest.json`
+  (global canonical `~/.agents/skills/krx-harness`, Claude Code `~/.claude/skills/krx-harness`, or
+  `<project>/.agents/skills/krx-harness` for Cursor).
 - `<agent-home>/.kyrbis/install.json` exists and `status` reports every host output as `managed`.
 - `krx version --json` exits successfully through the global Runtime command.
 - If shared global memory was initialized, global memory check, `doctor`, and `health --json` pass.

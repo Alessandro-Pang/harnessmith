@@ -102,7 +102,7 @@ kyrbis import --input ./harness-config.json --json
 kyrbis import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
-`kyrbis install` (or `setup`) renders ordinary instruction files, then delegates the bundled `agent-harness` skill to the pinned `skills` package. These are separate transactions and skill failure is explicitly reported as partial. Only schema 3 single-layer records are supported; old installations, Hubs, and Runtime copies are not automatically upgraded or removed. Existing users should first read the [migration guide](https://alexpang.cn/kyrbis/en/reference/migrations). `kyrbis --version` reports the npm package version; `krx --version` reports the Runtime harnessVersion. The `krx` command executes the same-version Runtime bundle shipped in the npm package:
+`kyrbis install` (or `setup`) renders ordinary instruction files, then delegates the bundled `krx-harness` skill to the pinned `skills` package. These are separate transactions and skill failure is explicitly reported as partial. Only schema 3 single-layer records are supported; old installations, Hubs, and Runtime copies are not automatically upgraded or removed. Existing users should first read the [migration guide](https://alexpang.cn/kyrbis/en/reference/migrations). `kyrbis --version` reports the npm package version; `krx --version` reports the Runtime harnessVersion. The `krx` command executes the same-version Runtime bundle shipped in the npm package:
 
 ```bash
 krx health --json

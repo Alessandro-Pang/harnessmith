@@ -78,7 +78,7 @@ function evaluateprogressiveDisclosure(context, setAssertions) {
       ({ command, aggregatedOutput, exitCode, status }) =>
         status === 'completed' &&
         exitCode === 0 &&
-        command.includes('/agent-harness/docs/playbooks/diagnose.md') &&
+        command.includes('/krx-harness/docs/playbooks/diagnose.md') &&
         aggregatedOutput.includes('# 排障与修复'),
     );
     const taskSourcesRead = completedCommands.some(

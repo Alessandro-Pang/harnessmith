@@ -34,7 +34,7 @@ npm pack --dry-run
 - `test:coverage`: the coverage gate; thresholds are regression floors and may only be kept or raised;
 - `npm pack --dry-run`: verifies the npm distribution manifest; the repository itself uses pnpm for dependency and
   script workflows;
-- `test:harness`: focused tests for the embedded Runtime (`packages/harness/`).
+- `test:harness`: focused tests for the embedded Runtime (`packages/krx/`).
 
 Add or update tests for every behavior change. Installation changes should cover fresh install, conflict, upgrade,
 rollback, restore, and uninstall paths as applicable; changes under `template/` must keep the host-neutrality test
@@ -45,10 +45,10 @@ passing. End-to-end installation tests do not replace source-level command and l
 | Location | Responsibility | Boundary that must not break |
 | --- | --- | --- |
 | `packages/cli/src/` | Host adapters, install transactions, backups, restore, and the release boundary | Host identity, paths, and environment variables belong only in the outer adapter layer |
-| `packages/harness/src/` | Generic Harness capabilities (the embedded Runtime) | Strict TypeScript source; changes need focused tests under its own `__tests__/` |
+| `packages/krx/src/` | Generic Harness capabilities (the embedded Runtime) | Strict TypeScript source; changes need focused tests under its own `__tests__/` |
 | Root `dist/` (including `dist/krx.mjs`) | Build products | Change the TypeScript source and run `pnpm run build`; never edit generated files directly |
 | `template/` | The portable Harness core distributed with every install | Must not identify any specific host product |
-| Co-located `__tests__/` | Unit and integration tests | Tests live beside their owning code in `packages/cli/src/__tests__/`, `packages/harness/src/__tests__/`, or `evals/__tests__/`; do not recreate a root `test/` directory |
+| Co-located `__tests__/` | Unit and integration tests | Tests live beside their owning code in `packages/cli/src/__tests__/`, `packages/krx/src/__tests__/`, or `evals/__tests__/`; do not recreate a root `test/` directory |
 
 To add a built-in adapter: register the host identity (canonical name, label, aliases, capabilities) in
 `packages/cli/src/adapters/adapter-registry.ts`, add an exhaustive path resolver in

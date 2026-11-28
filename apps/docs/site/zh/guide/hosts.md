@@ -20,7 +20,7 @@ Kyrbis 当前为八类宿主提供 Adapter。可以把 Adapter 理解成「翻�
 | 宿主 | `--agent` | 默认规则入口 | 范围与激活 |
 | --- | --- | --- | --- |
 | Codex | `codex` | `${CODEX_HOME:-~/.codex}/AGENTS.md` | 全局；宿主默认 |
-| Cursor | `cursor` | `<project>/.cursor/AGENTS.md` 与 `rules/agent-harness.mdc` | 项目；MDC always |
+| Cursor | `cursor` | `<project>/.cursor/AGENTS.md` 与 `rules/krx-harness.mdc` | 项目；MDC always |
 | Claude Code | `claude`（别名 `claude-code`） | `${CLAUDE_CONFIG_DIR:-~/.claude}/AGENTS.md` 与 `CLAUDE.md` | 全局；宿主默认 |
 | OpenCode | `opencode` | `${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-~/.config}/opencode}/AGENTS.md` | 全局；宿主默认 |
 | Kimi Code CLI | `kimi`（别名 `kimi-code`） | `${KIMI_CODE_HOME:-~/.kimi-code}/AGENTS.md` | 全局；宿主默认 |
@@ -50,7 +50,7 @@ dry-run 输出包含解析后的目标、每个文件的状态、冲突、备份
 
 无论哪种范围，所有路径在写入前都会先做 containment 与 symlink 检查，防止目标被符号链接引到预期之外的位置。这个检查的实际意义是：如果你或某个工具曾经把 `~/.codex` 链接到了别的地方（比如一个同步盘），安装器会发现并停下来，而不是把文件写进你意想不到的位置。
 
-上表里的入口都是 Kyrbis 渲染出的普通副本，不是符号链接。skill 按 [Agent Skills](https://agentskills.io/specification) 约定组织——`SKILL.md` 是发现入口，`docs/` 是按任务路由的规则文档，`assets/` 放模板和 schema；skill 内没有脚本或 Runtime 副本，全局 `krx` 是唯一公开 Runtime 入口，直接执行 npm 包根目录中同版本的 `dist/krx.mjs`。skill 的安装与卸载完全交给固定版本的生产依赖 `skills@1.7.6`：安装器渲染包内模板后调用 `skills add`，卸载时调用 `skills remove`，规范副本与宿主链接由 `skills` 拥有。Codex、OpenCode、Kimi Code CLI、Zed 与 Pi 原生扫描 `~/.agents/skills/`，DeepSeek 也通过该共享根目录发现 skill，它们共用规范副本 `~/.agents/skills/agent-harness`；Claude Code 的 skill 位于 `~/.claude/skills/agent-harness`，由 `skills` 管理；Cursor 是项目范围，skill 位于 `<project>/.agents/skills/agent-harness`。Cursor 的 `.cursor/rules/agent-harness.mdc` 仍由 Kyrbis 渲染，因为 MDC frontmatter 需要按宿主生成。实际效果是：所有宿主共用同一个 npm 包版本，升级一次即更新所有已安装宿主，不可能出现两个宿主停在不同 Harness 版本的情况。Kyrbis 不创建也不依赖 `~/.agents/kyrbis` 共享目录。
+上表里的入口都是 Kyrbis 渲染出的普通副本，不是符号链接。skill 按 [Agent Skills](https://agentskills.io/specification) 约定组织——`SKILL.md` 是发现入口，`docs/` 是按任务路由的规则文档，`assets/` 放模板和 schema；skill 内没有脚本或 Runtime 副本，全局 `krx` 是唯一公开 Runtime 入口，直接执行 npm 包根目录中同版本的 `dist/krx.mjs`。skill 的安装与卸载完全交给固定版本的生产依赖 `skills@1.7.6`：安装器渲染包内模板后调用 `skills add`，卸载时调用 `skills remove`，规范副本与宿主链接由 `skills` 拥有。Codex、OpenCode、Kimi Code CLI、Zed 与 Pi 原生扫描 `~/.agents/skills/`，DeepSeek 也通过该共享根目录发现 skill，它们共用规范副本 `~/.agents/skills/krx-harness`；Claude Code 的 skill 位于 `~/.claude/skills/krx-harness`，由 `skills` 管理；Cursor 是项目范围，skill 位于 `<project>/.agents/skills/krx-harness`。Cursor 的 `.cursor/rules/krx-harness.mdc` 仍由 Kyrbis 渲染，因为 MDC frontmatter 需要按宿主生成。实际效果是：所有宿主共用同一个 npm 包版本，升级一次即更新所有已安装宿主，不可能出现两个宿主停在不同 Harness 版本的情况。Kyrbis 不创建也不依赖 `~/.agents/kyrbis` 共享目录。
 
 你的数据保存在用户数据目录，默认 `~/.kyrbis`（可用 `HARNESS_HOME` 覆盖），与分发内容分离：`state/`（Task ledger、索引等可变运行状态）、`rules/`（个人 overlay，可用 `HARNESS_PERSONAL_HOME` 覆盖）和 `memory/`（跨项目 Memory，可用 `HARNESS_MEMORY_HOME` 覆盖）。这些目录由全局 CLI 在首次安装时初始化一次，升级从不改写它们，`uninstall` 也从不删除它们。
 

@@ -198,7 +198,7 @@ sandbox、权限批准或多 Agent 编排；这些仍由 Coding Agent 宿主负�
 
 ## 什么才是当前事实
 
-历史解释“为什么走到这里”，但不定义“当前具体实现了什么”。当前事实仍来自 `packages/cli/src/`、`packages/harness/src/`、测试、
+历史解释“为什么走到这里”，但不定义“当前具体实现了什么”。当前事实仍来自 `packages/cli/src/`、`packages/krx/src/`、测试、
 schema、manifest、`package.json`、能力声明和对应的正式文档。
 
 | 历史中形成的认识 | Kyrbis 当前落点 | 明确边界 |

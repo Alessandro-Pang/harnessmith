@@ -6,7 +6,7 @@ test('planner selects only scenarios mapped to a changed behavior source', () =>
   const result = run([
     'plan',
     '--changed-file',
-    'packages/harness/src/commands/search/search.ts',
+    'packages/krx/src/commands/search/search.ts',
     '--json',
   ]);
 
@@ -15,18 +15,13 @@ test('planner selects only scenarios mapped to a changed behavior source', () =>
     version: 1,
     tier: 'L2',
     reason: 'mapped-behavior-change',
-    changedFiles: ['packages/harness/src/commands/search/search.ts'],
+    changedFiles: ['packages/krx/src/commands/search/search.ts'],
     scenarios: ['progressive-disclosure'],
   });
 });
 
 test('planner fails closed to the complete L3 matrix for an unmapped behavior source', () => {
-  const result = run([
-    'plan',
-    '--changed-file',
-    'packages/harness/src/lib/new-behavior.ts',
-    '--json',
-  ]);
+  const result = run(['plan', '--changed-file', 'packages/krx/src/lib/new-behavior.ts', '--json']);
 
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
@@ -39,7 +34,7 @@ test('planner treats backend tool catalog changes as behavior changes', () => {
   const result = run([
     'plan',
     '--changed-file',
-    'template/skills/agent-harness/assets/data/tool-catalog.yaml',
+    'template/skills/krx-harness/assets/data/tool-catalog.yaml',
     '--json',
   ]);
 

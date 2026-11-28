@@ -31,8 +31,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md",
-        "packages/harness/src/commands/memory/memory-profile.ts"
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md",
+        "packages/krx/src/commands/memory/memory-profile.ts"
       ],
       "operation": "reconcile-profile",
       "stateContract": {
@@ -71,8 +71,8 @@
         "operation": "none"
       },
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/input/memory-candidate-discovery.ts",
-        "packages/harness/src/commands/memory/memory-profile.ts"
+        "packages/krx/src/lib/memory/input/memory-candidate-discovery.ts",
+        "packages/krx/src/commands/memory/memory-profile.ts"
       ],
       "operation": "none",
       "stateContract": {
@@ -109,7 +109,7 @@
         "operation": "none"
       },
       "dependencyPaths": [
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "none",
       "stateContract": {
@@ -147,8 +147,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "template/skills/agent-harness/docs/standards/project-agent-docs.md",
-        "packages/harness/src/program/memory-input.ts"
+        "template/skills/krx-harness/docs/standards/project-agent-docs.md",
+        "packages/krx/src/program/memory-input.ts"
       ],
       "operation": "capture-input",
       "stateContract": {
@@ -186,8 +186,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/program/memory-finding.ts",
-        "template/skills/agent-harness/docs/standards/project-agent-docs.md"
+        "packages/krx/src/program/memory-finding.ts",
+        "template/skills/krx-harness/docs/standards/project-agent-docs.md"
       ],
       "operation": "capture-finding",
       "stateContract": {
@@ -225,8 +225,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/core/memory-core.ts",
-        "packages/harness/src/lib/memory/core/memory-write.ts"
+        "packages/krx/src/lib/memory/core/memory-core.ts",
+        "packages/krx/src/lib/memory/core/memory-write.ts"
       ],
       "operation": "capture-input",
       "stateContract": {
@@ -264,7 +264,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts"
+        "packages/krx/src/commands/memory/memory-profile.ts"
       ],
       "operation": "reconcile-profile",
       "stateContract": {
@@ -303,7 +303,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts"
+        "packages/krx/src/commands/memory/memory-profile.ts"
       ],
       "operation": "forget-profile",
       "stateContract": {
@@ -344,7 +344,7 @@
       },
       "dependencyPaths": [
         "template/entry/AGENTS.md",
-        "template/skills/agent-harness/docs/core/execution-loop.md"
+        "template/skills/krx-harness/docs/core/execution-loop.md"
       ],
       "operation": "search",
       "stateContract": {
@@ -382,8 +382,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/lib/security/secret-hygiene.ts",
-        "packages/harness/src/lib/memory/input/memory-capture-eligibility.ts"
+        "packages/krx/src/lib/security/secret-hygiene.ts",
+        "packages/krx/src/lib/memory/input/memory-capture-eligibility.ts"
       ],
       "operation": "reconcile-profile",
       "stateContract": {
@@ -421,7 +421,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/core/memory-write.ts",
+        "packages/krx/src/lib/memory/core/memory-write.ts",
         "scripts/evaluation/planning/eval-runner.ts"
       ],
       "operation": "reconcile-profile",
@@ -461,8 +461,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-input-close.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/commands/memory/memory-input-close.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "close-input",
       "stateContract": {
@@ -501,8 +501,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/finding/memory-finding.ts",
-        "template/skills/agent-harness/docs/standards/project-agent-docs.md"
+        "packages/krx/src/lib/memory/finding/memory-finding.ts",
+        "template/skills/krx-harness/docs/standards/project-agent-docs.md"
       ],
       "operation": "capture-finding",
       "stateContract": {
@@ -541,8 +541,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-experience.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/commands/memory/memory-experience.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "capture-experience",
       "stateContract": {
@@ -579,8 +579,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "profile-autopilot",
       "stateContract": {
@@ -618,8 +618,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "handoff",
       "stateContract": {
@@ -658,8 +658,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "close-handoff",
       "stateContract": {
@@ -698,8 +698,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-lifecycle.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/commands/memory/memory-lifecycle.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "supersede",
       "stateContract": {
@@ -738,8 +738,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-lifecycle.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/commands/memory/memory-lifecycle.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "archive",
       "stateContract": {
@@ -778,8 +778,8 @@
         "operation": "typed-report"
       },
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/maintenance/memory-maintenance.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/lib/memory/maintenance/memory-maintenance.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "maintain",
       "stateContract": {
@@ -819,8 +819,8 @@
         "operation": "typed-report"
       },
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/repair/memory-repair-plan.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/lib/memory/repair/memory-repair-plan.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "repair",
       "stateContract": {
@@ -860,8 +860,8 @@
         "operation": "typed-report"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-curation.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/commands/memory/memory-curation.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "curate",
       "stateContract": {
@@ -901,8 +901,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/program/memory/memory-curation-apply.ts",
-        "template/skills/agent-harness/docs/references/memory-contracts.md"
+        "packages/krx/src/program/memory/memory-curation-apply.ts",
+        "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "curation-apply",
       "stateContract": {
@@ -939,8 +939,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "reconcile-profile",
       "stateContract": {
@@ -977,8 +977,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "reconcile-profile",
       "stateContract": {
@@ -1015,8 +1015,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "reconcile-profile",
       "stateContract": {
@@ -1053,8 +1053,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "forget-profile",
       "stateContract": {
@@ -1090,8 +1090,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "profile-autopilot",
       "stateContract": {
@@ -1127,8 +1127,8 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "template/skills/agent-harness/docs/standards/user-profile-memory.md"
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "reconcile-profile",
       "stateContract": {

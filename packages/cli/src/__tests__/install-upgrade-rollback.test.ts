@@ -31,7 +31,7 @@ vi.mock('../shared/files.js', async (importOriginal) => {
   };
 });
 
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { hostAdapter } from '../adapters/host-adapter.js';
 import { installAll } from '../installation/install.js';
 import type { Adapter, InstallRecord, UserDataPaths } from '../shared/types.js';

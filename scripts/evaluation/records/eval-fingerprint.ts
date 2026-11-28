@@ -33,8 +33,8 @@ const requiredDistributionFiles = [
   'dist/cli.js',
   'template/entry/AGENTS.md',
   'dist/krx.mjs',
-  'template/skills/agent-harness/manifest.json',
-  'template/skills/agent-harness/assets/schemas/task.schema.json',
+  'template/skills/krx-harness/manifest.json',
+  'template/skills/krx-harness/assets/schemas/task.schema.json',
   'evals/scenarios.json',
   'evals/scenarios.schema.json',
   'evals/host-capability-matrix.v1.json',
@@ -98,12 +98,12 @@ function assertCurrentReleaseContract(tarball: NpmPackageTarball): RuleFingerpri
     throw new Error('Candidate package manifest does not match the release worktree');
   }
   const candidateHarness = parseJson<{ harnessVersion?: string }>(
-    requiredFile(tarball, 'template/skills/agent-harness/manifest.json'),
-    'template/skills/agent-harness/manifest.json',
+    requiredFile(tarball, 'template/skills/krx-harness/manifest.json'),
+    'template/skills/krx-harness/manifest.json',
   );
   const currentHarness = JSON.parse(
     readFileSync(
-      join(repositoryRoot, 'template', 'skills', 'agent-harness', 'manifest.json'),
+      join(repositoryRoot, 'template', 'skills', 'krx-harness', 'manifest.json'),
       'utf8',
     ),
   ) as { harnessVersion: string };
@@ -155,8 +155,8 @@ export function evaluationFingerprint(packageArtifactPath = releaseArtifactPath(
     'package.json',
   );
   const harnessManifest = parseJson<{ harnessVersion: string }>(
-    requiredFile(tarball, 'template/skills/agent-harness/manifest.json'),
-    'template/skills/agent-harness/manifest.json',
+    requiredFile(tarball, 'template/skills/krx-harness/manifest.json'),
+    'template/skills/krx-harness/manifest.json',
   );
   const catalog = readScenarioCatalog(
     requiredFile(tarball, 'evals/scenarios.json'),

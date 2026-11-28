@@ -88,12 +88,12 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     'bin',
     'dist',
     'template/entry/AGENTS.md',
-    'template/skills/agent-harness/SKILL.md',
-    'template/skills/agent-harness/docs',
-    'template/skills/agent-harness/manifest.json',
-    'template/skills/agent-harness/assets/data',
-    'template/skills/agent-harness/assets/schemas',
-    'template/skills/agent-harness/assets/templates',
+    'template/skills/krx-harness/SKILL.md',
+    'template/skills/krx-harness/docs',
+    'template/skills/krx-harness/manifest.json',
+    'template/skills/krx-harness/assets/data',
+    'template/skills/krx-harness/assets/schemas',
+    'template/skills/krx-harness/assets/templates',
     'config/contracts/diagnostics-report.schema.json',
     'config/contracts/portable-config-bundle.schema.json',
     'evals/scenarios.json',
@@ -119,7 +119,7 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
   check(
     !manifest.files?.some(
       (path) =>
-        path === 'template' || path.includes('agent-harness/src') || path.includes('__tests__'),
+        path === 'template' || path.includes('krx-harness/src') || path.includes('__tests__'),
     ),
     'npm package files must not publish TypeScript sources or test directories',
   );

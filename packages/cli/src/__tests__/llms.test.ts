@@ -6,11 +6,11 @@ import { test } from 'vitest';
 import {
   parseRepositoryMap,
   renderRepositoryMap,
-} from '../../../harness/src/lib/repository-map/repository-map-format.js';
+} from '../../../krx/src/lib/repository-map/repository-map-format.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
-const harnessDocs = join(root, 'template', 'skills', 'agent-harness', 'docs');
-const harnessAssets = join(root, 'template', 'skills', 'agent-harness', 'assets');
+const harnessDocs = join(root, 'template', 'skills', 'krx-harness', 'docs');
+const harnessAssets = join(root, 'template', 'skills', 'krx-harness', 'assets');
 
 test('llms.txt exposes a complete non-interactive install protocol', () => {
   const content = readFileSync(join(root, 'llms.txt'), 'utf8');
@@ -48,7 +48,7 @@ test('llms.txt exposes a complete non-interactive install protocol', () => {
   }
   assert.doesNotMatch(content, /npx --yes (?!kyrbis\b|--package kyrbis\b)/);
   assert.doesNotMatch(content, /\bharnesssmith\b/);
-  assert.doesNotMatch(content, /create-coding-agent-harness/);
+  assert.doesNotMatch(content, /create-coding-krx-harness/);
 });
 
 test('llms.txt describes dual global CLIs, skills delegation, and ~/.kyrbis user data', () => {

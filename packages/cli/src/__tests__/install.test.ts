@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
@@ -89,15 +89,15 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   mkdirSync(codex, { recursive: true });
   mkdirSync(claude, { recursive: true });
   const legacyHub = join(root, '.agents', 'harnessmith');
-  mkdirSync(join(legacyHub, 'skills', 'agent-harness'), { recursive: true });
+  mkdirSync(join(legacyHub, 'skills', 'krx-harness'), { recursive: true });
   mkdirSync(join(legacyHub, 'state'), { recursive: true });
-  writeFileSync(join(legacyHub, 'skills', 'agent-harness', 'marker.txt'), 'old harness');
+  writeFileSync(join(legacyHub, 'skills', 'krx-harness', 'marker.txt'), 'old harness');
   writeFileSync(join(legacyHub, 'state', 'keep.txt'), 'preserved state');
   writeFileSync(join(codex, 'AGENTS.md'), 'old codex');
   writeFileSync(join(claude, 'AGENTS.md'), 'old claude canonical');
   writeFileSync(join(claude, 'CLAUDE.md'), 'old claude');
   writeFileSync(join(cursor, 'AGENTS.md'), 'old cursor canonical');
-  writeFileSync(join(cursor, 'rules', 'agent-harness.mdc'), 'old cursor');
+  writeFileSync(join(cursor, 'rules', 'krx-harness.mdc'), 'old cursor');
 
   const output = execute(root, ['--agent', 'all', '--project', project, '--yes', '--force']);
   assert.match(output, /Installed codex/);
@@ -106,7 +106,7 @@ test('installs all adapters, renders instruction files, and preserves legacy use
 
   const codexRules = readFileSync(join(codex, 'AGENTS.md'), 'utf8');
   const claudeRules = readFileSync(join(claude, 'CLAUDE.md'), 'utf8');
-  const cursorRules = readFileSync(join(cursor, 'rules', 'agent-harness.mdc'), 'utf8');
+  const cursorRules = readFileSync(join(cursor, 'rules', 'krx-harness.mdc'), 'utf8');
   assert.doesNotMatch(codexRules, /\{\{HARNESS_[A-Z_]+\}\}/);
   assert.ok(codexRules.includes(join(root, 'agent-docs', 'profile.md')));
   assert.match(codexRules, /`krx`/);
@@ -115,7 +115,7 @@ test('installs all adapters, renders instruction files, and preserves legacy use
     join(claude, 'AGENTS.md'),
     join(claude, 'CLAUDE.md'),
     join(cursor, 'AGENTS.md'),
-    join(cursor, 'rules', 'agent-harness.mdc'),
+    join(cursor, 'rules', 'krx-harness.mdc'),
   ]) {
     assert.equal(lstatSync(instruction).isSymbolicLink(), false, instruction);
   }
@@ -141,9 +141,9 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   backupWithContent(claude, 'AGENTS.md.backup-', 'old claude canonical');
   backupWithContent(claude, 'CLAUDE.md.backup-', 'old claude');
   backupWithContent(cursor, 'AGENTS.md.backup-', 'old cursor canonical');
-  backupWithContent(join(cursor, 'rules'), 'agent-harness.mdc.backup-', 'old cursor');
+  backupWithContent(join(cursor, 'rules'), 'krx-harness.mdc.backup-', 'old cursor');
   assert.equal(
-    readFileSync(join(legacyHub, 'skills', 'agent-harness', 'marker.txt'), 'utf8'),
+    readFileSync(join(legacyHub, 'skills', 'krx-harness', 'marker.txt'), 'utf8'),
     'old harness',
   );
   assert.equal(readFileSync(join(legacyHub, 'state', 'keep.txt'), 'utf8'), 'preserved state');
@@ -151,9 +151,9 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   assert.equal(existsSync(join(legacyHub, '.kyrbis')), false);
 
   for (const skill of [
-    join(root, '.agents', 'skills', 'agent-harness'),
-    join(claude, 'skills', 'agent-harness'),
-    join(project, '.agents', 'skills', 'agent-harness'),
+    join(root, '.agents', 'skills', 'krx-harness'),
+    join(claude, 'skills', 'krx-harness'),
+    join(project, '.agents', 'skills', 'krx-harness'),
   ]) {
     assert.ok(existsSync(join(skill, 'SKILL.md')), skill);
     assert.ok(existsSync(join(skill, 'docs', 'README.md')), skill);
@@ -191,7 +191,7 @@ test('refuses unmanaged files without force and restores them on uninstall', () 
   const uninstalled = execute(root, ['uninstall', '--agent', 'codex']);
   assert.match(uninstalled, /Uninstalled codex/);
   assert.equal(readFileSync(join(codex, 'AGENTS.md'), 'utf8'), 'personal rules');
-  assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness')), false);
   assert.equal(existsSync(join(codex, '.kyrbis', 'install.json')), false);
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
   assert.equal(existsSync(join(root, '.kyrbis', 'skills')), false);
@@ -356,7 +356,7 @@ test('no-init-global installs files without creating shared memory', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-no-init-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   execute(root, ['--agent', 'codex', '--no-init-global']);
-  const skill = join(root, '.agents', 'skills', 'agent-harness');
+  const skill = join(root, '.agents', 'skills', 'krx-harness');
   assert.ok(existsSync(join(skill, 'SKILL.md')));
   assert.equal(existsSync(join(skill, 'scripts')), false);
   assert.equal(existsSync(join(skill, 'dist')), false);
@@ -378,7 +378,7 @@ test('global-memory initialization failure rolls back installed files', () => {
   assert.equal(readFileSync(join(codex, 'AGENTS.md'), 'utf8'), 'original rules');
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
   assert.equal(existsSync(join(root, '.kyrbis', 'skills')), false);
-  assert.equal(existsSync(join(root, '.agents', 'skills', 'agent-harness')), false);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness')), false);
   assert.equal(readFileSync(join(root, 'agent-docs'), 'utf8'), 'path blocker');
 });
 
@@ -448,8 +448,8 @@ test('rejects a symlinked Cursor rules directory before writing outside the proj
 
   assert.equal(result.status, 3);
   assert.match(result.stderr, /symlink|symbolic link/i);
-  assert.equal(existsSync(join(outside, 'agent-harness.mdc')), false);
-  assert.equal(existsSync(join(cursor, 'skills', 'agent-harness')), false);
+  assert.equal(existsSync(join(outside, 'krx-harness.mdc')), false);
+  assert.equal(existsSync(join(cursor, 'skills', 'krx-harness')), false);
   assert.equal(existsSync(join(cursor, '.kyrbis', 'install.json')), false);
 });
 

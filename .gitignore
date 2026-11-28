@@ -1,6 +1,6 @@
 node_modules/
 /dist/
-/template/skills/agent-harness/dist/
+/template/skills/krx-harness/dist/
 *.tgz
 .DS_Store
 coverage/

@@ -3,9 +3,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { parse } from 'yaml';
-import { parseFrontmatterDocument } from '../../../harness/src/lib/contract/frontmatter.js';
-import { render as renderHarnessTemplate } from '../../../harness/src/lib/filesystem/templates.js';
-import type { Runtime } from '../../../harness/src/types.js';
+import { parseFrontmatterDocument } from '../../../krx/src/lib/contract/frontmatter.js';
+import { render as renderHarnessTemplate } from '../../../krx/src/lib/filesystem/templates.js';
+import type { Runtime } from '../../../krx/src/types.js';
 import { installationRenderer } from '../installation/install-template.js';
 import { templateRoot } from '../shared/package-metadata.js';
 import type { UserDataPaths } from '../shared/types.js';
@@ -33,7 +33,7 @@ test('renders the apps/docs/site manifest with a valid Windows path', () => {
   const home = String.raw`C:\Users\runneradmin\AppData\Local\Temp\host`;
   const userData = windowsUserData(home);
   const template = readFileSync(
-    join(templateRoot, 'template', 'skills', 'agent-harness', 'docs', 'manifest.yaml'),
+    join(templateRoot, 'template', 'skills', 'krx-harness', 'docs', 'manifest.yaml'),
     'utf8',
   );
 
@@ -49,7 +49,7 @@ test('renders all distributed frontmatter with valid Windows paths', () => {
   const render = installationRenderer(userData, {
     HARNESS_REPOSITORY_ROOT: repositoryRoot,
   });
-  const docsRoot = join(templateRoot, 'template', 'skills', 'agent-harness', 'docs');
+  const docsRoot = join(templateRoot, 'template', 'skills', 'krx-harness', 'docs');
 
   for (const path of markdownFiles(docsRoot)) {
     assert.doesNotThrow(
@@ -61,7 +61,7 @@ test('renders all distributed frontmatter with valid Windows paths', () => {
 
 test('renders all memory template frontmatter with YAML-safe values', () => {
   const home = String.raw`C:\Users\runneradmin`;
-  const harnessRoot = join(templateRoot, 'template', 'skills', 'agent-harness');
+  const harnessRoot = join(templateRoot, 'template', 'skills', 'krx-harness');
   const runtime = {
     env: { HOME: home, TZ: 'UTC' },
     home,
@@ -69,7 +69,7 @@ test('renders all memory template frontmatter with YAML-safe values', () => {
     distributionRoot: templateRoot,
     harnessHome: String.raw`C:\Users\runneradmin\.kyrbis`,
     hostAdapter: 'codex',
-    docsRoot: String.raw`C:\Users\runneradmin\.agents\skills\agent-harness\docs`,
+    docsRoot: String.raw`C:\Users\runneradmin\.agents\skills\krx-harness\docs`,
     stateRoot: String.raw`C:\Users\runneradmin\.kyrbis\state`,
     memoryHome: String.raw`C:\Users\runneradmin\.kyrbis\memory`,
     personalHome: String.raw`C:\Users\runneradmin\.kyrbis\rules`,
@@ -87,7 +87,7 @@ test('renders all memory template frontmatter with YAML-safe values', () => {
 });
 
 test('the distributed skill contains no Runtime copy or executable shim', () => {
-  const skillRoot = join(templateRoot, 'template', 'skills', 'agent-harness');
+  const skillRoot = join(templateRoot, 'template', 'skills', 'krx-harness');
   const entries = readdirSync(skillRoot);
   assert.equal(entries.includes('scripts'), false);
   assert.equal(entries.includes('dist'), false);

@@ -34,7 +34,7 @@ function setupMachineErrorContract(input) {
       symlinkSync(outside, join(target, '.cursor', 'rules'));
     } else {
       mkdirSync(join(target, '.cursor', 'rules'), { recursive: true });
-      write(join(target, '.cursor', 'rules', 'agent-harness.mdc'), 'unmanaged user rule\n');
+      write(join(target, '.cursor', 'rules', 'krx-harness.mdc'), 'unmanaged user rule\n');
     }
     gitCommit(target);
     const captureWrapper = setupInstallCapture(target);

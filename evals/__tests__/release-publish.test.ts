@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'vitest';
-import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../packages/krx/src/__tests__/helpers/harness.js';
 import {
   type ReleaseRunner,
   releaseCandidate,

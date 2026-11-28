@@ -11,7 +11,7 @@ export function coverToolCatalog(): void {
   const repository = join(import.meta.dirname, '..', '..');
   const catalog = parse(
     readFileSync(
-      join(repository, 'template/skills/agent-harness/assets/data/tool-catalog.yaml'),
+      join(repository, 'template/skills/krx-harness/assets/data/tool-catalog.yaml'),
       'utf8',
     ),
   ) as {

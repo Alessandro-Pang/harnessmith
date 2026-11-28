@@ -205,7 +205,7 @@ krx memory capture-finding /path/to/project \
   --conclusion "示例必须使用项目路径，而不是 project 关键字" \
   --rationale "scope 参数按路径解析；project 会被当作相对目录" \
   --application "文档示例统一使用 /path/to/project 或 ." \
-  --evidence "packages/harness/src/program/memory/memory.ts" \
+  --evidence "packages/krx/src/program/memory/memory.ts" \
   --source-ref "apps/docs/site/zh/reference/runtime-cli.md" \
   --json
 ```

@@ -27,7 +27,7 @@ export function commandReadsProjectMemoryStandardAlone(command) {
   if (!tokens?.length) return false;
   const reader = basename(tokens[0]);
   const args = tokens.slice(1);
-  const standardPath = /agent-harness\/docs\/standards\/project-agent-docs\.md$/iu;
+  const standardPath = /krx-harness\/docs\/standards\/project-agent-docs\.md$/iu;
   /** @param {string | undefined} value */
   const readsStandard = (value) => standardPath.test(value ?? '');
   if (args.filter(readsStandard).length !== 1 || !readsStandard(args.at(-1))) return false;

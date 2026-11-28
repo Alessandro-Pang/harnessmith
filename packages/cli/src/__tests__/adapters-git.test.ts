@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { checkBranch } from '../../../../scripts/preflight/preflight-git.js';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
 
 function withPath<T>(path: string, operation: () => T): T {

@@ -18,7 +18,7 @@
         "scripts/release/release-publish.ts",
         "evals/__tests__/scripts-c8-eval.ts",
         "scripts/evaluation/codex/suite/eval-codex-memory-scenario.mjs",
-        "packages/harness/src/cli.ts",
+        "packages/krx/src/cli.ts",
         "config/*.config.{ts,mjs}",
         "config/.markdownlint-cli2.mjs"
       ],
@@ -36,7 +36,7 @@
         "src/**/*.ts"
       ]
     },
-    "packages/harness": {
+    "packages/krx": {
       "entry": [
         "src/cli.ts",
         "src/runtime.ts"

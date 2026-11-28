@@ -12,7 +12,7 @@ test('search documentation records every default scan budget in one authoritativ
       root,
       'template',
       'skills',
-      'agent-harness',
+      'krx-harness',
       'docs',
       'references',
       'search-and-benchmarks.md',
@@ -45,7 +45,7 @@ test('prompt layers keep bounded context budgets and defer low-frequency detail'
   // This file is the single owner of prompt line budgets: entry 50, index 70, docs 110,
   // references 220. Other suites must not restate wider or duplicate budgets.
   const entry = read('template/entry/AGENTS.md');
-  const index = read('template/skills/agent-harness/docs/README.md');
+  const index = read('template/skills/krx-harness/docs/README.md');
   const entryLines = entry.trimEnd().split('\n');
   assert.ok(lineCount(entry) <= 50, `entry prompt exceeds 50 lines (${lineCount(entry)})`);
   assert.ok(
@@ -57,33 +57,33 @@ test('prompt layers keep bounded context budgets and defer low-frequency detail'
   assert.ok(approximateTokens(index) <= 950, 'docs index exceeds its approximate token budget');
 
   for (const relativePath of [
-    'template/skills/agent-harness/docs/core/operating-model.md',
-    'template/skills/agent-harness/docs/core/harness-cli-architecture.md',
-    'template/skills/agent-harness/docs/core/long-running-tasks.md',
-    'template/skills/agent-harness/docs/standards/project-agent-docs.md',
-    'template/skills/agent-harness/docs/standards/user-profile-memory.md',
+    'template/skills/krx-harness/docs/core/operating-model.md',
+    'template/skills/krx-harness/docs/core/harness-cli-architecture.md',
+    'template/skills/krx-harness/docs/core/long-running-tasks.md',
+    'template/skills/krx-harness/docs/standards/project-agent-docs.md',
+    'template/skills/krx-harness/docs/standards/user-profile-memory.md',
   ]) {
     const content = read(relativePath);
     assert.ok(lineCount(content) <= 110, `${relativePath} exceeds 110 lines`);
   }
 
   for (const relativePath of [
-    'template/skills/agent-harness/docs/references/cli-contracts.md',
-    'template/skills/agent-harness/docs/references/memory-contracts.md',
-    'template/skills/agent-harness/docs/references/profile-contracts.md',
-    'template/skills/agent-harness/docs/references/repository-map-contracts.md',
-    'template/skills/agent-harness/docs/references/task-and-replay-contracts.md',
+    'template/skills/krx-harness/docs/references/cli-contracts.md',
+    'template/skills/krx-harness/docs/references/memory-contracts.md',
+    'template/skills/krx-harness/docs/references/profile-contracts.md',
+    'template/skills/krx-harness/docs/references/repository-map-contracts.md',
+    'template/skills/krx-harness/docs/references/task-and-replay-contracts.md',
   ]) {
     const content = read(relativePath);
     assert.ok(lineCount(content) <= 220, `${relativePath} exceeds reference budget`);
   }
 
   assert.match(
-    read('template/skills/agent-harness/docs/standards/prompt-rule-contract.md'),
+    read('template/skills/krx-harness/docs/standards/prompt-rule-contract.md'),
     /Reference.*低频|Reference.*低频/s,
   );
   assert.match(
-    read('template/skills/agent-harness/docs/README.md'),
+    read('template/skills/krx-harness/docs/README.md'),
     /reference.*候选|references.*按需/s,
   );
 });

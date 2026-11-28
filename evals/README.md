@@ -183,8 +183,8 @@ The host capability matrix report selects, for each host/scenario cell, only the
 therefore cannot mask a newer failed or inconclusive evaluation.
 
 The rule fingerprint covers the files that are actually packaged: the outer `bin/` and compiled root `dist/`
-(including the bundled Runtime `dist/krx.mjs`), `template/entry/AGENTS.md`, the `agent-harness` skill's
-`SKILL.md` and `manifest.json`, routed Harness docs under `template/skills/agent-harness/docs`, and the skill's
+(including the bundled Runtime `dist/krx.mjs`), `template/entry/AGENTS.md`, the `krx-harness` skill's
+`SKILL.md` and `manifest.json`, routed Harness docs under `template/skills/krx-harness/docs`, and the skill's
 packaged schemas and generated personal/project rule templates under `assets/`. The fingerprint output lists package-relative paths read from the candidate;
 changing packaged executable behavior invalidates prior host records even if a maintainer forgets to bump a
 version string.

@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { resolveRuntimeIdentity } from '../../../harness/src/runtime.js';
+import { resolveRuntimeIdentity } from '../../../krx/src/runtime.js';
 
 const packageRoot = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), '..', '..');
-const bundledSkill = join(packageRoot, 'template', 'skills', 'agent-harness');
+const bundledSkill = join(packageRoot, 'template', 'skills', 'krx-harness');
 
 test('bundled runtime identity accepts the package source and a canonical alias', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-runtime-alias-'));
@@ -20,16 +20,16 @@ test('bundled runtime identity accepts the package source and a canonical alias'
     source: 'source-tree',
   });
   assert.equal(
-    resolveRuntimeIdentity(join(alias, 'template', 'skills', 'agent-harness')).kind,
+    resolveRuntimeIdentity(join(alias, 'template', 'skills', 'krx-harness')).kind,
     'standalone',
   );
-  assert.equal(resolveRuntimeIdentity(join(packageRoot, 'packages', 'harness')).kind, 'standalone');
+  assert.equal(resolveRuntimeIdentity(join(packageRoot, 'packages', 'krx')).kind, 'standalone');
 });
 
 test('bundled runtime identity rejects copied or missing installation contexts outside the package', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-runtime-copy-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const copiedHarness = join(root, 'copied-host', 'skills', 'agent-harness');
+  const copiedHarness = join(root, 'copied-host', 'skills', 'krx-harness');
   const recordedHub = join(root, 'recorded-hub');
   mkdirSync(copiedHarness, { recursive: true });
 

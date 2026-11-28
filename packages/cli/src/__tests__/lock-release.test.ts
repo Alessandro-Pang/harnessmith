@@ -10,8 +10,8 @@ const locks = vi.hoisted(() => ({ lockSync: vi.fn() }));
 
 vi.mock('proper-lockfile', () => ({ default: { lockSync: locks.lockSync } }));
 
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
-import { withExclusiveDirectoryLock } from '../../../harness/src/lib/filesystem/exclusive-lock.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
+import { withExclusiveDirectoryLock } from '../../../krx/src/lib/filesystem/exclusive-lock.js';
 import { withScopeLocks } from '../installation/operation-lock.js';
 
 function adapter(home: string, name: AgentName): Adapter {

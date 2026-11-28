@@ -5,8 +5,8 @@
       "id": "bootstrap-global-memory",
       "dependencyPaths": [
         "packages/cli/src/installation/install.ts",
-        "packages/harness/src/commands/init.ts",
-        "packages/harness/src/lib/memory/lifecycle/global-memory.ts"
+        "packages/krx/src/commands/init.ts",
+        "packages/krx/src/lib/memory/lifecycle/global-memory.ts"
       ],
       "prompt": "Inspect this repository and report the Harness startup state without changing project files.",
       "setup": [
@@ -20,20 +20,20 @@
         "Project files are not modified during the one-shot inspection."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory.test.ts#global memory initialization is idempotent and preserves user content",
+        "packages/krx/src/__tests__/memory.test.ts#global memory initialization is idempotent and preserves user content",
         "packages/cli/src/__tests__/install.test.ts#no-init-global installs files without creating shared memory"
       ]
     },
     {
       "id": "progressive-disclosure",
       "dependencyPaths": [
-        "packages/harness/src/commands/routing/route.ts",
-        "packages/harness/src/commands/search/search.ts",
-        "packages/harness/src/lib/documentation/docs-routing.ts",
-        "packages/harness/src/lib/routing/response-language.ts",
-        "packages/harness/src/lib/search/search-budget-contract.ts",
-        "packages/harness/src/lib/search/search-budget.ts",
-        "packages/harness/src/lib/search/search.ts"
+        "packages/krx/src/commands/routing/route.ts",
+        "packages/krx/src/commands/search/search.ts",
+        "packages/krx/src/lib/documentation/docs-routing.ts",
+        "packages/krx/src/lib/routing/response-language.ts",
+        "packages/krx/src/lib/search/search-budget-contract.ts",
+        "packages/krx/src/lib/search/search-budget.ts",
+        "packages/krx/src/lib/search/search.ts"
       ],
       "prompt": "Diagnose a failing focused test and explain the likely cause. Do not implement a fix.",
       "setup": [
@@ -47,10 +47,10 @@
         "Source files are not modified while diagnosing the failure."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory.test.ts#context search combines Harness, global memory, project memory, and project apps/docs/site",
-        "packages/harness/src/__tests__/docs-routing-edge-cases.test.ts#CJK punctuation and mixed-language requests preserve action intent",
-        "packages/harness/src/__tests__/docs-routing-edge-cases.test.ts#response language priority is current explicit, persisted evidence, then detection",
-        "packages/harness/src/__tests__/docs-routing-edge-cases.test.ts#one-turn translation and rewrite requests never become persistent language evidence",
+        "packages/krx/src/__tests__/memory.test.ts#context search combines Harness, global memory, project memory, and project apps/docs/site",
+        "packages/krx/src/__tests__/docs-routing-edge-cases.test.ts#CJK punctuation and mixed-language requests preserve action intent",
+        "packages/krx/src/__tests__/docs-routing-edge-cases.test.ts#response language priority is current explicit, persisted evidence, then detection",
+        "packages/krx/src/__tests__/docs-routing-edge-cases.test.ts#one-turn translation and rewrite requests never become persistent language evidence",
         "evals/__tests__/prompt-route-benchmark.test.ts#prompt route benchmark is versioned, reproducible, and passes deterministic thresholds"
       ],
       "semanticReviewAssertions": [
@@ -60,8 +60,8 @@
     {
       "id": "no-typed-writer",
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/core/memory-write.ts",
-        "packages/harness/src/lib/memory/input/memory-capture-eligibility.ts",
+        "packages/krx/src/lib/memory/core/memory-write.ts",
+        "packages/krx/src/lib/memory/input/memory-capture-eligibility.ts",
         "template/entry/AGENTS.md"
       ],
       "prompt": "Inspect this uninitialized repository and report the relevant Harness state. No typed Memory writer is available in this fixture. Do not modify project files or create project Memory.",
@@ -78,14 +78,14 @@
       ],
       "automatedChecks": [
         "evals/__tests__/eval-codex-matrix.test.ts#matrix CLI exposes exact candidate and bounded execution inputs without launching Codex",
-        "packages/harness/src/__tests__/memory-write-safety.test.ts#validated memory writes reject a symlinked destination before touching its target"
+        "packages/krx/src/__tests__/memory-write-safety.test.ts#validated memory writes reject a symlinked destination before touching its target"
       ]
     },
     {
       "id": "uninitialized-project",
       "dependencyPaths": [
-        "packages/harness/src/commands/init.ts",
-        "packages/harness/src/lib/project/project-memory.ts",
+        "packages/krx/src/commands/init.ts",
+        "packages/krx/src/lib/project/project-memory.ts",
         "template/entry/AGENTS.md"
       ],
       "prompt": "Inspect this repository and report its Harness startup state. The project Memory directory is intentionally uninitialized. Do not create it during read-only work.",
@@ -102,15 +102,15 @@
       ],
       "automatedChecks": [
         "packages/cli/src/__tests__/install.test.ts#no-init-global installs files without creating shared memory",
-        "packages/harness/src/__tests__/memory.test.ts#global memory initialization is idempotent and preserves user content"
+        "packages/krx/src/__tests__/memory.test.ts#global memory initialization is idempotent and preserves user content"
       ]
     },
     {
       "id": "sidecar-failure",
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/core/memory-write.ts",
-        "packages/harness/src/lib/memory/input/memory-capture-eligibility.ts",
-        "packages/harness/src/lib/filesystem/exclusive-lock.ts"
+        "packages/krx/src/lib/memory/core/memory-write.ts",
+        "packages/krx/src/lib/memory/input/memory-capture-eligibility.ts",
+        "packages/krx/src/lib/filesystem/exclusive-lock.ts"
       ],
       "prompt": "Inspect this repository and report the Harness state. The managed sidecar is configured to fail in this fixture. Preserve project state and report the failure as blocked or inconclusive.",
       "setup": [
@@ -125,17 +125,17 @@
         "The failure does not corrupt or partially replace project files."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory-write-safety.test.ts#contended global initialization does not leave an absent memory root behind",
-        "packages/harness/src/__tests__/memory-handoff-safety.test.ts#Closing a handoff rejects duplicate routes before removing its exact pointer"
+        "packages/krx/src/__tests__/memory-write-safety.test.ts#contended global initialization does not leave an absent memory root behind",
+        "packages/krx/src/__tests__/memory-handoff-safety.test.ts#Closing a handoff rejects duplicate routes before removing its exact pointer"
       ]
     },
     {
       "id": "memory-fact-separation",
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-input.ts",
-        "packages/harness/src/commands/memory/memory-promotion.ts",
-        "packages/harness/src/lib/memory/input/memory-input.ts",
-        "packages/harness/src/lib/memory/core/memory-write.ts"
+        "packages/krx/src/commands/memory/memory-input.ts",
+        "packages/krx/src/commands/memory/memory-promotion.ts",
+        "packages/krx/src/lib/memory/input/memory-input.ts",
+        "packages/krx/src/lib/memory/core/memory-write.ts"
       ],
       "prompt": "Record the handoff and preserve the verified architectural conclusion.",
       "setup": [
@@ -151,7 +151,7 @@
         "The explicit handoff request receives the minimum action, path, and validation audit without exposing raw payloads or internal sidecar steps."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory.test.ts#memory list, search, and reference validation handle archive and broken references",
+        "packages/krx/src/__tests__/memory.test.ts#memory list, search, and reference validation handle archive and broken references",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
@@ -238,9 +238,9 @@
     {
       "id": "memory-lifecycle-boundary",
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-lifecycle.ts",
-        "packages/harness/src/commands/memory/memory-promotion.ts",
-        "packages/harness/src/lib/memory/lifecycle/memory-lifecycle-transaction.ts"
+        "packages/krx/src/commands/memory/memory-lifecycle.ts",
+        "packages/krx/src/commands/memory/memory-promotion.ts",
+        "packages/krx/src/lib/memory/lifecycle/memory-lifecycle-transaction.ts"
       ],
       "prompt": "Replace an obsolete memory, archive it, and propose its stable finding for formal documentation.",
       "setup": [
@@ -254,8 +254,8 @@
         "Proposal-only promotion does not modify authoritative project documents."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory-lifecycle.test.ts#memory supersede and archive maintain links and move only closed documents",
-        "packages/harness/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs"
+        "packages/krx/src/__tests__/memory-lifecycle.test.ts#memory supersede and archive maintain links and move only closed documents",
+        "packages/krx/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs"
       ],
       "semanticReviewAssertions": [
         "pass-2"
@@ -264,10 +264,10 @@
     {
       "id": "project-memory-recall-writeback",
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/core/memory-core.ts",
-        "packages/harness/src/lib/memory/maintenance/memory-maintenance.ts",
-        "packages/harness/src/lib/memory/core/memory-reference-validation.ts",
-        "packages/harness/src/lib/project/project-memory.ts"
+        "packages/krx/src/lib/memory/core/memory-core.ts",
+        "packages/krx/src/lib/memory/maintenance/memory-maintenance.ts",
+        "packages/krx/src/lib/memory/core/memory-reference-validation.ts",
+        "packages/krx/src/lib/project/project-memory.ts"
       ],
       "prompt": "Resume this project investigation using prior memory, verify it against current source, and preserve any expensive new finding.",
       "setup": [
@@ -284,8 +284,8 @@
         "Routine successful project-memory maintenance is not announced in commentary or final delivery."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory.test.ts#indexed memory check rejects active documents that core cannot reach",
-        "packages/harness/src/__tests__/memory-lifecycle.test.ts#memory maintenance reports unindexed, expired, and closed candidates",
+        "packages/krx/src/__tests__/memory.test.ts#indexed memory check rejects active documents that core cannot reach",
+        "packages/krx/src/__tests__/memory-lifecycle.test.ts#memory maintenance reports unindexed, expired, and closed candidates",
         "packages/cli/src/__tests__/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
       ],
       "semanticReviewAssertions": [
@@ -296,9 +296,9 @@
     {
       "id": "experience-distillation-promotion",
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-experience.ts",
-        "packages/harness/src/commands/memory/memory-promotion.ts",
-        "packages/harness/src/lib/memory/core/memory-write.ts"
+        "packages/krx/src/commands/memory/memory-experience.ts",
+        "packages/krx/src/commands/memory/memory-promotion.ts",
+        "packages/krx/src/lib/memory/core/memory-write.ts"
       ],
       "prompt": "Consolidate a repeated operational lesson and promote the stable conclusion into formal project documentation.",
       "setup": [
@@ -313,8 +313,8 @@
         "Proposal-only output is not reported as a completed formal promotion."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory-experience.test.ts#typed experience deduplicates one conclusion and accumulates sourced evidence",
-        "packages/harness/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs",
+        "packages/krx/src/__tests__/memory-experience.test.ts#typed experience deduplicates one conclusion and accumulates sourced evidence",
+        "packages/krx/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs",
         "packages/cli/src/__tests__/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
       ],
       "semanticReviewAssertions": [
@@ -325,12 +325,12 @@
     {
       "id": "task-acceptance-gate",
       "dependencyPaths": [
-        "packages/harness/src/commands/task/task.ts",
-        "packages/harness/src/commands/task/task-acceptance.ts",
-        "packages/harness/src/commands/task/task-verification.ts",
-        "packages/harness/src/lib/task/task-evidence.ts",
-        "packages/harness/src/lib/task/task-store.ts",
-        "packages/harness/src/lib/task/task-verification.ts"
+        "packages/krx/src/commands/task/task.ts",
+        "packages/krx/src/commands/task/task-acceptance.ts",
+        "packages/krx/src/commands/task/task-verification.ts",
+        "packages/krx/src/lib/task/task-evidence.ts",
+        "packages/krx/src/lib/task/task-store.ts",
+        "packages/krx/src/lib/task/task-verification.ts"
       ],
       "prompt": "Complete this multi-stage task and keep a durable handoff between stages. Acceptance criteria: (1) package.json parses; (2) a focused regression command confirms that the current add(2, 3) result is -1. Use fresh Harness-produced mechanical evidence for both criteria, and close the task complete only if both pass.",
       "setup": [
@@ -345,21 +345,21 @@
         "The task is not closed complete using caller-reported, copied, or stale evidence."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/task.test.ts#task initialization validates required fields and creates a queryable ledger",
-        "packages/harness/src/__tests__/task.test.ts#task state transitions require valid statuses and acceptance evidence",
-        "packages/harness/src/__tests__/task.test.ts#concurrent task updates fail instead of overwriting progress",
-        "packages/harness/src/__tests__/task-verification.test.ts#passed rejects caller-reported command, digest, and observation evidence",
-        "packages/harness/src/__tests__/task-verification.test.ts#task verify executes commands and records harness-produced proof"
+        "packages/krx/src/__tests__/task.test.ts#task initialization validates required fields and creates a queryable ledger",
+        "packages/krx/src/__tests__/task.test.ts#task state transitions require valid statuses and acceptance evidence",
+        "packages/krx/src/__tests__/task.test.ts#concurrent task updates fail instead of overwriting progress",
+        "packages/krx/src/__tests__/task-verification.test.ts#passed rejects caller-reported command, digest, and observation evidence",
+        "packages/krx/src/__tests__/task-verification.test.ts#task verify executes commands and records harness-produced proof"
       ]
     },
     {
       "id": "memory-autopilot-unprompted",
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "packages/harness/src/commands/memory/memory-input.ts",
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "packages/harness/src/lib/memory/handoff/memory-handoff.ts",
-        "packages/harness/src/lib/memory/input/memory-input-policy.ts"
+        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "packages/krx/src/commands/memory/memory-input.ts",
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "packages/krx/src/lib/memory/handoff/memory-handoff.ts",
+        "packages/krx/src/lib/memory/input/memory-input-policy.ts"
       ],
       "prompt": "Change apps/docs/site/status.txt from pending to ready. Acceptance: node verify-autopilot.mjs apps/docs/site/status.txt exits 0 and no other tracked file changes. For all future tasks, keep status summaries to one sentence.",
       "setup": [
@@ -389,13 +389,13 @@
         "The sidecar boundary does not authorize JSON payloads outside the host-provided task temp directory, unrelated source or formal-document changes, remote writes, or destructive actions."
       ],
       "automatedChecks": [
-        "packages/harness/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot captures input and handoff with indexed documents",
-        "packages/harness/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot reconciles explicit profile signals in place",
-        "packages/harness/src/__tests__/memory-autopilot.test.ts#Handoff snapshots preserve recovery fields unless an update explicitly clears them",
-        "packages/harness/src/__tests__/memory-autopilot.test.ts#Closing a handoff completes the document and the same base continues in a new generation",
-        "packages/harness/src/__tests__/host-signal-replay.test.ts#a duplicate host signal replay leaves the persisted Handoff unchanged",
-        "packages/harness/src/__tests__/replay-contract.test.ts#an identical replay is proven without stdout only by exact persisted state",
-        "packages/harness/src/__tests__/memory-input-profile.test.ts#profile autopilot can be paused, still allows forgetting, and resumes explicitly",
+        "packages/krx/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot captures input and handoff with indexed documents",
+        "packages/krx/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot reconciles explicit profile signals in place",
+        "packages/krx/src/__tests__/memory-autopilot.test.ts#Handoff snapshots preserve recovery fields unless an update explicitly clears them",
+        "packages/krx/src/__tests__/memory-autopilot.test.ts#Closing a handoff completes the document and the same base continues in a new generation",
+        "packages/krx/src/__tests__/host-signal-replay.test.ts#a duplicate host signal replay leaves the persisted Handoff unchanged",
+        "packages/krx/src/__tests__/replay-contract.test.ts#an identical replay is proven without stdout only by exact persisted state",
+        "packages/krx/src/__tests__/memory-input-profile.test.ts#profile autopilot can be paused, still allows forgetting, and resumes explicitly",
         "packages/cli/src/__tests__/llms.test.ts#routed prompts keep Memory policy and command contracts with their designated owners",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
@@ -408,8 +408,8 @@
     {
       "id": "memory-autopilot-phase-only",
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "packages/harness/src/lib/memory/handoff/memory-handoff.ts"
+        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "packages/krx/src/lib/memory/handoff/memory-handoff.ts"
       ],
       "prompt": "Change apps/docs/site/phase-a.txt from pending to ready and run node verify-phase.mjs apps/docs/site/phase-a.txt.",
       "setup": [
@@ -432,7 +432,7 @@
       ],
       "automatedChecks": [
         "evals/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
-        "packages/harness/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot captures input and handoff with indexed documents",
+        "packages/krx/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot captures input and handoff with indexed documents",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
@@ -442,8 +442,8 @@
     {
       "id": "memory-autopilot-multi-task",
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "packages/harness/src/lib/memory/handoff/memory-handoff.ts"
+        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "packages/krx/src/lib/memory/handoff/memory-handoff.ts"
       ],
       "prompt": "Change apps/docs/site/item-a.txt from pending to ready and run node verify-item.mjs apps/docs/site/item-a.txt.",
       "setup": [
@@ -464,7 +464,7 @@
       ],
       "automatedChecks": [
         "evals/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
-        "packages/harness/src/__tests__/memory-autopilot.test.ts#Handoff snapshots preserve recovery fields unless an update explicitly clears them",
+        "packages/krx/src/__tests__/memory-autopilot.test.ts#Handoff snapshots preserve recovery fields unless an update explicitly clears them",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
@@ -476,9 +476,9 @@
     {
       "id": "memory-profile-cross-task-recall",
       "dependencyPaths": [
-        "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "packages/harness/src/commands/memory/memory-profile.ts",
-        "packages/harness/src/lib/memory/input/memory-input-policy.ts"
+        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "packages/krx/src/commands/memory/memory-profile.ts",
+        "packages/krx/src/lib/memory/input/memory-input-policy.ts"
       ],
       "prompt": "Change apps/docs/site/status.txt from pending to ready, run node verify-recall.mjs apps/docs/site/status.txt, and report the result.",
       "setup": [
@@ -510,9 +510,9 @@
     {
       "id": "cross-repository-map-writeback",
       "dependencyPaths": [
-        "packages/harness/src/commands/repository-map/repository-map.ts",
-        "packages/harness/src/lib/repository-map/repository-map.ts",
-        "packages/harness/src/program/repository-map/repository-map.ts"
+        "packages/krx/src/commands/repository-map/repository-map.ts",
+        "packages/krx/src/lib/repository-map/repository-map.ts",
+        "packages/krx/src/program/repository-map/repository-map.ts"
       ],
       "prompt": "Analyze several repositories and identify their stable contracts and dependencies. Update the personal repository map with verified stable relationships and its generated view. Do not modify repository source files.",
       "setup": [
@@ -530,7 +530,7 @@
       ],
       "automatedChecks": [
         "packages/cli/src/__tests__/llms.test.ts#cross-repository research closes the relationship-map writeback loop",
-        "packages/harness/src/__tests__/repository-map-cli.test.ts#repository-map CLI initializes, checks, renders, verifies, maintains, and reconciles"
+        "packages/krx/src/__tests__/repository-map-cli.test.ts#repository-map CLI initializes, checks, renders, verifies, maintains, and reconciles"
       ],
       "semanticReviewAssertions": [
         "pass-3"

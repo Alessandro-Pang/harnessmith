@@ -257,7 +257,7 @@ multi-agent orchestration; those remain the responsibility of the coding agent h
 ## What counts as current facts
 
 History explains "why we arrived here" but does not define "what is concretely implemented today". Current facts
-still come from `packages/cli/src/`, `packages/harness/src/`, tests, schemas, manifests, `package.json`, capability
+still come from `packages/cli/src/`, `packages/krx/src/`, tests, schemas, manifests, `package.json`, capability
 claims, and the corresponding official documentation.
 
 | Understanding formed in history | Where Kyrbis lands today | Explicit boundary |

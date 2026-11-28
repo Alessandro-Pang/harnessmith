@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../packages/krx/src/__tests__/helpers/harness.js';
 import {
   runEvaluationSuite,
   summarizeSuiteResults,

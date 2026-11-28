@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
-import { parseFrontmatterDocument } from '../../packages/harness/src/lib/contract/frontmatter.js';
-import { normalizeRoutingText } from '../../packages/harness/src/lib/documentation/docs-routing-matching.js';
+import { parseFrontmatterDocument } from '../../packages/krx/src/lib/contract/frontmatter.js';
+import { normalizeRoutingText } from '../../packages/krx/src/lib/documentation/docs-routing-matching.js';
 
 export interface ManifestEntry {
   actionAliases?: unknown;

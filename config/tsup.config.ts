@@ -40,7 +40,7 @@ export default defineConfig([
     clean: false,
   },
   {
-    entry: { krx: 'packages/harness/src/cli.ts' },
+    entry: { krx: 'packages/krx/src/cli.ts' },
     outDir: sharedOutDir,
     format: ['esm'],
     outExtension: () => ({ js: '.mjs' }),

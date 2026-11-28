@@ -124,7 +124,7 @@ KER-bis 是便于品牌传播的读法，不声称它是唯一的古希腊语重
 
 - 外层与 Runtime 的职责划分、版本语义和错误边界保持不变；
 - 项目仍是跨 Host 的 Personal Harness 分发与工作状态控制层，不更名为 Agent Runtime、模型网关或多 Agent 调度器；
-- `harness` 作为通用技术术语可以继续使用；`packages/harness` 与 `agent-harness` skill 保持不变；Runtime 文件使用 `bin/krx.mjs` 与 `dist/krx.mjs`，外层 launcher 使用 `bin/kyrbis.mjs`；
+- `harness` 作为通用技术术语可以继续使用；Runtime workspace 使用 `packages/krx`，skill 目录与名称使用 `krx-harness`；Runtime 文件使用 `bin/krx.mjs` 与 `dist/krx.mjs`，外层 launcher 使用 `bin/kyrbis.mjs`；
 - 包内仍使用绝对路径执行 Runtime，健康检查不依赖全局 Runtime 命令名；
 - 本 ADR 本身不授权 npm 发布、旧包弃用、Git 提交、推送或其他外部写入。
 

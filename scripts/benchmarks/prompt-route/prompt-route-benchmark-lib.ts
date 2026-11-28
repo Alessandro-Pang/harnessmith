@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AnySchema } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { loadDocumentationManifest } from '../../../packages/harness/src/lib/documentation/docs-routing-manifest.js';
+import { loadDocumentationManifest } from '../../../packages/krx/src/lib/documentation/docs-routing-manifest.js';
 import { benchmarkMetrics, evaluateCorpus } from './prompt-route-benchmark-evaluate.js';
 import type {
   PromptRouteBenchmarkComparison,
@@ -18,12 +18,12 @@ const corpusRelative = 'evals/prompt-route-corpus.v1.json';
 const schemaRelative = 'evals/prompt-route-corpus.schema.json';
 const candidateSources = [
   ...rulesSources,
-  'packages/harness/src/lib/documentation/docs-routing.ts',
-  'packages/harness/src/lib/documentation/docs-routing-manifest.ts',
-  'packages/harness/src/lib/documentation/docs-routing-matching.ts',
-  'packages/harness/src/lib/documentation/docs-routing-selection.ts',
-  'packages/harness/src/lib/documentation/docs-routing-types.ts',
-  'packages/harness/src/lib/routing/response-language.ts',
+  'packages/krx/src/lib/documentation/docs-routing.ts',
+  'packages/krx/src/lib/documentation/docs-routing-manifest.ts',
+  'packages/krx/src/lib/documentation/docs-routing-matching.ts',
+  'packages/krx/src/lib/documentation/docs-routing-selection.ts',
+  'packages/krx/src/lib/documentation/docs-routing-types.ts',
+  'packages/krx/src/lib/routing/response-language.ts',
 ] as const;
 
 function sha256(value: string | Buffer): string {
@@ -57,7 +57,7 @@ function readCorpus(): { corpus: PromptRouteCorpus; bytes: Buffer } {
   if (new Set(ids).size !== ids.length) throw new Error('Prompt route corpus ids must be unique');
   validateCorpusReferences(
     corpus,
-    join(repositoryRoot, 'template', 'skills', 'agent-harness', 'docs'),
+    join(repositoryRoot, 'template', 'skills', 'krx-harness', 'docs'),
   );
   return { corpus, bytes };
 }

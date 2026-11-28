@@ -34,7 +34,7 @@ vi.mock('node:fs', async (importOriginal) => {
       if (target.endsWith('.kyrbis-temp-resource.json')) {
         probe.markers.push({ path: target, content: String(data) });
       }
-      if (probe.failRender && target.includes(`${sep}agent-harness${sep}`)) {
+      if (probe.failRender && target.includes(`${sep}krx-harness${sep}`)) {
         throw new Error('injected render failure');
       }
       return actual.writeFileSync(path, data, options as never);
@@ -111,7 +111,7 @@ function assertCleanFailure(env: NodeJS.ProcessEnv, injected: RegExp) {
   assert.equal(marker.owner, 'installer');
   assert.equal(marker.purpose, 'skill-source');
   assert.equal(marker.lifecycle, 'operation');
-  assert.equal(existsSync(join(env.HOME as string, '.agents', 'skills', 'agent-harness')), false);
+  assert.equal(existsSync(join(env.HOME as string, '.agents', 'skills', 'krx-harness')), false);
 }
 
 test('a cp failure during skill source staging cleans the managed workspace', () => {
@@ -141,7 +141,7 @@ test('a successful skill install disposes the staging workspace and keeps the ma
   const stage = probe.stages[0];
   assert.ok(stage);
   assert.equal(existsSync(stage), false);
-  const skill = join(root, '.agents', 'skills', 'agent-harness');
+  const skill = join(root, '.agents', 'skills', 'krx-harness');
   assert.ok(existsSync(join(skill, 'SKILL.md')));
   assert.equal(existsSync(join(skill, '.kyrbis-temp-resource.json')), false);
 });

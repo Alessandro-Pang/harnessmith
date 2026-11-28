@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../packages/krx/src/__tests__/helpers/harness.js';
 import { readHostCapabilityMatrix } from '../../scripts/evaluation/contracts/eval-host-capability-matrix-contract.js';
 import { evaluationFingerprint } from '../../scripts/evaluation/records/eval-fingerprint.js';
 import { buildHostCapabilityMatrixReport } from '../../scripts/evaluation/reporting/eval-host-capability-matrix.js';

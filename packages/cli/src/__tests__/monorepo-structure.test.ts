@@ -33,11 +33,12 @@ describe('Monorepo structure', () => {
   });
 
   test('keeps the embedded Harness as a private package boundary', () => {
-    const manifest = JSON.parse(
-      readFileSync(join(root, 'packages/harness/package.json'), 'utf8'),
-    ) as { private?: boolean; name?: string };
+    const manifest = JSON.parse(readFileSync(join(root, 'packages/krx/package.json'), 'utf8')) as {
+      private?: boolean;
+      name?: string;
+    };
 
-    expect(manifest).toMatchObject({ name: '@kyrbis/harness', private: true });
+    expect(manifest).toMatchObject({ name: '@kyrbis/krx', private: true });
   });
 
   test('publishes only the repository root and keeps workspace packages private', () => {

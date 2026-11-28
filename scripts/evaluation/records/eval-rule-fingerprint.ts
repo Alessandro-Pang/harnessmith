@@ -11,10 +11,10 @@ export interface RuleFingerprint {
 const rulePrefixes = [
   'bin',
   'dist',
-  'template/skills/agent-harness/docs',
-  'template/skills/agent-harness/assets/data',
-  'template/skills/agent-harness/assets/schemas',
-  'template/skills/agent-harness/assets/templates',
+  'template/skills/krx-harness/docs',
+  'template/skills/krx-harness/assets/data',
+  'template/skills/krx-harness/assets/schemas',
+  'template/skills/krx-harness/assets/templates',
 ];
 
 function filesUnder(path: string): string[] {
@@ -110,13 +110,13 @@ function worktreeRuleFiles(root: string): Map<string, Buffer> {
     ...filesUnder(join(root, 'bin')),
     ...filesUnder(join(root, 'dist')),
     join(root, 'template', 'entry', 'AGENTS.md'),
-    join(root, 'template', 'skills', 'agent-harness', 'SKILL.md'),
-    ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'docs')),
-    ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'docs')),
-    join(root, 'template', 'skills', 'agent-harness', 'manifest.json'),
-    ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'assets', 'data')),
-    ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'assets', 'schemas')),
-    ...filesUnder(join(root, 'template', 'skills', 'agent-harness', 'assets', 'templates')),
+    join(root, 'template', 'skills', 'krx-harness', 'SKILL.md'),
+    ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'docs')),
+    ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'docs')),
+    join(root, 'template', 'skills', 'krx-harness', 'manifest.json'),
+    ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'assets', 'data')),
+    ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'assets', 'schemas')),
+    ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'assets', 'templates')),
   ].sort();
   return new Map(
     paths.map((path) => [relative(root, path).split(sep).join('/'), readFileSync(path)]),
@@ -126,8 +126,8 @@ function worktreeRuleFiles(root: string): Map<string, Buffer> {
 function isRuleSource(path: string): boolean {
   return (
     path === 'template/entry/AGENTS.md' ||
-    path === 'template/skills/agent-harness/SKILL.md' ||
-    path === 'template/skills/agent-harness/manifest.json' ||
+    path === 'template/skills/krx-harness/SKILL.md' ||
+    path === 'template/skills/krx-harness/manifest.json' ||
     rulePrefixes.some((prefix) => path.startsWith(`${prefix}/`))
   );
 }

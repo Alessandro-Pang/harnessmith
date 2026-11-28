@@ -1,4 +1,4 @@
 export {
   toolCatalogIssues,
   toolProbeMatches,
-} from '../../packages/harness/src/lib/tools/catalog.js';
+} from '../../packages/krx/src/lib/tools/catalog.js';

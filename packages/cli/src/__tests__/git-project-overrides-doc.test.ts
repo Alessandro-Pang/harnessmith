@@ -8,7 +8,7 @@ import {
   issueBranchPattern,
   longLivedBranches,
 } from '../../../../scripts/preflight/branch-contract.js';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const documentPath = join(root, 'CONTRIBUTING.md');

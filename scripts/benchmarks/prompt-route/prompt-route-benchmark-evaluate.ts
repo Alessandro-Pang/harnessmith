@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { routeDocumentation } from '../../../packages/harness/src/lib/documentation/docs-routing.js';
+import { routeDocumentation } from '../../../packages/krx/src/lib/documentation/docs-routing.js';
 import type {
   MeasuredMetric,
   PromptRouteBenchmarkReport,
@@ -28,7 +28,7 @@ export function evaluateCorpus(
   corpus: PromptRouteCorpus,
   repositoryRoot: string,
 ): CorpusEvaluation {
-  const docsRoot = join(repositoryRoot, 'template', 'skills', 'agent-harness', 'docs');
+  const docsRoot = join(repositoryRoot, 'template', 'skills', 'krx-harness', 'docs');
   const counts = {
     actionTotal: 0,
     actionCorrect: 0,

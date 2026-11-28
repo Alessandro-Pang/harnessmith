@@ -228,10 +228,7 @@ test('shared package manifest cannot declare a reverse workspace dependency', as
   const root = mkdtempSync(join(tmpdir(), 'harness-shared-manifest-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const manifest = join(root, 'package.json');
-  writeFileSync(
-    manifest,
-    JSON.stringify({ devDependencies: { '@kyrbis/harness': 'workspace:*' } }),
-  );
+  writeFileSync(manifest, JSON.stringify({ devDependencies: { '@kyrbis/krx': 'workspace:*' } }));
   const failures: string[] = [];
 
   architecture.checkSharedPackageManifest(manifest, (condition, message) => {
@@ -239,7 +236,7 @@ test('shared package manifest cannot declare a reverse workspace dependency', as
   });
 
   assert.equal(failures.length, 1);
-  assert.match(failures[0] ?? '', /@kyrbis\/harness/);
+  assert.match(failures[0] ?? '', /@kyrbis\/krx/);
 });
 
 test('area boundary check freezes the cross-area import graph', async () => {

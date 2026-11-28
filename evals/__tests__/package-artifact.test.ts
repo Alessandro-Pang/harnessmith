@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, test } from 'vitest';
-import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../packages/krx/src/__tests__/helpers/harness.js';
 import { readNpmPackageTarball } from '../../scripts/release/npm-tarball.js';
 import { verifyPackageSmoke } from '../../scripts/release/package-smoke.js';
 import { exerciseGlobalLauncher } from '../../scripts/release/package-smoke-global.js';
@@ -86,7 +86,7 @@ test('packed root entry has declarations and passes the clean TypeScript consume
   assert.deepEqual(result.exported, ['run']);
   assert.deepEqual(result.globalBins, ['kyrbis', 'krx']);
   const harnessManifest = JSON.parse(
-    files.get('template/skills/agent-harness/manifest.json')?.toString('utf8') ?? '{}',
+    files.get('template/skills/krx-harness/manifest.json')?.toString('utf8') ?? '{}',
   ) as { harnessVersion: string };
   assert.equal(result.runtimeVersion, harnessManifest.harnessVersion);
 });

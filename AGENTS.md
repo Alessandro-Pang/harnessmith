@@ -1,12 +1,12 @@
 # Kyrbis Contributor Guide
 
 Kyrbis 是跨 Codex、Cursor、Claude Code、OpenCode、Kimi Code CLI、Zed Agent、DeepSeek Harness、Pi Agent 分发个人 Agent Harness 的 npm initializer。详细贡献规范见 `CONTRIBUTING.md`；内置 Harness 架构见
-`template/skills/agent-harness/docs/core/harness-cli-architecture.md`。
+`template/skills/krx-harness/docs/core/harness-cli-architecture.md`。
 
 ## 不可破坏的边界
 
 - `packages/cli/src/` 只负责宿主 Adapter、安装事务、备份、恢复与发布边界；通用 Harness 能力放在
-  `packages/harness/src/`。
+  `packages/krx/src/`。
 - `packages/shared/src/` 只放 CLI 与 Harness 共用的宿主中立叶级原语，不得反向依赖任一调用包；它保持私有，
   构建时必须内联进根 `dist/`，不能成为发布包的运行时 workspace 依赖。按职责分目录，调用方直接引用具体
   子路径，不在 CLI/Harness 保留 re-export 或共享实现的单测。

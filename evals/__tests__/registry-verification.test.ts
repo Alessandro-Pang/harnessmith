@@ -88,7 +88,7 @@ if (args[0] === '--version') console.log('${version}');
 else if (args[0] === 'capabilities') console.log(JSON.stringify({ version: 1, agents: ['codex'] }));
 else if (args[0] === 'install' && args.includes('--dry-run')) console.log(JSON.stringify({ command: 'install', dryRun: true }));
 else if (args[0] === 'install') {
-  mkdirSync(join(process.env.HOME, '.agents', 'skills', 'agent-harness'), { recursive: true });
+  mkdirSync(join(process.env.HOME, '.agents', 'skills', 'krx-harness'), { recursive: true });
   mkdirSync(process.env.HARNESS_MEMORY_HOME, { recursive: true });
   mkdirSync(process.env.HARNESS_PERSONAL_HOME, { recursive: true });
   writeFileSync(join(process.env.CODEX_HOME, 'AGENTS.md'), 'managed');
@@ -96,7 +96,7 @@ else if (args[0] === 'install') {
   writeFileSync(join(process.env.HARNESS_MEMORY_HOME, 'core.md'), 'core');
   writeFileSync(join(process.env.HARNESS_MEMORY_HOME, 'profile.md'), 'profile');
   writeFileSync(join(process.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), 'personal');
-  writeFileSync(join(process.env.HOME, '.agents', 'skills', 'agent-harness', 'SKILL.md'), '# agent-harness');
+  writeFileSync(join(process.env.HOME, '.agents', 'skills', 'krx-harness', 'SKILL.md'), '# krx-harness');
   console.log(JSON.stringify({ command: 'install', adapter: 'codex' }));
 } else process.exitCode = 2;
 \`,

@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
 import { applyAdoptPlan, createAdoptPlan } from '../adoption/adopt.js';
 
@@ -178,8 +178,8 @@ test('adopt applies through the shared skills workflow and really installs the s
   });
 
   assert.equal(applied.result, 'adopted');
-  const skill = join(root, '.agents', 'skills', 'agent-harness');
-  assert.ok(existsSync(join(skill, 'SKILL.md')), 'adopt installs the agent-harness skill');
+  const skill = join(root, '.agents', 'skills', 'krx-harness');
+  assert.ok(existsSync(join(skill, 'SKILL.md')), 'adopt installs the krx-harness skill');
   assert.doesNotMatch(readFileSync(join(skill, 'SKILL.md'), 'utf8'), /\{\{HARNESS_/);
   assert.match(readFileSync(source, 'utf8'), /managed-by: kyrbis/);
   const personal = readFileSync(join(root, 'personal-harness', 'AGENTS.md'), 'utf8');
@@ -190,7 +190,7 @@ test('adopt applies through the shared skills workflow and really installs the s
 
 test('adopt separates Cursor frontmatter from importable project rules', () => {
   const { root, project, env } = fixture('kyrbis-adopt-project-');
-  const source = join(project, '.cursor', 'rules', 'agent-harness.mdc');
+  const source = join(project, '.cursor', 'rules', 'krx-harness.mdc');
   mkdirSync(dirname(source), { recursive: true });
   writeFileSync(
     source,
@@ -222,7 +222,7 @@ test('adopt separates Cursor frontmatter from importable project rules', () => {
   const personal = readFileSync(join(root, 'personal-harness', 'AGENTS.md'), 'utf8');
   assert.match(personal, /Project-neutral rule/);
   assert.doesNotMatch(personal, /alwaysApply/);
-  assert.match(readFileSync(join(project, '.cursor', '.ignore'), 'utf8'), /agent-harness/);
+  assert.match(readFileSync(join(project, '.cursor', '.ignore'), 'utf8'), /krx-harness/);
   assert.ok(proposal.backups.every(({ path }: { path: string }) => existsSync(path)));
 });
 

@@ -83,7 +83,7 @@ test('current-state docs name the ~/.kyrbis user-data home instead of legacy hub
   for (const path of currentState) {
     const content = readFileSync(join(root, path), 'utf8');
     assert.match(content, /~\/\.kyrbis\/(?:rules|memory)/, path);
-    assert.doesNotMatch(content, /~\/\.agent-harness/, path);
+    assert.doesNotMatch(content, /~\/\.krx-harness/, path);
     assert.doesNotMatch(content, /~\/\.agents\/kyrbis/, path);
   }
 });

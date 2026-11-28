@@ -290,7 +290,7 @@ krx memory capture-finding /path/to/project \
   --conclusion "Examples must use project paths, not the project keyword" \
   --rationale "The scope argument resolves by path; project would be treated as a relative directory" \
   --application "Documentation examples uniformly use /path/to/project or ." \
-  --evidence "packages/harness/src/program/memory/memory.ts" \
+  --evidence "packages/krx/src/program/memory/memory.ts" \
   --source-ref "apps/docs/site/en/reference/runtime-cli.md" \
   --json
 ```

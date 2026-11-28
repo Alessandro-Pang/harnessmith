@@ -3,8 +3,8 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fdir } from 'fdir';
 import { parse } from 'yaml';
 import { supportedAgentNames } from '../../packages/cli/src/adapters/adapter-registry.js';
-import { parseFrontmatterDocument } from '../../packages/harness/src/lib/contract/frontmatter.js';
-import { markdownLinkTargets } from '../../packages/harness/src/lib/documentation/markdown-links.js';
+import { parseFrontmatterDocument } from '../../packages/krx/src/lib/contract/frontmatter.js';
+import { markdownLinkTargets } from '../../packages/krx/src/lib/documentation/markdown-links.js';
 import { promptRuleContractIssues } from '../benchmarks/prompt-route/prompt-rule-contract.js';
 import { capabilityEvidenceIssues } from '../evaluation/reporting/capability-evidence.js';
 import {
@@ -52,12 +52,12 @@ function manifestRoutes(
   manifest: DocsManifest,
   check: DocsContext['check'],
 ): Set<string> {
-  check(manifest.version === 1, 'agent-harness docs manifest version must be 1');
+  check(manifest.version === 1, 'krx-harness docs manifest version must be 1');
   const validEntries =
     Boolean(manifest.entries) &&
     typeof manifest.entries === 'object' &&
     !Array.isArray(manifest.entries);
-  check(validEntries, 'agent-harness docs manifest entries must be an object');
+  check(validEntries, 'krx-harness docs manifest entries must be an object');
   const entries = validEntries ? (manifest.entries as Record<string, ManifestEntry>) : {};
   const invalidMetadata = new Set(invalidManifestRouteMetadata(manifest));
   const routed = new Set<string>();
@@ -158,11 +158,11 @@ export function checkDocs({ root, harnessRoot, check }: DocsContext): void {
 
   const docsRoot = join(harnessRoot, 'docs');
   const manifestPath = join(docsRoot, 'manifest.yaml');
-  check(existsSync(manifestPath), 'agent-harness docs manifest is missing');
+  check(existsSync(manifestPath), 'krx-harness docs manifest is missing');
   if (!existsSync(manifestPath)) return;
   const manifest = parse(readFileSync(manifestPath, 'utf8')) as DocsManifest;
   for (const id of missingCanonicalRouteIds(manifest)) {
-    check(false, `agent-harness docs manifest is missing canonical route: ${id}`);
+    check(false, `krx-harness docs manifest is missing canonical route: ${id}`);
   }
   const routed = manifestRoutes(docsRoot, manifest, check);
   for (const issue of documentRouteOwnershipIssues(docsRoot, manifest)) check(false, issue);
@@ -173,13 +173,13 @@ export function checkDocs({ root, harnessRoot, check }: DocsContext): void {
     for (const issue of promptRuleContractIssues(root, manifest, contract)) check(false, issue);
   }
   const toolCatalogPath = join(harnessRoot, 'assets', 'data', 'tool-catalog.yaml');
-  check(existsSync(toolCatalogPath), 'agent-harness tool catalog is missing');
+  check(existsSync(toolCatalogPath), 'krx-harness tool catalog is missing');
   if (existsSync(toolCatalogPath)) {
     try {
       const catalog = parse(readFileSync(toolCatalogPath, 'utf8')) as unknown;
       for (const issue of toolCatalogIssues(catalog)) check(false, issue);
     } catch (error) {
-      check(false, `agent-harness tool catalog is not valid YAML: ${String(error)}`);
+      check(false, `krx-harness tool catalog is not valid YAML: ${String(error)}`);
     }
   }
   checkMarkdownDocs(docsRoot, routed, check);

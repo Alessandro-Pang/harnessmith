@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { test } from 'vitest';
 import { supportedAgentNames } from '../../packages/cli/src/adapters/adapter-registry.js';
-import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../packages/krx/src/__tests__/helpers/harness.js';
 import {
   buildHostCapabilityMatrixReport,
   readHostCapabilityMatrix,

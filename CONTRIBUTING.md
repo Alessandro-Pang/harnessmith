@@ -34,12 +34,12 @@ host-neutrality test passing.
   `eval:schema:check` (and `pnpm run eval:schema:check`) to reject drift. Rely on
   `packages/cli/src/__tests__/adapter-conformance.test.ts` for shared lifecycle coverage. Do not add a dynamic
   plugin loader or Pack Registry.
-- Runtime source is strict TypeScript under `packages/cli/src/`, `packages/harness/src/`, and
+- Runtime source is strict TypeScript under `packages/cli/src/`, `packages/krx/src/`, and
   `packages/shared/src/`. The last contains only host-neutral leaf primitives shared by the installer and Runtime;
   it must not import either consumer. Generated `dist/` files are build products: change the TypeScript source and
   run `pnpm run build`; never edit them directly.
 - Project Memory has only the central-store layout defined in `docs/adr/0005-single-central-project-memory.md`.
-  Checkout/Git/package/workspace evidence belongs in `packages/harness/src/lib/workspace/`; do not add legacy
+  Checkout/Git/package/workspace evidence belongs in `packages/krx/src/lib/workspace/`; do not add legacy
   checkout-Memory fallbacks, migration commands, or compatibility forwarding modules.
 - Biome is the shared formatter and linter, Knip rejects unreachable files or exports, and Secretlint scans
   source plus prompt/document surfaces for known credential formats. Domain implementations belong in
@@ -52,12 +52,12 @@ host-neutrality test passing.
 - Vitest owns unit and integration tests. Its V8 gate covers imported runtime and release helpers; c8 merges
   coverage from the preflight and eval CLI subprocesses. Both thresholds are regression floors.
 - Keep tests beside their owning code under `packages/cli/src/__tests__/`,
-  `packages/harness/src/__tests__/`, `packages/shared/src/__tests__/`, or `evals/__tests__/`; do not recreate a root `test/` directory.
+  `packages/krx/src/__tests__/`, `packages/shared/src/__tests__/`, or `evals/__tests__/`; do not recreate a root `test/` directory.
   Changes to the embedded runtime require focused tests under its own `__tests__/` directory; run them with
   `pnpm run test:harness`. End-to-end installation tests do not replace source-level command and library tests.
 - `template/` is the portable Harness core and must not identify a specific host product.
 - Stable installed-Agent rules go in the compact instruction template and routed Harness docs under
-  `template/skills/agent-harness/docs`. Runtime backend data belongs under `assets/`; maintainer research and design
+  `template/skills/krx-harness/docs`. Runtime backend data belongs under `assets/`; maintainer research and design
   records belong in the repository's `docs/design/` or documentation site, not in the distributed skill. Repository-only
   rules belong in root `AGENTS.md` or this guide.
 - `.agent-docs` is non-authoritative memory, never the only source of project facts or rules. The personal

@@ -55,7 +55,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
 
   // The installed skill carries no Runtime: scripts/ and dist/ stay in the npm package.
-  const skill = join(root, '.agents', 'skills', 'agent-harness');
+  const skill = join(root, '.agents', 'skills', 'krx-harness');
   assert.ok(existsSync(join(skill, 'SKILL.md')));
   assert.ok(existsSync(join(skill, 'manifest.json')));
   assert.equal(existsSync(join(skill, 'scripts')), false);

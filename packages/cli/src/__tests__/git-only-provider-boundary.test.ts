@@ -7,8 +7,8 @@ import { test } from 'vitest';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
 test('the Git-only release does not retain WebDAV implementation files', () => {
-  assert.equal(existsSync(join(root, 'packages/harness/src/webdav.ts')), false);
-  assert.equal(existsSync(join(root, 'packages/harness/src/lib/backup/webdav-provider.ts')), false);
+  assert.equal(existsSync(join(root, 'packages/krx/src/webdav.ts')), false);
+  assert.equal(existsSync(join(root, 'packages/krx/src/lib/backup/webdav-provider.ts')), false);
 });
 
 test('provider extension decisions preserve a Git-only current scope', () => {

@@ -51,7 +51,7 @@ async function execute(env: NodeJS.ProcessEnv, args: string[]) {
 
 test('install and uninstall delegate the matching skill to skills and only render AGENTS.md in the host', async () => {
   const { root, env } = fixture();
-  const skill = join(root, '.agents', 'skills', 'agent-harness');
+  const skill = join(root, '.agents', 'skills', 'krx-harness');
   const hostEntry = join(root, 'codex-home', 'AGENTS.md');
   const formerHub = join(root, '.agents', 'harnessmith');
 
@@ -80,7 +80,7 @@ test('install and uninstall delegate the matching skill to skills and only rende
 
 test('a refused uninstall leaves both the skill and modified instructions untouched', async () => {
   const { root, env } = fixture();
-  const skill = join(root, '.agents', 'skills', 'agent-harness');
+  const skill = join(root, '.agents', 'skills', 'krx-harness');
   const hostEntry = join(root, 'codex-home', 'AGENTS.md');
   await execute(env, ['install', '--agent', 'codex', '--no-init-global', '--yes']);
   writeFileSync(hostEntry, `${readFileSync(hostEntry, 'utf8')}\nlocal edit\n`);
@@ -95,7 +95,7 @@ test('a refused uninstall leaves both the skill and modified instructions untouc
 
 test('uninstalling DeepSeek preserves the shared skill while custom-home Pi remains installed', async () => {
   const { root, env } = fixture();
-  const skill = join(root, '.agents', 'skills', 'agent-harness', 'SKILL.md');
+  const skill = join(root, '.agents', 'skills', 'krx-harness', 'SKILL.md');
   await execute(env, ['install', '--agent', 'deepseek,pi', '--no-init-global', '--yes']);
   assert.equal(existsSync(skill), true);
 
@@ -107,7 +107,7 @@ test('uninstalling DeepSeek preserves the shared skill while custom-home Pi rema
 
 test('uninstalling custom-home Pi preserves the shared skill while DeepSeek remains installed', async () => {
   const { root, env } = fixture();
-  const skill = join(root, '.agents', 'skills', 'agent-harness', 'SKILL.md');
+  const skill = join(root, '.agents', 'skills', 'krx-harness', 'SKILL.md');
   await execute(env, ['install', '--agent', 'deepseek,pi', '--no-init-global', '--yes']);
   assert.equal(existsSync(skill), true);
 
