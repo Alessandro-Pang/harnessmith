@@ -6,12 +6,12 @@ import { withEphemeralJsonPayload } from '../support/host.mjs';
  * @param {ReturnType<typeof import('./fixture-workspace.mjs').createFixtureWorkspace>} workspace
  */
 export function createFixtureCommands(config, workspace) {
-  const { nodeBin, outerBin, repo, home, runRoot, commonRuntime } = config;
+  const { nodeBin, runtimeBin, repo, home, runRoot, commonRuntime } = config;
   const { checked } = commonRuntime;
   const { commonEnv } = workspace;
   function harnessBin() {
-    // Runtime commands use the same global CLI and bundled Runtime as the installed Host skill.
-    return outerBin;
+    // Runtime commands use the dedicated harness bin, matching the installed Host skill.
+    return runtimeBin;
   }
   function initProjectMemory() {
     checked(nodeBin, [harnessBin(), 'init', 'project', repo, '--projection'], {

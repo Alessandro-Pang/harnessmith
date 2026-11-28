@@ -20,10 +20,16 @@ pnpm run build
 node bin/harnessmith.mjs --help
 ```
 
-For a source checkout, use `node bin/harnessmith.mjs` after the local build above. For normal installation,
-run `npm install -g harnessmith` once, then use the global `harnessmith` commands below. For one-off execution,
-replace `harnessmith` with `npx --yes harnessmith`; both forms execute the Runtime bundled in the same npm
-package (`dist/harness.mjs` at the package root). The Runtime is never copied into a user directory.
+For a source checkout, use `node bin/harnessmith.mjs` (outer installer) and `node bin/harness.mjs` (Runtime)
+after the local build above. For normal installation, run `npm install -g harnessmith` once. The package
+registers two commands: `harnessmith` runs only the outer installer commands (setup/install, adopt, status,
+restore, uninstall, capabilities, diagnostics, export, import), and `harness` runs all Runtime commands
+(bootstrap, route, explain, search, health, doctor, validate, version, init, project, memory, task, backup,
+replay, repository-map, tools, audit). For one-off execution without a global install, use
+`npx --yes harnessmith ...` for the outer installer and `npx --yes --package harnessmith harness ...` for the
+Runtime. Both commands execute code bundled in the same npm package; the Runtime bundle is `dist/harness.mjs`
+at the package root. The Runtime is never copied into a user directory. `harnessmith --version` reports the
+npm package version; `harness --version` reports the Runtime harnessVersion.
 
 ## Supported agents and destinations
 
@@ -177,9 +183,9 @@ overwritten; initialization only creates missing files.
 If shared global memory was initialized, verify it with:
 
 ```bash
-harnessmith memory check global
-harnessmith doctor
-harnessmith health --json
+harness memory check global
+harness doctor
+harness health --json
 ```
 
 If `--no-init-global` was used, do not run the global-memory checks above; verify installation status and version instead:
@@ -195,17 +201,17 @@ Omit `--project` when Cursor is not selected.
 If the user intentionally used `--no-init-global` and later requests initialization, run:
 
 ```bash
-harnessmith init global
+harness init global
 ```
 
 Initialize project memory only when workspace writes are authorized and the task needs cross-session handoff,
 unfinished work, or redacted evidence:
 
 ```bash
-harnessmith init project <absolute-project-path>
-harnessmith memory check <absolute-project-path>
-harnessmith memory repair <absolute-project-path> --json
-harnessmith validate --project <absolute-project-path>
+harness init project <absolute-project-path>
+harness memory check <absolute-project-path>
+harness memory repair <absolute-project-path> --json
+harness validate --project <absolute-project-path>
 ```
 
 `memory repair` is diagnose-only by default. Apply exactly one content-bound repair with both
@@ -268,7 +274,7 @@ harnessmith uninstall --agent codex
   (global canonical `~/.agents/skills/agent-harness`, Claude Code `~/.claude/skills/agent-harness`, or
   `<project>/.agents/skills/agent-harness` for Cursor).
 - `<agent-home>/.harnessmith/install.json` exists and `status` reports every host output as `managed`.
-- `harnessmith version --json` exits successfully through the global command.
+- `harness version --json` exits successfully through the global Runtime command.
 - If shared global memory was initialized, global memory check, `doctor`, and `health --json` pass.
 - If project memory was initialized, both `.agent-docs`-local ignore files contain `*` and project validation
   passes without requiring changes to project-root ignore files.

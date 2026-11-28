@@ -42,7 +42,7 @@ If you use one agent and your rules fit in a few lines, a hand-written `AGENTS.m
 
 ## 🚀 Start in 30 seconds
 
-Node.js 22.20.0 or newer is required (22 or 24 LTS recommended). Install once globally, then use the same `harnessmith` command for installation and Runtime operations.
+Node.js 22.20.0 or newer is required (22 or 24 LTS recommended). Install once globally; the package registers two commands: `harnessmith` for the outer install lifecycle and `harness` for all Runtime operations (bootstrap, task, memory, search, health, backup, repository-map, and more).
 
 ```bash
 npm install -g harnessmith
@@ -54,7 +54,7 @@ harnessmith setup --agent codex --dry-run
 harnessmith setup --agent codex
 ```
 
-For one-off execution, replace `harnessmith` below with `npx --yes harnessmith`.
+For one-off execution, use `npx --yes harnessmith` for the outer commands and `npx --yes --package harnessmith harness ...` for Runtime commands.
 
 Add `--yes` in non-interactive environments. If you already maintain host rules, run `adopt` first. It inventories existing files without writing and creates a content-bound proposal. Review the proposal, then confirm it with the same `proposalId`; existing files are not overwritten directly.
 
@@ -102,14 +102,14 @@ harnessmith import --input ./harness-config.json --json
 harnessmith import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
-`harnessmith install` (or `setup`) renders ordinary instruction files, then delegates the bundled `agent-harness` skill to the pinned `skills` package. These are separate transactions and skill failure is explicitly reported as partial. Only schema 3 single-layer records are supported; old installations, Hubs, and Runtime copies are not automatically upgraded or removed. Existing users should first read the [migration guide](https://alexpang.cn/harnessmith/en/reference/migrations). The global command executes the same-version Runtime bundle shipped in the npm package:
+`harnessmith install` (or `setup`) renders ordinary instruction files, then delegates the bundled `agent-harness` skill to the pinned `skills` package. These are separate transactions and skill failure is explicitly reported as partial. Only schema 3 single-layer records are supported; old installations, Hubs, and Runtime copies are not automatically upgraded or removed. Existing users should first read the [migration guide](https://alexpang.cn/harnessmith/en/reference/migrations). `harnessmith --version` reports the npm package version; `harness --version` reports the Runtime harnessVersion. The `harness` command executes the same-version Runtime bundle shipped in the npm package:
 
 ```bash
-harnessmith health --json
-harnessmith repository-map check --json
-harnessmith backup export /path/to/project --output ./project-backup --json
-harnessmith backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
-harnessmith backup remote set /path/to/backup.git --project /path/to/project --json && harnessmith backup enable --project /path/to/project --json && harnessmith backup run --project /path/to/project --json
+harness health --json
+harness repository-map check --json
+harness backup export /path/to/project --output ./project-backup --json
+harness backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
+harness backup remote set /path/to/backup.git --project /path/to/project --json && harness backup enable --project /path/to/project --json && harness backup run --project /path/to/project --json
 ```
 
 In a new host session, the rule entry participates in task routing automatically. For long-running work, use `task checkpoint` to save progress and `task verify` to bind mechanical evidence. Only the acceptance gate allows `task close --status complete`. `search` and `memory search` default to `--mode auto`: they use full-text search when a valid index exists and fall back to a bounded scan otherwise. `--mode fulltext` fails when the index is unavailable; `--mode scan` always scans. The index is written only with explicit `--refresh-index` and remains a rebuildable cache.

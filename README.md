@@ -35,7 +35,7 @@ Harnessmith 将这些问题分成几条可检查的边界。Repository Map 负�
 
 ## 🚀 30 秒开始
 
-要求 Node.js 22.20.0 或更高版本（建议使用 22 或 24 LTS）。全局安装一次后，安装器和 Runtime 共用 `harnessmith` 命令。
+要求 Node.js 22.20.0 或更高版本（建议使用 22 或 24 LTS）。全局安装一次后，npm 包提供两个命令：`harnessmith` 负责外层安装生命周期，`harness` 负责全部 Runtime 操作（bootstrap、task、memory、search、health、backup、repository-map 等）。
 
 ```bash
 npm install -g harnessmith
@@ -47,7 +47,7 @@ harnessmith setup --agent codex --dry-run
 harnessmith setup --agent codex
 ```
 
-只需临时执行时，也可以用 `npx --yes harnessmith` 代替下文中的 `harnessmith`。
+只需临时执行时，外层命令用 `npx --yes harnessmith` 代替 `harnessmith`，Runtime 命令用 `npx --yes --package harnessmith harness ...` 代替 `harness`。
 
 在非交互环境中，请显式添加 `--yes`。如果你已经维护宿主规则，先运行 `adopt`。它只读盘点现有文件并生成提案；审阅提案后，用同一个 `proposalId` 确认接管。原文件不会被直接覆盖。
 
@@ -95,16 +95,16 @@ harnessmith import --input ./harness-config.json --json
 harnessmith import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
-`harnessmith install`（或 `setup`）按宿主渲染普通指令文件，再交给固定版本的 `skills` 安装同包的 `agent-harness` skill；两部分是独立事务，skill 失败会明确报告为部分完成。当前只支持 schema 3 单层记录，不自动升级或卸载旧版本、Hub 与 Runtime 副本；已有用户请先阅读[迁移指南](https://alexpang.cn/harnessmith/reference/migrations)。Runtime 只执行 npm 包内与 CLI 同版本的 bundle：
+`harnessmith install`（或 `setup`）按宿主渲染普通指令文件，再交给固定版本的 `skills` 安装同包的 `agent-harness` skill；两部分是独立事务，skill 失败会明确报告为部分完成。当前只支持 schema 3 单层记录，不自动升级或卸载旧版本、Hub 与 Runtime 副本；已有用户请先阅读[迁移指南](https://alexpang.cn/harnessmith/reference/migrations)。`harnessmith --version` 输出 npm 包版本；`harness --version` 输出 Runtime harnessVersion。Runtime 只执行 npm 包内与 CLI 同版本的 bundle：
 
 ```bash
-harnessmith health --json
-harnessmith repository-map check --json
-harnessmith backup export /path/to/project --output ./project-backup --json
-harnessmith backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
-harnessmith backup remote set /path/to/backup.git --project /path/to/project --json
-harnessmith backup enable --project /path/to/project --json
-harnessmith backup run --project /path/to/project --json
+harness health --json
+harness repository-map check --json
+harness backup export /path/to/project --output ./project-backup --json
+harness backup restore ./project-backup --project /path/to/target --proposal <proposalId> --yes --json
+harness backup remote set /path/to/backup.git --project /path/to/project --json
+harness backup enable --project /path/to/project --json
+harness backup run --project /path/to/project --json
 ```
 
 新建宿主会话后，规则入口会自动参与任务路由。长任务用 `task checkpoint` 保存进度，用 `task verify` 绑定机械证据；只有验收门禁通过后，才能运行 `task close --status complete`。`search` 和 `memory search` 默认使用 `--mode auto`：有可用索引时走全文检索，否则退回有界扫描。`--mode fulltext` 在索引不可用时直接失败，`--mode scan` 强制扫描。只有显式传入 `--refresh-index` 才会写入索引，而且索引只是可重建缓存。

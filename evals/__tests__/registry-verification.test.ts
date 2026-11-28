@@ -86,8 +86,6 @@ import { join } from 'node:path';
 const args = process.argv.slice(2);
 if (args[0] === '--version') console.log('${version}');
 else if (args[0] === 'capabilities') console.log(JSON.stringify({ version: 1, agents: ['codex'] }));
-else if (args[0] === 'doctor') console.log('Doctor passed');
-else if (args[0] === 'health' && args.includes('--json')) console.log(JSON.stringify({ version: 1, healthy: true, checks: [] }));
 else if (args[0] === 'install' && args.includes('--dry-run')) console.log(JSON.stringify({ command: 'install', dryRun: true }));
 else if (args[0] === 'install') {
   mkdirSync(join(process.env.HOME, '.agents', 'skills', 'agent-harness'), { recursive: true });
@@ -101,6 +99,15 @@ else if (args[0] === 'install') {
   writeFileSync(join(process.env.HOME, '.agents', 'skills', 'agent-harness', 'SKILL.md'), '# agent-harness');
   console.log(JSON.stringify({ command: 'install', adapter: 'codex' }));
 } else process.exitCode = 2;
+\`,
+  );
+  writeFileSync(
+    join(packageRoot, 'bin', 'harness.mjs'),
+    \`#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (args[0] === 'doctor') console.log('Doctor passed');
+else if (args[0] === 'health' && args.includes('--json')) console.log(JSON.stringify({ version: 1, healthy: true, checks: [] }));
+else process.exitCode = 2;
 \`,
   );
   process.exit(0);

@@ -4,7 +4,7 @@ description: Commands, options, and examples for the Harnessmith outer CLI
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-09-05
+updated: 2026-11-28
 lang: en
 ---
 
@@ -12,10 +12,12 @@ lang: en
 
 Harnessmith has two CLIs with different responsibilities: the outer `harnessmith` handles "installing it, and
 installing it safely" — host Adapters, install transactions, backups, and restore; the routing, retrieval,
-Memory, and Task commands used day to day after installation belong to the embedded Runtime, covered in
-[Runtime CLI](/en/reference/runtime-cli). This page covers only the outer CLI.
+Memory, and Task commands used day to day after installation belong to the embedded Runtime and are carried by
+the separate `harness` command, covered in [Runtime CLI](/en/reference/runtime-cli). This page covers only the
+outer `harnessmith`.
 
-All commands run via `npx harnessmith <command>`. Start with the full command table, then expand by scenario.
+All commands run via `npx harnessmith <command>`. `harnessmith --version` reports the npm package version; use
+`harness --version` for the Runtime harnessVersion. Start with the full command table, then expand by scenario.
 
 ## Command overview
 
@@ -217,7 +219,7 @@ Scripts can parse it stably without parsing human-readable text.
 | 4 | Operation lock conflict |
 | 5 | No actionable install state (e.g. restore cannot find an install record) |
 
-Command-line arguments are the outer distributor contract. After installation, the embedded Harness CLI has its
-own command surface, responsible for docs routing, Memory, Task, repository relationships, and audit; see
+Command-line arguments are the outer distributor contract. The embedded Harness CLI is carried by the separate
+`harness` command, responsible for docs routing, Memory, Task, repository relationships, and audit; see
 [Runtime CLI](/en/reference/runtime-cli) for the full user commands and
 [Memory and tasks](/en/concepts/memory-and-tasks) for the design boundaries.

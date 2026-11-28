@@ -4,7 +4,7 @@ description: Install scope, path rules, and the precise meaning of support for e
 owner: maintainers
 audience: users
 status: active
-updated: 2026-09-05
+updated: 2026-11-28
 lang: en
 ---
 
@@ -78,7 +78,7 @@ writing files to a place you didn't expect.
 The entry points in the table are plain rendered copies produced by Harnessmith, not symlinks. The skill follows the
 [Agent Skills](https://agentskills.io/specification) layout — `SKILL.md` is the discovery entry point, `docs/` contains
 the task-routed guidance, and `assets/` contains the templates and schemas. The skill contains no scripts and no Runtime
-copy; the global `harnessmith` command is the only public Runtime entry and executes the same-version `dist/harness.mjs`
+copy; the global `harness` command is the only public Runtime entry and executes the same-version `dist/harness.mjs`
 at the npm package root. Installing and uninstalling the skill is delegated entirely to the version-pinned production
 dependency `skills@1.7.6`: the installer renders the in-package template and calls `skills add`, and calls `skills remove`
 on uninstall. The canonical copy and any host links are owned by `skills`. Codex, OpenCode, Kimi Code CLI, Zed, and Pi scan

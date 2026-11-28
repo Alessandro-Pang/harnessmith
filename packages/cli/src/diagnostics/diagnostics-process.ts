@@ -23,22 +23,18 @@ export function runDiagnosticJson(
   env: NodeJS.ProcessEnv,
   project: string,
 ): DiagnosticCommandResult {
-  const result = execaSync(
-    process.execPath,
-    [join(templateRoot, 'bin', 'harnessmith.mjs'), ...args],
-    {
-      cwd: project,
-      env,
-      encoding: 'utf8',
-      extendEnv: false,
-      timeout: diagnosticsCommandTimeoutMs,
-      maxBuffer: diagnosticsMaxCommandBytes,
-      reject: false,
-      stdin: 'ignore',
-      stripFinalNewline: false,
-      windowsHide: true,
-    },
-  );
+  const result = execaSync(process.execPath, [join(templateRoot, 'bin', 'harness.mjs'), ...args], {
+    cwd: project,
+    env,
+    encoding: 'utf8',
+    extendEnv: false,
+    timeout: diagnosticsCommandTimeoutMs,
+    maxBuffer: diagnosticsMaxCommandBytes,
+    reject: false,
+    stdin: 'ignore',
+    stripFinalNewline: false,
+    windowsHide: true,
+  });
   const output = result.stdout || '';
   const truncated = result.isMaxBuffer;
   // A normal non-zero exit still carries usable output; only spawn/system failures

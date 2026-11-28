@@ -4,7 +4,7 @@ description: The full data flow from the install transaction to the agent's actu
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-28
 lang: en
 ---
 
@@ -48,7 +48,7 @@ earlier stage fails, the later stages do not run:
 4. **Stage only the instruction files.** Inside a temporary staging directory in the target root, only the host's
    rendered always-on instruction files are generated (`AGENTS.md`, plus `CLAUDE.md` for Claude Code and a `.mdc`
    rule for Cursor). Unmanaged or modified targets are refused by default and require an explicit `--force`. The
-   Runtime is never copied into host directories: it stays in the npm package, and the global `harnessmith` command
+   Runtime is never copied into host directories: it stays in the npm package, and the global `harness` command
    executes the same-version `dist/harness.mjs` directly.
 
 5. **Commit the instructions and the record.** The staged instruction files move into their target paths; replaced

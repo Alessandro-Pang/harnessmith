@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { readNpmPackageTarball } from './npm-tarball.js';
+import { exerciseGlobalLauncher } from './package-smoke-global.js';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -80,45 +81,6 @@ import 'harnessmith/dist/shared/types.js';
   }
 }
 
-function exerciseGlobalLauncher(binDirectory: string, home: string): string {
-  const executable = process.platform === 'win32' ? 'harnessmith.cmd' : 'harnessmith';
-  const env = {
-    ...process.env,
-    PATH: `${binDirectory}${delimiter}${process.env.PATH ?? ''}`,
-    HOME: home,
-    CODEX_HOME: join(home, 'codex-home'),
-    HARNESS_HOME: join(home, 'hub'),
-    HARNESS_MEMORY_HOME: join(home, 'agent-docs'),
-    HARNESS_PERSONAL_HOME: join(home, 'personal-harness'),
-    HARNESS_REPOSITORY_ROOT: home,
-    HARNESS_OWNER: 'package-smoke',
-    NODE_ENV: 'test',
-  };
-  const installHarness = spawnSync(
-    executable,
-    ['install', '--agent', 'codex', '--no-init-global', '--yes', '--json'],
-    { cwd: home, encoding: 'utf8', env },
-  );
-  if (installHarness.status !== 0) {
-    throw new Error(
-      `Global PATH shim could not install the Harness: ${installHarness.stderr || installHarness.stdout}`,
-    );
-  }
-  const runtime = spawnSync(executable, ['version', '--json'], {
-    cwd: home,
-    encoding: 'utf8',
-    env,
-  });
-  if (runtime.status !== 0) {
-    throw new Error(
-      `Global PATH shim could not dispatch to the installed Runtime: ${runtime.stderr || runtime.stdout}`,
-    );
-  }
-  const report = JSON.parse(runtime.stdout) as { harnessVersion?: string };
-  if (!report.harnessVersion) throw new Error('Global Runtime version output is incomplete');
-  return report.harnessVersion;
-}
-
 // Explicit opt-in: a real `npm install --global` of the tarball with a fresh cache.
 // This resolves dependencies from the registry and therefore requires network access.
 function verifyGlobalLauncherOnline(artifact: string, root: string): string {
@@ -154,7 +116,7 @@ function verifyGlobalLauncherOnline(artifact: string, root: string): string {
 
 // Default offline contract: stage the exact tarball bytes in npm's global layout and
 // symlink the repository's installed production dependencies. No npm, no registry;
-// the real bin launcher, PATH dispatch, and embedded Runtime are still exercised.
+// both real bin launchers, PATH lookup, and the embedded Runtime are still exercised.
 function verifyGlobalLauncherOffline(
   files: ReadonlyMap<string, Buffer>,
   manifest: PackageManifest,
@@ -167,21 +129,22 @@ function verifyGlobalLauncherOffline(
   const packageRoot = join(libRoot, 'node_modules', 'harnessmith');
   writePackage(files, libRoot);
   linkRuntimeDependencies(packageRoot, manifest);
-  const launcher = join(packageRoot, 'bin', 'harnessmith.mjs');
-  chmodSync(launcher, 0o755);
   const binDirectory = process.platform === 'win32' ? prefix : join(prefix, 'bin');
   mkdirSync(binDirectory, { recursive: true, mode: 0o700 });
-  if (process.platform === 'win32') {
-    writeFileSync(
-      join(binDirectory, 'harnessmith.cmd'),
-      '@echo off\r\nnode "%~dp0node_modules\\harnessmith\\bin\\harnessmith.mjs" %*\r\n',
-      { mode: 0o700 },
-    );
-  } else {
-    symlinkSync(
-      join('..', 'lib', 'node_modules', 'harnessmith', 'bin', 'harnessmith.mjs'),
-      join(binDirectory, 'harnessmith'),
-    );
+  for (const name of ['harnessmith', 'harness']) {
+    chmodSync(join(packageRoot, 'bin', `${name}.mjs`), 0o755);
+    if (process.platform === 'win32') {
+      writeFileSync(
+        join(binDirectory, `${name}.cmd`),
+        `@echo off\r\nnode "%~dp0node_modules\\harnessmith\\bin\\${name}.mjs" %*\r\n`,
+        { mode: 0o700 },
+      );
+    } else {
+      symlinkSync(
+        join('..', 'lib', 'node_modules', 'harnessmith', 'bin', `${name}.mjs`),
+        join(binDirectory, name),
+      );
+    }
   }
   return exerciseGlobalLauncher(binDirectory, home);
 }
@@ -192,7 +155,7 @@ export function verifyPackageSmoke(
 ): {
   version: string;
   exported: string[];
-  globalBin: string;
+  globalBins: string[];
   runtimeVersion: string;
 } {
   const tarball = readNpmPackageTarball(artifact);
@@ -210,7 +173,12 @@ export function verifyPackageSmoke(
       throw new Error('Packed manifest does not expose the typed CLI entry');
     }
     if (manifest.bin?.harnessmith !== 'bin/harnessmith.mjs')
-      throw new Error('Packed manifest does not expose the CLI launcher');
+      throw new Error('Packed manifest does not expose the outer management launcher');
+    if (manifest.bin?.harness !== 'bin/harness.mjs')
+      throw new Error('Packed manifest does not expose the Runtime launcher');
+    for (const path of ['bin/harnessmith.mjs', 'bin/harness.mjs']) {
+      if (!tarball.files.has(path)) throw new Error(`Packed package is missing: ${path}`);
+    }
     for (const path of ['dist/cli.d.ts', 'dist/cli.js.map', 'dist/harness.mjs.map']) {
       if (!tarball.files.has(path)) throw new Error(`Packed package is missing: ${path}`);
     }
@@ -244,7 +212,7 @@ export function verifyPackageSmoke(
     return {
       version: manifest.version,
       exported: ['run'],
-      globalBin: 'harnessmith',
+      globalBins: ['harnessmith', 'harness'],
       runtimeVersion,
     };
   } finally {

@@ -20,13 +20,13 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 | 用例命令 | `packages/harness/src/commands/` |
 | 可复用领域原语 | `packages/harness/src/lib/` |
 | Runtime 路径、身份和环境 | `packages/harness/src/runtime.ts` |
-| 分发入口 | 全局 `harnessmith`；同包的根 `dist/harness.mjs` 为内部 bundled Runtime，不分发进 skill |
+| 分发入口 | 全局 `harnessmith`（外层安装器）与 `harness`（Runtime）；同包的根 `dist/harness.mjs` 为内部 bundled Runtime，不分发进 skill |
 
 `packages/cli` 是外层 Adapter，不是通用 Memory/Task 实现的 owner。`dist/` 是生成物，不手工编辑。
 
 ## Schema 与 Runtime 身份
 
-- version --json 返回 harnessVersion、schemaVersion、memorySchemaVersion 和 Node 契约；当前兼容值为 schemaVersion: 3、memorySchemaVersion: 1、node: >=22.20.0。未知 schema 必须 fail closed。
+- version --json 返回 harnessVersion、schemaVersion、memorySchemaVersion 和 Node 契约；当前兼容值为 schemaVersion: 3、memorySchemaVersion: 1、node: >=22.20.0。未知 schema 必须 fail closed。`harness --version` 报告 Runtime harnessVersion；npm 包版本由 `harnessmith --version` 报告。
 - Runtime 只从当前 npm 包内的 `dist/harness.mjs` 启动，以根 package manifest 与包内 skill manifest 的组合结构证明 standalone 身份；不读取安装记录或 install-context.json，不依赖 source-tree 文件位置字面值。
 - personal、memory、state 与 repository paths 只由当前环境变量或 `~/.harnessmith` 默认位置决定；旧安装上下文不能改变路径。
 - 任何写入命令先做 Runtime identity、SafePath、领域 schema 和 owner 状态校验；只读命令不得借此获得写入资格。

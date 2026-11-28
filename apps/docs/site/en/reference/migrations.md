@@ -4,26 +4,27 @@ description: Checks and recovery steps when upgrading Harnessmith, the Runtime, 
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-28
 lang: en
 ---
 
 # Migration guide
 
 The current public npm version changes with each release; long-lived documentation does not duplicate current
-version numbers. Before upgrading, rely on `npx --yes harnessmith --version` and the release notes.
+version numbers. Before upgrading, rely on `npx --yes harnessmith --version` (the npm package version) and the
+release notes.
 
-When upgrading, look at three versions at once: the outer installer, the installed Runtime, and the Memory/Task
-data formats. They can change independently; a successful installer upgrade does not mean old Memory has been
-migrated, nor that a real Host has verified anything.
+When upgrading, look at three versions at once: the outer installer (`harnessmith --version`), the installed
+Runtime (`harness --version`), and the Memory/Task data formats. They can change independently; a successful
+installer upgrade does not mean old Memory has been migrated, nor that a real Host has verified anything.
 
 ## Capture evidence before migrating
 
 ```bash
 npx --yes harnessmith --version
 npx --yes harnessmith status --agent codex --explain --json
-npx --yes harnessmith version --json
-npx --yes harnessmith memory check /path/to/project --indexed --json
+npx --yes --package harnessmith harness version --json
+npx --yes --package harnessmith harness memory check /path/to/project --indexed --json
 ```
 
 Save the JSON above and the current Git/workspace state. Run `setup --dry-run --json` first, confirm the target
@@ -39,9 +40,10 @@ npx --yes harnessmith setup --agent codex --yes --json
 npx --yes harnessmith status --agent codex --explain --json
 ```
 
-### Current layout: one global CLI, skill delegated to `skills`
+### Current layout: the `harnessmith` and `harness` commands, skill delegated to `skills`
 
-The complete operational protocol for the current layout (one global CLI, ordinary instruction files, the separate
+The complete operational protocol for the current layout (the `harnessmith` outer installer and `harness`
+Runtime commands, ordinary instruction files, the separate
 `skills` transaction, and the package-bundled Runtime) lives in
 [llms.txt](https://github.com/Alessandro-Pang/harnessmith/blob/main/llms.txt) shipped with the release; host paths are
 in [Host support](/en/guide/hosts) and the layering design in [Architecture](/en/concepts/architecture).
@@ -68,7 +70,7 @@ and Memory are never deleted by these operations.
 
 Host instruction files and the skills-managed skill are separate transactions. A Host failure attempts Host rollback;
 a skill failure after Host commit is explicitly reported as partial completion, not as a rollback or complete install.
-Replace commands that hard-code old Hub or per-Host Runtime scripts with the global `harnessmith` command.
+Replace commands that hard-code old Hub or per-Host Runtime scripts with the global `harness` command.
 
 Stop at unexpected conflicts. `restore` handles only the current record and cannot recover unknown records or files
 that Harnessmith never adopted.
@@ -79,10 +81,10 @@ The Runtime's `version --json` reports the Harness, Task, and Memory schema vers
 read-only checks first:
 
 ```bash
-npx --yes harnessmith version --json
-npx --yes harnessmith doctor
-npx --yes harnessmith validate --project /absolute/project/path --json
-npx --yes harnessmith memory check /absolute/project/path --indexed --json
+npx --yes --package harnessmith harness version --json
+npx --yes --package harnessmith harness doctor
+npx --yes --package harnessmith harness validate --project /absolute/project/path --json
+npx --yes --package harnessmith harness memory check /absolute/project/path --indexed --json
 ```
 
 For unknown schemas, missing owners, or broken references, keep the original directory and output first; do not
@@ -91,7 +93,7 @@ metadata migration command, and old formats are never repaired by inference. Re-
 upgrading to confirm the baseline:
 
 ```bash
-npx --yes harnessmith memory check /absolute/project/path --indexed --json
+npx --yes --package harnessmith harness memory check /absolute/project/path --indexed --json
 ```
 
 If the check reports an unknown schema or a validation failure, record the result as `inconclusive`, keep the

@@ -11,7 +11,8 @@
   "author": "zi.yang <pcy1314@163.com> (https://github.com/Alessandro-Pang)",
   "type": "module",
   "bin": {
-    "harnessmith": "bin/harnessmith.mjs"
+    "harnessmith": "bin/harnessmith.mjs",
+    "harness": "bin/harness.mjs"
   },
   "main": "./dist/cli.js",
   "types": "./dist/cli.d.ts",

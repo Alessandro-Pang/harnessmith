@@ -210,6 +210,7 @@ test('fingerprint requires the npm tgz extension and core distribution files', (
   const directory = temporaryDirectory();
   const wrongExtension = join(directory, 'candidate.tar.gz');
   const incomplete = join(directory, 'incomplete.tgz');
+  const missingRuntimeBin = join(directory, 'missing-runtime-bin.tgz');
   writeFileSync(wrongExtension, tarGzip(candidateEntries(process.cwd())));
   writeFileSync(
     incomplete,
@@ -217,14 +218,23 @@ test('fingerprint requires the npm tgz extension and core distribution files', (
       candidateEntries(process.cwd()).filter(({ path }) => path !== 'package/dist/harness.mjs'),
     ),
   );
+  writeFileSync(
+    missingRuntimeBin,
+    tarGzip(
+      candidateEntries(process.cwd()).filter(({ path }) => path !== 'package/bin/harness.mjs'),
+    ),
+  );
 
   const extensionResult = run(['fingerprint', '--json', '--package-artifact', wrongExtension]);
   const incompleteResult = run(['fingerprint', '--json', '--package-artifact', incomplete]);
+  const runtimeBinResult = run(['fingerprint', '--json', '--package-artifact', missingRuntimeBin]);
 
   assert.equal(extensionResult.status, 1);
   assert.match(extensionResult.stderr, /must be an npm \.tgz/i);
   assert.equal(incompleteResult.status, 1);
   assert.match(incompleteResult.stderr, /missing dist\/harness\.mjs/i);
+  assert.equal(runtimeBinResult.status, 1);
+  assert.match(runtimeBinResult.stderr, /missing bin\/harness\.mjs/i);
 });
 
 test('fingerprint rejects a tarball with a corrupted header checksum', () => {

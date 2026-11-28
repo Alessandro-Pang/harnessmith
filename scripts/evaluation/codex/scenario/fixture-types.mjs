@@ -7,6 +7,7 @@
  *   nodeBin: string,
  *   candidate: string,
  *   outerBin: string,
+ *   runtimeBin: string,
  *   runRoot: string,
  *   repo: string,
  *   home: string,

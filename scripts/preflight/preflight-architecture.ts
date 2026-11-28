@@ -27,13 +27,11 @@ export { normalizeArchitecturePath } from './preflight-architecture-ast.js';
 export const declaredCliAreaImports: readonly string[] = [
   '(root) -> app',
   '(root) -> application',
-  '(root) -> runtime',
   '(root) -> shared',
   'adapters -> shared',
   'adoption -> installation',
   'adoption -> presentation',
   'adoption -> shared',
-  'app -> runtime',
   'app -> shared',
   'application -> adapters',
   'application -> adoption',
@@ -51,7 +49,6 @@ export const declaredCliAreaImports: readonly string[] = [
   'installation -> temporary-resources',
   'portable-config -> shared',
   'presentation -> shared',
-  'runtime -> shared',
   'setup -> installation',
   'setup -> presentation',
   'setup -> shared',
@@ -92,7 +89,7 @@ export function openSources(sourceRoot: string, patterns: string[]): OpenedSourc
 
 /**
  * The cross-area import graph of a package, as `area -> area` edges. `packages/cli/src` is a DAG:
- * `shared` depends on no feature area, `adapters`, `runtime`, and `portable-config` depend only on
+ * `shared` depends on no feature area, `adapters` and `portable-config` depend only on
  * `shared`, and `application` is the aggregation layer. The contract declares the current graph
  * and fails on any new edge; the cycle check rejects any regression to mutual dependencies.
  */

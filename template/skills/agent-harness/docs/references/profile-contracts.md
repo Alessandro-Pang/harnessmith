@@ -35,10 +35,10 @@ file、非 symlink、内容和大小；访问控制由 Windows ACL 与宿主负�
 自动产生的 conclusion 等自由文本先写入 task-scoped 绝对 JSON，再传给单独的 CLI 进程，禁止 shell 插值或试错重试。
 
 ```bash
-harnessmith memory reconcile-profile \
+harness memory reconcile-profile \
   --payload-file /absolute/path/to/profile-reconcile.json --json
 
-harnessmith memory forget-profile \
+harness memory forget-profile \
   --key "<stable-key>" --json
 ```
 
@@ -52,8 +52,8 @@ reconcile payload 只接受 `key`、`conclusion`、`evidence`、`confidence` 和
 ## Autopilot pause and resume
 
 ```bash
-harnessmith memory profile-autopilot pause --json
-harnessmith memory profile-autopilot resume --json
+harness memory profile-autopilot pause --json
+harness memory profile-autopilot resume --json
 ```
 
 `profile-autopilot: paused` 会机械拒绝自动 reconcile；只有用户明确要求修改画像本身时，payload 才可设置

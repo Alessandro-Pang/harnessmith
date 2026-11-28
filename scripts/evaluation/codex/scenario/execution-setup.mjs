@@ -21,7 +21,12 @@ function unpackCandidate(context) {
   const dependencies = join(context.repository, 'node_modules');
   if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
   symlinkSync(dependencies, join(packageRoot, 'node_modules'));
-  for (const requiredPath of [context.nodeBin, context.candidate, context.outerBin]) {
+  for (const requiredPath of [
+    context.nodeBin,
+    context.candidate,
+    context.outerBin,
+    context.runtimeBin,
+  ]) {
     if (!existsSync(requiredPath)) {
       throw new Error(`required release input is missing: ${requiredPath}`);
     }
@@ -50,6 +55,7 @@ function createRuntimeFixture(context) {
     nodeBin: context.nodeBin,
     candidate: context.candidate,
     outerBin: context.outerBin,
+    runtimeBin: context.runtimeBin,
     runRoot: context.runRoot,
     repo: context.repo,
     home: context.home,
@@ -107,6 +113,7 @@ export function initializeScenario(context, services) {
       nodeBin: context.nodeBin,
       candidate: context.candidate,
       outerBin: context.outerBin,
+      runtimeBin: context.runtimeBin,
       context: readFileSync(join(context.repo, 'EVAL_CONTEXT.md'), 'utf8'),
       turns: scenarioTurnPlan(context.scenarioId, context.scenario.prompt),
       verifierDigests: Object.fromEntries(services.verifierDigests),

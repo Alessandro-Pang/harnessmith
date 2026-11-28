@@ -10,7 +10,7 @@ import { withUserDataCoordinationLocks } from '../shared/user-data-lock.js';
 const userDataInitTimeoutMs = 60_000;
 
 /**
- * Initialize personal rules and, unless disabled, global memory through the global CLI.
+ * Initialize personal rules and, unless disabled, global memory through the Runtime CLI.
  * They are user data: created once and never rewritten or removed by Harnessmith.
  */
 export function initializeUserData(
@@ -19,7 +19,7 @@ export function initializeUserData(
   {
     global,
     afterInitialize,
-    runtimeEntry = join(templateRoot, 'bin', 'harnessmith.mjs'),
+    runtimeEntry = join(templateRoot, 'bin', 'harness.mjs'),
   }: { global: boolean; afterInitialize?: () => void; runtimeEntry?: string },
 ): string {
   const memoryFiles = global

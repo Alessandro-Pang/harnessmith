@@ -21,7 +21,7 @@ import {
 import { attestationCoverageMissing } from '../../scripts/release/release-attestation.js';
 
 const root = join(import.meta.dirname, '..', '..');
-const harness = join(root, 'bin', 'harnessmith.mjs');
+const harness = join(root, 'bin', 'harness.mjs');
 
 function disposable(): {
   repo: string;

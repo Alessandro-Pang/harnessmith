@@ -64,6 +64,7 @@ function checkDryRun(
 
 function checkInstall(
   outerCli: string,
+  runtimeCli: string,
   project: string,
   env: NodeJS.ProcessEnv,
   runNode: RunNode,
@@ -94,7 +95,7 @@ function checkInstall(
       `${result.adapter} result has obsolete distribution fields`,
     );
   }
-  const validation = JSON.parse(runNode(outerCli, ['validate', '--json'], env)) as {
+  const validation = JSON.parse(runNode(runtimeCli, ['validate', '--json'], env)) as {
     valid?: boolean;
   };
   check(validation.valid === true, 'installed Harness validation did not pass');
@@ -158,10 +159,12 @@ function checkUninstall(
 
 export function checkBuiltCliAdapters({
   outerCli,
+  runtimeCli,
   runNode,
   check,
 }: {
   outerCli: string;
+  runtimeCli: string;
   runNode: RunNode;
   check: Check;
 }): void {
@@ -190,7 +193,7 @@ export function checkBuiltCliAdapters({
         HARNESS_OWNER: 'preflight',
       };
       checkDryRun(outerCli, project, env, runNode, check);
-      const results = checkInstall(outerCli, project, env, runNode, check);
+      const results = checkInstall(outerCli, runtimeCli, project, env, runNode, check);
       checkStatus(outerCli, project, env, runNode, check);
       checkUninstall(outerCli, project, env, results, runNode, check);
     },

@@ -4,14 +4,14 @@ description: Harnessmith 外层 CLI 的命令、选项与示例
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-09-05
+updated: 2026-11-28
 ---
 
 # 安装器 CLI
 
-Harnessmith 有两条 CLI，分工不同：外层 `harnessmith` 负责「装进去、装得安全」——宿主 Adapter、安装事务、备份与恢复；安装后日常使用的路由、检索、Memory、Task 命令属于内嵌 Runtime，见[运行时 CLI](/reference/runtime-cli)。这一页只讲外层。
+Harnessmith 有两条 CLI，分工不同：外层 `harnessmith` 负责「装进去、装得安全」——宿主 Adapter、安装事务、备份与恢复；安装后日常使用的路由、检索、Memory、Task 命令属于内嵌 Runtime，由独立的 `harness` 命令承载，见[运行时 CLI](/reference/runtime-cli)。这一页只讲外层 `harnessmith`。
 
-所有命令都用 `npx harnessmith <command>` 运行。先看全量命令表，再按场景展开。
+所有命令都用 `npx harnessmith <command>` 运行。`harnessmith --version` 输出 npm 包版本；Runtime 的 harnessVersion 用 `harness --version` 查看。先看全量命令表，再按场景展开。
 
 ## 命令总览
 
@@ -160,4 +160,4 @@ npx harnessmith uninstall --agent codex
 | 4 | operation lock 冲突 |
 | 5 | 没有可操作的安装状态（如 restore 找不到安装记录） |
 
-命令行参数是外层分发器契约。安装后内嵌的 Harness CLI 拥有独立命令面，负责文档路由、Memory、Task、仓库关系与审计；完整用户命令见[运行时 CLI](/reference/runtime-cli)，设计边界见[记忆与任务](/concepts/memory-and-tasks)。
+命令行参数是外层分发器契约。内嵌 Harness CLI 由独立的 `harness` 命令承载，负责文档路由、Memory、Task、仓库关系与审计；完整用户命令见[运行时 CLI](/reference/runtime-cli)，设计边界见[记忆与任务](/concepts/memory-and-tasks)。

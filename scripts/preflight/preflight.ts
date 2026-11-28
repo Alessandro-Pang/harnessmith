@@ -52,25 +52,25 @@ function checkHelp(output: string, subject: string, expected: string): void {
     check(output.includes(value), `${subject} is missing ${value}`);
 }
 
-function checkCliHelp(cli: string): void {
-  const help = runNode(cli, ['--help']);
+function checkCliHelp(outerCli: string, runtimeCli: string): void {
+  const help = runNode(outerCli, ['--help']);
   checkHelp(help, 'outer CLI help', 'install capabilities status restore uninstall');
   checkHelp(
-    help,
+    runNode(runtimeCli, ['--help']),
     'Harness CLI help',
     'init memory project task validate doctor health route explain search tools',
   );
   checkHelp(
-    runNode(cli, ['tools', '--help']),
+    runNode(runtimeCli, ['tools', '--help']),
     'Harness tools help',
     'list select check refresh record',
   );
   checkHelp(
-    runNode(cli, ['tools', 'refresh', '--help']),
+    runNode(runtimeCli, ['tools', 'refresh', '--help']),
     'Harness tools refresh help',
     '--apply --json',
   );
-  const memoryHelp = runNode(cli, ['memory', '--help']);
+  const memoryHelp = runNode(runtimeCli, ['memory', '--help']);
   checkHelp(
     memoryHelp,
     'Harness memory help',
@@ -78,13 +78,13 @@ function checkCliHelp(cli: string): void {
   );
   const searchFlags =
     '--limit --max-line-length --max-depth --max-files --max-file-bytes --max-total-bytes --json';
-  checkHelp(runNode(cli, ['search', '--help']), 'Harness search help', searchFlags);
-  checkHelp(runNode(cli, ['memory', 'search', '--help']), 'Memory search help', searchFlags);
-  const memoryListHelp = runNode(cli, ['memory', 'list', '--help']);
+  checkHelp(runNode(runtimeCli, ['search', '--help']), 'Harness search help', searchFlags);
+  checkHelp(runNode(runtimeCli, ['memory', 'search', '--help']), 'Memory search help', searchFlags);
+  const memoryListHelp = runNode(runtimeCli, ['memory', 'list', '--help']);
   checkHelp(memoryListHelp, 'Harness memory list help', '--json');
-  const memoryCheckHelp = runNode(cli, ['memory', 'check', '--help']);
+  const memoryCheckHelp = runNode(runtimeCli, ['memory', 'check', '--help']);
   checkHelp(memoryCheckHelp, 'Harness memory check help', '--indexed --json');
-  const taskVerifyHelp = runNode(cli, ['task', 'verify', '--help']);
+  const taskVerifyHelp = runNode(runtimeCli, ['task', 'verify', '--help']);
   checkHelp(
     taskVerifyHelp,
     'Harness task verify help',
@@ -113,8 +113,9 @@ function checkCli(): void {
   checkBranch(root, check);
   checkPackage(root, harnessRoot, check);
   const cli = join(root, 'bin', 'harnessmith.mjs');
-  checkCliHelp(cli);
-  const versionContract = JSON.parse(runNode(cli, ['version', '--json'])) as {
+  const runtimeCli = join(root, 'bin', 'harness.mjs');
+  checkCliHelp(cli, runtimeCli);
+  const versionContract = JSON.parse(runNode(runtimeCli, ['version', '--json'])) as {
     version?: number;
     harnessVersion?: string;
     schemaVersion?: number;
@@ -125,7 +126,7 @@ function checkCli(): void {
   check(versionContract.schemaVersion === 3, 'Harness task schema version is unsupported');
   check(versionContract.memorySchemaVersion === 1, 'Harness memory schema version is unsupported');
 
-  checkBuiltCliAdapters({ outerCli: cli, runNode, check });
+  checkBuiltCliAdapters({ outerCli: cli, runtimeCli, runNode, check });
 }
 
 function main(): void {

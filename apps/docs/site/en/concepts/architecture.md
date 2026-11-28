@@ -4,7 +4,7 @@ description: Harnessmith's layering, data flow, component boundaries, and key tr
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-09-05
+updated: 2026-11-28
 lang: en
 ---
 
@@ -40,10 +40,10 @@ corresponding implementation or responsible party.
 
 The outer `packages/cli/src/` must know host facts such as Codex Home, the Cursor project directory, and the Claude
 config directory, and it must handle install transactions; the inner `packages/harness/` must stay host-neutral so the
-same docs, Memory, and Task contracts can be reused across different agents. The published global `harnessmith` command
-is the single entry point for both: installer commands run in the outer layer, while Runtime subcommands dispatch to
-`dist/harness.mjs` at the npm package root, bundled at the same version as the CLI. The two source layers are not
-merged, and the Runtime is never copied into a user directory.
+same docs, Memory, and Task contracts can be reused across different agents. The published npm package registers
+two commands: `harnessmith` runs only the outer installer commands, while `harness` runs all Runtime subcommands,
+executing `dist/harness.mjs` at the npm package root, bundled at the same version as the installer. The two source
+layers are not merged, and the Runtime is never copied into a user directory.
 
 Two counterfactuals show why they cannot be mixed: writing host paths into the template pollutes the core with every
 new host; letting every Adapter duplicate a whole set of business logic makes hosts drift apart quickly. So the project
@@ -69,7 +69,7 @@ information closer to the scene always wins.
 `template/skills/agent-harness/` itself is packaged as one skill named `agent-harness` following the
 [Agent Skills](https://agentskills.io/specification) convention: `SKILL.md` is the host-discoverable entry
 point, `docs/` the routed corpus, and `assets/` the templates and schemas. The skill contains no scripts and no
-Runtime copy — the global `harnessmith` command is the only public Runtime entry and executes the same-version
+Runtime copy — the global `harness` command is the only public Runtime entry and executes the same-version
 `dist/harness.mjs` at the npm package root. During installation, the outer Adapter renders only plain always-on
 instruction files into each host (`AGENTS.md`, plus `CLAUDE.md` for Claude Code and a `.mdc` rule for Cursor);
 these are rendered copies, not symlinks. Installing and uninstalling the skill is delegated entirely to the
@@ -273,8 +273,10 @@ Codex.
 
 ## Why there is more than one version
 
-The npm version in the root `package.json` describes the outer installer release; `harnessVersion` in
-`template/skills/agent-harness/manifest.json` describes the embedded Runtime; Task, Memory, and other schema versions describe
+The npm version in the root `package.json` describes the outer installer release and is reported by
+`harnessmith --version`; `harnessVersion` in
+`template/skills/agent-harness/manifest.json` describes the embedded Runtime and is reported by
+`harness --version`; Task, Memory, and other schema versions describe
 persisted data contracts. Keeping them apart lets the project state clearly whether "the installer was upgraded,"
 "Runtime behavior changed," or "the persisted format needs migration." The three kinds of change have completely
 different verification costs and should not be squeezed into one number.

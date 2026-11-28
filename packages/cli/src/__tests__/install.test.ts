@@ -19,6 +19,7 @@ import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const runtimeCli = join(packageRoot, '..', '..', 'bin', 'harness.mjs');
 
 function testEnv(root: string, overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return {
@@ -40,6 +41,16 @@ function testEnv(root: string, overrides: NodeJS.ProcessEnv = {}): NodeJS.Proces
 
 function execute(root: string, args: string[]): string {
   const result = spawnSync(process.execPath, [cli, ...args], {
+    cwd: root,
+    encoding: 'utf8',
+    env: testEnv(root),
+  });
+  assert.equal(result.status, 0, `${args.join(' ')}\n${result.stdout}\n${result.stderr}`);
+  return result.stdout;
+}
+
+function executeRuntime(root: string, args: string[]): string {
+  const result = spawnSync(process.execPath, [runtimeCli, ...args], {
     cwd: root,
     encoding: 'utf8',
     env: testEnv(root),
@@ -98,7 +109,7 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   const cursorRules = readFileSync(join(cursor, 'rules', 'agent-harness.mdc'), 'utf8');
   assert.doesNotMatch(codexRules, /\{\{HARNESS_[A-Z_]+\}\}/);
   assert.ok(codexRules.includes(join(root, 'agent-docs', 'profile.md')));
-  assert.match(codexRules, /`harnessmith`/);
+  assert.match(codexRules, /`harness`/);
   for (const instruction of [
     join(codex, 'AGENTS.md'),
     join(claude, 'AGENTS.md'),
@@ -153,10 +164,10 @@ test('installs all adapters, renders instruction files, and preserves legacy use
     assert.doesNotMatch(readFileSync(join(skill, 'SKILL.md'), 'utf8'), /\{\{HARNESS_/);
   }
 
-  const version = JSON.parse(execute(root, ['version', '--json']));
+  const version = JSON.parse(executeRuntime(root, ['version', '--json']));
   assert.equal(version.harnessVersion, '3.0.0');
-  assert.match(execute(root, ['doctor']), /Doctor passed/);
-  const validation = JSON.parse(execute(root, ['validate', '--json']));
+  assert.match(executeRuntime(root, ['doctor']), /Doctor passed/);
+  const validation = JSON.parse(executeRuntime(root, ['validate', '--json']));
   assert.equal(validation.valid, true);
 
   const status = execute(root, ['status', '--agent', 'all', '--project', project]);

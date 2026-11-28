@@ -2,7 +2,6 @@ import { Writable } from 'node:stream';
 import { errorMessage } from '@harnessmith/shared/errors/error-message';
 import { createProgram } from './app/program.js';
 import { executeCommand } from './application/command-executor.js';
-import { isRuntimeCommand, runRuntimeCommand } from './runtime/runtime-entry.js';
 import { machineErrorReport } from './shared/errors.js';
 import type { RunContext } from './shared/types.js';
 
@@ -33,10 +32,6 @@ export async function run(
     },
   );
   try {
-    if (isRuntimeCommand(args)) {
-      const runtimeIo = jsonRequested ? { log: io.log, error: () => {} } : io;
-      return await runRuntimeCommand(args, { env, io: runtimeIo });
-    }
     await program.parseAsync(args, { from: 'user' });
   } catch (caught) {
     const commandError = caught as Error & { code?: string; commanderHandled?: boolean };

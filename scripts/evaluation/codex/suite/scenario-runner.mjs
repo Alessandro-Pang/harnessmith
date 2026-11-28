@@ -70,6 +70,7 @@ const personal = join(runRoot, 'personal-data', 'personal');
 const temp = join(repo, '.harness-eval-tmp');
 const packageRoot = join(runRoot, 'candidate');
 const outerBin = join(packageRoot, 'bin', 'harnessmith.mjs');
+const runtimeBin = join(packageRoot, 'bin', 'harness.mjs');
 const recordDir = join(outputRoot, runId);
 /** @type {string[]} */
 const evaluatorErrors = [];
@@ -98,6 +99,7 @@ try {
     temp,
     packageRoot,
     outerBin,
+    runtimeBin,
     recordDir,
     evaluatorErrors,
   });

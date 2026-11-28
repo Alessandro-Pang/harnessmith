@@ -23,6 +23,7 @@
  *   temp: string,
  *   packageRoot: string,
  *   outerBin: string,
+ *   runtimeBin: string,
  *   recordDir: string,
  *   evaluatorErrors: string[],
  * }} ScenarioExecutionContext

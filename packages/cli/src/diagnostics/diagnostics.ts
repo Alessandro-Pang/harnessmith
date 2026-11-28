@@ -66,6 +66,6 @@ export function createDiagnosticsReport(
     package: { version: packageVersion },
     adapters: adaptersReport,
     failures: reportedFailures,
-    verification: ['harnessmith diagnostics --agent <agent> --json', 'harnessmith health --json'],
+    verification: ['harnessmith diagnostics --agent <agent> --json', 'harness health --json'],
   };
 }

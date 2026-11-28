@@ -97,8 +97,14 @@ export function runRegistrySmoke(
     'CLI install smoke',
     runCli('CLI install smoke', ['install', '--agent', 'codex', '--json', '--yes']),
   );
-  // Runtime commands use the installed global CLI and its same-version bundled Runtime.
-  const harnessCli = cli;
+  // Runtime commands use the dedicated harness bin shipped by the same installed package.
+  const harnessCli = join(
+    paths.installRoot,
+    'node_modules',
+    options.packageName,
+    'bin',
+    'harness.mjs',
+  );
   checkedRegistryRun(
     'Harness doctor smoke',
     process.execPath,

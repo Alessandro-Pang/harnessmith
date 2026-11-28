@@ -1,5 +1,4 @@
 import { Command, Option } from 'commander';
-import { formatRuntimeCommandsHelp } from '../runtime/runtime-entry.js';
 import { collectAgents } from '../shared/agents.js';
 import { packageVersion } from '../shared/package-metadata.js';
 import type { CliOptions } from '../shared/types.js';
@@ -106,5 +105,5 @@ export function createProgram(
       command.option('--explain', 'explain evidence, risk, and safe next actions');
     command.action(() => execute(name, command.optsWithGlobals<CliOptions>()));
   }
-  return program.addHelpText('after', formatRuntimeCommandsHelp());
+  return program;
 }

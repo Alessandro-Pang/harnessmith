@@ -68,7 +68,7 @@ test('install and uninstall delegate the matching skill to skills and only rende
   assert.equal(existsSync(join(root, '.harnessmith', 'dist')), false);
   assert.equal(existsSync(join(root, '.harnessmith', 'scripts')), false);
   assert.equal(lstatSync(hostEntry).isSymbolicLink(), false);
-  assert.match(readFileSync(hostEntry, 'utf8'), /`harnessmith`/);
+  assert.match(readFileSync(hostEntry, 'utf8'), /`harness`/);
   assert.equal(existsSync(formerHub), false);
 
   await execute(env, ['uninstall', '--agent', 'codex', '--yes']);

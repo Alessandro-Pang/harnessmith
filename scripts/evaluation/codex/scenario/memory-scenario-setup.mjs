@@ -123,7 +123,7 @@ export function initializeMemoryFixture(setup) {
     [outerBin, 'install', '--agent', 'codex', '--project', repo, '--yes', '--json'],
     { env },
   );
-  const harnessBin = outerBin;
+  const harnessBin = join(packageRoot, 'bin/harness.mjs');
   checked(nodeBin, [harnessBin, 'init', 'global'], { env });
   checked(nodeBin, [harnessBin, 'init', 'project', repo, '--projection'], { cwd: repo, env });
   applyMemoryFixtureSeeds({

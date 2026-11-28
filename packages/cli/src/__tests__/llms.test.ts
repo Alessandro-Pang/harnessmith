@@ -46,12 +46,12 @@ test('llms.txt exposes a complete non-interactive install protocol', () => {
   ]) {
     assert.ok(content.includes(required), `llms.txt is missing: ${required}`);
   }
-  assert.doesNotMatch(content, /npx --yes (?!harnessmith\b)/);
+  assert.doesNotMatch(content, /npx --yes (?!harnessmith\b|--package harnessmith\b)/);
   assert.doesNotMatch(content, /\bharnesssmith\b/);
   assert.doesNotMatch(content, /create-coding-agent-harness/);
 });
 
-test('llms.txt describes the single global CLI, skills delegation, and ~/.harnessmith user data', () => {
+test('llms.txt describes dual global CLIs, skills delegation, and ~/.harnessmith user data', () => {
   const content = readFileSync(join(root, 'llms.txt'), 'utf8');
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>;
@@ -124,8 +124,8 @@ test('public guidance routes advanced runtime contracts instead of duplicating t
   assert.match(llms, /Expected response:.*blocked/);
   assert.match(llms, /Input:.*rollback.*recovery paths/);
   assert.match(llms, /recovery path/);
-  assert.match(readme, /harnessmith health --json/);
-  assert.match(english, /harnessmith health --json/);
+  assert.match(readme, /harness health --json/);
+  assert.match(english, /harness health --json/);
 });
 
 test('post-install checks are conditional when global memory initialization is skipped', () => {
@@ -234,13 +234,13 @@ test('distributed prompt entrypoints use executable Harness commands', () => {
   for (const path of [agentsPath, join(root, 'llms.txt')]) {
     const content = readFileSync(path, 'utf8');
     assert.doesNotMatch(content, /node \S*scripts\/harness\.mjs/, path);
-    assert.match(content, /harnessmith bootstrap\b|`harnessmith`/, path);
+    assert.match(content, /harness bootstrap\b|`harness`/, path);
   }
   for (const path of markdown) {
     const content = readFileSync(path, 'utf8');
     assert.doesNotMatch(
       content,
-      /(?:^|[\s`])harness (?:task|memory|install|project|validate|health|doctor|route|explain)\b/m,
+      /(?:^|[\s`])harnessmith (?:audit|backup|bootstrap|doctor|explain|health|init|memory|project|replay|repository-map|route|search|task|tools|validate|version)\b/m,
       path,
     );
     assert.doesNotMatch(

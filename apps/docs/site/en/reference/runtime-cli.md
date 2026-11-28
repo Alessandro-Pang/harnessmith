@@ -10,18 +10,19 @@ lang: en
 
 # Runtime CLI
 
-The outer `harnessmith` is responsible for "installing it". After installation, the same global command dispatches
-the Runtime subcommands on this page to the self-contained bundle `dist/harness.mjs` at the npm package root, bundled
-at the same version as the CLI. This local, host-neutral work layer discovers documentation, maintains non-authoritative
-Memory, records long-running task state, checks cross-repository relationships, and receives restricted audit events. It
-does not launch hosts or make model calls; it only provides verifiable work state on your file system.
+The outer `harnessmith` is responsible for "installing it". The Runtime commands on this page are carried by
+`harness`, a second command registered by the same npm package; it executes the self-contained bundle
+`dist/harness.mjs` at the npm package root, bundled at the same version as the installer. This local,
+host-neutral work layer discovers documentation, maintains non-authoritative Memory, records long-running task
+state, checks cross-repository relationships, and receives restricted audit events. It does not launch hosts
+or make model calls; it only provides verifiable work state on your file system.
 
-Without a global npm installation, replace `harnessmith` with `npx --yes harnessmith`. The Runtime is not copied into the
-skill or the user-data directory; the skill contains no script entry, and Agents only need the global command for everyday
-operations.
+Without a global npm installation, replace `harness ...` with `npx --yes --package harnessmith harness ...`.
+The Runtime is not copied into the skill or the user-data directory; the skill contains no script entry, and
+Agents only need the global `harness` command for everyday operations.
 
 ```bash
-harnessmith --help
+harness --help
 ```
 
 ## Decide which command to use first
@@ -58,8 +59,8 @@ the two mean different things. For audit or diagnostics, explicitly request the 
 recommendations):
 
 ```bash
-harnessmith bootstrap --project /path/to/project --detail brief --json
-harnessmith bootstrap --project /path/to/project --detail full --json
+harness bootstrap --project /path/to/project --detail brief --json
+harness bootstrap --project /path/to/project --detail full --json
 ```
 
 `truncated` only means an underlying bounded scan or recommendation result was truncated; deliberate omissions
@@ -82,14 +83,14 @@ demand, not nonexistent. This structured contract is version 4. Routing is only 
 discovery; it does not convey authorization:
 
 ```bash
-harnessmith route --intent diagnose payment callback --json
-harnessmith explain --intent release-and-external release external write
+harness route --intent diagnose payment callback --json
+harness explain --intent release-and-external release external write
 ```
 
 `search` is what actually scans Harness documentation, project documentation, and project Memory:
 
 ```bash
-harnessmith search "operation lock" --project /path/to/project --json
+harness search "operation lock" --project /path/to/project --json
 ```
 
 Result counts, per-line length, and scan budgets are independent of each other. The default scan goes at most 8
@@ -102,13 +103,14 @@ Memory are untrusted inputs by default; after a hit, go back to code, configurat
 ## Health checks and compatibility
 
 ```bash
-harnessmith version --json
-harnessmith doctor
-harnessmith health --json
-harnessmith validate --project /path/to/project --json
+harness version --json
+harness doctor
+harness health --json
+harness validate --project /path/to/project --json
 ```
 
 - `version --json` returns the Harness, Task schema, Memory schema, and Node contract versions.
+  `harness --version` reports the Runtime harnessVersion; use `harnessmith --version` for the npm package version.
 - `doctor` checks whether the Runtime, shared Memory, and personal overlay are available.
 - `health` aggregates Runtime identity, install records, global Memory, and audit; pass
   `--project <absolute-path>` to check project Memory only when the project is already initialized.
@@ -121,10 +123,10 @@ interpreted as `inconclusive` rather than declaring the install broken.
 ## Initialization and project context
 
 ```bash
-harnessmith init global
-harnessmith init personal
-harnessmith init project /path/to/project
-harnessmith project inspect /path/to/project --json
+harness init global
+harness init personal
+harness init project /path/to/project
+harness project inspect /path/to/project --json
 ```
 
 - `init global` initializes shared global Memory: it creates only missing files, never overwrites existing
@@ -141,10 +143,10 @@ harnessmith project inspect /path/to/project --json
 `project list/status` reads local associations. `project bind <projectId>` explicitly binds a known identity and initializes the same central context as `init project` (binding, store manifest, project record, and Memory scaffolding); a bare binding without central context is never left behind. `project reconcile --roots <paths...>` scans only explicitly authorized roots. A unique remote match may be included in a bulk proposal, while missing remotes, multiple candidates, and existing conflicts are never silently selected. A binding is written only when the same `--proposal <id> --yes` is supplied. Bindings and search indexes remain in device-local state, not project Memory content.
 
 ```bash
-harnessmith project list --json
-harnessmith project status --project /path/to/project --json
-harnessmith project reconcile --roots /path/to/work --json
-harnessmith project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
+harness project list --json
+harness project status --project /path/to/project --json
+harness project reconcile --roots /path/to/work --json
+harness project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
 ```
 
 ## Selective durable Memory synchronization
@@ -152,8 +154,8 @@ harnessmith project reconcile --roots /path/to/work --proposal <proposalId> --ye
 `backup sync` provides pull-only staging/proposal/apply for local bundles. Only typed durable Memory with a valid `finding-digest` or `experience-digest` is allowed; Tasks, Handoffs, original inputs/sessions/evidence, the current core, and old acceptance evidence are excluded. It does not modify `core.md` by default. Remote deletion never deletes local content, local deletion does not automatically resurrect content, and duplicate identities, divergent changes, path collisions, secrets, or target drift block the entire project apply.
 
 ```bash
-harnessmith backup sync /path/to/bundle --project /path/to/project --json
-harnessmith backup sync /path/to/bundle --project /path/to/project --proposal <proposalId> --yes --json
+harness backup sync /path/to/bundle --project /path/to/project --json
+harness backup sync /path/to/bundle --project /path/to/project --proposal <proposalId> --yes --json
 ```
 
 Apply requires the same proposal, recomputes staging, base, and target digests inside the Memory lock, and preserves pre-images plus a device-local journal. This is not multi-primary real-time synchronization or automatic convergence.
@@ -163,26 +165,26 @@ Apply requires the same proposal, recomputes staging, base, and target digests i
 Every project uses the central `projectMemoryStore`; there is no legacy layout, migration command, or fallback to a checkout Memory directory. Normal project initialization creates the schema 2 binding, store manifest, project record, and Memory scaffolding through one transaction. `project store init` initializes only the shared store manifest, while `project verify` checks the active context, records, and Memory content. An existing real `<project>/.agent-docs` directory is treated as unmanaged content and fails closed without being read, moved, or deleted.
 
 ```bash
-harnessmith project store init --json
-harnessmith project verify /path/to/project --json
+harness project store init --json
+harness project verify /path/to/project --json
 ```
 
 `project move --from <old> --to <new>` uses the same proposal/apply boundary but changes only the checkout binding and projection ownership. Task rebase preserves evidence and its original cwd, but passed acceptance on an active Task becomes inconclusive and must be verified in the new workspace. Controlled projection additionally requires explicit create/remove `--yes` and a device-local identity record; ordinary or retargeted `.agent-docs` symlinks are never followed.
 
 ```bash
-harnessmith project move --from /path/to/old --to /path/to/new --json
-harnessmith project move --from /path/to/old --to /path/to/new --proposal <proposalId> --yes --json
-harnessmith project projection create --project /path/to/project --yes --json
-harnessmith project projection remove --project /path/to/project --yes --json
+harness project move --from /path/to/old --to /path/to/new --json
+harness project move --from /path/to/old --to /path/to/new --proposal <proposalId> --yes --json
+harness project projection create --project /path/to/project --yes --json
+harness project projection remove --project /path/to/project --yes --json
 ```
 
 `backup export` creates a non-overwriting directory bundle containing `manifest.json` and ordinary resource files. By default it selects only `distilled/`, valid archives, and active-Task transfer briefs. It excludes original `inputs/`, `sessions/`, `evidence/`, the current `core.md`, indexes, locks, credentials, and active Task ledgers. Original history enters a bundle only with explicit `--profile full --include-sensitive`, and becomes archived documents on restore. Inspect revalidates the manifest, exact resource set, path types, and all digests without writing state.
 
 ```bash
-harnessmith backup export /path/to/project --output /path/to/new-backup --json
-harnessmith backup inspect /path/to/new-backup --json
-harnessmith backup restore /path/to/new-backup --project /path/to/target --json
-harnessmith backup restore /path/to/new-backup --project /path/to/target --proposal <proposalId> --yes --json
+harness backup export /path/to/project --output /path/to/new-backup --json
+harness backup inspect /path/to/new-backup --json
+harness backup restore /path/to/new-backup --project /path/to/target --json
+harness backup restore /path/to/new-backup --project /path/to/target --proposal <proposalId> --yes --json
 ```
 
 Restore creates a proposal by default and writes only when the same `--proposal <id> --yes` is supplied. A changed bundle or target, content conflicts, invalid paths, unknown schemas, and digest mismatches fail closed. Active Tasks are restored only through their objective, acceptance definitions, checkpoints, and nextAction: a new Task is created with every criterion `pending`, no imported evidence, and mandatory verification in the target workspace. Distilled documents and core references are committed in the same Memory transaction. Repeated apply is idempotent only when it matches the successful local restore journal and target content has not changed.
@@ -190,12 +192,12 @@ Restore creates a proposal by default and writes only when the same `--proposal 
 Git backup is disabled by default. `backup remote set` only saves device configuration; `backup enable` authorizes uploads for one project, and full mode additionally requires `--include-sensitive`. `backup run` recomputes the current source digest, inspects the staging bundle, and performs a normal push to `devices/<deviceId>/main` without force. `backup status` performs no network access and reports drift, the latest attempt, and the latest success. Successful write commands trigger a best-effort enabled backup after releasing Memory locks; failure does not change the primary command result or local content.
 
 ```bash
-harnessmith backup remote set /path/to/backup.git --project /path/to/project --json
-harnessmith backup enable --project /path/to/project --json
-harnessmith backup run --project /path/to/project --json
-harnessmith backup status --project /path/to/project --json
-harnessmith backup disable --project /path/to/project --json
-harnessmith backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
+harness backup remote set /path/to/backup.git --project /path/to/project --json
+harness backup enable --project /path/to/project --json
+harness backup run --project /path/to/project --json
+harness backup status --project /path/to/project --json
+harness backup disable --project /path/to/project --json
+harness backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
 ```
 
 Git restore materializes an immutable bundle from the selected device ref, fully inspects it, and retains the same proposal/apply contract. The central store remains device-local; it does not provide multi-device active Task/Handoff synchronization or bidirectional durable merge.
@@ -203,7 +205,7 @@ Git restore materializes an immutable bundle from the selected device ref, fully
 ## Host signal replay: read-only idempotent determination
 
 ```bash
-harnessmith replay verify --payload-file /absolute/replay-evidence.json --json
+harness replay verify --payload-file /absolute/replay-evidence.json --json
 ```
 
 `replay verify` distinguishes `new-mutation` from `identical-replay`. A new mutation may only use a new identity
@@ -226,14 +228,14 @@ confirmation.
 ### Queries, checks, and lifecycle
 
 ```bash
-harnessmith memory list /path/to/project --json
-harnessmith memory search /path/to/project "npm cache" --json
-harnessmith memory check /path/to/project --indexed --json
-harnessmith memory relationships /absolute/project/path --json
-harnessmith memory maintain /path/to/project --json
-harnessmith memory repair /path/to/project --json
-harnessmith memory curate /path/to/project --task task-id --json
-harnessmith memory curate /path/to/project --task task-id --apply-file /tmp/curation-selection.json --yes --json
+harness memory list /path/to/project --json
+harness memory search /path/to/project "npm cache" --json
+harness memory check /path/to/project --indexed --json
+harness memory relationships /absolute/project/path --json
+harness memory maintain /path/to/project --json
+harness memory repair /path/to/project --json
+harness memory curate /path/to/project --task task-id --json
+harness memory curate /path/to/project --task task-id --apply-file /tmp/curation-selection.json --yes --json
 ```
 
 `memory relationships` is a project-level read-only report: it lists Tasks, the default phase/workstream, Memory
@@ -277,7 +279,7 @@ scratchpad: the command requires the conclusion, rationale, application, evidenc
 clearly, and verification against code, configuration, tests, or schema is still required afterwards.
 
 ```bash
-harnessmith memory capture-finding /path/to/project \
+harness memory capture-finding /path/to/project \
   --kind review --retention workstream --workstream docs-review --expires 2026-12-31 \
   --fact-class verification-pointer \
   --title "Documentation commands match the implementation" \
@@ -323,13 +325,13 @@ deterministically generated views. The YAML is the only source of truth, and vie
 time.
 
 ```bash
-harnessmith repository-map check --json
-harnessmith repository-map render --write
-harnessmith repository-map discover packages --apply
-harnessmith repository-map verify --record --json
-harnessmith repository-map maintain --json
-harnessmith repository-map reconcile /absolute/observations.json --json
-harnessmith repository-map reconcile /absolute/observations.json --apply --json
+harness repository-map check --json
+harness repository-map render --write
+harness repository-map discover packages --apply
+harness repository-map verify --record --json
+harness repository-map maintain --json
+harness repository-map reconcile /absolute/observations.json --json
+harness repository-map reconcile /absolute/observations.json --apply --json
 ```
 
 `check` and `maintain` are read-only; `render --write` updates the views; the built-in `discover packages
@@ -347,12 +349,12 @@ migration command; an existing view without the generated marker is never overwr
 ## Local tools: discovery and device-local inventory
 
 ```bash
-harnessmith tools list --json
-harnessmith tools select content-search --project /path/to/project --json --limit 3
-harnessmith tools check content-search --project /path/to/project --json
-harnessmith tools refresh content-search --project /path/to/project --json
-harnessmith tools refresh content-search --project /path/to/project --apply --json
-harnessmith tools record custom-linter --capabilities security-scan --status verified --json
+harness tools list --json
+harness tools select content-search --project /path/to/project --json --limit 3
+harness tools check content-search --project /path/to/project --json
+harness tools refresh content-search --project /path/to/project --json
+harness tools refresh content-search --project /path/to/project --apply --json
+harness tools record custom-linter --capabilities security-scan --status verified --json
 ```
 
 `list`, `select`, and `check` are read-only: they do not rescan on every task. `select` returns only a bounded set of
@@ -396,11 +398,11 @@ through the acceptance gate, and concurrent modifications use the shared task lo
 ## Audit: restricted metadata, not a full recording
 
 ```bash
-harnessmith audit record --payload-file /absolute/event.json --json
-harnessmith audit list --json
-harnessmith audit summary --json
-harnessmith audit maintain --json
-harnessmith audit archive --before 2026-08-01
+harness audit record --payload-file /absolute/event.json --json
+harness audit list --json
+harness audit summary --json
+harness audit maintain --json
+harness audit archive --before 2026-08-01
 ```
 
 `audit record` is a Host-neutral explicit entry point, not an automatic hook. The schema accepts only trace,

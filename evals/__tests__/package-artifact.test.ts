@@ -16,6 +16,7 @@ import { afterAll, beforeAll, test } from 'vitest';
 import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
 import { readNpmPackageTarball } from '../../scripts/release/npm-tarball.js';
 import { verifyPackageSmoke } from '../../scripts/release/package-smoke.js';
+import { exerciseGlobalLauncher } from '../../scripts/release/package-smoke-global.js';
 
 const root = join(import.meta.dirname, '..', '..');
 const packDirectory = mkdtempSync(join(tmpdir(), 'harnessmith-package-artifact-'));
@@ -79,13 +80,50 @@ test('packed root entry has declarations and passes the clean TypeScript consume
     /from '\.\/shared\/types\.js'/,
     'public declarations must reference the generated source-of-truth types',
   );
+  assert.ok(files.has('bin/harnessmith.mjs'), 'packed outer management launcher is missing');
+  assert.ok(files.has('bin/harness.mjs'), 'packed Runtime launcher is missing');
   const result = verifyPackageSmoke(artifact);
   assert.deepEqual(result.exported, ['run']);
-  assert.equal(result.globalBin, 'harnessmith');
+  assert.deepEqual(result.globalBins, ['harnessmith', 'harness']);
   const harnessManifest = JSON.parse(
     files.get('template/skills/agent-harness/manifest.json')?.toString('utf8') ?? '{}',
   ) as { harnessVersion: string };
   assert.equal(result.runtimeVersion, harnessManifest.harnessVersion);
+});
+
+test('global smoke rejects missing candidate shims instead of using PATH installations', () => {
+  const root = mkdtempSync(join(tmpdir(), 'harnessmith-package-shim-guard-'));
+  const binDirectory = join(root, 'candidate', 'bin');
+  const fallbackDirectory = join(root, 'fallback');
+  const home = join(root, 'home');
+  mkdirSync(binDirectory, { recursive: true });
+  mkdirSync(fallbackDirectory, { recursive: true });
+  mkdirSync(home, { recursive: true });
+  const windows = process.platform === 'win32';
+  const extension = windows ? '.cmd' : '';
+  writeFileSync(
+    join(fallbackDirectory, `harnessmith${extension}`),
+    windows
+      ? '@echo off\r\necho {"command":"install"}\r\n'
+      : '#!/bin/sh\nprintf \'{"command":"install"}\\n\'\n',
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    join(fallbackDirectory, `harness${extension}`),
+    windows
+      ? '@echo off\r\necho {"harnessVersion":"old"}\r\n'
+      : '#!/bin/sh\nprintf \'{"harnessVersion":"old"}\\n\'\n',
+    { mode: 0o755 },
+  );
+  const previousPath = process.env.PATH;
+  process.env.PATH = fallbackDirectory;
+  try {
+    assert.throws(() => exerciseGlobalLauncher(binDirectory, home), /Global PATH shim.*missing/i);
+  } finally {
+    if (previousPath === undefined) delete process.env.PATH;
+    else process.env.PATH = previousPath;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('packed declarations never reference the private shared workspace', () => {

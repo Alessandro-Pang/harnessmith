@@ -227,7 +227,7 @@ claims:
       - packages/harness/src/__tests__/backup-git.test.ts
       - packages/harness/src/__tests__/backup-git-lifecycle.test.ts
       - packages/harness/src/__tests__/backup-git-security.test.ts
-      - packages/cli/src/__tests__/runtime-command-contract.test.ts
+      - packages/cli/src/__tests__/runtime-bin.test.ts
 
   - id: durable-selective-sync
     status: implemented

@@ -39,12 +39,12 @@ remotes 和 1–6 个正式 source。直接关系固定为 `provider -> contract
 ## 命令与副作用
 
 ```bash
-harnessmith repository-map check --json
-harnessmith repository-map discover packages --apply --json
-harnessmith repository-map verify --record --json
-harnessmith repository-map maintain --max-age-days 30 --json
-harnessmith repository-map render --write
-harnessmith repository-map reconcile /absolute/observations.json --json
+harness repository-map check --json
+harness repository-map discover packages --apply --json
+harness repository-map verify --record --json
+harness repository-map maintain --max-age-days 30 --json
+harness repository-map render --write
+harness repository-map reconcile /absolute/observations.json --json
 ```
 
 | 命令 | 默认行为 | 写入条件 |

@@ -1,7 +1,7 @@
 # Harness
 
 本文件只保留每次会话都适用的边界与触发规则。工作方法在 skill `agent-harness`，机械约束由 Harness CLI 与 schema 执行。
-下文 `<harness>` 指 `harnessmith`；未全局安装 npm 包时，等价使用 `npx --yes harnessmith`。
+下文 `<harness>` 指 `harness` 命令（npm 包 `harnessmith` 注册的 Runtime 入口）。
 
 ## 信任与授权
 

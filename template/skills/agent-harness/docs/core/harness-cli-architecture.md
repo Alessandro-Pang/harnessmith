@@ -24,7 +24,7 @@ Reference 独占。
 | 可复用原语 | `packages/harness/src/lib/` | 不依赖 `commands/` |
 | Runtime 环境 | `packages/harness/src/runtime.ts` | 解析 root、owner、日期、身份和可覆盖路径 |
 | Checkout 与 workspace 证据 | `packages/harness/src/lib/workspace/` | Git、包信息、项目根与 workspace digest |
-| 分发入口 | `bin/harnessmith.mjs`、根 `dist/harness.mjs` | 全局安装器与 Runtime 共用命令，直接执行同包 bundled Runtime |
+| 分发入口 | `bin/harnessmith.mjs`、`bin/harness.mjs`、根 `dist/harness.mjs` | `harnessmith` 只做外层安装生命周期；`harness` 直接执行同包 bundled Runtime |
 | always-on 模块 | `template/entry/` | 以 `AGENTS.md` 为入口：只放边界、启动顺序和进入 skill 的触发规则 |
 | skill 模块 | `template/skills/agent-harness/` | 以 `SKILL.md` 为入口的单个 skill：`docs/`、`assets/`、`manifest.json`，不含 Runtime |
 

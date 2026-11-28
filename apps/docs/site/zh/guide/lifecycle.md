@@ -4,7 +4,7 @@ description: 安装、升级、迁移、恢复、卸载与故障处理的完整�
 owner: maintainers
 audience: users
 status: active
-updated: 2026-09-05
+updated: 2026-11-28
 ---
 
 # 安全生命周期
@@ -21,7 +21,7 @@ npx harnessmith install --agent codex
 
 `install` 是安装或升级的直接命令，裸命令 `npx harnessmith` 默认执行的就是它。第一次接触某个宿主时更推荐用 `setup`：它按「预览 → 确认 → 安装 → 自动健康检查」的引导流程走，每一步都有人工确认的机会。两个命令的完整选项见 [安装器 CLI](/reference/cli)。
 
-升级就是再跑一次 install。目标不存在，或仍与上一层安装记录一致时，可以安全接管；升级会保留可变 `state/`，不会把你的运行记录和受管理模板混在一起重置。skill 的安装与升级完全交给固定版本的生产依赖 `skills@1.7.6`（安装器渲染包内模板后调用 `skills add`）；Runtime 不复制到 skill 或用户数据目录，始终由全局命令执行 npm 包内同版本的 bundle。
+升级就是再跑一次 install。目标不存在，或仍与上一层安装记录一致时，可以安全接管；升级会保留可变 `state/`，不会把你的运行记录和受管理模板混在一起重置。skill 的安装与升级完全交给固定版本的生产依赖 `skills@1.7.6`（安装器渲染包内模板后调用 `skills add`）；Runtime 不复制到 skill 或用户数据目录，始终由全局 `harness` 命令执行 npm 包内同版本的 bundle。
 
 ### 遇到 unmanaged 或已修改的文件
 
@@ -51,7 +51,7 @@ npx harnessmith setup --agent codex --dry-run
 npx harnessmith status --agent codex --json
 ```
 
-`setup --dry-run` 展示目标但不写入；`status` 检查所有权与完整性。根命令的兼容写法 `npx harnessmith --dry-run --agent codex` 仍可使用，但新文档统一使用显式的 `setup`，读者不必猜默认 action。受限环境里的失败只能说明本次检查 `inconclusive`，不能自动推出「安装损坏」——区分这两者，可以省掉很多误判。
+`setup --dry-run` 展示目标但不写入；`status` 检查所有权与完整性。根命令写法 `npx harnessmith --dry-run --agent codex` 等价于显式 `setup`；新文档统一使用显式的 `setup`，读者不必猜默认 action。受限环境里的失败只能说明本次检查 `inconclusive`，不能自动推出「安装损坏」——区分这两者，可以省掉很多误判。
 
 ## 恢复与卸载
 

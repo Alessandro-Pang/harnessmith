@@ -4,7 +4,7 @@ description: Full transaction semantics for install, upgrade, migration, restore
 owner: maintainers
 audience: users
 status: active
-updated: 2026-09-05
+updated: 2026-11-28
 lang: en
 ---
 
@@ -36,7 +36,7 @@ install record, takeover is safe; upgrades preserve the mutable `state/`, so you
 reset together with the managed templates. Installing and upgrading the skill is delegated entirely to the
 version-pinned production dependency `skills@1.7.6` (the installer renders the in-package template and calls
 `skills add`); the Runtime is never copied into the skill or the user-data directory and is always executed by the
-global command from the same-version bundle in the npm package.
+global `harness` command from the same-version bundle in the npm package.
 
 ### When files are unmanaged or modified
 
@@ -82,8 +82,8 @@ npx harnessmith setup --agent codex --dry-run
 npx harnessmith status --agent codex --json
 ```
 
-`setup --dry-run` shows targets without writing; `status` checks ownership and integrity. The compatible
-root-command form `npx harnessmith --dry-run --agent codex` still works, but new documentation consistently
+`setup --dry-run` shows targets without writing; `status` checks ownership and integrity. The root-command form
+`npx harnessmith --dry-run --agent codex` is equivalent to the explicit `setup`; new documentation consistently
 uses the explicit `setup`, so readers never have to guess the default action. A failure in a restricted
 environment can only mean this check is `inconclusive`; it doesn't automatically imply a broken install —
 telling the two apart saves a lot of misjudgment.

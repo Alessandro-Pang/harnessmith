@@ -8,6 +8,7 @@ import { onTestFinished, test } from 'vitest';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const installer = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
+const runtime = join(packageRoot, '..', '..', 'bin', 'harness.mjs');
 
 function run(
   command: string,
@@ -61,22 +62,22 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   assert.equal(existsSync(join(skill, 'dist')), false);
   assert.equal(existsSync(join(skill, 'install-context.json')), false);
 
-  // The global command dispatches Runtime commands to the same package's bundled Runtime;
-  // no hub copy or skill script is involved.
-  const harnessmith = (args: string[]) => run(process.execPath, [installer, ...args], { env });
-  assert.match(harnessmith(['task', '--help']), /manage long-running task ledgers/);
-  const version = JSON.parse(harnessmith(['version', '--json']));
+  // The dedicated Runtime command executes the same package's bundled Runtime;
+  // no hub copy, skill script, or outer-command forwarding is involved.
+  const harness = (args: string[]) => run(process.execPath, [runtime, ...args], { env });
+  assert.match(harness(['task', '--help']), /manage long-running task ledgers/);
+  const version = JSON.parse(harness(['version', '--json']));
   assert.equal(version.harnessVersion, '3.0.0');
   assert.equal(version.schemaVersion, 3);
-  assert.equal(JSON.parse(harnessmith(['health', '--json'])).healthy, true);
+  assert.equal(JSON.parse(harness(['health', '--json'])).healthy, true);
 
-  harnessmith(['init', 'project', project]);
+  harness(['init', 'project', project]);
   assert.equal(existsSync(join(project, '.gitignore')), false);
   assert.equal(existsSync(join(project, '.ignore')), false);
   // Central layout: no checkout Memory directory and no ignore scaffolding.
   assert.equal(existsSync(join(project, '.agent-docs')), false);
   const association = JSON.parse(
-    harnessmith(['project', 'status', '--project', project, '--json']),
+    harness(['project', 'status', '--project', project, '--json']),
   ) as { resolution: string; binding: { projectId: string } };
   assert.equal(association.resolution, 'bound');
   const centralMemory = join(
@@ -90,7 +91,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   assert.equal(existsSync(join(centralMemory, '.gitignore')), false);
   assert.equal(existsSync(join(centralMemory, '.ignore')), false);
   writeFileSync(join(project, 'verification.txt'), 'verification scope\n');
-  harnessmith([
+  harness([
     'task',
     'init',
     '--project',
@@ -102,7 +103,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
     '--accept',
     'All commands pass',
   ]);
-  harnessmith([
+  harness([
     'task',
     'checkpoint',
     '--project',
@@ -112,7 +113,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
     '--summary',
     'Checkpoint recorded',
   ]);
-  harnessmith([
+  harness([
     'task',
     'verify',
     '--project',
@@ -132,7 +133,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
     '--scope',
     'verification.txt',
   ]);
-  harnessmith([
+  harness([
     'task',
     'close',
     '--project',
@@ -142,8 +143,8 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
     '--summary',
     'Lifecycle complete',
   ]);
-  harnessmith(['memory', 'check', project]);
-  const validation = harnessmith(['validate', '--project', project, '--json']);
+  harness(['memory', 'check', project]);
+  const validation = harness(['validate', '--project', project, '--json']);
   assert.equal(JSON.parse(validation).valid, true);
 
   const taskPath = join(centralMemory, 'working', 'lifecycle', 'task.json');
@@ -152,7 +153,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   writeFileSync(taskPath, `${JSON.stringify(invalidTask, null, 2)}\n`);
   const invalid = spawnSync(
     process.execPath,
-    [installer, 'validate', '--project', project, '--json'],
+    [runtime, 'validate', '--project', project, '--json'],
     {
       encoding: 'utf8',
       env,
@@ -182,6 +183,6 @@ test('HARNESS_HOME relocates user data without a managed hub', { timeout: 90_000
   assert.equal(existsSync(join(root, '.harnessmith')), false);
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
 
-  const health = run(process.execPath, [installer, 'health', '--json'], { env });
+  const health = run(process.execPath, [runtime, 'health', '--json'], { env });
   assert.equal(JSON.parse(health).healthy, true);
 });

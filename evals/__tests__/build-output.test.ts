@@ -95,7 +95,6 @@ test('repeated isolated builds keep every expected CLI and Runtime artifact', ()
     'installation',
     'portable-config',
     'presentation',
-    'runtime',
     'setup',
     'shared',
     'status',

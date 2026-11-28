@@ -24,7 +24,6 @@ export default defineConfig([
       'packages/cli/src/installation/*.ts',
       'packages/cli/src/portable-config/*.ts',
       'packages/cli/src/presentation/*.ts',
-      'packages/cli/src/runtime/*.ts',
       'packages/cli/src/setup/*.ts',
       'packages/cli/src/shared/*.ts',
       'packages/cli/src/status/*.ts',

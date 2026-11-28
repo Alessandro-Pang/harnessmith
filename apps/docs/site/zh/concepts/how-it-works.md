@@ -4,7 +4,7 @@ description: 从安装事务到 Agent 实际工作的完整数据流
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-28
 ---
 
 # 工作原理
@@ -23,7 +23,7 @@ updated: 2026-11-21
 
 3. **获取操作锁并再次核对。** 在 staging 之前获取跨进程操作锁，防止两个 `npx harnessmith install` 同时运行；同一个锁窗口覆盖后面的 Host 文件与 skill 两个事务，避免并发进程把两步交错成相反状态。锁内再次核对所有目标的状态：如果在路径解析之后目标发生了变化（比如另一个进程创建了同名文件），这一步会检测到并拒绝。
 
-4. **只 staging 指令文件。** 在目标根内的临时 staging 目录中，只生成宿主渲染后的 always-on 指令文件（`AGENTS.md`，Claude Code 另加 `CLAUDE.md`，Cursor 另加 `.mdc` 规则）。unmanaged 或已修改的目标默认拒绝，需要显式 `--force`。Runtime 不复制到宿主目录：它留在 npm 包内，由全局 `harnessmith` 命令直接执行同版本的 `dist/harness.mjs`。
+4. **只 staging 指令文件。** 在目标根内的临时 staging 目录中，只生成宿主渲染后的 always-on 指令文件（`AGENTS.md`，Claude Code 另加 `CLAUDE.md`，Cursor 另加 `.mdc` 规则）。unmanaged 或已修改的目标默认拒绝，需要显式 `--force`。Runtime 不复制到宿主目录：它留在 npm 包内，由全局 `harness` 命令直接执行同版本的 `dist/harness.mjs`。
 
 5. **提交指令与记录。** 把 staged 指令文件移入目标路径，被替换的内容保留为带时间戳的 `.backup-<stamp>` 备份，与磁盘内容完全相同的受管产物直接跳过、不产生备份；随后写入 schema 3 安装记录并初始化用户数据。任一步失败，只按本次记录的精确路径回滚，不会回滚到上一次安装之前，也不会删除备份层。skill 的安装是 Host 提交之后的独立事务，交给固定版本的 `skills` 完成；skill 失败会明确报告为部分完成，Host 文件保持已安装，不虚称整体回滚。
 

@@ -49,6 +49,17 @@ function checkCiWorkflow(root: string, check: Check): void {
   check(!workflow.includes('npm ci'), 'CI must not install dependencies with npm');
 }
 
+function checkPackageLaunchers(
+  root: string,
+  bin: Record<string, string> | undefined,
+  check: Check,
+): void {
+  check(bin?.harnessmith === 'bin/harnessmith.mjs', 'outer package bin mapping is invalid');
+  check(bin?.harness === 'bin/harness.mjs', 'Runtime package bin mapping is invalid');
+  check(existsSync(join(root, 'bin', 'harnessmith.mjs')), 'outer CLI launcher is missing');
+  check(existsSync(join(root, 'bin', 'harness.mjs')), 'Runtime CLI launcher is missing');
+}
+
 export function checkPackage(root: string, harnessRoot: string, check: Check): void {
   const manifest = JSON.parse(read(join(root, 'package.json'))) as {
     name?: string;
@@ -72,7 +83,7 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
       `package script ${name} must compose scripts with pnpm`,
     );
   }
-  check(manifest.bin?.harnessmith === 'bin/harnessmith.mjs', 'package bin mapping is invalid');
+  checkPackageLaunchers(root, manifest.bin, check);
   for (const required of [
     'bin',
     'dist',
@@ -112,7 +123,6 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     ),
     'npm package files must not publish TypeScript sources or test directories',
   );
-  check(existsSync(join(root, 'bin', 'harnessmith.mjs')), 'outer CLI launcher is missing');
   check(existsSync(join(harnessRoot, 'SKILL.md')), 'Harness skill entry point is missing');
   check(
     existsSync(join(root, 'dist', 'harness.mjs')),

@@ -44,6 +44,16 @@ export interface MachineErrorReport {
   };
 }
 
+function isSafePathError(error: unknown): error is SafePathError {
+  if (error instanceof SafePathError) return true;
+  if (!(error instanceof Error) || error.name !== 'SafePathError') return false;
+  const candidate = error as Error & { kind?: unknown; path?: unknown };
+  return (
+    ['escape', 'symlink', 'resolves-outside'].includes(String(candidate.kind)) &&
+    typeof candidate.path === 'string'
+  );
+}
+
 function unsafePathError(error: SafePathError): HarnessmithError {
   const message =
     error.kind === 'escape'
@@ -62,7 +72,7 @@ export function machineErrorReport(error: unknown): MachineErrorReport {
   const failure =
     error instanceof HarnessmithError
       ? error
-      : error instanceof SafePathError
+      : isSafePathError(error)
         ? unsafePathError(error)
         : commanderCode.startsWith('commander.')
           ? new HarnessmithError('CLI_USAGE', errorMessage(error), 2, {

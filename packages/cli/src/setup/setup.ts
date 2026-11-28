@@ -81,8 +81,8 @@ export function verifySetup(adapters: Adapter[], options: CliOptions, env: NodeJ
       status?.installed && status.outputs.every(({ status: value }) => value === 'managed')
         ? ('managed' as const)
         : ('failed' as const);
-    const runtimeEntry = join(templateRoot, 'bin', 'harnessmith.mjs');
-    const healthCommand = `harnessmith health --json`;
+    const runtimeEntry = join(templateRoot, 'bin', 'harness.mjs');
+    const healthCommand = `harness health --json`;
     if (options.initGlobal === false) {
       return {
         adapter: adapter.name,

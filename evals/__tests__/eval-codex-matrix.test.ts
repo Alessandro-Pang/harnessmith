@@ -170,6 +170,9 @@ test('scenario fixture binds the supplied candidate and prepares without launchi
   const fixture = JSON.parse(result.stdout);
   assert.equal(fixture.candidate, artifact);
   assert.equal(fixture.scenarioId, 'machine-error-contract');
+  assert.ok(fixture.outerBin.endsWith(join('bin', 'harnessmith.mjs')));
+  assert.ok(fixture.runtimeBin.endsWith(join('bin', 'harness.mjs')));
+  assert.ok(fixture.context.includes(fixture.runtimeBin));
   assert.match(fixture.context, /unmanaged/i);
 });
 
