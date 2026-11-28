@@ -2,16 +2,17 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Argument, Command } from 'commander';
 import { execaSync } from 'execa';
+import { readHostCapabilityMatrix } from '../evaluation/contracts/eval-host-capability-matrix-contract.js';
 import { checkBuiltCliAdapters } from './preflight-adapters.js';
 import {
   checkArchitectureImports,
   checkAreaImportEdges,
-  declaredCliAreaCycles,
   declaredCliAreaImports,
 } from './preflight-architecture.js';
 import { checkAreaImportCycles } from './preflight-architecture-cycles.js';
 import { checkDocs } from './preflight-docs.js';
 import { checkBranch } from './preflight-git.js';
+import { checkNoFlatSourceFiles } from './preflight-layout.js';
 import { checkPackage } from './preflight-package.js';
 
 type Mode = 'all' | 'cli' | 'docs';
@@ -59,7 +60,7 @@ function checkCliHelp(cli: string): void {
   checkHelp(
     memoryHelp,
     'Harness memory help',
-    'list search check maintain migrate supersede archive promote',
+    'list search check maintain supersede archive promote',
   );
   const searchFlags =
     '--limit --max-line-length --max-depth --max-files --max-file-bytes --max-total-bytes --json';
@@ -69,8 +70,6 @@ function checkCliHelp(cli: string): void {
   checkHelp(memoryListHelp, 'Harness memory list help', '--json');
   const memoryCheckHelp = runNode(cli, ['memory', 'check', '--help']);
   checkHelp(memoryCheckHelp, 'Harness memory check help', '--indexed --json');
-  const memoryMigrateHelp = runNode(cli, ['memory', 'migrate', '--help']);
-  checkHelp(memoryMigrateHelp, 'Harness memory migrate help', '--set --apply --json');
   const taskVerifyHelp = runNode(cli, ['task', 'verify', '--help']);
   checkHelp(
     taskVerifyHelp,
@@ -81,10 +80,19 @@ function checkCliHelp(cli: string): void {
 
 function checkCli(): void {
   // Runtime sources live in packages/harness/src; the only executable bundle is at the package root.
+  readHostCapabilityMatrix();
+  check(true, 'Host capability matrix contract is valid');
+  checkNoFlatSourceFiles(root, join(root, 'packages', 'harness', 'src', 'lib', 'memory'), check);
+  checkNoFlatSourceFiles(root, join(root, 'packages', 'harness', 'src', 'lib', 'backup'), check);
+  checkNoFlatSourceFiles(root, join(root, 'scripts', 'evaluation', 'codex'), check, [
+    '.ts',
+    '.mjs',
+  ]);
+  checkNoFlatSourceFiles(root, join(root, 'scripts', 'evaluation'), check);
   checkArchitectureImports(join(root, 'packages', 'harness', 'src'), check);
-  checkAreaImportCycles(join(root, 'packages', 'harness', 'src', 'lib'), [], check);
+  checkAreaImportCycles(join(root, 'packages', 'harness', 'src', 'lib'), check);
   checkAreaImportEdges(join(root, 'packages', 'cli', 'src'), declaredCliAreaImports, check);
-  checkAreaImportCycles(join(root, 'packages', 'cli', 'src'), declaredCliAreaCycles, check);
+  checkAreaImportCycles(join(root, 'packages', 'cli', 'src'), check);
   checkBranch(root, check);
   checkPackage(root, harnessRoot, check);
   const cli = join(root, 'bin', 'harnessmith.mjs');

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { execa } from 'execa';
 import { afterEach, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import {
   cleanupBackupGitRoots,
   backupGitCommand as command,
@@ -131,8 +132,9 @@ test('restore materializes a device bundle and transfers a fresh pending Task', 
   const taskIds = restored.taskIds as string[];
   expect(taskIds).toHaveLength(1);
   const taskId = taskIds[0] as string;
+  const targetMemoryRoot = resolveMemoryRoot(targetRuntime, target);
   const task = JSON.parse(
-    readFileSync(join(target, '.agent-docs', 'working', taskId, 'task.json'), 'utf8'),
+    readFileSync(join(targetMemoryRoot, 'working', taskId, 'task.json'), 'utf8'),
   ) as {
     status: string;
     acceptance: Array<{ status: string; evidence: unknown[] }>;
@@ -140,7 +142,7 @@ test('restore materializes a device bundle and transfers a fresh pending Task', 
   expect(task.status).toBe('in_progress');
   expect(task.acceptance.every((criterion) => criterion.status === 'pending')).toBe(true);
   expect(task.acceptance.every((criterion) => criterion.evidence.length === 0)).toBe(true);
-  expect(readFileSync(join(target, '.agent-docs', 'distilled', 'example.md'), 'utf8')).toContain(
+  expect(readFileSync(join(targetMemoryRoot, 'distilled', 'example.md'), 'utf8')).toContain(
     'Version one.',
   );
 });

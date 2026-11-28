@@ -49,6 +49,9 @@ function aliasesFor(
   kind: DocumentationRouteKind,
   name: string,
 ): { field: string; values: unknown } {
+  if (Object.hasOwn(entry, 'triggers')) {
+    throw new Error(`Documentation manifest entry ${name} uses the removed triggers field`);
+  }
   const canonical = kind === 'playbook' ? entry.actionAliases : entry.conceptAliases;
   if (canonical !== undefined) {
     return {
@@ -56,7 +59,6 @@ function aliasesFor(
       values: canonical,
     };
   }
-  if (entry.triggers !== undefined) return { field: 'triggers', values: entry.triggers };
   throw new Error(
     `Documentation manifest entry ${name} has invalid ${kind === 'playbook' ? 'actionAliases' : 'conceptAliases'}`,
   );

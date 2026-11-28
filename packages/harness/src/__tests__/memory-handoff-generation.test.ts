@@ -7,6 +7,7 @@ import { onTestFinished, test } from 'vitest';
 import { memoryCheck } from '../commands/memory/memory.js';
 import * as memoryAutopilot from '../commands/memory/memory-autopilot.js';
 import { archiveMemory } from '../commands/memory/memory-lifecycle.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture(prefix: string) {
@@ -29,12 +30,6 @@ test('an archived handoff remains historical when its base starts the next gener
     reason: 'phase' as const,
   };
   const first = memoryAutopilot.captureHandoff(runtime, project, options, capturedIo());
-  writeFileSync(
-    first.path,
-    readFileSync(first.path, 'utf8')
-      .replace(/^session-base: .+\n/m, '')
-      .replace(/^handoff-generation: 1\n/m, ''),
-  );
   memoryAutopilot.closeHandoff(
     runtime,
     project,
@@ -73,6 +68,39 @@ test('an archived handoff remains historical when its base starts the next gener
   assert.equal(closed.path, second.path);
   assert.match(readFileSync(second.path, 'utf8'), /^status: complete$/m);
   assert.doesNotThrow(() => memoryCheck(runtime, project, capturedIo()));
+});
+
+test('a handoff missing its generation identity fails closed instead of defaulting to generation one', () => {
+  const { project, runtime } = fixture('harness-handoff-missing-identity-');
+  const options = {
+    session: 'missing-identity',
+    title: 'Missing identity',
+    objective: 'Reject snapshots without a complete generation identity.',
+    completed: 'Created the first generation.',
+    next: 'Strip the identity and fail closed.',
+    reason: 'phase' as const,
+  };
+  const created = memoryAutopilot.captureHandoff(runtime, project, options, capturedIo());
+  writeFileSync(
+    created.path,
+    readFileSync(created.path, 'utf8')
+      .replace(/^session-base: .+\n/m, '')
+      .replace(/^handoff-generation: 1\n/m, ''),
+  );
+
+  const validation = capturedIo();
+  assert.throws(() => memoryCheck(runtime, project, validation), /issue/i);
+  assert.match(validation.errors.join('\n'), /generation identity/i);
+  assert.throws(
+    () =>
+      memoryAutopilot.closeHandoff(
+        runtime,
+        project,
+        { session: options.session, outcome: 'cancelled' },
+        capturedIo(),
+      ),
+    /handoff identity collision|generation identity/i,
+  );
 });
 
 test('a 100-character handoff base continues with a deterministic portable generation id', () => {
@@ -211,7 +239,10 @@ test('typed handoff validation enforces recovery metadata and canonical structur
     .replace(/^session-base: .+\n/m, '')
     .replace(/^handoff-generation: 1\n/m, '');
   writeFileSync(created.path, legacyGenerationOne);
-  assert.doesNotThrow(() => memoryCheck(runtime, project, capturedIo()));
+  const legacyValidation = capturedIo();
+  assert.throws(() => memoryCheck(runtime, project, legacyValidation), /issue/i);
+  assert.match(legacyValidation.errors.join('\n'), /generation identity/i);
+  writeFileSync(created.path, baseline);
   for (const [name, content, expected] of [
     ['session id', baseline.replace(/^session-id: .+\n/m, ''), /session-id/i],
     ['session base', baseline.replace(/^session-base: .+\n/m, ''), /generation identity/i],
@@ -254,9 +285,9 @@ test('typed handoff validation binds snapshots to the canonical sessions date tr
     },
     capturedIo(),
   );
-  const moved = join(project, '.agent-docs', 'rogue.md');
+  const moved = join(resolveMemoryRoot(runtime, project), 'rogue.md');
   renameSync(created.path, moved);
-  const core = join(project, '.agent-docs', 'core.md');
+  const core = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(core, readFileSync(core, 'utf8').replace(created.reference, 'memory:rogue'));
 
   const validation = capturedIo();
@@ -281,7 +312,7 @@ test('typed handoff validation binds the filename to its exact session id', () =
   );
   const moved = join(dirname(created.path), 'other-name.md');
   renameSync(created.path, moved);
-  const core = join(project, '.agent-docs', 'core.md');
+  const core = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     core,
     readFileSync(core, 'utf8').replace(

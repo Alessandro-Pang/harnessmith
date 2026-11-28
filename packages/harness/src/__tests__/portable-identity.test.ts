@@ -7,9 +7,10 @@ import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { memoryCheck } from '../commands/memory/memory.js';
 import { initTask, taskStatus } from '../commands/task/task.js';
-import { assertHandoffSessionId } from '../lib/memory/memory-handoff-identity.js';
-import { validatePortableMemoryPaths } from '../lib/memory/memory-root-path-rules.js';
-import { canonicalTaskLedgerId } from '../lib/task/task-ledger-memory.js';
+import { canonicalTaskLedgerId } from '../lib/contract/task-ledger.js';
+import { assertHandoffSessionId } from '../lib/memory/core/memory-handoff-identity.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { validatePortableMemoryPaths } from '../lib/memory/core/memory-root-path-rules.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture(): {
@@ -80,7 +81,7 @@ test('task init enforces the portable identity boundary before initializing proj
       id,
     );
   }
-  assert.equal(existsSync(join(project, '.agent-docs')), false);
+  assert.equal(existsSync(resolveMemoryRoot(runtime, project)), false);
 
   const boundaryId = 'a'.repeat(100);
   const task = initTask(
@@ -89,7 +90,7 @@ test('task init enforces the portable identity boundary before initializing proj
     capturedIo(),
   );
   assert.equal(task.id, boundaryId);
-  const loaded = taskStatus({ project, id: boundaryId }, capturedIo());
+  const loaded = taskStatus({ project, id: boundaryId }, capturedIo(), runtime);
   assert.equal(Array.isArray(loaded) ? undefined : loaded.id, boundaryId);
 });
 
@@ -111,11 +112,11 @@ test('task status preserves read compatibility for safe pre-portable task ids', 
   ];
 
   for (const id of legacyIds) {
-    const directory = join(project, '.agent-docs', 'working', id);
+    const directory = join(resolveMemoryRoot(runtime, project), 'working', id);
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, 'task.json'), `${JSON.stringify({ ...source, id }, null, 2)}\n`);
 
-    const loaded = taskStatus({ project, id }, capturedIo());
+    const loaded = taskStatus({ project, id }, capturedIo(), runtime);
     assert.equal(Array.isArray(loaded) ? undefined : loaded.id, id);
   }
 });
@@ -127,13 +128,13 @@ test('task schema still rejects unsafe identities outside the legacy lexical con
     { project, id: 'schema-source', objective: 'Validate stored identity', acceptance: ['Valid'] },
     capturedIo(),
   );
-  const path = join(project, '.agent-docs', 'working', task.id, 'task.json');
+  const path = join(resolveMemoryRoot(runtime, project), 'working', task.id, 'task.json');
   const baseline = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
 
   for (const id of ['', 'Uppercase', '.leading', '-leading', 'path/escape']) {
     writeFileSync(path, `${JSON.stringify({ ...baseline, id }, null, 2)}\n`);
     assert.throws(
-      () => taskStatus({ project, id: task.id }, capturedIo()),
+      () => taskStatus({ project, id: task.id }, capturedIo(), runtime),
       /invalid task schema/i,
       id,
     );
@@ -229,7 +230,10 @@ test.skipIf(process.platform === 'win32')(
   () => {
     const { project, runtime } = fixture();
     initProject(runtime, project, capturedIo());
-    writeFileSync(join(project, '.agent-docs', 'con.md'), memoryDocument('Non-portable path'));
+    writeFileSync(
+      join(resolveMemoryRoot(runtime, project), 'con.md'),
+      memoryDocument('Non-portable path'),
+    );
     const io = capturedIo();
 
     assert.throws(() => memoryCheck(runtime, project, io), /issue/i);

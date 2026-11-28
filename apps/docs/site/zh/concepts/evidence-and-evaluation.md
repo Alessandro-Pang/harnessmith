@@ -57,7 +57,7 @@ updated: 2026-11-21
 
 **发布证据的门槛。** 当前 release gate 只接受完整、未过期的 schema v2 `suite-summary.json`，并核对当前候选包 SHA-256 与 evaluator-contract digest。旧 `run.json` validate、`eval:plan` 选择、`eval:compare` 报告和 inherited 单元仍可用于诊断，但都不能成为当前发布通过。`infra-blocked`、`infra-inconclusive`、`evaluator-inconclusive`、`evaluator-failed` 和 `behavior-failed` 都是非通过结果；fixture 缺失或真实执行失败必须保持原分类。旧 schema 仍可读取，但不能满足当前 suite gate。
 
-release state 和 attestation 仍保留 `exact`、`inherited`、`infra-blocked` 字段以兼容记录结构。当前 suite gate 将通过单元写入 `exact`，`inheritedBehaviorCoverageCount` 固定为 0，继承清单为空。`infra-blocked` 不计入 passing coverage；风险例外也不能将阻塞结果改成 suite 通过。
+当前 schema 5 release state 和 attestation 保留 `exact`、`inherited`、`infra-blocked` 字段，用于明确区分证据类别。当前 suite gate 将通过单元写入 `exact`，`inheritedBehaviorCoverageCount` 固定为 0，继承清单为空。`infra-blocked` 不计入 passing coverage；风险例外也不能将阻塞结果改成 suite 通过。
 
 ## 从任务到结论的五个阶段
 

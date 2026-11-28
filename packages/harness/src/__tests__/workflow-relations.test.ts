@@ -8,7 +8,7 @@ import { runCli } from '../cli.js';
 import { initProject } from '../commands/init.js';
 import { initTask } from '../commands/task/task.js';
 import { workflowRelations } from '../commands/workflow/workflow-relations.js';
-import { buildWorkflowRelationReport } from '../lib/workflow/workflow-relations.js';
+import { buildWorkflowRelationReport } from '../lib/contract/workflow-relations.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 test('relation model reports owners, lifecycle roles, orphans, and cross-workstream conflicts', () => {

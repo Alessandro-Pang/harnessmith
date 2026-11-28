@@ -4,7 +4,7 @@ import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.
 import {
   runEvaluationSuite,
   summarizeSuiteResults,
-} from '../../scripts/evaluation/codex/eval-suite-scheduler.js';
+} from '../../scripts/evaluation/codex/suite/eval-suite-scheduler.js';
 
 const ids = ['behavior:a', 'memory:b:0', 'reasoning:c'];
 

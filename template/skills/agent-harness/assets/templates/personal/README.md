@@ -7,4 +7,4 @@
 - `projects/repository-map.md`：运行时由 YAML 经 `repository-map render --write` 确定性生成的人类可读视图，不随模板分发，不直接编辑。
 - `.agent-docs/` 不属于本目录；它只保存非权威记忆。
 
-Harnessmith 初始化时只创建缺失文件，升级、restore 和 uninstall 都不会覆盖或删除本目录。唯一窄例外：`init personal` 只把既有正文中的旧指针 `~/.agent-harness/projects/repository-map.md` 原位替换为当前 personal 目录的对应指针，其余正文不被改写。
+Harnessmith 初始化时只创建缺失文件，已有正文不被覆盖；升级、restore 和 uninstall 都不会覆盖或删除本目录。

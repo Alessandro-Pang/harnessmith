@@ -14,8 +14,6 @@ const sourceDirectory = dirname(fileURLToPath(import.meta.url));
 export type RuntimeIdentity =
   | { kind: 'standalone'; source: 'source-tree' }
   | { kind: 'invalid'; reason: string };
-export type { InstructionPathCheck } from './lib/filesystem/instruction-path.js';
-export { validateInstructionPath } from './lib/filesystem/instruction-path.js';
 
 function distributionPackageRoot(start: string): string | null {
   let current = resolve(start);
@@ -121,5 +119,3 @@ export function createRuntime(env: NodeJS.ProcessEnv = process.env): Runtime {
     owner: env.HARNESS_OWNER || username(home),
   });
 }
-
-export { calendarDate } from './lib/filesystem/calendar-date.js';

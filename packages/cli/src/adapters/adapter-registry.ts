@@ -12,10 +12,10 @@ const defaultAdapterEnforcement = {
   permissions: 'host-owned',
 } as const satisfies AdapterCapabilities['enforcement'];
 
-export interface AdapterRegistryEntry {
+interface AdapterRegistryEntry {
   readonly name: AgentName;
   readonly label: string;
-  /** Extra CLI aliases beyond the positional 1-based index. */
+  /** Extra documented CLI aliases; selection never accepts positional numbers. */
   readonly aliases: readonly string[];
   readonly hint: string;
   readonly capabilities: AdapterCapabilities;
@@ -122,7 +122,7 @@ export const adapterRegistry = [
 
 export type { AgentName };
 
-export type AdapterDefinition = (typeof adapterRegistry)[number];
+type AdapterDefinition = (typeof adapterRegistry)[number];
 
 export const supportedAgentNames: readonly AgentName[] = adapterRegistry.map(({ name }) => name);
 
@@ -142,11 +142,10 @@ export function isRegisteredAgentName(value: unknown): value is AgentName {
   return typeof value === 'string' && definitionsByName.has(value);
 }
 
-/** Positional indices (1-based) plus declared aliases → canonical name. */
+/** Only declared aliases map to canonical names; numeric selection fails closed. */
 export function adapterAliasMap(): Map<string, AgentName> {
   const aliases = new Map<string, AgentName>();
-  for (const [index, entry] of adapterRegistry.entries()) {
-    aliases.set(String(index + 1), entry.name);
+  for (const entry of adapterRegistry) {
     for (const alias of entry.aliases) aliases.set(alias, entry.name);
   }
   return aliases;

@@ -22,6 +22,7 @@ Reference 独占。
 | 参数注册 | `packages/harness/src/cli.ts`、`packages/harness/src/program/` | 注册命令和参数契约 |
 | 可复用原语 | `packages/harness/src/lib/` | 不依赖 `commands/` |
 | Runtime 环境 | `packages/harness/src/runtime.ts` | 解析 root、owner、日期、身份和可覆盖路径 |
+| Checkout 与 workspace 证据 | `packages/harness/src/lib/workspace/` | Git、包信息、项目根与 workspace digest |
 | 分发入口 | `bin/harnessmith.mjs`、根 `dist/harness.mjs` | 全局安装器与 Runtime 共用命令，直接执行同包 bundled Runtime |
 | always-on 模块 | `template/entry/` | 以 `AGENTS.md` 为入口：只放边界、启动顺序和进入 skill 的触发规则 |
 | skill 模块 | `template/skills/agent-harness/` | 以 `SKILL.md` 为入口的单个 skill：`docs/`、`assets/`、`manifest.json`，不含 Runtime |
@@ -36,7 +37,7 @@ Adapter 只把 `template/entry/AGENTS.md` 渲染为宿主的普通 instruction f
 ## 修改边界
 
 1. 先判断变更属于外层 Adapter、内层 Runtime、命令用例还是可复用原语，再选择目录。
-2. 宿主路径、环境变量、规则格式和安装生命周期只进入外层 Adapter；通用 Memory/Task 能力留在内层。
+2. 宿主路径、环境变量、规则格式和安装生命周期只进入外层 Adapter；通用 Memory/Task 能力留在内层。项目 Memory 只使用 ADR-0005 的中央 store，旧 checkout Memory、binding 和 journal 直接拒绝，不读取、不迁移、不删除。
 3. 命令接收 `runtime`，通过可注入 `io` 输出；参数和错误必须可被测试观察。
 4. 写入必须经过 owning store/transaction、SafePath、锁、原子写和结果校验；多文件 rollback 可能失败，失败时保留
    精确 recovery path，不能声称不可失败的原子事务。

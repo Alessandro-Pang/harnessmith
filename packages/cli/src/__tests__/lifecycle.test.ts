@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
 import { installAll } from '../installation/install.js';
 import { restoreAll, uninstallAll } from '../installation/lifecycle.js';

@@ -5,19 +5,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
+import { initProject } from '../commands/init.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 test('Harness CLI exposes typed proposal-only memory promotion JSON', () => {
   const root = mkdtempSync(join(tmpdir(), 'harness-memory-promote-cli-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const project = join(root, 'project');
-  mkdirSync(join(project, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(project, '.agent-docs', 'distilled', 'finding.md'),
-    `---\ntitle: Finding\ndescription: Expensive finding\ntype: distilled-memory\nmemory-kind: distilled\nstatus: active\nowners: [test-owner]\ncreated: 2026-08-19\nupdated: 2026-08-19\nproject: test\ntags: [test]\nscope: []\nsource-refs: [docs/source.md]\nsource-of-truth: false\nschema-version: 1\n---\n\n# Finding\n`,
-  );
+  mkdirSync(project, { recursive: true });
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
+  initProject(runtime, project, capturedIo());
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(
+    join(memoryRoot, 'distilled', 'finding.md'),
+    `---\ntitle: Finding\ndescription: Expensive finding\ntype: distilled-memory\nmemory-kind: distilled\nstatus: active\nowners: [test-owner]\ncreated: 2026-08-19\nupdated: 2026-08-19\nproject: test\ntags: [test]\nscope: []\nsource-refs: [docs/source.md]\nsource-of-truth: false\nschema-version: 1\n---\n\n# Finding\n`,
+  );
   const output = capturedIo();
 
   assert.equal(

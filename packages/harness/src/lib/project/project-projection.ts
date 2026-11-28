@@ -3,17 +3,27 @@ import { existsSync, lstatSync, readdirSync, renameSync, rmSync, symlinkSync } f
 import { join } from 'node:path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
-import { atomicWrite } from '../filesystem/files.js';
 import { sameCanonicalPath } from '../filesystem/safe-path.js';
-import { readCentralProjectRecord, readCentralStoreManifest } from '../memory/central-store.js';
-import { resolveProjectMemoryContext } from '../memory/project-memory-context.js';
-import { type ProjectBinding, readProjectBinding } from '../memory/project-registry-files.js';
+import {
+  readCentralProjectRecord,
+  readCentralStoreManifest,
+} from '../memory/project/central-store.js';
+import {
+  canonicalProjectRoot,
+  resolveProjectMemoryContext,
+} from '../memory/project/project-memory-context.js';
+import {
+  type ProjectBinding,
+  readProjectBinding,
+} from '../memory/project/project-registry-files.js';
 import {
   projectionLinkMatches,
   projectionLinkState,
   projectionRecordPath,
   readProjectionRecord,
-} from '../memory/projection-record.js';
+  removeProjectionRecord,
+  writeProjectionRecord,
+} from '../memory/project/projection-record.js';
 
 function isRecoverableLink(link: string, targetMemoryRoot: string): boolean {
   try {
@@ -23,26 +33,21 @@ function isRecoverableLink(link: string, targetMemoryRoot: string): boolean {
   }
 }
 
-function writeProjectionRecord(
+function publishProjectionRecord(
   runtime: Runtime,
   projectRoot: string,
   binding: ProjectBinding,
   targetPath: string,
 ): void {
-  const record = {
-    schemaVersion: 1 as const,
+  writeProjectionRecord(runtime.stateRoot, {
+    schemaVersion: 1,
     projectionId: `projection_${randomUUID()}`,
     projectId: binding.projectId,
     storeId: binding.storeId,
     projectRoot,
     targetPath,
     createdAt: new Date().toISOString(),
-  };
-  atomicWrite(
-    projectionRecordPath(runtime.stateRoot, projectRoot),
-    `${JSON.stringify(record, null, 2)}\n`,
-    0o600,
-  );
+  });
 }
 
 function cleanOrphanedProjectionTemps(projectRoot: string, targetMemoryRoot: string): void {
@@ -62,8 +67,9 @@ function assertVerifiedCentralStore(runtime: Runtime, binding: ProjectBinding): 
   }
 }
 
-export function createProjectProjection(runtime: Runtime, projectRoot: string) {
+export function createProjectProjection(runtime: Runtime, input: string) {
   assertRuntimeCanMutate(runtime);
+  const projectRoot = canonicalProjectRoot(input);
   const context = resolveProjectMemoryContext(runtime, projectRoot);
   if (
     context.rootKind !== 'central-project' ||
@@ -87,14 +93,14 @@ export function createProjectProjection(runtime: Runtime, projectRoot: string) {
   if (state === 'valid') {
     return { action: 'unchanged' as const, valid: true, targetPath: context.memoryRoot };
   }
-  if (state === 'legacy-directory') {
-    throw new Error('Projection link path is occupied by a legacy Memory directory');
+  if (state === 'occupied') {
+    throw new Error('Projection link path is occupied by an existing directory');
   }
   if (state === 'conflict') {
     if (!isRecoverableLink(link, context.memoryRoot)) {
       throw new Error('Projection link already exists or has a different identity');
     }
-    writeProjectionRecord(runtime, projectRoot, binding, context.memoryRoot);
+    publishProjectionRecord(runtime, projectRoot, binding, context.memoryRoot);
     if (!projectionLinkMatches(runtime, binding, context.memoryRoot)) {
       throw new Error('Projection identity verification failed');
     }
@@ -105,20 +111,21 @@ export function createProjectProjection(runtime: Runtime, projectRoot: string) {
   symlinkSync(context.memoryRoot, temporary, 'dir');
   renameSync(temporary, link);
   try {
-    writeProjectionRecord(runtime, projectRoot, binding, context.memoryRoot);
+    publishProjectionRecord(runtime, projectRoot, binding, context.memoryRoot);
     if (!projectionLinkMatches(runtime, binding, context.memoryRoot)) {
       throw new Error('Projection identity verification failed');
     }
   } catch (error) {
     rmSync(link, { force: true });
-    rmSync(projectionRecordPath(runtime.stateRoot, projectRoot), { force: true });
+    removeProjectionRecord(runtime.stateRoot, projectRoot);
     throw error;
   }
   return { action: 'created' as const, valid: true, targetPath: context.memoryRoot };
 }
 
-export function removeProjectProjection(runtime: Runtime, projectRoot: string) {
+export function removeProjectProjection(runtime: Runtime, input: string) {
   assertRuntimeCanMutate(runtime);
+  const projectRoot = canonicalProjectRoot(input);
   const binding = readProjectBinding(runtime.stateRoot, projectRoot);
   if (!binding) throw new Error('Projection requires a project binding');
   const context = resolveProjectMemoryContext(runtime, projectRoot);
@@ -127,21 +134,22 @@ export function removeProjectProjection(runtime: Runtime, projectRoot: string) {
   const state = projectionLinkState(runtime, binding, context.memoryRoot);
   if (state === 'missing') {
     const hadRecord = existsSync(recordPath);
-    rmSync(recordPath, { force: true });
+    removeProjectionRecord(runtime.stateRoot, projectRoot);
     return { action: hadRecord ? ('removed' as const) : ('unchanged' as const), valid: true };
   }
-  if (state === 'legacy-directory') {
-    throw new Error('Projection identity mismatch; refusing to remove a legacy Memory directory');
+  if (state === 'occupied') {
+    throw new Error('Projection identity mismatch; refusing to remove an occupied directory');
   }
   if (state === 'conflict' && !isRecoverableLink(link, context.memoryRoot)) {
     throw new Error('Projection identity mismatch; refusing to remove the link');
   }
   rmSync(link, { force: true });
-  rmSync(recordPath, { force: true });
+  removeProjectionRecord(runtime.stateRoot, projectRoot);
   return { action: 'removed' as const, valid: true };
 }
 
-export function projectProjectionStatus(runtime: Runtime, projectRoot: string) {
+export function projectProjectionStatus(runtime: Runtime, input: string) {
+  const projectRoot = canonicalProjectRoot(input);
   const binding = readProjectBinding(runtime.stateRoot, projectRoot);
   const context = resolveProjectMemoryContext(runtime, projectRoot);
   let hasRecord = false;

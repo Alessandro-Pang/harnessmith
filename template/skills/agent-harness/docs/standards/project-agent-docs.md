@@ -2,34 +2,36 @@
 title: Project Memory Standard
 type: harness-standard
 status: active
-updated: 2026-09-04
+updated: 2026-11-28
 owner: project-agent-docs
 ---
 
-# 项目 `.agent-docs`：纯记忆层
+# 项目 Memory：中央 store 上的纯记忆层
 
-`.agent-docs/` 只保存项目级、可审阅、非权威的 Agent 记忆。它回答“之前发生了什么、当前工作到哪里、哪些发现值得避免重新调查”，不回答“项目现在的正式事实是什么”。代码、测试、schema、ADR、正式文档和 CI 仍是事实源。
+项目 Memory 只保存在中央 `projectMemoryStore` 中，回答“之前发生了什么、当前工作到哪里、哪些发现值得避免重新调查”，不回答“项目现在的正式事实是什么”。代码、测试、schema、ADR、正式文档和 CI 仍是事实源。checkout 内的 `.agent-docs/` 只是可选的受控 projection（符号链接），不是独立存储；没有 legacy 布局、迁移或旧记录回退。
 
 | 层 | 负责内容 | 权威性 |
 | --- | --- | --- |
 | `AGENTS.md` / skill / harness | Agent 应如何工作 | 规则 |
 | `docs/`、ADR、代码、测试、schema | 项目当前事实与正式决策 | 权威 |
-| `.agent-docs/` | 输入、经历、状态、证据、交接、提炼记忆 | 非权威 |
+| 中央项目 Memory（可投影为 `.agent-docs/`） | 输入、经历、状态、证据、交接、提炼记忆 | 非权威 |
 
 本标准拥有项目 Memory 的资格、目录模型、发现、写入阈值、可见性和提升边界。字段、payload、路径安全、维护预算和 repair 状态见 [Memory contracts reference](../references/memory-contracts.md)；Task/Handoff 状态机由 [long-running task protocol](../core/long-running-tasks.md) 独占；CLI 参数和 Runtime 分层由 [CLI architecture](../core/harness-cli-architecture.md) 与 [CLI contracts reference](../references/cli-contracts.md) 独占。引用文档不改变本标准的授权边界。
 
 ## 初始化与目录
 
-Agent 不应因为进入项目就创建 `.agent-docs/`：
+Agent 不应因为进入项目就初始化项目 Memory：
 
 - 自动初始化：已获工作区写入授权的修改/构建任务明确需要跨会话继续、交接、保存未完成状态或脱敏证据。
 - 不初始化：简单问答、一次性小修改、能从代码与正式文档快速恢复的事实、无需交接的只读检查。
 - 未初始化的只读项目不自动创建；昂贵发现只形成候选提案。是否初始化会实质改变范围且无法判断时询问用户。
 
-确认需要后使用 Harness 的 project init 命令。初始化只在 `.agent-docs/` 内创建受管骨架和忽略文件，不修改宿主项目根的 `.gitignore` 或 `.ignore`。旧项目已有的目录可以继续使用，不做破坏性搬迁。
+确认需要后使用 Harness 的 `init project` 命令。初始化通过同一事务创建 schema 2 binding、store manifest、project record 和中央 Memory 脚手架；不创建或修改任何 `.gitignore`/`.ignore`，也不修改宿主项目根的忽略文件。已有真实 `<project>/.agent-docs` 目录视为未受管内容，直接拒绝且不读取、不移动、不删除；旧 binding/journal 同样 fail closed。可选 projection 用 `project projection create --yes` 显式建立。
+
+中央 store 内每个项目的 Memory 树（projection 指向同一棵树）：
 
 ```text
-.agent-docs/
+<store>/projects/<projectId>/agent-docs/
 ├── README.md                  # 记忆协议，不含项目事实
 ├── core.md                    # 名称级入口，只放引用与当前活跃主题
 ├── inputs/YYYY/MM/DD/         # 用户原始输入与来源说明

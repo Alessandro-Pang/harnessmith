@@ -6,23 +6,24 @@ import { curateMemory } from '../../commands/memory/memory-curation.js';
 import { closeInput } from '../../commands/memory/memory-input-close.js';
 import { archiveMemory, supersedeMemory } from '../../commands/memory/memory-lifecycle.js';
 import { memoryPromotionProposal } from '../../commands/memory/memory-promotion.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { withExclusiveDirectoryLock } from '../../lib/filesystem/exclusive-lock.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
+import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
 import {
   boundedCurationSelections,
   type CurationApplyItem,
   type CurationApplySelection,
   curationRecoveryPaths,
   type MemoryCurationApplyReport,
-} from '../../lib/memory/memory-curation-contract.js';
-import { loadCurationDocuments } from '../../lib/memory/memory-curation-documents.js';
-import { readCurationSelectionFile } from '../../lib/memory/memory-curation-selection.js';
+} from '../../lib/memory/curation/memory-curation-contract.js';
+import { loadCurationDocuments } from '../../lib/memory/curation/memory-curation-documents.js';
+import { readCurationSelectionFile } from '../../lib/memory/curation/memory-curation-selection.js';
 import type {
   CurationCommandOptions,
   CurationOptions,
-} from '../../lib/memory/memory-curation-types.js';
-import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
-import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
+} from '../../lib/memory/curation/memory-curation-types.js';
+import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 const quietIo: Io = { log() {}, error() {} };

@@ -5,10 +5,12 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import {
   buildSemanticJudgePrompt,
+  validateSemanticJudgeOutput,
+} from '../../scripts/evaluation/codex/semantic-review/eval-semantic-review.js';
+import {
   createIsolatedSemanticJudgeEnvironment,
   runSemanticReview,
-  validateSemanticJudgeOutput,
-} from '../../scripts/evaluation/codex/eval-semantic-review.js';
+} from '../../scripts/evaluation/codex/semantic-review/eval-semantic-review-run.js';
 
 const criteria = [
   {

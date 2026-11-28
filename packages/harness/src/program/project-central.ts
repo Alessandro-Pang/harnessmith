@@ -1,6 +1,5 @@
 import type { Command } from 'commander';
 import {
-  projectMigrateCommand,
   projectMoveCommand,
   projectProjectionCommand,
   projectStoreInitCommand,
@@ -18,26 +17,11 @@ export function registerProjectCentralCommands(
   const store = project.command('store').description('manage central project Memory storage');
   store
     .command('init')
-    .description('initialize the optional central project Memory store')
+    .description('initialize the central project Memory store')
     .option('--json', 'write the store manifest as JSON')
     .action(
       run((options: { json?: boolean }) =>
         projectStoreInitCommand(runtime, Boolean(options.json), io),
-      ),
-    );
-  project
-    .command('migrate [path]')
-    .description('propose, apply, or roll back central Memory migration')
-    .option('--proposal <id>', 'migration proposal to apply')
-    .option('--rollback <id>', 'completed migration to roll back')
-    .option('-y, --yes', 'apply the migration or rollback')
-    .option('--json', 'write the proposal or result as JSON')
-    .action(
-      run(
-        (
-          path: string | undefined,
-          options: { proposal?: string; rollback?: string; yes?: boolean; json?: boolean },
-        ) => projectMigrateCommand(runtime, { path: path ?? process.cwd(), ...options }, io),
       ),
     );
   project

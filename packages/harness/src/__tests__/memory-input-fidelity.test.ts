@@ -18,13 +18,14 @@ import { captureInput, maximumInputContentBytes } from '../commands/memory/memor
 import { closeInput } from '../commands/memory/memory-input-close.js';
 import { archiveMemory } from '../commands/memory/memory-lifecycle.js';
 import { reconcileProfile, removeProfileEntry } from '../commands/memory/memory-profile.js';
-import { parseFrontmatterDocument } from '../lib/documentation/frontmatter.js';
-import { parseInputBody } from '../lib/memory/memory-input.js';
+import { parseFrontmatterDocument } from '../lib/contract/frontmatter.js';
 import {
   inputPurposes as documentPurposes,
   inputRetentions as documentRetentions,
-} from '../lib/memory/memory-input-document-rules.js';
-import { inputPurposes, inputRetentions } from '../lib/memory/memory-input-policy.js';
+} from '../lib/memory/core/memory-input-document-rules.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { parseInputBody } from '../lib/memory/input/memory-input.js';
+import { inputPurposes, inputRetentions } from '../lib/memory/input/memory-input-policy.js';
 import { withProjectMemoryTransaction } from '../lib/project/project-memory.js';
 import { assertMode, capturedIo, harnessRuntime } from './helpers/harness.js';
 
@@ -52,11 +53,17 @@ test('verbatim input preserves whitespace and compatibility Unicode in identity 
     title: 'Exact Angstrom sign',
     content: angstromSign,
     source: 'chat',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
   const second = captureInput(runtime, project, {
     title: 'Exact Latin Angstrom',
     content: latinAngstrom,
     source: 'chat',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
 
   const parsed = parseInputBody(parseFrontmatterDocument(readFileSync(first.path, 'utf8')).body);
@@ -83,6 +90,9 @@ test('content files must be bounded regular files and direct content uses the sa
         title: 'Symlink payload',
         contentFile: link,
         source: 'file',
+        mode: 'verbatim',
+        purpose: 'explicit-retain',
+        retention: 'durable',
       }),
     /regular non-symlink file/i,
   );
@@ -92,6 +102,9 @@ test('content files must be bounded regular files and direct content uses the sa
         title: 'Oversized file payload',
         contentFile: oversized,
         source: 'file',
+        mode: 'verbatim',
+        purpose: 'explicit-retain',
+        retention: 'durable',
       }),
     /exceeds .* bytes/i,
   );
@@ -101,6 +114,9 @@ test('content files must be bounded regular files and direct content uses the sa
         title: 'Oversized direct payload',
         content: 'a'.repeat(maximumInputContentBytes + 1),
         source: 'chat',
+        mode: 'verbatim',
+        purpose: 'explicit-retain',
+        retention: 'durable',
       }),
     /bounded reliable summary/i,
   );
@@ -116,11 +132,15 @@ test('project memory initialization leaves host ignore files untouched', () => {
     title: 'Initialize memory safely',
     content: 'Preserve the ignore file mode.',
     source: 'chat',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
 
   assertMode(gitignore, 0o600);
   assert.equal(readFileSync(gitignore, 'utf8'), 'existing-rule\n');
-  assert.equal(readFileSync(join(project, '.agent-docs', '.gitignore'), 'utf8'), '*\n');
+  assert.equal(existsSync(join(resolveMemoryRoot(runtime, project), '.gitignore')), false);
+  assert.equal(existsSync(join(resolveMemoryRoot(runtime, project), '.ignore')), false);
 });
 
 test('failed input capture rolls back project ignore initialization side effects', () => {
@@ -136,10 +156,13 @@ test('failed input capture rolls back project ignore initialization side effects
     title: 'Initialize baseline memory',
     content: 'Create the managed scaffolding.',
     source: 'chat',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
   writeFileSync(gitignore, baseline);
   writeFileSync(ignore, baseline);
-  const core = join(project, '.agent-docs', 'core.md');
+  const core = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(core, readFileSync(core, 'utf8').replace('## Important Inputs', '## Missing'));
 
   assert.throws(
@@ -148,6 +171,9 @@ test('failed input capture rolls back project ignore initialization side effects
         title: 'Must roll back initialization',
         content: 'This write must fail.',
         source: 'chat',
+        mode: 'verbatim',
+        purpose: 'explicit-retain',
+        retention: 'durable',
       }),
     /memory core|managed section layout/i,
   );
@@ -229,6 +255,9 @@ test('typed input validation requires its digest and parseable capture body', ()
     title: 'Typed input schema',
     content: 'Keep the identity invariant enforceable.',
     source: 'chat',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
   const withoutDigest = readFileSync(created.path, 'utf8').replace(/^content-digest: .+\n/m, '');
   writeFileSync(created.path, withoutDigest);
@@ -273,9 +302,12 @@ test('repeated capture finds an archived input without reviving or reindexing it
     title: 'Archived semantic input',
     content: 'Keep one semantic identity across lifecycle moves.',
     source: 'chat' as const,
+    mode: 'verbatim' as const,
+    purpose: 'explicit-retain' as const,
+    retention: 'durable' as const,
   };
   const created = captureInput(runtime, project, options, capturedIo());
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     readFileSync(corePath, 'utf8')
@@ -303,9 +335,12 @@ test('repeated input capture canonicalizes case and dot-segment index aliases', 
     title: 'Canonical input route',
     content: 'Repair only the existing semantic input route.',
     source: 'chat' as const,
+    mode: 'verbatim' as const,
+    purpose: 'explicit-retain' as const,
+    retention: 'durable' as const,
   };
   const created = captureInput(runtime, project, options, capturedIo());
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const aliases = [
     `memory:${created.reference.slice('memory:'.length).toUpperCase()}`,
     created.reference.replace('memory:inputs/', 'memory:./inputs/'),

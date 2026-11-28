@@ -9,16 +9,17 @@ import {
   backupSourceDigest,
   type ProjectBackupManifest,
   sha256Text,
-} from '../lib/backup/backup-contract.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
-import { planProjectBackupRestore } from '../lib/backup/backup-restore.js';
+} from '../lib/backup/bundle/backup-contract.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   type HandoffTransferBrief,
   handoffTransferContent,
   parseActiveHandoffTransfer,
   readHandoffTransferBrief,
-} from '../lib/backup/handoff-transfer.js';
-import { renderHandoff } from '../lib/memory/memory-handoff.js';
+} from '../lib/backup/bundle/handoff-transfer.js';
+import { planProjectBackupRestore } from '../lib/backup/restore/backup-restore.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { renderHandoff } from '../lib/memory/handoff/memory-handoff.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -251,7 +252,7 @@ test('a resealed handoff brief with an invalid status is still rejected at plan 
     acceptance: ['Re-verify in the new workspace'],
     nextAction: 'Resume the task work',
   });
-  const handoffPath = join(projectRoot, '.agent-docs', ...sessionPath.split('/'));
+  const handoffPath = join(resolveMemoryRoot(runtime, projectRoot), ...sessionPath.split('/'));
   mkdirSync(join(handoffPath, '..'), { recursive: true });
   writeFileSync(handoffPath, activeHandoffDocument(runtime, projectRoot));
   const bundleRoot = join(root, 'bundle');
@@ -288,7 +289,7 @@ test('export rejects a handoff whose next action drifted from its task', () => {
     acceptance: ['Re-verify in the new workspace'],
     nextAction: 'Resume the task work',
   });
-  const handoffPath = join(projectRoot, '.agent-docs', ...sessionPath.split('/'));
+  const handoffPath = join(resolveMemoryRoot(runtime, projectRoot), ...sessionPath.split('/'));
   mkdirSync(join(handoffPath, '..'), { recursive: true });
   writeFileSync(
     handoffPath,
@@ -311,7 +312,7 @@ test('a completed handoff exports only as authorized sensitive history, never as
     acceptance: ['Re-verify in the new workspace'],
     nextAction: 'Resume the task work',
   });
-  const handoffPath = join(projectRoot, '.agent-docs', ...sessionPath.split('/'));
+  const handoffPath = join(resolveMemoryRoot(runtime, projectRoot), ...sessionPath.split('/'));
   mkdirSync(join(handoffPath, '..'), { recursive: true });
   writeFileSync(
     handoffPath,

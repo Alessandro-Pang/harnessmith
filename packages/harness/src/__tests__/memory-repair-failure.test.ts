@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { applyMemoryRepair, diagnoseMemoryRepair } from '../commands/memory/memory-repair.js';
-import { repairJournalPaths } from '../lib/memory/memory-repair-journal.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { repairJournalPaths } from '../lib/memory/repair/memory-repair-journal.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 test('repair never masks rollback failure and retains changed target plus exact recovery paths', () => {
@@ -17,7 +18,7 @@ test('repair never masks rollback failure and retains changed target plus exact 
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(fixture);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const core = join(memoryRoot, 'core.md');
   const original = readFileSync(core, 'utf8');
   const entries: string[] = [];

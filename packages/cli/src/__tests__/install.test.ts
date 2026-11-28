@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');

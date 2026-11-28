@@ -3,9 +3,9 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { parse } from 'yaml';
 import type { Runtime, ValidationReport } from '../../types.js';
 import { errorMessage } from '../../types.js';
+import { parseFrontmatter } from '../contract/frontmatter.js';
 import { listFiles } from '../filesystem/files.js';
 import { addCheck } from '../filesystem/validation-report.js';
-import { parseFrontmatter } from './frontmatter.js';
 import { markdownLinkTargets } from './markdown-links.js';
 
 interface RouteEntry {

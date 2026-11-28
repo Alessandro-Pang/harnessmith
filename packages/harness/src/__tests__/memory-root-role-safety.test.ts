@@ -14,7 +14,9 @@ function fixture(prefix: string) {
   const project = join(root, 'project');
   mkdirSync(project);
   execFileSync('git', ['-C', project, 'init', '-q']);
-  const memoryHome = join(project, '.agent-docs');
+  // Point the global memory home at the central store root: the store must
+  // never be reinterpreted as global personal memory (or vice versa).
+  const memoryHome = join(root, 'host', 'project-memory');
   return { project, memoryHome, runtime: { ...harnessRuntime(root), memoryHome } };
 }
 
@@ -26,10 +28,17 @@ test('a missing global root cannot be initialized through the project memory rol
       captureInput(
         runtime,
         project,
-        { title: 'Wrong root role', content: 'Do not create project layout here.', source: 'chat' },
+        {
+          title: 'Wrong root role',
+          content: 'Do not create project layout here.',
+          source: 'chat',
+          mode: 'verbatim',
+          purpose: 'explicit-retain',
+          retention: 'durable',
+        },
         capturedIo(),
       ),
-    /project memory root collides with global memory/i,
+    /separate from global personal Memory|collides with global memory/i,
   );
   assert.equal(existsSync(memoryHome), false);
   assert.equal(existsSync(join(project, '.gitignore')), false);
@@ -43,7 +52,7 @@ test('an existing global root cannot be reinterpreted as project memory', () => 
 
   assert.throws(
     () => initProject(runtime, project, capturedIo()),
-    /project memory root collides with global memory/i,
+    /separate from global personal Memory|collides with global memory/i,
   );
   assert.equal(readFileSync(join(memoryHome, 'core.md'), 'utf8'), core);
   assert.equal(existsSync(join(project, '.gitignore')), false);

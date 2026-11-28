@@ -30,6 +30,6 @@ export function writeRepositoryMapJson(io: Io, value: unknown): void {
 export function assertGeneratedRepositoryMapView(path: string): void {
   if (!existsSync(path)) return;
   if (!readFileSync(path, 'utf8').includes('generated from repository-map.yaml')) {
-    throw new Error(`Refusing to overwrite a legacy or user-managed repository map view: ${path}`);
+    throw new Error(`Refusing to overwrite an unmanaged repository map view: ${path}`);
   }
 }

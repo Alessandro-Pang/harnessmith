@@ -6,11 +6,12 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { captureFinding } from '../commands/memory/memory-finding.js';
-import { findingDigest } from '../lib/memory/memory-finding.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { findingDigest } from '../lib/memory/finding/memory-finding.js';
 import {
   validateExperienceSemantics,
   validateFindingDocument,
-} from '../lib/memory/memory-finding-document-rules.js';
+} from '../lib/memory/finding/memory-finding-document-rules.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -94,7 +95,7 @@ test('typed durable finding deduplicates a conclusion and accumulates evidence',
   assert.match(document, /# 应用\n\nUse action-aware matching/);
   assert.match(document, /docs\/routing-qa\.md/);
   assert.match(document, /packages\/harness\/src\/__tests__\/docs-routing\.test\.ts/);
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   assert.match(core, new RegExp(first.reference));
 
   const checkIo = capturedIo();
@@ -197,7 +198,7 @@ test('finding payload schema fails closed and preserves an invalid payload', () 
     /unknown.*unexpected|unexpected.*unknown/i,
   );
   assert.equal(existsSync(payload), true);
-  assert.equal(existsSync(join(project, '.agent-docs')), false);
+  assert.equal(existsSync(resolveMemoryRoot(runtime, project)), false);
 });
 
 test('workstream finding requires a stable binding and explicit expiry', () => {
@@ -268,7 +269,7 @@ test('finding rejects incomplete semantics and secret-bearing evidence before in
       ),
     /secret/i,
   );
-  assert.equal(existsSync(join(project, '.agent-docs')), false);
+  assert.equal(existsSync(resolveMemoryRoot(runtime, project)), false);
 });
 
 test('durable findings reject drifting state and preserve verifier pointers', () => {
@@ -344,8 +345,9 @@ test('finding document validation rejects a quoted schema version instead of dow
   ]);
   const io = capturedIo();
 
-  assert.equal(validateFindingDocument('finding.md', body, metadata, io), 1);
+  assert.equal(validateFindingDocument('finding.md', body, metadata, io), 2);
   assert.match(io.errors.join('\n'), /identity or schema/);
+  assert.match(io.errors.join('\n'), /fact class/);
 });
 
 test('finding document validation rejects drifted durable metadata and digest', () => {
@@ -353,7 +355,8 @@ test('finding document validation rejects drifted durable metadata and digest', 
   const body = `# 结论\n\n${conclusion}\n\n# 理由\n\nStable rationale.\n\n# 应用\n\nStable application.\n\n# 证据\n\n- Stable evidence.\n`;
   const metadata = new Map<string, unknown>([
     ['type', 'analytical-finding'],
-    ['finding-schema-version', 1],
+    ['finding-schema-version', 2],
+    ['fact-class', 'settled-fact'],
     ['finding-kind', 'analysis'],
     ['finding-digest', `sha256:${findingDigest('analysis', `${conclusion} changed`)}`],
     ['source-refs', ['docs/source.md']],
@@ -373,6 +376,11 @@ test('finding document validation rejects drifted durable metadata and digest', 
   assert.equal(validateFindingDocument('finding.md', body, metadata, invalidRetentionIo), 2);
   assert.match(invalidRetentionIo.errors.join('\n'), /Invalid finding retention/);
 
+  metadata.set('finding-schema-version', 1);
+  const legacySchemaIo = capturedIo();
+  assert.equal(validateFindingDocument('finding.md', body, metadata, legacySchemaIo), 3);
+  assert.match(legacySchemaIo.errors.join('\n'), /identity or schema/);
+
   assert.equal(
     validateFindingDocument('note.md', body, new Map([['type', 'working-note']]), capturedIo()),
     0,
@@ -384,15 +392,17 @@ test('experience semantic validation is versioned and requires reusable sections
     validateExperienceSemantics('note.md', '', new Map([['type', 'working-note']]), capturedIo()),
     0,
   );
+  const missingVersionIo = capturedIo();
   assert.equal(
     validateExperienceSemantics(
       'legacy.md',
       '',
       new Map([['type', 'operational-experience']]),
-      capturedIo(),
+      missingVersionIo,
     ),
-    0,
+    1,
   );
+  assert.match(missingVersionIo.errors.join('\n'), /Unsupported experience schema/);
 
   const unsupportedIo = capturedIo();
   assert.equal(

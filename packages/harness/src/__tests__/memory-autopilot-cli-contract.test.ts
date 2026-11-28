@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function fixture(prefix: string) {
@@ -169,7 +170,7 @@ test('capture-input stores typed policy metadata and close-input consumes it fro
   assert.match(closed, /^close-reason: workstream-complete$/m);
   assert.match(closed, /^consumed-by: release:0\.7\.1$/m);
   assert.doesNotMatch(
-    readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8'),
+    readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8'),
     new RegExp(created.reference),
   );
 });
@@ -273,7 +274,7 @@ test('handoff preserves omitted recovery fields, clears them explicitly, and clo
   );
   assert.match(readFileSync(handoffPath, 'utf8'), /^status: complete$/m);
   assert.doesNotMatch(
-    readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8'),
+    readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8'),
     /memory:sessions\/.*stable-workstream/,
   );
 });

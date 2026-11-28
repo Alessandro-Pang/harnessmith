@@ -12,21 +12,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
-import { ensureProjectBinding } from '../lib/backup/identity.js';
-import { hasCompletedTransfer, writePendingRestore } from '../lib/backup/restore-journal.js';
-import { removeCoreReference } from '../lib/memory/memory-core.js';
-import { storePath } from '../lib/memory/project-registry-files.js';
+} from '../lib/backup/restore/backup-restore.js';
+import {
+  hasCompletedTransfer,
+  writePendingRestore,
+} from '../lib/backup/restore/restore-journal.js';
+import { armSyncTestFault, clearSyncTestFaults } from '../lib/backup/sync/sync-test-faults.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { removeCoreReference } from '../lib/memory/core/memory-core.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
-import { calendarDate } from '../runtime.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
 afterEach(() => {
+  clearSyncTestFaults();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
@@ -67,11 +71,9 @@ function fixture() {
     acceptance: ['Retry the same proposal'],
     nextAction: 'Verify the recovered restore',
   });
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    memoryDocument('Example finding'),
-  );
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
   return { root, runtime, projectRoot };
 }
 
@@ -84,6 +86,20 @@ function journalPath(stateRoot: string, proposalId: string): string {
   );
 }
 
+/** Task ledgers owned by the target checkout (a shared central root may hold others). */
+function targetTaskFiles(targetRoot: string, runtime: ReturnType<typeof harnessRuntime>): string[] {
+  const working = join(resolveMemoryRoot(runtime, targetRoot), 'working');
+  return readdirSync(working, { recursive: true })
+    .map(String)
+    .filter((path) => path.endsWith('task.json'))
+    .filter((path) => {
+      const ledger = JSON.parse(readFileSync(join(working, path), 'utf8')) as {
+        projectRoot?: string;
+      };
+      return ledger.projectRoot === targetRoot;
+    });
+}
+
 function preparedTarget(
   root: string,
   runtime: ReturnType<typeof harnessRuntime>,
@@ -94,36 +110,26 @@ function preparedTarget(
   };
   const targetRoot = join(root, 'target');
   mkdirSync(targetRoot, { recursive: true });
-  ensureProjectBinding({
-    stateRoot: runtime.stateRoot,
-    projectRoot: targetRoot,
-    remoteUrls: [],
+  initializeProjectMemory(runtime, targetRoot, {
     projectId: manifest.project.projectId,
     identityHint: manifest.project,
   });
-  const validStore = readFileSync(storePath(runtime.stateRoot), 'utf8');
   const proposal = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot });
-  return { targetRoot, validStore, proposal };
+  return { targetRoot, proposal };
 }
 
-function breakFinalization(runtime: ReturnType<typeof harnessRuntime>): void {
-  writeFileSync(
-    storePath(runtime.stateRoot),
-    JSON.stringify({
-      schemaVersion: 1,
-      storeId: 'store_00000000-0000-4000-8000-000000000000',
-      createdAt: new Date().toISOString(),
-    }),
-  );
+function breakFinalization(): void {
+  armSyncTestFault('write-restore-completion');
 }
 
 function removeRestoredDocument(
   targetRoot: string,
   runtime: ReturnType<typeof harnessRuntime>,
 ): string {
-  const document = join(targetRoot, '.agent-docs', 'distilled', 'example.md');
+  const memoryRoot = resolveMemoryRoot(runtime, targetRoot);
+  const document = join(memoryRoot, 'distilled', 'example.md');
   rmSync(document);
-  const corePath = join(targetRoot, '.agent-docs', 'core.md');
+  const corePath = join(memoryRoot, 'core.md');
   writeFileSync(
     corePath,
     removeCoreReference(
@@ -140,9 +146,10 @@ test('a finalization failure stays retryable with the same proposal and complete
   const { root, runtime, projectRoot } = fixture();
   const bundleRoot = join(root, 'bundle');
   exportProjectBackup({ runtime, projectRoot, output: bundleRoot });
-  const { targetRoot, validStore, proposal } = preparedTarget(root, runtime, bundleRoot);
+  const { targetRoot, proposal } = preparedTarget(root, runtime, bundleRoot);
+  const targetMemoryRoot = resolveMemoryRoot(runtime, targetRoot);
 
-  breakFinalization(runtime);
+  breakFinalization();
   expect(() =>
     applyProjectBackupRestore({
       runtime,
@@ -151,6 +158,7 @@ test('a finalization failure stays retryable with the same proposal and complete
       proposalId: proposal.proposalId,
     }),
   ).toThrow(/finalization failed/i);
+  clearSyncTestFaults();
 
   const pending = JSON.parse(
     readFileSync(journalPath(runtime.stateRoot, proposal.proposalId), 'utf8'),
@@ -161,18 +169,10 @@ test('a finalization failure stays retryable with the same proposal and complete
   expect(Array.isArray(pending.taskIds)).toBe(true);
   expect(pending.taskIds.length).toBe(1);
 
-  const taskFilesBefore = readdirSync(join(targetRoot, '.agent-docs', 'working'), {
-    recursive: true,
-  })
-    .map(String)
-    .filter((path) => path.endsWith('task.json'));
+  const taskFilesBefore = targetTaskFiles(targetRoot, runtime);
   expect(taskFilesBefore).toHaveLength(1);
-  const documentBefore = readFileSync(
-    join(targetRoot, '.agent-docs', 'distilled', 'example.md'),
-    'utf8',
-  );
+  const documentBefore = readFileSync(join(targetMemoryRoot, 'distilled', 'example.md'), 'utf8');
 
-  writeFileSync(storePath(runtime.stateRoot), validStore);
   const result = applyProjectBackupRestore({
     runtime,
     bundleRoot,
@@ -181,13 +181,9 @@ test('a finalization failure stays retryable with the same proposal and complete
   });
   expect(result.taskIds).toEqual(pending.taskIds);
   expect(result.projectId).toBe(proposal.sourceProjectId);
-  const taskFilesAfter = readdirSync(join(targetRoot, '.agent-docs', 'working'), {
-    recursive: true,
-  })
-    .map(String)
-    .filter((path) => path.endsWith('task.json'));
+  const taskFilesAfter = targetTaskFiles(targetRoot, runtime);
   expect(taskFilesAfter).toEqual(taskFilesBefore);
-  expect(readFileSync(join(targetRoot, '.agent-docs', 'distilled', 'example.md'), 'utf8')).toBe(
+  expect(readFileSync(join(targetMemoryRoot, 'distilled', 'example.md'), 'utf8')).toBe(
     documentBefore,
   );
   const completed = JSON.parse(
@@ -209,8 +205,9 @@ test('a pending journal never extends apply permission to another bundle or targ
   const { root, runtime, projectRoot } = fixture();
   const bundleRoot = join(root, 'bundle');
   exportProjectBackup({ runtime, projectRoot, output: bundleRoot });
-  const { targetRoot, validStore, proposal } = preparedTarget(root, runtime, bundleRoot);
-  breakFinalization(runtime);
+  const { targetRoot, proposal } = preparedTarget(root, runtime, bundleRoot);
+  const targetMemoryRoot = resolveMemoryRoot(runtime, targetRoot);
+  breakFinalization();
   expect(() =>
     applyProjectBackupRestore({
       runtime,
@@ -219,10 +216,10 @@ test('a pending journal never extends apply permission to another bundle or targ
       proposalId: proposal.proposalId,
     }),
   ).toThrow(/finalization failed/i);
-  writeFileSync(storePath(runtime.stateRoot), validStore);
+  clearSyncTestFaults();
 
   writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
+    join(resolveMemoryRoot(runtime, projectRoot), 'distilled', 'example.md'),
     memoryDocument('Changed finding'),
   );
   const otherBundle = join(root, 'other-bundle');
@@ -235,9 +232,9 @@ test('a pending journal never extends apply permission to another bundle or targ
       proposalId: proposal.proposalId,
     }),
   ).toThrow(/journal identity|stale|proposal/i);
-  expect(
-    readFileSync(join(targetRoot, '.agent-docs', 'distilled', 'example.md'), 'utf8'),
-  ).toContain('Recoverable restore content.');
+  expect(readFileSync(join(targetMemoryRoot, 'distilled', 'example.md'), 'utf8')).toContain(
+    'Recoverable restore content.',
+  );
 
   const otherTarget = join(root, 'other-target');
   mkdirSync(otherTarget, { recursive: true });
@@ -255,8 +252,8 @@ test('drifted journal task identities conflict instead of resuming finalization'
   const { root, runtime, projectRoot } = fixture();
   const bundleRoot = join(root, 'bundle');
   exportProjectBackup({ runtime, projectRoot, output: bundleRoot });
-  const { targetRoot, validStore, proposal } = preparedTarget(root, runtime, bundleRoot);
-  breakFinalization(runtime);
+  const { targetRoot, proposal } = preparedTarget(root, runtime, bundleRoot);
+  breakFinalization();
   expect(() =>
     applyProjectBackupRestore({
       runtime,
@@ -265,7 +262,7 @@ test('drifted journal task identities conflict instead of resuming finalization'
       proposalId: proposal.proposalId,
     }),
   ).toThrow(/finalization failed/i);
-  writeFileSync(storePath(runtime.stateRoot), validStore);
+  clearSyncTestFaults();
 
   const path = journalPath(runtime.stateRoot, proposal.proposalId);
   const journal = JSON.parse(readFileSync(path, 'utf8'));
@@ -300,9 +297,7 @@ test('a pending journal written before content apply still allows the first appl
     readFileSync(journalPath(runtime.stateRoot, proposal.proposalId), 'utf8'),
   );
   expect(completed.phase).toBe('complete');
-  const taskFiles = readdirSync(join(targetRoot, '.agent-docs', 'working'), { recursive: true })
-    .map(String)
-    .filter((path) => path.endsWith('task.json'));
+  const taskFiles = targetTaskFiles(targetRoot, runtime);
   expect(taskFiles).toHaveLength(1);
 });
 
@@ -399,9 +394,7 @@ test('partial content loss is re-applied while an intact transferred task is ski
   });
   expect(result.taskIds).toEqual(first.taskIds);
   expect(existsSync(document)).toBe(true);
-  const taskFiles = readdirSync(join(targetRoot, '.agent-docs', 'working'), { recursive: true })
-    .map(String)
-    .filter((path) => path.endsWith('task.json'));
+  const taskFiles = targetTaskFiles(targetRoot, runtime);
   expect(taskFiles).toHaveLength(1);
 });
 
@@ -429,8 +422,7 @@ test('an empty bundle restores binding and journal without content writes', () =
   expect(result.importedPaths).toEqual([]);
   expect(result.taskIds).toEqual([]);
   expect(result.projectId).toBe(proposal.sourceProjectId);
-  expect(existsSync(join(targetRoot, '.agent-docs', 'working'))).toBe(false);
-  expect(existsSync(join(targetRoot, '.agent-docs', 'sessions'))).toBe(false);
+  expect(existsSync(join(targetRoot, '.agent-docs'))).toBe(false);
   const journal = JSON.parse(
     readFileSync(journalPath(runtime.stateRoot, proposal.proposalId), 'utf8'),
   );
@@ -438,7 +430,7 @@ test('an empty bundle restores binding and journal without content writes', () =
   expect(journal.taskIds).toEqual([]);
 });
 
-test('a legacy journal without phase fields remains a valid completed restore', () => {
+test('a journal missing required phase or targetMemoryRoot fields fails closed', () => {
   const { root, runtime, projectRoot } = fixture();
   const bundleRoot = join(root, 'bundle');
   exportProjectBackup({ runtime, projectRoot, output: bundleRoot });
@@ -455,18 +447,36 @@ test('a legacy journal without phase fields remains a valid completed restore', 
   if (!taskId) throw new Error('Expected transferred task');
 
   const path = journalPath(runtime.stateRoot, proposal.proposalId);
-  const legacy = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-  delete legacy.phase;
-  delete legacy.startedAt;
-  delete legacy.targetMemoryRoot;
-  writeFileSync(path, JSON.stringify(legacy));
+  const journal = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
 
-  expect(hasCompletedTransfer(runtime.stateRoot, proposal, taskId)).toBe(true);
-  const repeated = applyProjectBackupRestore({
-    runtime,
-    bundleRoot,
-    projectRoot: targetRoot,
-    proposalId: proposal.proposalId,
-  });
-  expect(repeated.taskIds).toEqual(result.taskIds);
+  const withoutPhase = { ...journal };
+  delete withoutPhase.phase;
+  delete withoutPhase.startedAt;
+  writeFileSync(path, JSON.stringify(withoutPhase));
+  expect(() => hasCompletedTransfer(runtime.stateRoot, proposal, taskId)).toThrow(
+    /Invalid restore journal phase/,
+  );
+  expect(() =>
+    applyProjectBackupRestore({
+      runtime,
+      bundleRoot,
+      projectRoot: targetRoot,
+      proposalId: proposal.proposalId,
+    }),
+  ).toThrow(/Invalid restore journal phase/);
+
+  const withoutTargetMemoryRoot = { ...journal };
+  delete withoutTargetMemoryRoot.targetMemoryRoot;
+  writeFileSync(path, JSON.stringify(withoutTargetMemoryRoot));
+  expect(() => hasCompletedTransfer(runtime.stateRoot, proposal, taskId)).toThrow(
+    /journal identity does not match/i,
+  );
+  expect(() =>
+    applyProjectBackupRestore({
+      runtime,
+      bundleRoot,
+      projectRoot: targetRoot,
+      proposalId: proposal.proposalId,
+    }),
+  ).toThrow(/journal identity does not match/i);
 });

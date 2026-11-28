@@ -148,12 +148,3 @@ export interface RunContext {
   output?: Writable & { isTTY?: boolean };
   error?: Writable;
 }
-
-/** @public Preserve the CLI error contract through the legacy shared import path. */
-export {
-  errorMessage,
-  HarnessmithError,
-  type HarnessmithErrorCode,
-  type MachineErrorReport,
-  machineErrorReport,
-} from './errors.js';

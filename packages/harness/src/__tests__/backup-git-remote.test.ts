@@ -2,8 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { execa } from 'execa';
 import { afterEach, expect, test } from 'vitest';
-import { backupBundleDigest, type ProjectBackupManifest } from '../lib/backup/backup-contract.js';
-import { remoteBundleIsValid, remoteManifest } from '../lib/backup/git-backup-run-remote.js';
+import {
+  backupBundleDigest,
+  type ProjectBackupManifest,
+} from '../lib/backup/bundle/backup-contract.js';
+import { remoteBundleIsValid, remoteManifest } from '../lib/backup/git/git-backup-run-remote.js';
 import {
   cleanupBackupGitRoots,
   backupGitCommand as command,

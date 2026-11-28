@@ -8,7 +8,7 @@ import {
   memoryPayloadCommandHasExpectedPrefix,
   parseMemoryPayloadCommand,
   sameCanonicalPath,
-} from '../eval-codex-support.mjs';
+} from '../support/eval-codex-support.mjs';
 import { jsonEvents } from './observation.mjs';
 import { exactJsonObject } from './runtime.mjs';
 

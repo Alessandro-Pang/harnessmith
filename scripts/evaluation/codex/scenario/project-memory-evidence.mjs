@@ -6,7 +6,7 @@ import {
   exactCommandTokens,
   projectMemoryReadOrderIsValid,
   sameCanonicalPath,
-} from '../eval-codex-support.mjs';
+} from '../support/eval-codex-support.mjs';
 import { buildProjectMemoryState } from './project-memory-state.mjs';
 
 /**

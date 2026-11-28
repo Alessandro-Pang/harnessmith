@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
 import { applyAdoptPlan, createAdoptPlan } from '../adoption/adopt.js';
 import { canonicalPath } from '../shared/safe-path.js';
@@ -116,6 +116,52 @@ test('adopt is idempotent after ownership and provenance are established', () =>
   assert.equal(elementAt(repeated.inventory, 0).classification, 'managed-compatible');
   assert.equal(readFileSync(record, 'utf8'), recordBefore);
   assert.deepEqual(readdirSync(join(root, 'codex-home')).sort(), entriesBefore);
+});
+
+test('adopt with no existing rules proposes no write and stays read-only', () => {
+  const { root, env } = fixture('harnessmith-adopt-empty-');
+  const adapter = createAdapter('codex', { env });
+  const proposal = createAdoptPlan([adapter], env).report;
+  assert.equal(proposal.requiresWrite, false);
+  assert.equal(proposal.requiresConfirmation, false);
+  assert.equal(proposal.diff, null);
+  assert.ok(proposal.inventory.length > 0);
+  assert.ok(
+    proposal.inventory.every(
+      ({ proposal: action, reasonCode }) =>
+        action === 'no-existing-rule' && reasonCode === 'DESTINATION_MISSING',
+    ),
+    JSON.stringify(proposal.inventory),
+  );
+
+  const applied = applyAdoptPlan([adapter], env, {
+    proposal: proposal.proposalId,
+    initGlobal: true,
+  });
+  assert.equal(applied.result, 'already-adopted');
+  assert.equal(existsSync(join(root, 'codex-home')), false);
+  assert.equal(existsSync(join(root, 'personal-harness')), false);
+  assert.equal(existsSync(join(root, '.agents')), false);
+
+  const confirmed = execute(root, env, [
+    'adopt',
+    '--agent',
+    'codex',
+    '--proposal',
+    proposal.proposalId,
+    '--yes',
+    '--json',
+  ]);
+  assert.equal(confirmed.status, 0, confirmed.stderr);
+  // A confirmed proposal with nothing to adopt is a silent no-op, never an installation.
+  assert.equal(confirmed.stdout, '');
+  assert.equal(confirmed.stderr, '');
+  const unconfirmed = execute(root, env, ['adopt', '--agent', 'codex', '--yes', '--json']);
+  assert.equal(unconfirmed.status, 0, unconfirmed.stderr);
+  assert.equal(json(unconfirmed).requiresWrite, false);
+  assert.equal(existsSync(join(root, 'codex-home')), false);
+  assert.equal(existsSync(join(root, 'personal-harness')), false);
+  assert.equal(existsSync(join(root, '.agents')), false);
 });
 
 test('adopt applies through the shared skills workflow and really installs the skill', () => {

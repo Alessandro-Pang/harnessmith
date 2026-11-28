@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { captureHandoff, closeHandoff } from '../commands/memory/memory-autopilot.js';
 import { initTask } from '../commands/task/task.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -53,7 +54,7 @@ test('task-bound handoff uses the task ledger as the only current next action', 
   const handoff = readFileSync(result.path, 'utf8');
   assert.match(handoff, /^task-id: quality-review$/m);
   assert.match(handoff, /^source-refs:\n {2}- task:quality-review$/m);
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   const recent = core.slice(core.indexOf('## Recent Handoffs'));
   assert.match(recent, /task: quality-review/);
   assert.doesNotMatch(recent, /next: Run focused tests/);

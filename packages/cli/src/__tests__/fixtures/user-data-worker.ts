@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { initializeUserData } from '../../installation/user-data.js';
-import { resolveUserData } from '../../installation/user-data-paths.js';
-import { errorMessage, HarnessmithError } from '../../shared/types.js';
+import { errorMessage, HarnessmithError } from '../../shared/errors.js';
+import { resolveUserData } from '../../shared/user-data-paths.js';
 
 const home = process.env.TEST_ADAPTER_HOME || '';
 

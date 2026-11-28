@@ -9,6 +9,7 @@ import { doctor } from '../commands/health/doctor.js';
 import { initGlobal, initPersonal, initProject } from '../commands/init.js';
 import { validate } from '../commands/validate.js';
 import { createHealthReport } from '../lib/health/health.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime, sourceHarnessRoot } from './helpers/harness.js';
 
 function installedFixture() {
@@ -102,10 +103,10 @@ test('Harness route CLI consumes manifest aliases without loading document bodie
 
   assert.equal(runCli(['route', '--json', 'review', 'permissions'], { runtime, io: output }), 0);
   const report = JSON.parse(elementAt(output.logs, 0));
-  assert.equal(report.version, 3);
+  assert.equal(report.version, 4);
   assert.equal(report.status, 'matched');
-  assert.equal(report.top1.name, 'review');
-  assert.ok(report.top1.matchedAliases.includes('review'));
+  assert.equal(report.primaryPlaybook.name, 'review');
+  assert.ok(report.primaryPlaybook.matchedAliases.includes('review'));
   assert.equal(
     report.routes.some((route: { name: string }) => route.name === 'review'),
     true,
@@ -164,7 +165,7 @@ test('Harness route CLI fails closed for unmatched and ambiguous action intent',
   );
   const report = JSON.parse(elementAt(ambiguous.logs, 0));
   assert.equal(report.status, 'ambiguous');
-  assert.equal(report.top1, null);
+  assert.equal(report.primaryPlaybook, null);
   assert.deepEqual(report.ambiguity, ['diagnose', 'review']);
 });
 
@@ -353,7 +354,7 @@ test('Harness health aggregates runtime, installation, and memory checks as JSON
     ['runtime', 'installation', 'global-memory', 'audit', 'project-memory'],
   );
 
-  rmSync(join(project, '.agent-docs', '.ignore'));
+  rmSync(join(resolveMemoryRoot(runtime, project), 'core.md'));
   const broken = capturedIo();
   assert.equal(runCli(['health', '--project', project, '--json'], { runtime, io: broken }), 1);
   const projectMemory = JSON.parse(elementAt(broken.logs, 0)).checks.find(
@@ -361,7 +362,7 @@ test('Harness health aggregates runtime, installation, and memory checks as JSON
   );
   assert.equal(projectMemory.status, 'failed');
   assert.equal(
-    projectMemory.details.some((detail: string) => detail.includes('.ignore')),
+    projectMemory.details.some((detail: string) => detail.includes('core.md')),
     true,
   );
 

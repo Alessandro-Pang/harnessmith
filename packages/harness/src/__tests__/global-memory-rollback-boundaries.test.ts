@@ -15,7 +15,7 @@ import { onTestFinished, test } from 'vitest';
 import {
   initializeGlobalMemory,
   withGlobalMemoryTransaction,
-} from '../lib/memory/global-memory.js';
+} from '../lib/memory/lifecycle/global-memory.js';
 import { assertMode, harnessRuntime } from './helpers/harness.js';
 
 function fixture(prefix: string) {

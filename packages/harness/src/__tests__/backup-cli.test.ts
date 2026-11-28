@@ -5,7 +5,8 @@ import { execaSync } from 'execa';
 import { afterEach, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initTask } from '../commands/task/task.js';
-import { ensureProjectBinding, readProjectBinding } from '../lib/backup/identity.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { ensureProjectBinding, readProjectBinding } from '../lib/memory/project/project-binding.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
@@ -35,9 +36,10 @@ function fixture() {
     acceptance: ['Restore durable content'],
     nextAction: 'Verify the new task',
   });
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
   writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
+    join(memoryRoot, 'distilled', 'example.md'),
     `---
 title: CLI finding
 description: CLI finding supports the restore command
@@ -120,17 +122,17 @@ test('project list/status/bind expose only explicit local associations', () => {
   });
   const projectId = readProjectBinding(runtime.stateRoot, projectRoot)?.projectId;
   if (!projectId) throw new Error('Expected exported project identity');
-  const legacyRoot = join(root, 'legacy');
-  mkdirSync(legacyRoot, { recursive: true });
-  initializeProjectMemory(runtime, legacyRoot);
-  const legacyIo = capturedIo();
+  const secondRoot = join(root, 'second-checkout');
+  mkdirSync(secondRoot, { recursive: true });
+  initializeProjectMemory(runtime, secondRoot);
+  const secondIo = capturedIo();
   expect(
-    runCli(['project', 'status', '--project', legacyRoot, '--json'], {
+    runCli(['project', 'status', '--project', secondRoot, '--json'], {
       runtime,
-      io: legacyIo,
+      io: secondIo,
     }),
   ).toBe(0);
-  expect(JSON.parse(elementAt(legacyIo.logs, 0)).resolution).toBe('legacy');
+  expect(JSON.parse(elementAt(secondIo.logs, 0)).resolution).toBe('bound');
   const targetRoot = join(root, 'target');
   mkdirSync(targetRoot, { recursive: true });
 
@@ -151,7 +153,7 @@ test('project list/status/bind expose only explicit local associations', () => {
   expect(JSON.parse(elementAt(statusIo.logs, 0)).resolution).toBe('bound');
   const listIo = capturedIo();
   expect(runCli(['project', 'list', '--json'], { runtime, io: listIo })).toBe(0);
-  expect(JSON.parse(elementAt(listIo.logs, 0))).toHaveLength(2);
+  expect(JSON.parse(elementAt(listIo.logs, 0))).toHaveLength(3);
 });
 
 test('project reconcile leaves ambiguous and no-remote projects unbound and rejects stale proposals', () => {

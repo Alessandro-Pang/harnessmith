@@ -1,51 +1,32 @@
 /** Independent semantic state oracle for Memory evaluations.
  * It consumes persisted state, never a model transcript or regex over replies.
  * Free-form conclusions require a separate semantic review artifact.
+ * Contract types and state-comparison helpers live in memory-contract-shared;
+ * operation-level structural checks live in memory-contract-operations.
  */
-type MemoryContractKind =
-  | 'profile-create'
-  | 'profile-update'
-  | 'profile-forget'
-  | 'profile-control'
-  | 'project-input-create'
-  | 'project-input-idempotent'
-  | 'typed-operation'
-  | 'typed-report'
-  | 'no-write';
-export interface MemoryContractState {
-  global: Readonly<Record<string, string>>;
-  project: Readonly<Record<string, string>>;
-}
-export interface MemoryContract {
-  kind: MemoryContractKind;
-  key?: string;
-  operation?: string;
-  trigger?: string;
-  deterministic?: boolean;
-}
+import { operationStateCheck, typedReportCheck } from './memory-contract-operations.js';
+import {
+  changed,
+  filesEqual,
+  type MemoryContract,
+  type MemoryContractKind,
+  type MemoryContractResult,
+  type MemoryContractState,
+  result,
+  type SemanticReview,
+} from './memory-contract-shared.js';
+
+export type {
+  MemoryContract,
+  MemoryContractResult,
+  MemoryContractState,
+} from './memory-contract-shared.js';
 
 const profileContractKinds = new Set<MemoryContractKind>([
   'profile-create',
   'profile-update',
   'profile-forget',
 ]);
-export interface SemanticReview {
-  status: 'passed' | 'failed' | 'inconclusive';
-  message?: string;
-}
-export interface MemoryContractResult {
-  outcome: 'passed' | 'failed' | 'inconclusive';
-  reasons: string[];
-}
-
-const digest = (value: string) => value;
-const filesEqual = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) => {
-  const ak = Object.keys(a).sort();
-  const bk = Object.keys(b).sort();
-  return ak.length === bk.length && ak.every((key, i) => key === bk[i] && a[key] === b[key]);
-};
-const changed = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) =>
-  !filesEqual(a, b);
 
 /** Parse canonical profile records from all profile.md content. Returns null on malformed/duplicate state. */
 function parseProfileRecords(
@@ -79,15 +60,6 @@ function parseProfileRecords(
   }
   return result;
 }
-
-function result(
-  outcome: MemoryContractResult['outcome'],
-  ...reasons: string[]
-): MemoryContractResult {
-  return { outcome, reasons };
-}
-
-import { operationStateCheck, typedReportCheck } from './memory-contract-operations.js';
 
 function semanticGate(review: SemanticReview | undefined): MemoryContractResult | null {
   if (!review)
@@ -190,7 +162,6 @@ export function verifyMemoryContract(input: {
       'close-handoff',
       'supersede',
       'archive',
-      'migrate',
       'curation-apply',
     ]);
     if (!contract.operation)
@@ -224,5 +195,5 @@ export function verifyMemoryContract(input: {
       ? result('passed')
       : (semanticGate(input.semanticReview) ?? result('passed'));
   }
-  return result('inconclusive', `unsupported contract ${digest(contract.kind)}`);
+  return result('inconclusive', `unsupported contract ${contract.kind}`);
 }

@@ -79,6 +79,10 @@ test('architecture preflight rejects direct filesystem mutation in typed work-st
       "import { renameSync } from 'node:fs';\nexport const move = renameSync;\n",
     'commands/task-verification.ts':
       "export async function write() { const fs = await import('node:fs/promises'); return fs.writeFile; }\n",
+    'commands/memory/nested/input.ts':
+      "import { mkdirSync } from 'node:fs';\nexport const make = mkdirSync;\n",
+    'commands/backup/sync/apply.ts':
+      "import { rmSync } from 'node:fs';\nexport const remove = rmSync;\n",
   };
   for (const [path, content] of Object.entries(fixtures)) {
     const target = join(sourceRoot, path);
@@ -91,7 +95,7 @@ test('architecture preflight rejects direct filesystem mutation in typed work-st
     if (!condition) failures.push(message);
   });
 
-  assert.equal(failures.length, 4);
+  assert.equal(failures.length, 6);
   assert.ok(failures.every((message) => message.includes('direct filesystem mutation')));
 });
 
@@ -223,7 +227,7 @@ test('area boundary rejects a newly introduced cycle between independent areas',
     '../../../../scripts/preflight/preflight-architecture-cycles.js'
   );
   const failures = architectureFailures(
-    (sourceRoot, check) => checkAreaImportCycles(sourceRoot, [], check),
+    (sourceRoot, check) => checkAreaImportCycles(sourceRoot, check),
     {
       'alpha/alpha.ts': "import { beta } from '../beta/beta.js'; export const value = beta;\n",
       'beta/beta.ts': "import { alpha } from '../alpha/alpha.js'; export const value = alpha;\n",
@@ -232,15 +236,15 @@ test('area boundary rejects a newly introduced cycle between independent areas',
   );
 
   assert.equal(failures.length, 1);
-  assert.ok(failures[0]?.endsWith('new cross-area cycle: alpha -> beta'));
+  assert.ok(failures[0]?.endsWith('cross-area cycle: alpha -> beta'));
 });
 
-test('area boundary permits retiring cycles but rejects merging a new area into the baseline', async () => {
+test('area boundary rejects a cycle spanning multiple areas', async () => {
   const { checkAreaImportCycles } = await import(
     '../../../../scripts/preflight/preflight-architecture-cycles.js'
   );
   const failures = architectureFailures(
-    (sourceRoot, check) => checkAreaImportCycles(sourceRoot, [['alpha', 'beta']], check),
+    (sourceRoot, check) => checkAreaImportCycles(sourceRoot, check),
     {
       'alpha/alpha.ts': "import { beta } from '../beta/beta.js'; export const value = beta;\n",
       'beta/beta.ts': "import { alpha } from '../alpha/alpha.js'; export const value = alpha;\n",
@@ -251,7 +255,7 @@ test('area boundary permits retiring cycles but rejects merging a new area into 
   );
 
   assert.equal(failures.length, 1);
-  assert.ok(failures[0]?.endsWith('new cross-area cycle: alpha -> beta -> gamma'));
+  assert.ok(failures[0]?.endsWith('cross-area cycle: alpha -> beta -> gamma'));
 });
 
 test('architecture preflight fails when no command calls the completion gate at all', async () => {

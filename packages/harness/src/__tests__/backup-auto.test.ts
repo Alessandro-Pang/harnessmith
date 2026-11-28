@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import { automaticBackupProject } from '../lib/backup/backup-auto.js';
+import { automaticBackupProject } from '../lib/backup/git/backup-auto.js';
 
-test('proposal-only memory migration never triggers an upload', () => {
-  expect(automaticBackupProject(['memory', 'migrate', '/project'])).toBeUndefined();
-  expect(automaticBackupProject(['memory', 'migrate', '/project', '--apply'])).toBe('/project');
+test('confirmed memory writes trigger an upload only with explicit confirmation', () => {
   expect(automaticBackupProject(['memory', 'curate', '/project'])).toBeUndefined();
   expect(automaticBackupProject(['memory', 'curate', '/project', '--yes'])).toBe('/project');
+  expect(automaticBackupProject(['memory', 'archive', '/project'])).toBe('/project');
+  expect(automaticBackupProject(['memory', 'archive', 'global'])).toBeUndefined();
   expect(automaticBackupProject(['task', 'checkpoint', '--project=/project'])).toBe('/project');
 });

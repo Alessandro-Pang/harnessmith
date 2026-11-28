@@ -8,12 +8,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evalAdapterEnum } from '../../packages/cli/src/adapters/adapter-registry.js';
 import {
-  applyEvalAdapterEnum,
   checkEvalRunSchemaAdapterEnum,
   evalAdapterEnumsMatch,
   evalRunSchemaPath,
   generateEvalRunSchemaAdapterEnum,
-  readEvalAdapterEnum,
   rewriteEvalAdapterEnumSource,
 } from '../../scripts/evaluation/contracts/eval-run-schema.js';
 
@@ -35,34 +33,6 @@ assert.equal(evalAdapterEnumsMatch(expected, expected), true);
 assert.equal(evalAdapterEnumsMatch(['codex'], expected), false);
 assert.equal(evalAdapterEnumsMatch('bad', expected), false);
 
-const schema = {
-  properties: {
-    host: {
-      properties: {
-        adapter: { enum: ['legacy'], keep: true },
-        product: { type: 'string' },
-      },
-    },
-  },
-};
-const applied = applyEvalAdapterEnum(schema, expected);
-assert.deepEqual(readEvalAdapterEnum(applied), expected);
-assert.equal(
-  (applied.properties?.host?.properties?.adapter as { keep?: boolean } | undefined)?.keep,
-  true,
-);
-
-assert.throws(
-  () => applyEvalAdapterEnum({ properties: { host: { properties: {} } } }),
-  /missing properties\.host\.properties\.adapter/,
-);
-assert.throws(
-  () =>
-    applyEvalAdapterEnum({
-      properties: { host: { properties: { adapter: 'bad' as unknown as { enum?: unknown } } } },
-    }),
-  /missing properties\.host\.properties\.adapter/,
-);
 assert.throws(
   () => rewriteEvalAdapterEnumSource('{"no":"enum"}'),
   /missing a host\.adapter\.enum array/,

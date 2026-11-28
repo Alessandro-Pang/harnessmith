@@ -3,10 +3,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { parse } from 'yaml';
-import { parseFrontmatterDocument } from '../../../../packages/harness/src/lib/documentation/frontmatter.js';
-import { render as renderHarnessTemplate } from '../../../../packages/harness/src/lib/filesystem/templates.js';
-import type { Runtime } from '../../../../packages/harness/src/types.js';
-import { installationRenderer, templateRoot } from '../installation/install-template.js';
+import { parseFrontmatterDocument } from '../../../harness/src/lib/contract/frontmatter.js';
+import { render as renderHarnessTemplate } from '../../../harness/src/lib/filesystem/templates.js';
+import type { Runtime } from '../../../harness/src/types.js';
+import { installationRenderer } from '../installation/install-template.js';
+import { templateRoot } from '../shared/package-metadata.js';
 import type { UserDataPaths } from '../shared/types.js';
 
 function windowsUserData(userHome: string): UserDataPaths {
@@ -68,7 +69,6 @@ test('renders all memory template frontmatter with YAML-safe values', () => {
     distributionRoot: templateRoot,
     harnessHome: String.raw`C:\Users\runneradmin\.harnessmith`,
     hostAdapter: 'codex',
-    installedHarness: String.raw`C:\Users\runneradmin\.agents\skills\agent-harness`,
     docsRoot: String.raw`C:\Users\runneradmin\.agents\skills\agent-harness\docs`,
     stateRoot: String.raw`C:\Users\runneradmin\.harnessmith\state`,
     memoryHome: String.raw`C:\Users\runneradmin\.harnessmith\memory`,

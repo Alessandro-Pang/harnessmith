@@ -19,21 +19,20 @@ import {
   diagnoseMemoryRepair,
   memoryRepair,
 } from '../commands/memory/memory-repair.js';
+import type { WorkflowRelationReport } from '../lib/contract/workflow-relations.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
 import { canonicalPath } from '../lib/filesystem/safe-path.js';
-import { memoryCoreBudget } from '../lib/memory/memory-core-budget.js';
-import { memoryMaintenanceReport } from '../lib/memory/memory-maintenance.js';
-import { compactCoreContent, digest } from '../lib/memory/memory-repair-contract.js';
+import { memoryCoreBudget } from '../lib/memory/core/memory-core-budget.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { memoryMaintenanceReport } from '../lib/memory/maintenance/memory-maintenance.js';
+import { compactCoreContent, digest } from '../lib/memory/repair/memory-repair-contract.js';
 import {
   cleanupRepairJournal,
   type RepairMarker,
   repairJournalPaths,
-} from '../lib/memory/memory-repair-journal.js';
+} from '../lib/memory/repair/memory-repair-journal.js';
 import { searchIndexPath, searchWithIndex } from '../lib/search/search-index.js';
-import {
-  type WorkflowRelationReport,
-  workflowRelationsForProject,
-} from '../lib/workflow/workflow-relations.js';
-import { calendarDate } from '../runtime.js';
+import { workflowRelationsForProject } from '../lib/workflow/workflow-relations.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function fixture(prefix: string) {
@@ -44,7 +43,7 @@ function fixture(prefix: string) {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  return { root, project, runtime, memoryRoot: join(project, '.agent-docs') };
+  return { root, project, runtime, memoryRoot: resolveMemoryRoot(runtime, project) };
 }
 
 test('repair diagnosis is read-only and separates partial initialization from derived cache repair', () => {
@@ -266,6 +265,7 @@ test('repair initialization injects the project transaction and relations reader
     canonicalPath(memoryRoot),
     calendarDate(runtime),
     workflowRelationsForProject,
+    project,
   );
   assert.deepEqual(maintenance.unindexed, []);
   assert.deepEqual(

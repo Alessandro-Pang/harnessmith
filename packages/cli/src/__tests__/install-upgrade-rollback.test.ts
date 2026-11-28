@@ -31,11 +31,11 @@ vi.mock('../shared/files.js', async (importOriginal) => {
   };
 });
 
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { hostAdapter } from '../adapters/host-adapter.js';
 import { installAll } from '../installation/install.js';
-import { resolveUserData } from '../installation/user-data-paths.js';
 import type { Adapter, InstallRecord, UserDataPaths } from '../shared/types.js';
+import { resolveUserData } from '../shared/user-data-paths.js';
 
 function fixture(prefix: string): {
   root: string;

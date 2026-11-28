@@ -12,9 +12,10 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { checkpointTask, initTask } from '../commands/task/task.js';
-import { backupArchiveYearMonth } from '../lib/backup/backup-contract.js';
-import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/backup-export.js';
-import { readProjectBinding } from '../lib/backup/identity.js';
+import { backupArchiveYearMonth } from '../lib/backup/bundle/backup-contract.js';
+import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/bundle/backup-export.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { readProjectBinding } from '../lib/memory/project/project-binding.js';
 import { assertMode, capturedIo, harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -55,7 +56,14 @@ A durable decision that must survive restore.
 }
 
 function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRuntime>): void {
-  const memoryRoot = join(projectRoot, '.agent-docs');
+  initTask(runtime, {
+    project: projectRoot,
+    id: 'source-task',
+    objective: 'Restore project memory safely',
+    acceptance: ['Restore durable memory'],
+    nextAction: 'Verify the restored workspace',
+  });
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
   mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
   writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
   mkdirSync(join(memoryRoot, '_archive', '2026', '11', 'distilled'), { recursive: true });
@@ -84,13 +92,6 @@ function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRunt
     ],
     { runtime, io: capturedIo() },
   );
-  initTask(runtime, {
-    project: projectRoot,
-    id: 'source-task',
-    objective: 'Restore project memory safely',
-    acceptance: ['Restore durable memory'],
-    nextAction: 'Verify the restored workspace',
-  });
   checkpointTask(
     {
       project: projectRoot,
@@ -99,6 +100,7 @@ function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRunt
       nextAction: 'Verify the restored workspace',
     },
     capturedIo(),
+    runtime,
   );
   checkpointTask(
     {
@@ -107,6 +109,7 @@ function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRunt
       summary: 'Kept a checkpoint without a next action',
     },
     capturedIo(),
+    runtime,
   );
 }
 
@@ -236,7 +239,7 @@ describe('project backup bundle', () => {
       exportProjectBackup({
         runtime,
         projectRoot,
-        output: join(projectRoot, '.agent-docs', 'bundle'),
+        output: join(resolveMemoryRoot(runtime, projectRoot), 'bundle'),
       }),
     ).toThrow(/outside.*memory|memory root/i);
     expect(() => inspectProjectBackup(join(root, 'missing'))).toThrow(/manifest/i);

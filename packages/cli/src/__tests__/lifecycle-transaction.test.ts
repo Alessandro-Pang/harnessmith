@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { lifecycleTransaction } from '../installation/lifecycle-transaction.js';
 
 interface RecoveryError extends Error {

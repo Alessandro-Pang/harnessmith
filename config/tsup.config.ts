@@ -1,7 +1,6 @@
-import { rmSync } from 'node:fs';
 import { defineConfig } from 'tsup';
 
-const compatibilityBanner = [
+const runtimeModuleBanner = [
   "import { createRequire } from 'node:module';",
   "import { fileURLToPath as __fileURLToPath } from 'node:url';",
   "import { dirname as __pathDirname } from 'node:path';",
@@ -10,12 +9,8 @@ const compatibilityBanner = [
   'const __dirname = __pathDirname(__filename);',
 ].join(' ');
 
-// tsup@8.5.1 runs array configs in parallel (Promise.all). With a shared outDir, one
-// config's `clean: true` can delete the sibling config's finished output. Clean the
-// shared directory exactly once here, at config load before any build starts, and
-// keep per-config cleaning disabled.
+// The build script cleans this directory once before starting the parallel array configs.
 const sharedOutDir = 'dist';
-rmSync(sharedOutDir, { recursive: true, force: true });
 
 export default defineConfig([
   {
@@ -57,6 +52,6 @@ export default defineConfig([
     sourcemap: true,
     minify: true,
     clean: false,
-    banner: { js: compatibilityBanner },
+    banner: { js: runtimeModuleBanner },
   },
 ]);

@@ -1,4 +1,4 @@
-import { toolActionArtifactBounds } from '../eval-codex-support.mjs';
+import { toolActionArtifactBounds } from '../support/eval-codex-support.mjs';
 
 /**
  * @param {import('./execution-types.mjs').ScenarioExecutionContext} context

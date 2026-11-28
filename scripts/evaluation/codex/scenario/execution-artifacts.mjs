@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { sanitizeAndBoundArtifact } from '../eval-codex-support.mjs';
+import { sanitizeAndBoundArtifact } from '../support/eval-codex-support.mjs';
 
 /**
  * @param {import('./execution-types.mjs').ScenarioExecutionContext} context

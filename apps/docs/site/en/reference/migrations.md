@@ -49,9 +49,7 @@ in [Host support](/en/guide/hosts) and the layering design in [Architecture](/en
 User data defaults to `~/.harnessmith` (`HARNESS_HOME` overrides it). Harnessmith does not create, read, or delete
 `~/.agents/harnessmith` or old Runtime copies inside Host directories. Move personal rules and Memory yourself, or
 point the environment overrides at their existing locations. Personal overlay initialization (`init personal`) only
-creates missing files; the one narrow exception is stale-pointer repair: pre-hub
-`~/.agent-harness/projects/repository-map.md` pointers inside existing files are replaced in place with the current
-pointer, and no other user content is overwritten.
+creates missing files and never overwrites existing user content.
 
 ### Breaking installation-record change
 
@@ -88,35 +86,31 @@ npx --yes harnessmith memory check /absolute/project/path --indexed --json
 ```
 
 For unknown schemas, missing owners, or broken references, keep the original directory and output first; do not
-edit JSON by hand. Old metadata goes through `memory migrate <scope> <memory>`, which generates a proposal for one
-document at a time: `<scope>` is a project path or `global`, `<memory>` is a Memory reference such as
-`distilled/<name>`, and `--set` supplies the metadata updates as a JSON object. Apply explicitly with the same
-command plus `--apply` only when the report state is `ready` and the targets have been re-verified as unchanged
-(the write holds the shared memory lock):
+edit JSON by hand. The current version supports only the current Memory/Task schema; there is no legacy
+metadata migration command, and old formats are never repaired by inference. Re-run the read-only check after
+upgrading to confirm the baseline:
 
 ```bash
-npx --yes harnessmith memory migrate /absolute/project/path distilled/<memory-name> --set '{"status":"active"}' --json
-npx --yes harnessmith memory migrate /absolute/project/path distilled/<memory-name> --set '{"status":"active"}' --apply --json
 npx --yes harnessmith memory check /absolute/project/path --indexed --json
 ```
 
-If the current version has no corresponding migration command or the proposal is not `ready`, record the result
-as `inconclusive`, keep the original data, and hand it to maintainers.
+If the check reports an unknown schema or a validation failure, record the result as `inconclusive`, keep the
+original data, and hand it to maintainers.
 
 ## Memory and Task data migration
 
-Memory holds leads awaiting verification; it is not a fact database. Migration only changes schema, index, or
-lifecycle metadata; it never automatically promotes memories into formal rules or closes Tasks.
+Memory holds leads awaiting verification; it is not a fact database. The current version does not migrate old
+formats automatically; it never promotes memories into formal rules or closes Tasks.
 
 Recommended order:
 
 1. Back up or copy `.agent-docs/` and shared Memory;
 2. Confirm the current baseline with `memory check --indexed`;
-3. Generate the migration proposal and review affected paths, digests, expiration times, and recovery paths;
-4. Explicitly apply a single or bounded proposal (`memory migrate` applies one ready migration via the same
-   command plus `--apply`);
-5. Run `memory check --indexed`, `task status`, and the relevant verifiers again;
-6. On failure, keep the original files and the proposal; do not retry against a different target.
+3. For old-format documents reported by the check, keep the original text and record affected paths and failure
+   reasons;
+4. Do not rewrite metadata by guesswork; hand the decision to maintainers;
+5. Run `memory check --indexed`, `task status`, and the relevant verifiers again after handling;
+6. On failure, keep the original files; do not retry against a different target.
 
 `passed` can only mean the current verifier passed; when the environment, host, or external registry cannot be
 confirmed, it stays `inconclusive` — it must not be changed to success just to complete the migration.

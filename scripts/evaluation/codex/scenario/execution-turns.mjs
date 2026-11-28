@@ -2,7 +2,7 @@ import {
   parseCodexInputTokens,
   parseCodexThreadId,
   parseJsonlEvidence,
-} from '../eval-codex-support.mjs';
+} from '../support/eval-codex-support.mjs';
 import { createScenarioEvidence } from './evidence.mjs';
 
 /**

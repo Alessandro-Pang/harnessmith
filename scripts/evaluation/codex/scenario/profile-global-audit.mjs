@@ -1,4 +1,4 @@
-import { commandInvokesReadTool } from '../eval-codex-support.mjs';
+import { commandInvokesReadTool } from '../support/eval-codex-support.mjs';
 
 /**
  * @param {ReturnType<typeof import('./profile-recall-actions.mjs').buildProfileRecallActions>} state

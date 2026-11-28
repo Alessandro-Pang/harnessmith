@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runCli } from '../../cli.js';
 import { initTask } from '../../commands/task/task.js';
+import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './harness.js';
 
 const roots: string[] = [];
@@ -48,7 +49,7 @@ export function backupGitFixture() {
     acceptance: ['Upload one device snapshot'],
     nextAction: 'Verify the local bare remote',
   });
-  const distilled = join(projectRoot, '.agent-docs', 'distilled');
+  const distilled = join(resolveMemoryRoot(runtime, projectRoot), 'distilled');
   mkdirSync(distilled, { recursive: true });
   writeFileSync(
     join(distilled, 'example.md'),

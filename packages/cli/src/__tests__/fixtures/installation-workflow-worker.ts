@@ -2,8 +2,8 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { hostAdapter } from '../../adapters/host-adapter.js';
 import { installAll } from '../../installation/install.js';
 import { uninstallAll } from '../../installation/lifecycle.js';
-import { resolveUserData } from '../../installation/user-data-paths.js';
-import { errorMessage, HarnessmithError } from '../../shared/types.js';
+import { errorMessage, HarnessmithError } from '../../shared/errors.js';
+import { resolveUserData } from '../../shared/user-data-paths.js';
 
 const home = process.env.TEST_ADAPTER_HOME || '';
 const entered = process.env.TEST_ENTERED || '';

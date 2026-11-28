@@ -16,8 +16,9 @@ import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { applyMemoryRepair, diagnoseMemoryRepair } from '../commands/memory/memory-repair.js';
 import { canonicalPath } from '../lib/filesystem/safe-path.js';
-import { digest } from '../lib/memory/memory-repair-contract.js';
-import { repairJournalPaths } from '../lib/memory/memory-repair-journal.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { digest } from '../lib/memory/repair/memory-repair-contract.js';
+import { repairJournalPaths } from '../lib/memory/repair/memory-repair-journal.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 type RepairOptions = NonNullable<Parameters<typeof applyMemoryRepair>[4]> & {
@@ -32,7 +33,7 @@ function fixture(prefix: string) {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  return { project, runtime, memoryRoot: join(project, '.agent-docs') };
+  return { project, runtime, memoryRoot: resolveMemoryRoot(runtime, project) };
 }
 
 function oversizedCore(memoryRoot: string): string {

@@ -1,5 +1,5 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs';
-import type { ReasoningScenario } from '../eval-codex-reasoning-types.js';
+import type { ReasoningScenario } from '../reasoning/eval-codex-reasoning-types.js';
 
 const maximumReasoningResultBytes = 64 * 1024;
 

@@ -1,4 +1,4 @@
-import { classifyCodexScenarioHostFailures } from '../eval-codex-support.mjs';
+import { classifyCodexScenarioHostFailures } from '../support/eval-codex-support.mjs';
 import { resolveScenarioOutcome } from './finalization-logic.mjs';
 
 /** @param {import('./finalization-types.mjs').FinalizationContext} context */

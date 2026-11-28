@@ -17,14 +17,17 @@ import { memoryCheck } from '../commands/memory/memory.js';
 import { checkpointTask, closeTask, initTask, taskStatus } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function projectFixture(): { project: string; runtime: ReturnType<typeof harnessRuntime> } {
   const root = mkdtempSync(join(tmpdir(), 'harness-task-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  execFileSync('git', ['-C', root, 'init', '-q']);
-  writeFileSync(join(root, 'verification.txt'), 'verification scope\n');
-  return { project: root, runtime: harnessRuntime(root) };
+  const project = join(root, 'project');
+  mkdirSync(project, { recursive: true });
+  execFileSync('git', ['-C', project, 'init', '-q']);
+  writeFileSync(join(project, 'verification.txt'), 'verification scope\n');
+  return { project, runtime: harnessRuntime(root) };
 }
 
 function testEvidence(command = 'pnpm run test:harness', exitCode = 0): string {
@@ -56,20 +59,18 @@ test('task initialization validates required fields and creates a queryable ledg
   );
   assert.equal(task.status, 'in_progress');
   assert.equal(task.acceptance.length, 2);
-  const progress = readFileSync(
-    join(project, '.agent-docs', 'working', task.id, 'progress.md'),
-    'utf8',
-  );
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  const progress = readFileSync(join(memoryRoot, 'working', task.id, 'progress.md'), 'utf8');
+  const core = readFileSync(join(memoryRoot, 'core.md'), 'utf8');
   assert.match(progress, /^expires: \d{4}-\d{2}-\d{2}$/m);
   assert.match(progress, /^document-purpose: "Add quality gates"$/m);
   assert.match(progress, /^document-purpose-schema-version: 1$/m);
   assert.match(core, /memory:working\/quality-gates\/progress/);
   assert.doesNotThrow(() => memoryCheck(runtime, project, capturedIo()));
-  const current = taskStatus({ project, id: task.id }, capturedIo());
+  const current = taskStatus({ project, id: task.id }, capturedIo(), runtime);
   assert.equal(Array.isArray(current), false);
   assert.equal(Array.isArray(current) ? undefined : current.id, task.id);
-  const summaries = taskStatus({ project, json: true }, capturedIo());
+  const summaries = taskStatus({ project, json: true }, capturedIo(), runtime);
   assert.ok(Array.isArray(summaries));
   assert.equal(summaries.length, 1);
   assert.throws(
@@ -79,25 +80,33 @@ test('task initialization validates required fields and creates a queryable ledg
 });
 
 test('existing-task commands do not initialize memory when the task is absent', () => {
-  const { project } = projectFixture();
+  const { project, runtime } = projectFixture();
   const attempts = [
-    () => checkpointTask({ project, id: 'missing', summary: 'No task' }),
-    () => closeTask({ project, id: 'missing', summary: 'No task' }),
+    () => checkpointTask({ project, id: 'missing', summary: 'No task' }, capturedIo(), runtime),
+    () => closeTask({ project, id: 'missing', summary: 'No task' }, capturedIo(), runtime),
     () =>
-      updateAcceptance({
-        project,
-        id: 'missing',
-        criterion: 'criterion-1',
-        status: 'failed',
-      }),
+      updateAcceptance(
+        {
+          project,
+          id: 'missing',
+          criterion: 'criterion-1',
+          status: 'failed',
+        },
+        capturedIo(),
+        runtime,
+      ),
     () =>
-      verifyAcceptance({
-        project,
-        id: 'missing',
-        criterion: 'criterion-1',
-        type: 'file',
-        file: 'verification.txt',
-      }),
+      verifyAcceptance(
+        {
+          project,
+          id: 'missing',
+          criterion: 'criterion-1',
+          type: 'file',
+          file: 'verification.txt',
+        },
+        capturedIo(),
+        runtime,
+      ),
   ];
 
   for (const attempt of attempts) assert.throws(attempt, /Task does not exist: missing/);
@@ -112,11 +121,21 @@ test('task state transitions require valid statuses and acceptance evidence', ()
     capturedIo(),
   );
   assert.throws(
-    () => checkpointTask({ project, id: 'lifecycle', summary: 'x', status: 'invalid' as never }),
+    () =>
+      checkpointTask(
+        { project, id: 'lifecycle', summary: 'x', status: 'invalid' as never },
+        capturedIo(),
+        runtime,
+      ),
     /Invalid task status/,
   );
   assert.throws(
-    () => checkpointTask({ project, id: 'lifecycle', summary: 'bypass', status: 'complete' }),
+    () =>
+      checkpointTask(
+        { project, id: 'lifecycle', summary: 'bypass', status: 'complete' },
+        capturedIo(),
+        runtime,
+      ),
     /cannot close a task/,
   );
   const checkpointed = checkpointTask(
@@ -128,31 +147,40 @@ test('task state transitions require valid statuses and acceptance evidence', ()
       evidence: [testEvidence('pnpm run test:unit')],
     },
     capturedIo(),
+    runtime,
   );
   assert.equal(checkpointed.checkpoints.length, 1);
   assert.equal(checkpointed.nextAction, 'Verify');
   assert.throws(
-    () => closeTask({ project, id: 'lifecycle', summary: 'Done' }),
+    () => closeTask({ project, id: 'lifecycle', summary: 'Done' }, capturedIo(), runtime),
     /acceptance is not passed/,
   );
   assert.throws(
     () =>
-      updateAcceptance({
-        project,
-        id: 'lifecycle',
-        criterion: 'criterion-1',
-        status: 'passed',
-      }),
+      updateAcceptance(
+        {
+          project,
+          id: 'lifecycle',
+          criterion: 'criterion-1',
+          status: 'passed',
+        },
+        capturedIo(),
+        runtime,
+      ),
     /cannot mark acceptance passed.*task verify/i,
   );
   assert.throws(
     () =>
-      updateAcceptance({
-        project,
-        id: 'lifecycle',
-        criterion: 'missing',
-        status: 'failed',
-      }),
+      updateAcceptance(
+        {
+          project,
+          id: 'lifecycle',
+          criterion: 'missing',
+          status: 'failed',
+        },
+        capturedIo(),
+        runtime,
+      ),
     /does not exist/,
   );
   const accepted = verifyAcceptance(
@@ -166,6 +194,7 @@ test('task state transitions require valid statuses and acceptance evidence', ()
       scope: ['verification.txt'],
     },
     capturedIo(),
+    runtime,
   );
   assert.equal(elementAt(accepted.acceptance, 0).status, 'passed');
   const proof = elementAt(elementAt(accepted.acceptance, 0).evidence, 0);
@@ -176,24 +205,30 @@ test('task state transitions require valid statuses and acceptance evidence', ()
   const closed = closeTask(
     { project, id: 'lifecycle', summary: 'All criteria verified' },
     capturedIo(),
+    runtime,
   );
   assert.equal(closed.status, 'complete');
   assert.doesNotMatch(
-    readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8'),
+    readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8'),
     /memory:working\/lifecycle\/progress/,
   );
   assert.throws(
-    () => checkpointTask({ project, id: 'lifecycle', summary: 'late write' }),
+    () =>
+      checkpointTask({ project, id: 'lifecycle', summary: 'late write' }, capturedIo(), runtime),
     /already closed/,
   );
   assert.throws(
     () =>
-      updateAcceptance({
-        project,
-        id: 'lifecycle',
-        criterion: 'criterion-1',
-        status: 'failed',
-      }),
+      updateAcceptance(
+        {
+          project,
+          id: 'lifecycle',
+          criterion: 'criterion-1',
+          status: 'failed',
+        },
+        capturedIo(),
+        runtime,
+      ),
     /already closed/,
   );
 });
@@ -206,7 +241,12 @@ test('blocked and superseded closures do not pretend acceptance passed', () => {
     capturedIo(),
   );
   assert.throws(
-    () => closeTask({ project, id: 'blocked', summary: 'Waiting for access', status: 'blocked' }),
+    () =>
+      closeTask(
+        { project, id: 'blocked', summary: 'Waiting for access', status: 'blocked' },
+        capturedIo(),
+        runtime,
+      ),
     /Blocked closure requires a next action/,
   );
   const blocked = closeTask(
@@ -218,12 +258,18 @@ test('blocked and superseded closures do not pretend acceptance passed', () => {
       nextAction: 'Obtain access and resume the task',
     },
     capturedIo(),
+    runtime,
   );
   assert.equal(blocked.status, 'blocked');
   assert.equal(blocked.nextAction, 'Obtain access and resume the task');
   assert.equal(elementAt(blocked.acceptance, 0).status, 'pending');
   assert.throws(
-    () => closeTask({ project, id: 'blocked', summary: 'Invalid', status: 'in_progress' }),
+    () =>
+      closeTask(
+        { project, id: 'blocked', summary: 'Invalid', status: 'in_progress' },
+        capturedIo(),
+        runtime,
+      ),
     /Invalid closing status/,
   );
 });
@@ -243,12 +289,20 @@ test('concurrent task updates fail instead of overwriting progress', () => {
     { project, id: 'locked', objective: 'Serialize updates', acceptance: ['No lost writes'] },
     capturedIo(),
   );
-  const release = lockfile.lockSync(join(project, '.agent-docs', 'working', 'locked'), {
-    realpath: false,
-  });
+  const release = lockfile.lockSync(
+    join(resolveMemoryRoot(runtime, project), 'working', 'locked'),
+    {
+      realpath: false,
+    },
+  );
   try {
     assert.throws(
-      () => checkpointTask({ project, id: 'locked', summary: 'competing update' }),
+      () =>
+        checkpointTask(
+          { project, id: 'locked', summary: 'competing update' },
+          capturedIo(),
+          runtime,
+        ),
       /another process/,
     );
   } finally {
@@ -268,7 +322,7 @@ test('failed progress writes do not commit a task checkpoint', () => {
     },
     capturedIo(),
   );
-  const directory = join(project, '.agent-docs', 'working', 'atomic');
+  const directory = join(resolveMemoryRoot(runtime, project), 'working', 'atomic');
   const taskPath = join(directory, 'task.json');
   const progressPath = join(directory, 'progress.md');
   const before = readFileSync(taskPath, 'utf8');
@@ -276,7 +330,8 @@ test('failed progress writes do not commit a task checkpoint', () => {
   mkdirSync(progressPath);
 
   assert.throws(
-    () => checkpointTask({ project, id: 'atomic', summary: 'must roll back' }, capturedIo()),
+    () =>
+      checkpointTask({ project, id: 'atomic', summary: 'must roll back' }, capturedIo(), runtime),
     /EISDIR|directory|regular non-symlink/i,
   );
   assert.equal(readFileSync(taskPath, 'utf8'), before);

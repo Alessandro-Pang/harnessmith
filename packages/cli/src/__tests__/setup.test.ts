@@ -113,6 +113,85 @@ test('setup installs and verifies global and project adapters without claiming H
   assert.ok(existsSync(join(project, '.cursor', '.harnessmith', 'install.json')));
 });
 
+test('setup --no-init-global reports installed without claiming health', () => {
+  const { root, project } = fixture('harnessmith-setup-no-init-global-');
+  const result = execute(root, project, [
+    'setup',
+    '--agent',
+    'codex',
+    '--no-init-global',
+    '--yes',
+    '--json',
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.phase, 'complete');
+  assert.equal(report.result, 'installed');
+  assert.deepEqual(
+    report.verification.map(({ ownership, runtimeHealth }: Record<string, string>) => ({
+      ownership,
+      runtimeHealth,
+    })),
+    [{ ownership: 'managed', runtimeHealth: 'skipped' }],
+  );
+  assert.equal(report.firstValue.states.installed.status, 'passed');
+  assert.equal(report.firstValue.states.healthy.status, 'not-checked');
+  assert.equal(report.firstValue.states.healthy.reasonCode, 'DETERMINISTIC_HEALTH_SKIPPED');
+  assert.equal(report.firstValue.currentStage, 'installed');
+  assert.equal(report.firstValue.nextAction.code, 'INSPECT_STATUS');
+  assert.ok(existsSync(join(root, 'codex-home', '.harnessmith', 'install.json')));
+  assert.ok(existsSync(join(root, 'personal-harness', 'AGENTS.md')));
+  assert.equal(existsSync(join(root, 'agent-docs')), false);
+});
+
+test('setup and install initialize global memory by default, matching their previews', () => {
+  const setupFixture = fixture('harnessmith-setup-default-init-');
+  const preview = execute(setupFixture.root, setupFixture.project, [
+    'setup',
+    '--agent',
+    'codex',
+    '--dry-run',
+    '--json',
+  ]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.equal(JSON.parse(preview.stdout).adapters[0].initializeGlobalMemory, true);
+  const setupResult = execute(setupFixture.root, setupFixture.project, [
+    'setup',
+    '--agent',
+    'codex',
+    '--yes',
+    '--json',
+  ]);
+  assert.equal(setupResult.status, 0, setupResult.stderr);
+  const setupReport = JSON.parse(setupResult.stdout);
+  assert.equal(setupReport.result, 'installed-and-healthy');
+  assert.equal(setupReport.installation[0].initializeGlobalMemory, true);
+  assert.ok(existsSync(join(setupFixture.root, 'agent-docs', 'core.md')));
+
+  const installFixture = fixture('harnessmith-install-default-init-');
+  const installPreview = execute(installFixture.root, installFixture.project, [
+    'install',
+    '--agent',
+    'codex',
+    '--dry-run',
+    '--json',
+  ]);
+  assert.equal(installPreview.status, 0, installPreview.stderr);
+  assert.equal(JSON.parse(installPreview.stdout).initializeGlobalMemory, true);
+  const installResult = execute(installFixture.root, installFixture.project, [
+    'install',
+    '--agent',
+    'codex',
+    '--yes',
+    '--json',
+  ]);
+  assert.equal(installResult.status, 0, installResult.stderr);
+  const installReport = JSON.parse(installResult.stdout);
+  assert.equal(installReport.results[0].initializeGlobalMemory, true);
+  assert.ok(existsSync(join(installFixture.root, 'agent-docs', 'core.md')));
+});
+
 test('setup text reports the shared First Value states and controlled Host task next step', () => {
   const { root, project } = fixture('harnessmith-setup-first-value-text-');
   const result = execute(root, project, ['setup', '--agent', 'codex', '--yes']);

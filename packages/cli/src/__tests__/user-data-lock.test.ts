@@ -17,17 +17,18 @@ import {
   capturedIo,
   elementAt,
   harnessRuntime,
-} from '../../../../packages/harness/src/__tests__/helpers/harness.js';
-import { initGlobal } from '../../../../packages/harness/src/commands/init.js';
-import { checkpointTask, initTask } from '../../../../packages/harness/src/commands/task/task.js';
+} from '../../../harness/src/__tests__/helpers/harness.js';
+import { initGlobal } from '../../../harness/src/commands/init.js';
+import { checkpointTask, initTask } from '../../../harness/src/commands/task/task.js';
 import {
   userDataCoordinationTargets as embeddedTargets,
   withUserDataCoordinationLocks as withEmbeddedUserDataCoordinationLocks,
-} from '../../../../packages/harness/src/lib/filesystem/user-data-lock.js';
+} from '../../../harness/src/lib/filesystem/user-data-lock.js';
+import { resolveMemoryRoot } from '../../../harness/src/lib/memory/core/memory-path.js';
 import {
   userDataCoordinationTargets,
   withUserDataCoordinationLocks,
-} from '../installation/user-data-lock.js';
+} from '../shared/user-data-lock.js';
 
 const worker = fileURLToPath(new URL('./fixtures/user-data-worker.ts', import.meta.url));
 
@@ -186,15 +187,17 @@ test('Task writes cannot race an outer user-data snapshot for the same memory ro
     },
     capturedIo(),
   );
-  const taskPath = join(project, '.agent-docs', 'working', 'coordinated-task', 'task.json');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  const taskPath = join(memoryRoot, 'working', 'coordinated-task', 'task.json');
   const before = readFileSync(taskPath, 'utf8');
 
-  withUserDataCoordinationLocks([join(project, '.agent-docs')], () => {
+  withUserDataCoordinationLocks([memoryRoot], () => {
     assert.throws(
       () =>
         checkpointTask(
           { project, id: 'coordinated-task', summary: 'must not enter snapshot window' },
           capturedIo(),
+          runtime,
         ),
       /being initialized|another process|lock/i,
     );

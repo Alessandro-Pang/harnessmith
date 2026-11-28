@@ -1,4 +1,4 @@
-import { sanitizeAndBoundArtifact } from '../eval-codex-support.mjs';
+import { sanitizeAndBoundArtifact } from '../support/eval-codex-support.mjs';
 
 /**
  * @param {import('../support/types.mjs').ObservationArtifact} artifact

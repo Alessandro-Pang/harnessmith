@@ -1,35 +1,27 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  truncateSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initGlobal, initProject } from '../commands/init.js';
-import { memoryMigrate } from '../commands/memory/memory-migration.js';
 import {
   type MemoryPromotionOptions,
   memoryPromotionProposal,
 } from '../commands/memory/memory-promotion.js';
-import { maximumMemoryDocumentBytes } from '../lib/memory/memory-path.js';
+import { maximumMemoryDocumentBytes, resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'harness-memory-proposal-safety-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const project = join(root, 'project');
-  const memoryRoot = join(project, '.agent-docs');
-  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  mkdirSync(project, { recursive: true });
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
   return { root, project, memoryRoot, runtime };
 }
 
@@ -80,88 +72,6 @@ function promotionOptions(target = 'docs/finding.md'): MemoryPromotionOptions {
     verifier: 'pnpm run check:docs',
   };
 }
-
-test('migration rejects high-confidence secrets at any nested metadata depth before reporting', () => {
-  const { runtime } = fixture();
-  initGlobal(runtime, capturedIo());
-  const source = join(runtime.memoryHome, 'core.md');
-  const before = readFileSync(source, 'utf8');
-  const io = capturedIo();
-  const metadata = JSON.stringify({
-    safe: {
-      nested: [{ deeper: { credential: secret() } }],
-    },
-  });
-
-  assert.throws(
-    () => memoryMigrate(runtime, 'global', 'core', metadata, { json: true }, io),
-    /migration metadata.*high-confidence secret/i,
-  );
-  assert.deepEqual(io.logs, []);
-  assert.equal(readFileSync(source, 'utf8'), before);
-});
-
-test('migration source and malformed request diagnostics never serialize secret material', () => {
-  const { runtime } = fixture();
-  initGlobal(runtime, capturedIo());
-  const source = join(runtime.memoryHome, 'broken.md');
-  const token = secret();
-  const malformed = `---\ntitle: [${token}\n---\n`;
-
-  for (const apply of [false, true]) {
-    writeFileSync(source, malformed);
-    const io = capturedIo();
-    let message = '';
-    try {
-      memoryMigrate(runtime, 'global', 'broken', '{}', { apply, json: true }, io);
-    } catch (error) {
-      message = error instanceof Error ? error.message : String(error);
-    }
-    assert.match(message, /migration source.*secret|invalid memory migration source/i);
-    assert.doesNotMatch(message, new RegExp(token));
-    assert.doesNotMatch([...io.logs, ...io.errors].join('\n'), new RegExp(token));
-    assert.equal(readFileSync(source, 'utf8'), malformed);
-  }
-
-  const requestIo = capturedIo();
-  let requestMessage = '';
-  try {
-    memoryMigrate(runtime, 'global', 'core', `{"description":"${token}`, { json: true }, requestIo);
-  } catch (error) {
-    requestMessage = error instanceof Error ? error.message : String(error);
-  }
-  assert.match(requestMessage, /migration request.*secret|migration metadata.*secret/i);
-  assert.doesNotMatch(requestMessage, new RegExp(token));
-  assert.deepEqual(requestIo.logs, []);
-});
-
-test('migration never copies a secret legacy status into proposed updates', () => {
-  const { runtime } = fixture();
-  initGlobal(runtime, capturedIo());
-  const source = join(runtime.memoryHome, 'core.md');
-  const token = secret();
-  const before = readFileSync(source, 'utf8').replace(/^status: active$/m, `status: ${token}`);
-  writeFileSync(source, before);
-  const io = capturedIo();
-  let message = '';
-
-  try {
-    memoryMigrate(
-      runtime,
-      'global',
-      'core',
-      JSON.stringify({ status: 'active' }),
-      { json: true },
-      io,
-    );
-  } catch (error) {
-    message = error instanceof Error ? error.message : String(error);
-  }
-  assert.match(message, /migration source.*secret/i);
-  assert.doesNotMatch(message, new RegExp(token));
-  assert.doesNotMatch(io.logs.join('\n'), new RegExp(token));
-  assert.equal(readFileSync(source, 'utf8'), before);
-});
 
 test('promotion rejects secrets in every serialized metadata field before logging', () => {
   const { project, memoryRoot, runtime } = fixture();
@@ -288,6 +198,6 @@ test('promotion rejects a global memory root reached through its parent path', (
         promotionOptions('docs/profile.md'),
         capturedIo(),
       ),
-    /promotion requires a project memory scope/i,
+    /promotion requires a (?:verified )?project memory scope/i,
   );
 });

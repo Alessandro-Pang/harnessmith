@@ -9,7 +9,7 @@ const memoryFactClasses = [
 ] as const;
 
 export type MemoryFactClass = (typeof memoryFactClasses)[number];
-export type MemoryFactClassification = 'explicit' | 'derived' | 'legacy-unclassified';
+export type MemoryFactClassification = 'explicit' | 'derived' | 'unclassified';
 
 export interface MemoryFactSemantics {
   factClass: MemoryFactClass | null;
@@ -67,7 +67,7 @@ export function classifyMemoryFact(metadata: Map<string, unknown>): MemoryFactSe
   }
   return {
     factClass: null,
-    classification: 'legacy-unclassified',
+    classification: 'unclassified',
     requiresReverification: false,
   };
 }
@@ -78,7 +78,7 @@ export function classifyMemoryDocument(content: string): MemoryFactSemantics {
   } catch {
     return {
       factClass: null,
-      classification: 'legacy-unclassified',
+      classification: 'unclassified',
       requiresReverification: false,
     };
   }

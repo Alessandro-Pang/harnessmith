@@ -8,8 +8,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.js';
 import { readHostCapabilityMatrix } from '../../scripts/evaluation/contracts/eval-host-capability-matrix-contract.js';
-import { buildHostCapabilityMatrixReport } from '../../scripts/evaluation/eval-host-capability-matrix.js';
 import { evaluationFingerprint } from '../../scripts/evaluation/records/eval-fingerprint.js';
+import { buildHostCapabilityMatrixReport } from '../../scripts/evaluation/reporting/eval-host-capability-matrix.js';
 import { writeCandidateTarball } from './tarball-fixture.js';
 
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));

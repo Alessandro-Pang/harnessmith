@@ -11,7 +11,6 @@ export interface DocumentationManifestEntry {
   owner?: unknown;
   path?: unknown;
   requiredConceptAliases?: unknown;
-  triggers?: unknown;
 }
 
 export interface DocumentationManifest {

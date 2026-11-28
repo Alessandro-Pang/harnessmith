@@ -3,9 +3,9 @@ import {
   buildSemanticJudgePrompt,
   parseAgentJson,
   validateSemanticJudgeOutput,
-} from '../../scripts/evaluation/codex/eval-semantic-review.js';
-import type { SuiteCaseResult } from '../../scripts/evaluation/codex/eval-suite-evidence.js';
-import { evaluationRegistry } from '../../scripts/evaluation/codex/eval-suite-registry.js';
+} from '../../scripts/evaluation/codex/semantic-review/eval-semantic-review.js';
+import type { SuiteCaseResult } from '../../scripts/evaluation/codex/suite/eval-suite-evidence.js';
+import { evaluationRegistry } from '../../scripts/evaluation/codex/suite/eval-suite-registry.js';
 import { evaluateCoverage } from '../../scripts/evaluation/contracts/eval-coverage.js';
 import { verifySuiteEvidence } from '../../scripts/evaluation/contracts/eval-suite-gate.js';
 import { suiteGateResult } from '../../scripts/evaluation/contracts/eval-suite-result.js';
@@ -75,17 +75,14 @@ function coverCoverageAndSuite(): void {
   assert.ok(measured.memory.unmeasured.length < empty.memory.unmeasured.length);
   const gate = suiteGateResult(
     {
-      results: [
-        { scenarioId: 'progressive-disclosure', outcome: 'passed' },
-        { scenarioId: 'blocked-host', outcome: 'infra-blocked' },
-      ],
+      results: [{ scenarioId: 'progressive-disclosure', outcome: 'passed' }],
     } as Parameters<typeof suiteGateResult>[0],
     { packageArtifactSha256: 'pkg', behaviorSha256: 'beh' },
     7,
     ['codex'],
   );
   assert.equal(gate.valid, true);
-  assert.deepEqual(gate.evidence.infraBlocked, ['codex/blocked-host']);
+  assert.deepEqual(gate.evidence.infraBlocked, []);
   assert.throws(
     () =>
       verifySuiteEvidence({

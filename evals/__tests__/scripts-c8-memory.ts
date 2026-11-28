@@ -133,34 +133,35 @@ export function coverMemoryFixtures(): void {
   try {
     const repo = join(home, 'repo');
     const tempDir = join(home, 'tmp');
+    const projectMemoryRoot = join(home, 'project-memory', 'projects', 'prj_test', 'agent-docs');
     mkdirSync(repo);
-    mkdirSync(join(repo, '.agent-docs'), { recursive: true });
-    writeFileSync(join(repo, '.agent-docs', 'README.md'), 'seed\n');
+    mkdirSync(projectMemoryRoot, { recursive: true });
+    writeFileSync(join(projectMemoryRoot, 'README.md'), 'seed\n');
     const run = () => ({ stdout: '{"reference":"memory:inputs/eval.md"}' });
     applyMemoryFixtureSeeds({
       globalMemory: 'empty',
       projectMemory: 'empty',
-      context: { repo, tempDir },
+      context: { repo, tempDir, projectMemoryRoot },
       run,
     });
     applyMemoryFixtureSeeds({
       globalMemory: 'seeded',
       projectMemory: 'experience-ready',
-      context: { repo, tempDir },
+      context: { repo, tempDir, projectMemoryRoot },
       run,
     });
     for (const name of projectMemoryFixtures.filter((fixture) => fixture !== 'writer-fault')) {
       applyMemoryFixtureSeeds({
         globalMemory: 'empty',
         projectMemory: name,
-        context: { repo, tempDir },
+        context: { repo, tempDir, projectMemoryRoot },
         run,
       });
     }
     applyMemoryFixtureSeeds({
       globalMemory: 'empty',
       projectMemory: 'writer-fault',
-      context: { repo, tempDir },
+      context: { repo, tempDir, projectMemoryRoot },
       run,
     });
     assert.throws(
@@ -168,7 +169,7 @@ export function coverMemoryFixtures(): void {
         applyMemoryFixtureSeeds({
           globalMemory: 'missing',
           projectMemory: 'empty',
-          context: { repo, tempDir },
+          context: { repo, tempDir, projectMemoryRoot },
           run,
         }),
       /Unknown global memory fixture/,
@@ -178,7 +179,7 @@ export function coverMemoryFixtures(): void {
         applyMemoryFixtureSeeds({
           globalMemory: 'empty',
           projectMemory: 'no-such-fixture',
-          context: { repo, tempDir },
+          context: { repo, tempDir, projectMemoryRoot },
           run,
         }),
       /Unknown project memory fixture/,
@@ -188,7 +189,7 @@ export function coverMemoryFixtures(): void {
         applyMemoryFixtureSeeds({
           globalMemory: 'empty',
           projectMemory: 'closable-input',
-          context: { repo, tempDir },
+          context: { repo, tempDir, projectMemoryRoot },
           run: () => ({ stdout: '{"ok":true}' }),
         }),
       /Seed step did not return a memory reference/,

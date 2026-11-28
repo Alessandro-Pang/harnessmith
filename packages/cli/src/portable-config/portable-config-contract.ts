@@ -1,6 +1,6 @@
-import { containsAdoptSecret } from '../adoption/adopt-secret.js';
+import { HarnessmithError } from '../shared/errors.js';
 import { sha256Prefixed } from '../shared/files.js';
-import { HarnessmithError } from '../shared/types.js';
+import { containsHighConfidenceSecret } from '../shared/security.js';
 
 export const portableConfigPaths = [
   'AGENTS.md',
@@ -81,7 +81,8 @@ function parseResource(value: unknown): PortableConfigResource {
   if (Buffer.byteLength(item.content, 'utf8') > 256 * 1024) {
     integrity('Portable config resource exceeds byte budget');
   }
-  if (containsAdoptSecret(item.content)) integrity('Portable config resource contains a secret');
+  if (containsHighConfidenceSecret(item.content))
+    integrity('Portable config resource contains a secret');
   if (typeof item.digest !== 'string' || !digestPattern.test(item.digest)) {
     integrity('Invalid portable config resource digest');
   }

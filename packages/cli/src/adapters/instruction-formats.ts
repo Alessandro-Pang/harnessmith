@@ -4,7 +4,7 @@
  * Future formats (for example host-native rule DSLs) register here beside markdown/mdc.
  */
 
-export type InstructionFormatId = 'markdown' | 'mdc';
+import type { InstructionFormatId } from '../shared/scope-types.js';
 
 export interface InstructionFormatDefinition {
   readonly id: InstructionFormatId;

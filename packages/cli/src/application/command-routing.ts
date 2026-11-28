@@ -1,6 +1,6 @@
 import type { HarnessmithCommand } from '../app/program.js';
 
-export type CommandRoute = 'direct' | 'adapter';
+type CommandRoute = 'direct' | 'adapter';
 export type AdapterCommand = Exclude<HarnessmithCommand, 'capabilities' | 'export' | 'import'>;
 
 const directCommands = new Set<HarnessmithCommand>(['capabilities', 'export', 'import']);

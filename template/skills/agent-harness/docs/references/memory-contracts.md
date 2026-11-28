@@ -34,8 +34,8 @@ schema-version: 1
 ```
 
 新建 `input` 使用 input schema v2，另含 `input-purpose`、`retention`、来源和 verbatim 标记；
-`retention: workstream` 必须绑定稳定 `workstream`。episode 可以带稳定 session identity。旧 metadata 只能经
-`memory migrate` 显式迁移，缺失分类保持 legacy，不通过推断修补。
+`retention: workstream` 必须绑定稳定 `workstream`。episode 可以带稳定 session identity。只支持当前
+schema；缺失分类保持 `unclassified`，不通过推断修补，也没有旧格式迁移命令。
 
 当前 typed schema 版本为：`input-schema-version: 2`、`document-purpose-schema-version: 1`、
 `finding-schema-version: 2` 和 `experience-schema-version: 2`。`analytical-finding` 还必须声明
@@ -82,7 +82,7 @@ payload 是 Agent 对单个候选的扁平自评，不是 `discover-candidates` 
 自评语义覆盖：资格判断是否真实执行、候选类型与生命周期、对应 typed writer、任务只读性、价值、来源可核验性、
 授权、root 初始化状态，以及 secret、敏感数据脱敏、一次性授权、可廉价恢复、权威事实重复等负面事实与语义重复
 匹配。精确 key 名、枚举值和完整示例由 `memory evaluate-capture --help` 与源码
-`packages/harness/src/lib/memory/memory-capture-eligibility.ts`（判定语义）、
+`packages/harness/src/lib/memory/input/memory-capture-eligibility.ts`（判定语义）、
 `packages/harness/src/program/memory/memory-capture-eligibility.ts`（payload schema）拥有，本文件不穷举。
 
 `discover-candidates` 的候选只给出 `kind`、`retention`、`purpose` 等线索；Agent 需把 `kind` 映射为 `candidateKind`、
@@ -129,6 +129,6 @@ action；proposal 记录 authority、精确目标、backup/recovery、前置条�
 `--proposal` 与 `--yes`，复用 identity、SafePath、lock、atomic write 和 rollback。active lock 直接拒绝，stale
 lock 只能由同一 typed lock acquisition 回收；unknown、ownerless、身份不完整或无法机械归类的目标保持 `inconclusive`。
 
-维护、迁移、替代和归档命令都必须保留失败路径；任何后续成功命令都不能覆盖前一条执行失败。详细 Task/Handoff
+维护、替代和归档命令都必须保留失败路径；任何后续成功命令都不能覆盖前一条执行失败。详细 Task/Handoff
 证据与 replay 由 [task and replay contracts](task-and-replay-contracts.md) 拥有，CLI 字段由 [CLI contracts](cli-contracts.md)
 拥有。

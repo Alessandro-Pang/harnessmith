@@ -23,14 +23,13 @@ export {
 export { releaseRiskAcceptanceIsValid } from './release-risk-validation.js';
 
 export interface ReleaseState {
-  schemaVersion: 3 | 4 | 5;
+  schemaVersion: 5;
   status: 'prepared' | 'published';
   artifactPath: string;
   artifactSha256: string;
   packageVersion: string;
   preparedAt: string;
-  /** Legacy state may omit this; finalization requires re-preparing instead of guessing HEAD. */
-  preparedHead?: string;
+  preparedHead: string;
   publishedAt?: string;
   evaluation: {
     assurance: 'maintainer-attested-structure' | 'maintainer-attested-risk-exception';
@@ -38,7 +37,7 @@ export interface ReleaseState {
     exactArtifactCoverageCount: number;
     inheritedBehaviorCoverageCount: number;
     inheritedFrom: InheritedEvaluationSource[];
-    evidence?: EvaluationEvidence;
+    evidence: EvaluationEvidence;
     packageArtifactSha256: string;
     behaviorSha256: string;
     harnessVersion: string;
@@ -94,7 +93,6 @@ function hasValidEvaluation(
   value: unknown,
   artifactSha256: unknown,
   packageVersion: unknown,
-  stateSchemaVersion: unknown,
 ): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const evaluation = value as Partial<ReleaseState['evaluation']>;
@@ -144,16 +142,15 @@ function hasValidEvaluation(
     isStringRecord(evaluation.scenarios) &&
     Array.isArray(evaluation.requiredHosts) &&
     JSON.stringify(evaluation.requiredHosts) === JSON.stringify(requiredEvaluationAdapters) &&
-    (Number(stateSchemaVersion) === 5 ? evidenceValid : evaluation.evidence === undefined) &&
+    evidenceValid &&
     (evaluation.assurance === 'maintainer-attested-structure'
       ? !evaluation.riskAcceptance &&
-        (Number(stateSchemaVersion) !== 5 || evaluation.evidence?.infraBlocked.length === 0) &&
+        evaluation.evidence?.infraBlocked.length === 0 &&
         Number(evaluation.coverageCount) >=
           evaluation.requiredHosts.length * Object.keys(evaluation.scenarios).length
       : Number(evaluation.coverageCount) === 0 &&
-        (Number(stateSchemaVersion) !== 5 ||
-          JSON.stringify(evaluation.evidence?.infraBlocked) ===
-            JSON.stringify(evaluation.riskAcceptance?.infraBlockedScenarios ?? [])) &&
+        JSON.stringify(evaluation.evidence?.infraBlocked) ===
+          JSON.stringify(evaluation.riskAcceptance?.infraBlockedScenarios ?? []) &&
         releaseRiskAcceptanceIsValid(
           evaluation.riskAcceptance,
           artifactSha256,
@@ -180,22 +177,21 @@ export function readReleaseState(directory: string): ReleaseState | undefined {
   if (
     !parsed ||
     typeof parsed !== 'object' ||
-    ![3, 4, 5].includes(Number((parsed as Partial<ReleaseState>).schemaVersion)) ||
+    Number((parsed as Partial<ReleaseState>).schemaVersion) !== 5 ||
     !['prepared', 'published'].includes(String((parsed as Partial<ReleaseState>).status)) ||
     typeof (parsed as Partial<ReleaseState>).artifactPath !== 'string' ||
     typeof (parsed as Partial<ReleaseState>).artifactSha256 !== 'string' ||
     !sha256Pattern.test(String((parsed as Partial<ReleaseState>).artifactSha256)) ||
     typeof (parsed as Partial<ReleaseState>).packageVersion !== 'string' ||
     typeof (parsed as Partial<ReleaseState>).preparedAt !== 'string' ||
-    ((parsed as Partial<ReleaseState>).preparedHead !== undefined &&
-      !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(
-        String((parsed as Partial<ReleaseState>).preparedHead),
-      )) ||
+    typeof (parsed as Partial<ReleaseState>).preparedHead !== 'string' ||
+    !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(
+      String((parsed as Partial<ReleaseState>).preparedHead),
+    ) ||
     !hasValidEvaluation(
       (parsed as Partial<ReleaseState>).evaluation,
       (parsed as Partial<ReleaseState>).artifactSha256,
       (parsed as Partial<ReleaseState>).packageVersion,
-      (parsed as Partial<ReleaseState>).schemaVersion,
     )
   ) {
     throw new Error(`Invalid release state structure: ${path}`);

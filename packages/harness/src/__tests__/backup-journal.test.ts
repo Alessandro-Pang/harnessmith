@@ -4,14 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
-import { ensureProjectBinding } from '../lib/backup/identity.js';
-import { hasCompletedTransfer } from '../lib/backup/restore-journal.js';
-import { storePath } from '../lib/memory/project-registry-files.js';
+} from '../lib/backup/restore/backup-restore.js';
+import { hasCompletedTransfer } from '../lib/backup/restore/restore-journal.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { ensureProjectBinding } from '../lib/memory/project/project-binding.js';
+import { storePath } from '../lib/memory/project/project-registry-files.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -55,11 +56,9 @@ function fixture() {
     acceptance: ['Restore exactly once'],
     nextAction: 'Verify the journal',
   });
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    memoryDocument('Example finding'),
-  );
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
   return { root, runtime, projectRoot };
 }
 
@@ -88,12 +87,10 @@ test('restore journal enforces identity, source freshness, and safe entries', ()
   expect(hasCompletedTransfer(runtime.stateRoot, proposal, taskId)).toBe(true);
 
   const otherBundle = join(root, 'other-bundle');
+  const sourceExample = join(resolveMemoryRoot(runtime, projectRoot), 'distilled', 'example.md');
   writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    readFileSync(join(projectRoot, '.agent-docs', 'distilled', 'example.md'), 'utf8').replace(
-      'Example finding',
-      'Changed finding',
-    ),
+    sourceExample,
+    readFileSync(sourceExample, 'utf8').replace('Example finding', 'Changed finding'),
   );
   exportProjectBackup({ runtime, projectRoot, output: otherBundle });
   const otherProposal = planProjectBackupRestore({

@@ -1,4 +1,5 @@
-import { packageVersion } from '../installation/install-template.js';
+import { HarnessmithError } from '../shared/errors.js';
+import { packageVersion } from '../shared/package-metadata.js';
 import type { Adapter } from '../shared/types.js';
 import {
   collectDiagnosticAdapter,
@@ -7,6 +8,11 @@ import {
   diagnosticsMaxCommandBytes,
 } from './diagnostics-runtime.js';
 
+/** Must stay aligned with diagnostics-report.schema.json adapters/budget maxItems and maximum. */
+export const diagnosticsMaxAdapters = 8;
+/** Must stay aligned with diagnostics-report.schema.json failures maxItems. */
+export const diagnosticsMaxFailures = 20;
+
 export function createDiagnosticsReport(
   adapters: Adapter[],
   {
@@ -14,11 +20,21 @@ export function createDiagnosticsReport(
     project = process.cwd(),
   }: { env?: NodeJS.ProcessEnv; project?: string } = {},
 ) {
+  if (adapters.length > diagnosticsMaxAdapters) {
+    throw new HarnessmithError(
+      'CLI_USAGE',
+      `Diagnostics supports at most ${diagnosticsMaxAdapters} adapters per report`,
+      2,
+    );
+  }
   const failures: DiagnosticFailure[] = [];
   const collected = adapters.map((adapter) =>
     collectDiagnosticAdapter(adapter, env, project, failures),
   );
-  const truncated = collected.some((adapter) => adapter.truncated);
+  // The schema caps the failures list; dropping overflow must stay explicit, never silent.
+  const failuresTruncated = failures.length > diagnosticsMaxFailures;
+  const reportedFailures = failuresTruncated ? failures.slice(0, diagnosticsMaxFailures) : failures;
+  const truncated = collected.some((adapter) => adapter.truncated) || failuresTruncated;
   const adaptersReport = collected.map(({ truncated: _truncated, ...adapter }) => ({
     ...adapter,
     subsystems: [
@@ -42,14 +58,14 @@ export function createDiagnosticsReport(
           : ('inconclusive' as const),
     privacy: { uploaded: false, persisted: false, previewOnly: true },
     budget: {
-      maxAdapters: 8,
+      maxAdapters: diagnosticsMaxAdapters,
       maxCommandBytes: diagnosticsMaxCommandBytes,
       timeoutMs: diagnosticsCommandTimeoutMs,
       truncated,
     },
     package: { version: packageVersion },
     adapters: adaptersReport,
-    failures,
+    failures: reportedFailures,
     verification: ['harnessmith diagnostics --agent <agent> --json', 'harnessmith health --json'],
   };
 }

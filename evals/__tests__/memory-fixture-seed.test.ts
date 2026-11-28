@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { evaluationRegistry } from '../../scripts/evaluation/codex/eval-suite-registry.js';
+import { evaluationRegistry } from '../../scripts/evaluation/codex/suite/eval-suite-registry.js';
 import { evaluateCoverage } from '../../scripts/evaluation/contracts/eval-coverage.js';
 import {
   applyMemoryFixtureSeeds,
@@ -91,11 +91,15 @@ function markdownUnder(directory: string): string[] {
 function seedProject(name: string) {
   const fixture = disposable();
   runHarness(fixture.env, fixture.repo, ['init', 'global']);
-  runHarness(fixture.env, fixture.repo, ['init', 'project', fixture.repo]);
+  runHarness(fixture.env, fixture.repo, ['init', 'project', fixture.repo, '--projection']);
   applyMemoryFixtureSeeds({
     globalMemory: 'empty',
     projectMemory: name,
-    context: { repo: fixture.repo, tempDir: fixture.tempDir },
+    context: {
+      repo: fixture.repo,
+      tempDir: fixture.tempDir,
+      projectMemoryRoot: join(fixture.repo, '.agent-docs'),
+    },
     run: (argv) => runHarness(fixture.env, fixture.repo, argv),
   });
   return { ...fixture, projectMemory: join(fixture.repo, '.agent-docs') };
@@ -177,7 +181,6 @@ test('memory operation coverage cells become executable after the fixtures are a
     'archive',
     'maintain',
     'repair',
-    'migrate',
     'curate',
     'curation-apply',
   ];
@@ -235,8 +238,9 @@ test('fixture seeding fails closed on unknown fixtures and missing references', 
   onTestFinished(() => rmSync(home, { recursive: true, force: true }));
   const repo = join(home, 'repo');
   const tempDir = join(home, 'tmp');
-  mkdirSync(join(repo, '.agent-docs'), { recursive: true });
-  const context = { repo, tempDir };
+  const projectMemoryRoot = join(home, 'project-memory', 'projects', 'prj_test', 'agent-docs');
+  mkdirSync(projectMemoryRoot, { recursive: true });
+  const context = { repo, tempDir, projectMemoryRoot };
   const run = () => ({ stdout: '{"reference":"memory:inputs/eval.md"}' });
 
   assert.throws(
@@ -271,12 +275,13 @@ test('the seeded global fixture reconciles the profile through the injected runn
   onTestFinished(() => rmSync(home, { recursive: true, force: true }));
   const repo = join(home, 'repo');
   const tempDir = join(home, 'tmp');
-  mkdirSync(join(repo, '.agent-docs'), { recursive: true });
+  const projectMemoryRoot = join(home, 'project-memory', 'projects', 'prj_test', 'agent-docs');
+  mkdirSync(projectMemoryRoot, { recursive: true });
   const calls: string[][] = [];
   applyMemoryFixtureSeeds({
     globalMemory: 'seeded',
     projectMemory: 'experience-ready',
-    context: { repo, tempDir },
+    context: { repo, tempDir, projectMemoryRoot },
     run: (argv) => {
       calls.push(argv);
       return { stdout: '{"reference":"memory:inputs/eval.md"}' };

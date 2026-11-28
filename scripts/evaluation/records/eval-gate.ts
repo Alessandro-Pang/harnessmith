@@ -1,8 +1,7 @@
 import { Command, InvalidArgumentError } from 'commander';
 import { gateEvaluationRecords, validateEvaluationRecords } from '../contracts/eval-contract.js';
-import { compareHostEvaluationEvidence } from '../eval-comparison.js';
 import { planEvaluation } from '../planning/eval-planning.js';
-import { EvaluationGateError } from '../records/eval-gate-failure.js';
+import { compareHostEvaluationEvidence } from '../reporting/eval-comparison.js';
 import { evaluationFingerprint, releaseArtifactPath } from './eval-fingerprint.js';
 import { normalizeEvalGateArgs } from './eval-gate-args.js';
 
@@ -132,10 +131,6 @@ function main(): void {
 try {
   main();
 } catch (error) {
-  if (error instanceof EvaluationGateError && process.argv.includes('--json')) {
-    process.stderr.write(`${JSON.stringify(error.result)}\n`);
-  } else {
-    console.error(error instanceof Error ? error.message : String(error));
-  }
+  console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
 }

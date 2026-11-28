@@ -12,13 +12,6 @@ export interface Runtime {
   /** Mutable user-data home (`~/.harnessmith`, overridable with `HARNESS_HOME`). */
   readonly harnessHome: string;
   readonly hostAdapter: string;
-  /**
-   * Removed identity alias of `harnessRoot`; production runtimes no longer carry it and
-   * internal consumers must read `harnessRoot`. Kept optional only so external fixtures
-   * outside this package (CLI template tests, search benchmark) still typecheck.
-   * @deprecated Use `harnessRoot`.
-   */
-  readonly installedHarness?: string;
   readonly docsRoot: string;
   /** Mutable runtime state (`<user-data home>/state`), kept outside the distributed skill. */
   readonly stateRoot: string;
@@ -59,7 +52,7 @@ interface TaskBaseline {
 }
 
 interface TaskEvidenceBase {
-  producer: 'harness' | 'external' | 'legacy';
+  producer: 'harness' | 'external';
   verificationPassed: boolean;
   taskId: string;
   criterionId: string | null;
@@ -93,16 +86,7 @@ interface ObservationTaskEvidence extends TaskEvidenceBase {
   host?: string;
 }
 
-interface LegacyTaskEvidence extends TaskEvidenceBase {
-  type: 'legacy';
-  reference: string;
-}
-
-export type TaskEvidence =
-  | CommandTaskEvidence
-  | ArtifactTaskEvidence
-  | ObservationTaskEvidence
-  | LegacyTaskEvidence;
+export type TaskEvidence = CommandTaskEvidence | ArtifactTaskEvidence | ObservationTaskEvidence;
 
 interface AcceptanceCriterion {
   id: string;

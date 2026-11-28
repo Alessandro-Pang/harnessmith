@@ -3,7 +3,15 @@ import { readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { supportedAdapters } from '../../scripts/evaluation/records/eval-fingerprint.js';
-import { currentFingerprint, root, run, temporaryDirectory, writeRun } from './run-fixture.js';
+import { buildHostCapabilityMatrixReport } from '../../scripts/evaluation/reporting/eval-host-capability-matrix.js';
+import {
+  candidateArtifact,
+  currentFingerprint,
+  root,
+  run,
+  temporaryDirectory,
+  writeRun,
+} from './run-fixture.js';
 
 function writePassingMatrix(runsDirectory: string, evaluatedAt: string): void {
   const scenarioIds = Object.keys(currentFingerprint().scenarios);
@@ -19,7 +27,7 @@ function writePassingMatrix(runsDirectory: string, evaluatedAt: string): void {
   }
 }
 
-test('release gate uses the latest evaluated record for each host and scenario cell', () => {
+test('matrix report uses the latest evaluated record for each host and scenario cell', () => {
   const runsDirectory = temporaryDirectory();
   const earlier = new Date(Date.now() - 120_000).toISOString();
   const latest = new Date(Date.now() - 60_000).toISOString();
@@ -33,13 +41,17 @@ test('release gate uses the latest evaluated record for each host and scenario c
     scenarioId: 'progressive-disclosure',
   });
 
-  const result = run(['gate', '--runs-dir', runsDirectory]);
+  const report = buildHostCapabilityMatrixReport({ candidateArtifact, runsDirectory });
+  const cell = report.cells.find(
+    ({ host, capabilityId }) =>
+      host === 'codex' && capabilityId === 'high-value-read-only-analysis',
+  );
 
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /behavior-failed codex\/progressive-disclosure/);
+  assert.equal(cell?.status, 'behavior-failed');
+  assert.deepEqual(cell?.recordIds, ['codex-progressive-disclosure-latest']);
 });
 
-test('release gate rejects a tied latest evaluatedAt for the same matrix cell', () => {
+test('matrix report rejects a tied latest evaluatedAt for the same matrix cell', () => {
   const runsDirectory = temporaryDirectory();
   const evaluatedAt = new Date(Date.now() - 60_000).toISOString();
   writePassingMatrix(runsDirectory, evaluatedAt);
@@ -51,31 +63,25 @@ test('release gate rejects a tied latest evaluatedAt for the same matrix cell', 
     scenarioId: 'progressive-disclosure',
   });
 
-  const result = run(['gate', '--runs-dir', runsDirectory]);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /ambiguous latest evaluatedAt.*codex\/progressive-disclosure/i);
+  assert.throws(
+    () => buildHostCapabilityMatrixReport({ candidateArtifact, runsDirectory }),
+    /ambiguous latest evaluatedAt.*codex\/progressive-disclosure/i,
+  );
 });
 
-test.each([
-  {
-    name: 'future evaluation',
+test('release gate fails closed on behavior-only records regardless of timestamp ordering', () => {
+  const runsDirectory = temporaryDirectory();
+  writeRun(runsDirectory, {
     finishedAt: new Date().toISOString(),
     evaluatedAt: new Date(Date.now() + 60_000).toISOString(),
-  },
-  {
-    name: 'evaluation before completion',
-    finishedAt: new Date().toISOString(),
-    evaluatedAt: new Date(Date.now() - 60_000).toISOString(),
-  },
-])('release gate rejects a $name timestamp ordering', ({ finishedAt, evaluatedAt }) => {
-  const runsDirectory = temporaryDirectory();
-  writeRun(runsDirectory, { evaluatedAt, finishedAt });
+  });
 
   const result = run(['gate', '--runs-dir', runsDirectory]);
 
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /stale codex\/progressive-disclosure/);
+  assert.match(result.stderr, /complete unified evaluation suite record is required/);
+  assert.match(result.stderr, /pnpm run eval:codex/);
+  assert.doesNotMatch(result.stderr, /stale codex/);
 });
 
 test('validator rejects high-confidence credentials in the run record itself', () => {

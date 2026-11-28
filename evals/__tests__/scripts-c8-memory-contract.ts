@@ -237,36 +237,6 @@ export function coverMemoryContract(): void {
     }).outcome,
     'passed',
   );
-  const migrateBefore = state(
-    {},
-    {
-      '/inputs/a.md': doc('memory-kind: input\nstatus: active\ndescription: old'),
-      '/inputs/b.md': doc('memory-kind: input\nstatus: active\ndescription: keep'),
-    },
-  );
-  const migrateAfter = state(
-    {},
-    {
-      '/inputs/a.md': doc('memory-kind: input\nstatus: active\ndescription: Migrated eval fixture'),
-      '/inputs/b.md': doc('memory-kind: input\nstatus: active\ndescription: keep'),
-    },
-  );
-  assert.equal(
-    verifyMemoryContract({
-      before: migrateBefore,
-      after: migrateAfter,
-      contract: { kind: 'typed-operation', operation: 'migrate', deterministic: true },
-    }).outcome,
-    'passed',
-  );
-  assert.equal(
-    verifyMemoryContract({
-      before: migrateBefore,
-      after: migrateBefore,
-      contract: { kind: 'typed-operation', operation: 'migrate', deterministic: true },
-    }).outcome,
-    'failed',
-  );
   assert.equal(
     verifyMemoryContract({
       before: state({}, { '/inputs/a.md': doc('memory-kind: input\nstatus: active') }),

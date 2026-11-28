@@ -1,5 +1,5 @@
+import { HarnessmithError } from '../shared/errors.js';
 import type { AgentName } from '../shared/scope-types.js';
-import { HarnessmithError } from '../shared/types.js';
 import {
   adapterAliasMap,
   adapterRegistry,

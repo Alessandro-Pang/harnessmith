@@ -13,14 +13,15 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initTask } from '../commands/task/task.js';
-import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/backup-export.js';
+import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
-import { ensureProjectBinding } from '../lib/backup/identity.js';
-import { transferTaskId } from '../lib/backup/task-restore.js';
-import { findIdentityByAliases } from '../lib/memory/project-registry-files.js';
+} from '../lib/backup/restore/backup-restore.js';
+import { transferTaskId } from '../lib/backup/restore/task-restore.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { ensureProjectBinding } from '../lib/memory/project/project-binding.js';
+import { findIdentityByAliases } from '../lib/memory/project/project-registry-files.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { readTask, taskPath, writeTask } from '../lib/task/task-store.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
@@ -64,8 +65,9 @@ Durable backup content with replacement character: \uFFFD
 
 function seedDurable(projectRoot: string, runtime: ReturnType<typeof harnessRuntime>): void {
   initializeProjectMemory(runtime, projectRoot);
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(join(projectRoot, '.agent-docs', 'distilled', 'example.md'), durableDocument());
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), durableDocument());
 }
 
 function privateInput(projectRoot: string, runtime: ReturnType<typeof harnessRuntime>): void {
@@ -111,6 +113,11 @@ describe('backup security and isolation', () => {
       'source-task',
       'Restore project memory safely',
     );
+    initializeProjectMemory(runtime, targetRoot, {
+      projectId: manifest.project.projectId,
+      identityHint: manifest.project,
+    });
+    const targetMemoryRoot = resolveMemoryRoot(runtime, targetRoot);
     const existing = initTask(runtime, {
       project: targetRoot,
       id: taskId,
@@ -120,7 +127,12 @@ describe('backup security and isolation', () => {
     });
     existing.status = 'complete';
     for (const criterion of existing.acceptance) criterion.status = 'passed';
-    writeTask(taskPath(targetRoot, taskId), existing);
+    writeTask(
+      taskPath(targetRoot, taskId, targetMemoryRoot),
+      existing,
+      capturedIo(),
+      targetMemoryRoot,
+    );
     const proposal = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot });
 
     expect(() =>
@@ -131,7 +143,7 @@ describe('backup security and isolation', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/conflict/i);
-    expect(readTask(targetRoot, taskId).value.status).toBe('complete');
+    expect(readTask(targetRoot, taskId, targetMemoryRoot).value.status).toBe('complete');
   });
 
   test('rejects replay after the transferred Task status or evidence has changed', () => {
@@ -156,10 +168,16 @@ describe('backup security and isolation', () => {
     });
     const taskId = result.taskIds[0];
     if (!taskId) throw new Error('Expected transferred Task');
-    const changed = readTask(targetRoot, taskId).value;
+    const targetMemoryRoot = resolveMemoryRoot(runtime, targetRoot);
+    const changed = readTask(targetRoot, taskId, targetMemoryRoot).value;
     changed.status = 'complete';
     for (const criterion of changed.acceptance) criterion.status = 'passed';
-    writeTask(taskPath(targetRoot, taskId), changed);
+    writeTask(
+      taskPath(targetRoot, taskId, targetMemoryRoot),
+      changed,
+      capturedIo(),
+      targetMemoryRoot,
+    );
 
     expect(() =>
       applyProjectBackupRestore({
@@ -235,13 +253,15 @@ describe('backup security and isolation', () => {
       projectRoot: secondTarget,
       proposalId: secondProposal.proposalId,
     });
-    const archived = (project: string) =>
-      readdirSync(join(project, '.agent-docs', '_archive'), { recursive: true })
+    const archived = (project: string, projectRuntime: ReturnType<typeof harnessRuntime>) =>
+      readdirSync(join(resolveMemoryRoot(projectRuntime, project), '_archive'), { recursive: true })
         .map(String)
         .filter((path) => path.includes('/imports/'))
         .sort();
-    expect(archived(secondTarget)).toEqual(archived(targetRoot));
-    expect(archived(secondTarget).every((path) => !path.includes('/imports/_archive/'))).toBe(true);
+    expect(archived(secondTarget, secondRuntime)).toEqual(archived(targetRoot, targetRuntime));
+    expect(
+      archived(secondTarget, secondRuntime).every((path) => !path.includes('/imports/_archive/')),
+    ).toBe(true);
   });
 
   test('rejects unlisted resource links, directory links, and hardlinked manifests', () => {

@@ -31,17 +31,14 @@ export interface DocumentationRouteOptions {
 }
 
 export interface DocumentationRouteReport {
-  version: 3;
+  version: 4;
   status: 'matched' | 'unmatched' | 'ambiguous';
   /** The caller-provided terms, retained for audit and replay. */
   rawQuery: string[];
   /** Normalized terms used by the matcher. */
   normalizedQuery: string[];
-  /** @deprecated Use normalizedQuery. Kept for v3 consumers. */
-  query: string[];
   routes: DocumentationRoute[];
   primaryPlaybook: DocumentationRoute | null;
-  top1: DocumentationRoute | null;
   ambiguity: string[];
   topics: DocumentationRoute[];
   omittedTopics: DocumentationRoute[];
@@ -162,14 +159,12 @@ export function routeDocumentation(
     .filter(([, evidence]) => evidence.negated)
     .map(([name]) => name);
   return {
-    version: 3,
+    version: 4,
     status,
     rawQuery,
     normalizedQuery: terms,
-    query: terms,
     routes,
     primaryPlaybook: playbooks.primary,
-    top1: playbooks.primary,
     ambiguity: playbooks.ambiguity,
     topics: topics.topics,
     omittedTopics: topics.omittedTopics,

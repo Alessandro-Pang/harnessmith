@@ -21,7 +21,7 @@ import {
   resolveMemoryRoot,
 } from '../commands/memory/memory.js';
 import { contextSearch } from '../commands/search/search.js';
-import { parseFrontmatter } from '../lib/documentation/frontmatter.js';
+import { parseFrontmatter } from '../lib/contract/frontmatter.js';
 import { parseRepositoryMap, renderRepositoryMap } from '../lib/repository-map/repository-map.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
@@ -36,7 +36,7 @@ function memoryDocument(title: string, body = '', newline = '\n'): string {
     '---',
     `title: ${title}`,
     `description: ${title} memory`,
-    'type: session-handoff',
+    'type: working-note',
     'memory-kind: episode',
     'status: active',
     'owners: [test-owner]',
@@ -118,27 +118,22 @@ test('global memory initializes a compact user profile and routes to it from cor
   memoryCheck(runtime, 'global', capturedIo());
 });
 
-test('personal overlay initialization migrates a stale repository-map pointer', () => {
+test('personal overlay initialization leaves existing content unchanged', () => {
   const root = temporaryRoot();
   const runtime = harnessRuntime(root);
   initPersonal(runtime, capturedIo());
   const rules = join(runtime.personalHome, 'AGENTS.md');
-  writeFileSync(
-    rules,
-    readFileSync(rules, 'utf8').replace(
-      `${runtime.personalHome}/projects/repository-map.md`,
-      '~/.agent-harness/projects/repository-map.md',
-    ),
+  const edited = readFileSync(rules, 'utf8').replace(
+    `${runtime.personalHome}/projects/repository-map.md`,
+    '~/.agent-harness/projects/repository-map.md',
   );
+  writeFileSync(rules, edited);
 
   const io = capturedIo();
   initPersonal(runtime, io);
 
-  assert.match(elementAt(io.logs, 0), /Migrated stale personal Harness overlay pointers/);
-  assert.ok(
-    readFileSync(rules, 'utf8').includes(`${runtime.personalHome}/projects/repository-map.md`),
-  );
-  assert.doesNotMatch(readFileSync(rules, 'utf8'), /\.agent-harness\/projects\/repository-map\.md/);
+  assert.match(elementAt(io.logs, 0), /already initialized/);
+  assert.equal(readFileSync(rules, 'utf8'), edited);
 });
 
 test('personal overlay initialization is idempotent and preserves user rules', () => {
@@ -172,7 +167,7 @@ test('personal overlay initialization rejects concurrent writers', () => {
   assert.equal(existsSync(join(runtime.personalHome, 'AGENTS.md')), false);
 });
 
-test('project initialization keeps ignore rules inside the memory root', () => {
+test('project initialization leaves host ignore rules and the checkout untouched', () => {
   const root = temporaryRoot();
   const project = join(root, 'project');
   const nested = join(project, 'packages', 'app');
@@ -186,15 +181,14 @@ test('project initialization keeps ignore rules inside the memory root', () => {
   initProject(runtime, nested, capturedIo());
   assert.equal(readFileSync(join(project, '.gitignore'), 'utf8'), 'node_modules/\n');
   assert.equal(readFileSync(join(project, '.ignore'), 'utf8'), 'generated/\n');
-  for (const name of ['.gitignore', '.ignore'])
-    assert.equal(readFileSync(join(project, '.agent-docs', name), 'utf8'), '*\n');
-  assert.equal(
-    execFileSync('git', ['-C', project, 'check-ignore', '.agent-docs/core.md'], {
-      encoding: 'utf8',
-    }).trim(),
-    '.agent-docs/core.md',
+  for (const name of ['.gitignore', '.ignore']) {
+    assert.equal(existsSync(join(resolveMemoryRoot(runtime, project), name)), false);
+    assert.equal(existsSync(join(project, name === '.gitignore' ? '.gitignore' : '.ignore')), true);
+  }
+  assert.equal(existsSync(join(project, '.agent-docs')), false);
+  const metadata = parseFrontmatter(
+    readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8'),
   );
-  const metadata = parseFrontmatter(readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8'));
   assert.equal(metadata.get('project'), 'project');
   assert.throws(() => initProject(runtime, join(root, 'missing')), /does not exist/);
 });
@@ -222,7 +216,7 @@ test('project memory ignores local host-evaluation artifacts', () => {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const artifacts = join(project, '.agent-docs', 'host-evals', 'runs', 'run-1');
+  const artifacts = join(resolveMemoryRoot(runtime, project), 'host-evals', 'runs', 'run-1');
   mkdirSync(artifacts, { recursive: true });
   writeFileSync(
     join(artifacts, 'transcript.md'),
@@ -247,17 +241,16 @@ test('project memory ignores local host-evaluation artifacts', () => {
 test('project initialization participates in the project memory root lock', () => {
   const root = temporaryRoot();
   const project = join(root, 'project');
-  const memoryRoot = join(project, '.agent-docs');
-  mkdirSync(memoryRoot, { recursive: true });
+  mkdirSync(project, { recursive: true });
+  const runtime = harnessRuntime(root);
+  const storeRoot = join(root, 'host', 'project-memory');
+  mkdirSync(storeRoot, { recursive: true });
   execFileSync('git', ['-C', project, 'init', '-q']);
-  const release = lockfile.lockSync(memoryRoot, { realpath: false });
+  const release = lockfile.lockSync(storeRoot, { realpath: false });
   onTestFinished(() => release());
 
-  assert.throws(
-    () => initProject(harnessRuntime(root), project, capturedIo()),
-    /memory is being updated/i,
-  );
-  assert.equal(existsSync(join(memoryRoot, 'core.md')), false);
+  assert.throws(() => initProject(runtime, project, capturedIo()), /memory is being updated/i);
+  assert.equal(existsSync(join(storeRoot, 'projects')), false);
   assert.equal(existsSync(join(project, '.gitignore')), false);
 });
 
@@ -376,7 +369,7 @@ test('memory check enforces kind lifecycle links, unique sessions, and secret hy
   const runtime = harnessRuntime(root);
   initGlobal(runtime, capturedIo());
   const first = memoryDocument('First', '-----BEGIN OPENSSH PRIVATE KEY-----')
-    .replace('type: session-handoff', 'type: user-input')
+    .replace('type: working-note', 'type: user-input')
     .replace('memory-kind: episode', 'memory-kind: input')
     .replace('status: active', 'status: superseded')
     .replace('schema-version: 1', 'session-id: duplicate-session\nschema-version: 1');
@@ -421,7 +414,7 @@ test('memory check rejects duplicate, malformed, and oversized user-profile entr
   writeFileSync(
     profile,
     memoryDocument('User Profile', `# Current Profile\n\n${entries.join('\n')}`)
-      .replace('type: session-handoff', 'type: user-profile')
+      .replace('type: working-note', 'type: user-profile')
       .replace('memory-kind: episode', 'memory-kind: distilled')
       .replace('project: test', 'project: global'),
   );

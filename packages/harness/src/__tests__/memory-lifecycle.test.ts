@@ -8,9 +8,8 @@ import { initGlobal } from '../commands/init.js';
 import { memoryCheck } from '../commands/memory/memory.js';
 import { archiveMemory, supersedeMemory } from '../commands/memory/memory-lifecycle.js';
 import { memoryMaintenance } from '../commands/memory/memory-maintenance.js';
-import { memoryMigrate } from '../commands/memory/memory-migration.js';
-import { inputContentDigest } from '../lib/memory/memory-input.js';
-import { memoryMaintenanceWarnings } from '../lib/memory/memory-maintenance.js';
+import { inputContentDigest } from '../lib/memory/input/memory-input.js';
+import { memoryMaintenanceWarnings } from '../lib/memory/maintenance/memory-maintenance.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function temporaryRoot(): string {
@@ -24,7 +23,7 @@ function memoryDocument(title: string, body = ''): string {
     '---',
     `title: ${title}`,
     `description: ${title} memory`,
-    'type: session-handoff',
+    'type: working-note',
     'memory-kind: episode',
     'status: active',
     'owners: [test-owner]',
@@ -64,13 +63,13 @@ test('memory maintenance reports unindexed, expired, and closed candidates', () 
   assert.deepEqual(report.closed, ['closed.md']);
 });
 
-test('memory maintenance surfaces legacy, generic-action, and workstream inputs for review', () => {
+test('memory maintenance surfaces generic-action and workstream inputs for review', () => {
   const root = temporaryRoot();
   const runtime = harnessRuntime(root);
   initGlobal(runtime, capturedIo());
   const inputDocument = (title: string, content: string) =>
     memoryDocument(title, `# 原始输入\n\n${content}`)
-      .replace('type: session-handoff', 'type: user-input')
+      .replace('type: working-note', 'type: user-input')
       .replace('memory-kind: episode', 'memory-kind: input')
       .replace(
         'schema-version: 1',
@@ -78,33 +77,29 @@ test('memory maintenance surfaces legacy, generic-action, and workstream inputs 
           'input-source: chat',
           `content-digest: sha256:${inputContentDigest(`${content}\n`, 'chat', true)}`,
           'verbatim: true',
+          'input-schema-version: 2',
+          'input-purpose: explicit-retain',
+          'retention: durable',
+          `document-purpose: ${title}`,
+          'document-purpose-schema-version: 1',
           'schema-version: 1',
         ].join('\n'),
       );
-  writeFileSync(join(runtime.memoryHome, 'legacy-submit.md'), inputDocument('Submit', '提交'));
+  writeFileSync(join(runtime.memoryHome, 'generic-submit.md'), inputDocument('Submit', '提交'));
   writeFileSync(
     join(runtime.memoryHome, 'release-risk.md'),
-    inputDocument('Release risk', 'Accept the release risk.').replace(
-      'input-source: chat',
-      [
-        'input-schema-version: 2',
-        'input-source: chat',
-        'input-purpose: risk-decision',
-        'retention: workstream',
-        'workstream: release-0-7-1',
-      ].join('\n'),
-    ),
+    inputDocument('Release risk', 'Accept the release risk.')
+      .replace('input-purpose: explicit-retain', 'input-purpose: risk-decision')
+      .replace('retention: durable', 'retention: workstream\nworkstream: release-0-7-1'),
   );
 
   const report = memoryMaintenance(runtime, 'global', { json: true }, capturedIo());
 
   assert.equal(report.activeInputCount, 2);
-  assert.deepEqual(report.legacyInputs, ['legacy-submit.md']);
-  assert.deepEqual(report.genericActionInputs, ['legacy-submit.md']);
+  assert.deepEqual(report.genericActionInputs, ['generic-submit.md']);
   assert.deepEqual(report.workstreamInputs, ['release-risk.md']);
-  assert.deepEqual(memoryMaintenanceWarnings(report).slice(-3), [
-    'legacy input: legacy-submit.md',
-    'generic action input: legacy-submit.md',
+  assert.deepEqual(memoryMaintenanceWarnings(report).slice(-2), [
+    'generic action input: generic-submit.md',
     'active workstream input: release-risk.md',
   ]);
 });
@@ -165,179 +160,6 @@ test('memory mutations reject concurrent writers through the shared root lock', 
     /memory is being updated/i,
   );
   assert.match(readFileSync(join(runtime.memoryHome, 'source.md'), 'utf8'), /status: active/);
-});
-
-test('memory migration is proposal-only by default and preserves replaced legacy metadata', () => {
-  const root = temporaryRoot();
-  const runtime = harnessRuntime(root);
-  initGlobal(runtime, capturedIo());
-  const source = join(runtime.memoryHome, 'legacy.md');
-  writeFileSync(
-    source,
-    memoryDocument('Legacy')
-      .replace('memory-kind: episode\n', '')
-      .replace('status: active', 'status: Draft for Maintainer Review')
-      .replace('schema-version: 1', 'schema-version: 0'),
-  );
-  const before = readFileSync(source, 'utf8');
-
-  const report = memoryMigrate(
-    runtime,
-    'global',
-    'legacy',
-    JSON.stringify({ 'memory-kind': 'evidence', status: 'complete' }),
-    {},
-    capturedIo(),
-  );
-
-  assert.equal(report.mode, 'proposal-only');
-  assert.equal(report.ready, true);
-  assert.equal(report.proposedUpdates['legacy-status'], 'Draft for Maintainer Review');
-  assert.equal(report.proposedUpdates['legacy-schema-version'], 0);
-  assert.equal(Object.hasOwn(report.proposedUpdates, 'fact-class'), false);
-  assert.equal(Object.hasOwn(report.proposedUpdates, 'document-purpose'), false);
-  assert.equal(readFileSync(source, 'utf8'), before);
-
-  const applied = memoryMigrate(
-    runtime,
-    'global',
-    'legacy',
-    JSON.stringify({ 'memory-kind': 'evidence', status: 'complete' }),
-    { apply: true },
-    capturedIo(),
-  );
-  assert.equal(applied.mode, 'applied');
-  assert.match(readFileSync(source, 'utf8'), /legacy-status: Draft for Maintainer Review/);
-  assert.doesNotMatch(readFileSync(source, 'utf8'), /^fact-class:/m);
-  assert.doesNotMatch(readFileSync(source, 'utf8'), /^document-purpose:/m);
-  memoryCheck(runtime, 'global', capturedIo());
-});
-
-test('memory migration reclassifies legacy input summaries without breaking their digest', () => {
-  const root = temporaryRoot();
-  const runtime = harnessRuntime(root);
-  initGlobal(runtime, capturedIo());
-  const source = join(runtime.memoryHome, 'legacy-input.md');
-  const summary = 'User accepted the release-scoped risk and authorized the current release.';
-  writeFileSync(
-    source,
-    memoryDocument('Legacy input', `# 原始输入\n\n${summary}`)
-      .replace('type: session-handoff', 'type: user-input')
-      .replace('memory-kind: episode', 'memory-kind: input')
-      .replace(
-        'schema-version: 1',
-        [
-          'input-source: chat',
-          `content-digest: sha256:${inputContentDigest(`${summary}\n`, 'chat', true)}`,
-          'verbatim: true',
-          'schema-version: 1',
-        ].join('\n'),
-      ),
-  );
-  const before = readFileSync(source, 'utf8');
-  const updates = JSON.stringify({
-    'input-schema-version': 2,
-    'input-purpose': 'risk-decision',
-    retention: 'workstream',
-    workstream: 'release-0-7-1',
-    verbatim: false,
-  });
-
-  const proposal = memoryMigrate(runtime, 'global', 'legacy-input', updates, {}, capturedIo());
-  assert.equal(proposal.ready, true);
-  assert.equal(readFileSync(source, 'utf8'), before);
-
-  memoryMigrate(runtime, 'global', 'legacy-input', updates, { apply: true }, capturedIo());
-  const migrated = readFileSync(source, 'utf8');
-  assert.match(migrated, /^verbatim: false$/m);
-  assert.match(migrated, /^# 可靠摘要$/m);
-  assert.doesNotMatch(migrated, /^# 原始输入$/m);
-  assert.match(
-    migrated,
-    new RegExp(`^content-digest: sha256:${inputContentDigest(summary, 'chat', false)}$`, 'm'),
-  );
-  memoryCheck(runtime, 'global', capturedIo());
-});
-
-test('memory migration refuses incomplete proposals and participates in the root lock', () => {
-  const root = temporaryRoot();
-  const runtime = harnessRuntime(root);
-  initGlobal(runtime, capturedIo());
-  const source = join(runtime.memoryHome, 'legacy.md');
-  writeFileSync(source, memoryDocument('Legacy').replace('memory-kind: episode\n', ''));
-
-  const incomplete = memoryMigrate(runtime, 'global', 'legacy', '{}', {}, capturedIo());
-  assert.equal(incomplete.ready, false);
-  assert.equal(
-    incomplete.issues.some((issue) => issue.includes('memory-kind')),
-    true,
-  );
-  assert.throws(
-    () => memoryMigrate(runtime, 'global', 'legacy', '{}', { apply: true }, capturedIo()),
-    /not ready/i,
-  );
-
-  const release = lockfile.lockSync(runtime.memoryHome, { realpath: false });
-  onTestFinished(() => release());
-  assert.throws(
-    () =>
-      memoryMigrate(
-        runtime,
-        'global',
-        'legacy',
-        JSON.stringify({ 'memory-kind': 'episode' }),
-        { apply: true },
-        capturedIo(),
-      ),
-    /memory is being updated/i,
-  );
-  assert.doesNotMatch(readFileSync(source, 'utf8'), /legacy-schema-version/);
-});
-
-test('memory migration validates root references before apply and preserves the source on failure', () => {
-  const root = temporaryRoot();
-  const runtime = harnessRuntime(root);
-  initGlobal(runtime, capturedIo());
-  const source = join(runtime.memoryHome, 'legacy.md');
-  writeFileSync(source, memoryDocument('Legacy'));
-  const before = readFileSync(source, 'utf8');
-  const updates = JSON.stringify({ 'derived-from': 'memory:missing' });
-
-  const proposal = memoryMigrate(runtime, 'global', 'legacy', updates, {}, capturedIo());
-  assert.equal(proposal.ready, false);
-  assert.equal(
-    proposal.issues.some((issue) => /Broken memory reference/.test(issue)),
-    true,
-  );
-  assert.throws(
-    () => memoryMigrate(runtime, 'global', 'legacy', updates, { apply: true }, capturedIo()),
-    /not ready/i,
-  );
-  assert.equal(readFileSync(source, 'utf8'), before);
-});
-
-test('memory migration can repair one legacy document while another remains invalid', () => {
-  const root = temporaryRoot();
-  const runtime = harnessRuntime(root);
-  initGlobal(runtime, capturedIo());
-  for (const name of ['first', 'second']) {
-    writeFileSync(
-      join(runtime.memoryHome, `${name}.md`),
-      memoryDocument(name).replace('memory-kind: episode\n', ''),
-    );
-  }
-
-  const applied = memoryMigrate(
-    runtime,
-    'global',
-    'first',
-    JSON.stringify({ 'memory-kind': 'episode' }),
-    { apply: true },
-    capturedIo(),
-  );
-  assert.equal(applied.ready, true);
-  assert.match(readFileSync(join(runtime.memoryHome, 'first.md'), 'utf8'), /memory-kind: episode/);
-  assert.throws(() => memoryCheck(runtime, 'global', capturedIo()), /issue/);
 });
 
 test('memory archive participates in the shared root lock', () => {

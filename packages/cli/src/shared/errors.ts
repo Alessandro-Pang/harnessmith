@@ -8,7 +8,7 @@ export type HarnessmithErrorCode =
   | 'STATE_CONFLICT'
   | 'INTERNAL_ERROR';
 
-export type HarnessmithErrorOptions = ErrorOptions & { reason?: string };
+type HarnessmithErrorOptions = ErrorOptions & { reason?: string };
 
 export class HarnessmithError extends Error {
   readonly code: HarnessmithErrorCode;

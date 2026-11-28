@@ -11,11 +11,11 @@ import {
 } from '../../lib/bootstrap/bootstrap-memory.js';
 import type { DocumentationIntent } from '../../lib/documentation/docs-routing.js';
 import { listFiles } from '../../lib/filesystem/files.js';
-import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
-import { projectSnapshot } from '../../lib/project/project.js';
+import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { taskSummary } from '../../lib/task/task-model.js';
-import { readTask } from '../../lib/task/task-store.js';
+import { readTask, taskBelongsToCheckout } from '../../lib/task/task-store.js';
+import { projectSnapshot } from '../../lib/workspace/project-snapshot.js';
 import type { Io, ProjectSnapshot, Runtime, TaskSummary } from '../../types.js';
 import { type BootstrapRouteSummary, bootstrapRoute } from './bootstrap-route.js';
 
@@ -86,11 +86,14 @@ function readBootstrapTasks(runtime: Runtime, snapshot: ProjectSnapshot, reasons
     return { state: 'skipped' as const, active: [] as TaskSummary[], discovered: 0 };
   }
   try {
-    const working = join(resolveMemoryRoot(runtime, snapshot.root), 'working');
+    const memoryRoot = resolveMemoryRoot(runtime, snapshot.root);
+    const working = join(memoryRoot, 'working');
     const listed = existsSync(working)
       ? listFiles(working)
           .filter((path) => basename(path) === 'task.json')
-          .map((path) => readTask(snapshot.root, basename(dirname(path))))
+          .map((path) => basename(dirname(path)))
+          .filter((id) => taskBelongsToCheckout(snapshot.root, id, memoryRoot))
+          .map((id) => readTask(snapshot.root, id, memoryRoot))
           .map(({ value, snapshot: current }) => taskSummary(value, current))
           .sort((left, right) => right.updated.localeCompare(left.updated))
       : [];

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
@@ -40,7 +40,9 @@ test('documentation site has reproducible local build, search, links, and Pages 
 
   const deadCodeConfig = read('config/knip.json');
   assert.match(deadCodeConfig, /site\/\.vitepress\/config\.ts/);
-  assert.match(deadCodeConfig, /"mermaid"/);
+  // Mermaid is genuinely imported through the VitePress config (plugin + peer dependency),
+  // so the dead-code gate must analyse it instead of ignoring it.
+  assert.doesNotMatch(deadCodeConfig, /"mermaid"|"vitepress-plugin-mermaid"/);
 
   assert.match(read('apps/docs/site/.vitepress/theme/custom.css'), /:focus-visible/);
 

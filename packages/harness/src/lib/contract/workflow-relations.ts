@@ -1,8 +1,8 @@
-import { Ajv2020 } from 'ajv/dist/2020.js';
 import workflowRelationsSchema from '../../../../../template/skills/agent-harness/assets/schemas/workflow-relations.schema.json' with {
   type: 'json',
 };
 import type { TaskStatus } from '../../types.js';
+import { compileJsonSchema, schemaErrorsText } from '../schema/assert-json-schema.js';
 
 /**
  * Pure workflow relation contract: relation inputs, report shape, task reference
@@ -26,8 +26,7 @@ export interface MemoryRelationInput {
   sourceRefs: string[];
 }
 
-const relationsAjv = new Ajv2020({ allErrors: true, strict: true });
-const validateWorkflowRelationsSchema = relationsAjv.compile(workflowRelationsSchema);
+const validateWorkflowRelationsSchema = compileJsonSchema(workflowRelationsSchema);
 
 type WorkflowRelationConflictCode = 'orphan-task-reference' | 'cross-workstream-binding';
 
@@ -165,7 +164,7 @@ export function buildWorkflowRelationReport(
   // shipping a report shape that its own schema rejects.
   if (!validateWorkflowRelationsSchema(report)) {
     throw new Error(
-      `Invalid workflow relation report: ${relationsAjv.errorsText(validateWorkflowRelationsSchema.errors, { separator: '; ' })}`,
+      `Invalid workflow relation report: ${schemaErrorsText(validateWorkflowRelationsSchema)}`,
     );
   }
   return report;

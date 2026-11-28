@@ -16,6 +16,7 @@ import {
 import { adapterCapabilities, createAdapter } from '../adapters/adapters.js';
 import { normalizeAgents, supportedAgents } from '../adapters/agent-selection.js';
 import { instructionFormats, instructionRenderer } from '../adapters/instruction-formats.js';
+import { HarnessmithError } from '../shared/errors.js';
 
 const repositoryRoot = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
 
@@ -32,24 +33,29 @@ test('adapter registry is the single host inventory for CLI selection and aliase
   assert.deepEqual(normalizeAgents(['claude-code']), ['claude']);
   assert.deepEqual(normalizeAgents(['kimi-code']), ['kimi']);
   assert.deepEqual(normalizeAgents(['dsh', 'deepseek-harness']), ['deepseek']);
-  assert.deepEqual(normalizeAgents(['1', '2', '3', '4', '5', '6', '7', '8']), [
-    ...supportedAgentNames,
-  ]);
+  assert.deepEqual(normalizeAgents(['pi-agent']), ['pi']);
   assert.deepEqual([...adapterAliasMap().entries()].sort(), [
-    ['1', 'codex'],
-    ['2', 'cursor'],
-    ['3', 'claude'],
-    ['4', 'opencode'],
-    ['5', 'kimi'],
-    ['6', 'zed'],
-    ['7', 'deepseek'],
-    ['8', 'pi'],
     ['claude-code', 'claude'],
     ['deepseek-harness', 'deepseek'],
     ['dsh', 'deepseek'],
     ['kimi-code', 'kimi'],
     ['pi-agent', 'pi'],
   ]);
+});
+
+test('undocumented numeric agent selection fails closed', () => {
+  for (const value of ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '1,2', '3 4']) {
+    assert.throws(
+      () => normalizeAgents([value]),
+      (error: unknown) =>
+        error instanceof HarnessmithError &&
+        error.code === 'CLI_USAGE' &&
+        error.exitCode === 2 &&
+        /Unsupported agent/.test(error.message),
+      `numeric selection must be rejected: ${value}`,
+    );
+  }
+  assert.equal(adapterAliasMap().has('1'), false);
 });
 
 test('capabilities and labels always come from the registry entry', () => {

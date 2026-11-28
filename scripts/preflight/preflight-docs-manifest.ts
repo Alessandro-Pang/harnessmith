@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
+import { parseFrontmatterDocument } from '../../packages/harness/src/lib/contract/frontmatter.js';
 import { normalizeRoutingText } from '../../packages/harness/src/lib/documentation/docs-routing-matching.js';
-import { parseFrontmatterDocument } from '../../packages/harness/src/lib/documentation/frontmatter.js';
 
 export interface ManifestEntry {
   actionAliases?: unknown;
@@ -12,7 +12,6 @@ export interface ManifestEntry {
   owner?: unknown;
   path?: unknown;
   requiredConceptAliases?: unknown;
-  triggers?: unknown;
 }
 
 export interface DocsManifest {
@@ -56,8 +55,7 @@ export function missingCanonicalRouteIds(manifest: unknown): string[] {
 }
 
 function aliasField(entry: ManifestEntry): unknown {
-  const aliases = entry.kind === 'playbook' ? entry.actionAliases : entry.conceptAliases;
-  return aliases === undefined ? entry.triggers : aliases;
+  return entry.kind === 'playbook' ? entry.actionAliases : entry.conceptAliases;
 }
 
 function metadataIsInvalid(
@@ -67,6 +65,7 @@ function metadataIsInvalid(
   const kinds = new Set(['playbook', 'topic', 'standard']);
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return true;
   if (typeof entry.kind !== 'string' || !kinds.has(entry.kind)) return true;
+  if ('triggers' in entry) return true;
   // `priority` was never consulted by route selection; its presence is a stale signal.
   if ('priority' in entry) return true;
   if (

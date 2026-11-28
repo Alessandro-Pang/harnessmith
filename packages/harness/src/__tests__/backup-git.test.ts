@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { execa, execaSync } from 'execa';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
-import { runGitBackup } from '../lib/backup/git-backup.js';
-import { readGitBackupState, writeGitBackupState } from '../lib/backup/git-backup-store.js';
-import { readProjectBinding } from '../lib/memory/project-registry-files.js';
+import { runGitBackup } from '../lib/backup/git/git-backup.js';
+import { readGitBackupState, writeGitBackupState } from '../lib/backup/git/git-backup-store.js';
+import { readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import {
   cleanupBackupGitRoots,
   backupGitCommand as command,

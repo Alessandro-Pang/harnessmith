@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { execaSync } from 'execa';
-import { templateRoot } from '../installation/install-template.js';
 import { sha256Prefixed } from '../shared/files.js';
+import { templateRoot } from '../shared/package-metadata.js';
 
 export const diagnosticsMaxCommandBytes = 256 * 1024;
 export const diagnosticsCommandTimeoutMs = 10_000;

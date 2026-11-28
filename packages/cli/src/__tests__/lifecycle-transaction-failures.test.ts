@@ -39,7 +39,7 @@ vi.mock('../temporary-resources/temporary-resource.js', async (importOriginal) =
   };
 });
 
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import {
   LifecycleRecoveryError,
   lifecycleTransaction,

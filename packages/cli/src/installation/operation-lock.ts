@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import lockfile from 'proper-lockfile';
+import { errorMessage, HarnessmithError } from '../shared/errors.js';
 import { lockStaleMilliseconds } from '../shared/lock-stale.js';
 import { assertSafePath, assertSafeScopePaths } from '../shared/safe-path.js';
 import type { Adapter } from '../shared/types.js';
-import { errorMessage, HarnessmithError } from '../shared/types.js';
 
 const operationLockName = '.harnessmith-operation.lock';
 

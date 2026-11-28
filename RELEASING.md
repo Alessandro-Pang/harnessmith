@@ -58,10 +58,9 @@ Publishing is a maintainer-authorized external write. Never publish only because
    artifact digest, behavior fingerprint, and compact Host matrix summary. An explicit `--package-artifact` or
    `HARNESS_RELEASE_ARTIFACT` replaces any older prepared state; only a run without either setting resumes the
    existing snapshot. Current releases require exact-artifact Host Eval coverage and set
-   `inheritedBehaviorCoverageCount` to zero. Inherited evidence and legacy attestations may be inspected only
-   through the explicit `historicalReadOnly` verification path; they cannot satisfy `release:prepare`,
-   `finalize`, or CI verification. The state binds the full `preparedHead` commit. Legacy state without that
-   field must be prepared again rather than guessing a commit. `finalize` verifies `main`, unchanged
+   `inheritedBehaviorCoverageCount` to zero. Only the current schema 5 state and attestation are accepted;
+   older states, inherited evidence, and legacy attestations fail closed. The state binds the full
+   `preparedHead` commit. `finalize` verifies `main`, unchanged
    `preparedHead`, an absent target tag, and the allowed worktree changes before its first file write or Git
    mutation; revalidation on the same HEAD is deterministic. It then writes the bounded
    `release-attestation.json`, creates a Conventional Commit, and creates a signed `vX.Y.Z` tag. It does not

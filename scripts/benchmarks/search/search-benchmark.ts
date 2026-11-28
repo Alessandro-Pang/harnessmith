@@ -63,7 +63,6 @@ function fixtureRuntime(root: string): Runtime {
     distributionRoot: join(root, 'distribution'),
     harnessHome: join(root, 'host'),
     hostAdapter: 'test',
-    installedHarness,
     docsRoot: join(installedHarness, 'docs'),
     stateRoot: join(root, 'host', 'state'),
     memoryHome: join(root, 'memory'),

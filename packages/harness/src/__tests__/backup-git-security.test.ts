@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { execa } from 'execa';
 import { afterEach, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
-import { materializeGitBackup } from '../lib/backup/git-backup-fetch.js';
+import { materializeGitBackup } from '../lib/backup/git/git-backup-fetch.js';
 import {
   cleanupBackupGitRoots,
   backupGitCommand as command,

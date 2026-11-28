@@ -9,7 +9,7 @@ import {
   type CandidateDiscoveryEvent,
   candidateDiscoverySources,
   discoverMemoryCandidates,
-} from '../../lib/memory/memory-candidate-discovery.js';
+} from '../../lib/memory/input/memory-candidate-discovery.js';
 import type { Io } from '../../types.js';
 import type { CommandRunner } from '../types.js';
 

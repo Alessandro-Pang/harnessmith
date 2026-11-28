@@ -138,8 +138,8 @@ useful diagnostics but cannot become a current release pass. `infra-blocked`, `i
 `evaluator-inconclusive`, `evaluator-failed`, and `behavior-failed` remain non-passing outcomes. Historical
 schemas remain readable for diagnosis; they do not satisfy the current suite gate.
 
-Release state and attestation retain `exact`, `inherited`, and `infra-blocked` fields for schema
-compatibility. The current suite gate puts passing cells in `exact`, sets
+The current schema 5 release state and attestation retain `exact`, `inherited`, and `infra-blocked`
+fields to make evidence classification explicit. The current suite gate puts passing cells in `exact`, sets
 `inheritedBehaviorCoverageCount` to zero, and leaves inherited lists empty. `infra-blocked` never counts
 toward passing coverage; a risk exception does not convert a blocked result into a passed suite.
 

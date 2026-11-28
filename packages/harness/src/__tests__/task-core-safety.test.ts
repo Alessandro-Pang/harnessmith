@@ -16,16 +16,19 @@ import { memoryCheck } from '../commands/memory/memory.js';
 import { checkpointTask, closeTask, initTask } from '../commands/task/task.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
 import { modeMatches } from '../lib/filesystem/portable-mode.js';
-import { contentMemoryReferences } from '../lib/memory/memory-validation.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { contentMemoryReferences } from '../lib/memory/core/memory-validation.js';
 import { writeTaskWithProgress } from '../lib/task/task-store.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture(): { project: string; runtime: ReturnType<typeof harnessRuntime> } {
-  const project = mkdtempSync(join(tmpdir(), 'harness-task-core-safety-'));
-  onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+  const root = mkdtempSync(join(tmpdir(), 'harness-task-core-safety-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const project = join(root, 'project');
+  mkdirSync(project, { recursive: true });
   execFileSync('git', ['-C', project, 'init', '-q']);
   writeFileSync(join(project, 'verification.txt'), 'verification scope\n');
-  return { project, runtime: harnessRuntime(project) };
+  return { project, runtime: harnessRuntime(root) };
 }
 
 function memoryDocument(title: string): string {
@@ -64,9 +67,9 @@ test('task core labels escape literal memory tokens without creating broken refe
     },
     capturedIo(),
   );
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   const progress = readFileSync(
-    join(task.projectRoot, '.agent-docs', 'working', task.id, 'progress.md'),
+    join(resolveMemoryRoot(runtime, task.projectRoot), 'working', task.id, 'progress.md'),
     'utf8',
   );
 
@@ -97,6 +100,7 @@ test('task progress treats checkpoint and closure summaries as opaque user text'
       summary: 'Observed the literal text memory:checkpoint-does-not-exist.',
     },
     capturedIo(),
+    runtime,
   );
   closeTask(
     {
@@ -107,10 +111,11 @@ test('task progress treats checkpoint and closure summaries as opaque user text'
       nextAction: 'Resume without resolving memory:next-does-not-exist.',
     },
     capturedIo(),
+    runtime,
   );
 
   const progress = readFileSync(
-    join(project, '.agent-docs', 'working', task.id, 'progress.md'),
+    join(resolveMemoryRoot(runtime, project), 'working', task.id, 'progress.md'),
     'utf8',
   );
   assert.match(progress, /memory:checkpoint-does-not-exist/);
@@ -130,7 +135,7 @@ test('a forged task-ledger marker cannot hide broken references in ordinary memo
     },
     capturedIo(),
   );
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = join(resolveMemoryRoot(runtime, project));
   writeFileSync(
     join(memoryRoot, 'fake.md'),
     `---
@@ -174,7 +179,7 @@ test('closing a task removes only its exact core token and retains prefix and si
     },
     capturedIo(),
   );
-  const memoryRoot = join(task.projectRoot, '.agent-docs');
+  const memoryRoot = join(resolveMemoryRoot(runtime, task.projectRoot));
   const reference = `memory:working/${task.id}/progress`;
   const prefixReference = `${reference}-old`;
   writeFileSync(
@@ -219,9 +224,10 @@ test('closing a task removes only its exact core token and retains prefix and si
       scope: ['verification.txt'],
     },
     capturedIo(),
+    runtime,
   );
 
-  closeTask({ project, id: task.id, summary: 'Completed safely' }, capturedIo());
+  closeTask({ project, id: task.id, summary: 'Completed safely' }, capturedIo(), runtime);
 
   const updated = readFileSync(corePath, 'utf8');
   assert.equal(
@@ -247,7 +253,7 @@ test('failed task progress validation restores task, progress, and core bytes an
     },
     capturedIo(),
   );
-  const memoryRoot = join(task.projectRoot, '.agent-docs');
+  const memoryRoot = join(resolveMemoryRoot(runtime, task.projectRoot));
   const directory = join(memoryRoot, 'working', task.id);
   const paths = {
     task: join(directory, 'task.json'),
@@ -268,6 +274,7 @@ test('failed task progress validation restores task, progress, and core bytes an
         paths.progress,
         'invalid progress without frontmatter\n',
         capturedIo(),
+        memoryRoot,
       ),
     /memory check failed/i,
   );

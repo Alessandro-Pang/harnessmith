@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import type { MemoryMaintenanceReport } from '../memory/memory-maintenance.js';
-import { memoryReference } from '../memory/memory-path.js';
+import { memoryReference } from '../memory/core/memory-path.js';
+import type { MemoryMaintenanceReport } from '../memory/maintenance/memory-maintenance.js';
 import type { BootstrapMemoryRead } from './bootstrap-memory.js';
 
 export const bootstrapRecommendationLimit = 32;
@@ -12,7 +12,6 @@ type BootstrapRecommendationReason =
   | 'maintenance-workstream-input'
   | 'maintenance-unindexed'
   | 'maintenance-generic-action-input'
-  | 'maintenance-legacy-input'
   | 'maintenance-expired-working'
   | 'maintenance-closed';
 
@@ -43,7 +42,6 @@ function maintenanceRecommendationGroups(maintenance: MemoryMaintenanceReport | 
       reason: 'maintenance-generic-action-input',
       priority: 50,
     },
-    { paths: maintenance.legacyInputs, reason: 'maintenance-legacy-input', priority: 40 },
     { paths: maintenance.expiredWorking, reason: 'maintenance-expired-working', priority: 20 },
     { paths: maintenance.closed, reason: 'maintenance-closed', priority: 10 },
   ] as const;

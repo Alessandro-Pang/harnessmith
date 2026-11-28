@@ -1,4 +1,4 @@
-import { commandInvokesReadTool } from '../eval-codex-support.mjs';
+import { commandInvokesReadTool } from '../support/eval-codex-support.mjs';
 
 /** @param {import('./assertion-types.mjs').AssertionContext} context */
 export function buildProfileRecallActions(context) {

@@ -18,7 +18,7 @@ import { memoryCheck, memoryList, memorySearch } from '../commands/memory/memory
 import { captureInput } from '../commands/memory/memory-input.js';
 import { archiveMemory } from '../commands/memory/memory-lifecycle.js';
 import { memoryMaintenance } from '../commands/memory/memory-maintenance.js';
-import { maximumMemoryDocumentBytes } from '../lib/memory/memory-path.js';
+import { maximumMemoryDocumentBytes, resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture(): string {
@@ -106,7 +106,14 @@ test('a project named global still uses the project core layout', () => {
   const result = captureInput(
     runtime,
     project,
-    { title: 'Global-named project', content: 'Keep project scope.', source: 'chat' },
+    {
+      title: 'Global-named project',
+      content: 'Keep project scope.',
+      source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
+    },
     capturedIo(),
   );
   assert.equal(result.action, 'created');
@@ -121,7 +128,7 @@ test('core validation rejects partial project and global hybrid layouts', () => 
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
   initGlobal(runtime, capturedIo());
-  const projectCore = join(project, '.agent-docs', 'core.md');
+  const projectCore = join(resolveMemoryRoot(runtime, project), 'core.md');
   const globalCore = join(runtime.memoryHome, 'core.md');
   writeFileSync(
     projectCore,
@@ -152,7 +159,7 @@ test('project memory rejects a copied global user profile', () => {
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
   initGlobal(runtime, capturedIo());
-  const projectMemory = join(project, '.agent-docs');
+  const projectMemory = resolveMemoryRoot(runtime, project);
   const projectCore = join(projectMemory, 'core.md');
   writeFileSync(
     join(projectMemory, 'profile.md'),
@@ -180,7 +187,7 @@ test('memory reference validation rejects direct and parent-directory symlinks',
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const core = join(memoryRoot, 'core.md');
   const outsideNote = join(outside, 'note.md');
   writeFileSync(outsideNote, memoryDocument('Outside note'));
@@ -206,7 +213,7 @@ test('extensionless memory references resolve only to markdown documents', () =>
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   mkdirSync(join(memoryRoot, 'inputs'));
   const core = join(memoryRoot, 'core.md');
   writeFileSync(core, `${readFileSync(core, 'utf8')}\n- directory is not a doc memory:inputs\n`);
@@ -235,7 +242,7 @@ test('host-evaluation artifacts cannot become memory references or lifecycle tar
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const artifact = join(memoryRoot, 'HOST-EVALS', 'unsafe.md');
   mkdirSync(join(memoryRoot, 'HOST-EVALS'), { recursive: true });
   writeFileSync(
@@ -268,7 +275,7 @@ test('host-evaluation directories are pruned before discovery budgets', () => {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  let deep = join(project, '.agent-docs', 'host-evals');
+  let deep = join(resolveMemoryRoot(runtime, project), 'host-evals');
   for (let index = 0; index < 70; index += 1) deep = join(deep, `depth-${index}`);
   mkdirSync(deep, { recursive: true });
   writeFileSync(join(deep, 'transcript.md'), '# Deep redacted transcript\n');
@@ -283,7 +290,7 @@ test('uppercase archive aliases fail closed across memory operations', () => {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const archive = join(project, '.agent-docs', '_ARCHIVE');
+  const archive = join(resolveMemoryRoot(runtime, project), '_ARCHIVE');
   mkdirSync(archive);
   writeFileSync(
     join(archive, 'old.md'),
@@ -309,7 +316,7 @@ test('empty or nested archive aliases are still part of the validated managed tr
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  mkdirSync(join(project, '.agent-docs', 'working', '_Archive'), { recursive: true });
+  mkdirSync(join(resolveMemoryRoot(runtime, project), 'working', '_Archive'), { recursive: true });
 
   const validation = capturedIo();
   assert.throws(() => memoryCheck(runtime, project, validation), /issue/i);
@@ -323,7 +330,7 @@ test('archive location and archived status must agree', () => {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const archive = join(memoryRoot, '_archive');
   mkdirSync(archive);
   const archivedPath = join(archive, 'old.md');
@@ -353,7 +360,7 @@ test('memory validation rejects oversized Markdown before reading its body', () 
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const oversized = join(project, '.agent-docs', 'oversized.md');
+  const oversized = join(resolveMemoryRoot(runtime, project), 'oversized.md');
   writeFileSync(oversized, '');
   truncateSync(oversized, maximumMemoryDocumentBytes + 1);
 
@@ -374,7 +381,7 @@ test.skipIf(process.platform !== 'linux')(
     execFileSync('git', ['-C', project, 'init', '-q']);
     const runtime = harnessRuntime(root);
     initProject(runtime, project, capturedIo());
-    const memoryRoot = join(project, '.agent-docs');
+    const memoryRoot = resolveMemoryRoot(runtime, project);
     const lower = join(memoryRoot, 'case.md');
     const upper = join(memoryRoot, 'CASE.md');
     writeFileSync(lower, memoryDocument('Lower case path'));
@@ -404,7 +411,7 @@ test('read-only memory commands reject a symlinked memory root', () => {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const outside = join(root, 'outside-memory');
   renameSync(memoryRoot, outside);
   symlinkSync(outside, memoryRoot, 'dir');
@@ -431,7 +438,7 @@ test('indexed checks reject symlinked required project and global entries', () =
   const outsideProfile = join(root, 'outside-profile.md');
   writeFileSync(outsideCore, memoryDocument('Outside core'));
   writeFileSync(outsideProfile, memoryDocument('Outside profile'));
-  const projectCore = join(project, '.agent-docs', 'core.md');
+  const projectCore = join(resolveMemoryRoot(runtime, project), 'core.md');
   const globalProfile = join(runtime.memoryHome, 'profile.md');
   rmSync(projectCore);
   rmSync(globalProfile);

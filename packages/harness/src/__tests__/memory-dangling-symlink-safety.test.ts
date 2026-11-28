@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initGlobal, initProject } from '../commands/init.js';
 import { captureInput } from '../commands/memory/memory-input.js';
-import { maximumMemoryDocumentBytes } from '../lib/memory/memory-path.js';
+import { maximumMemoryDocumentBytes, resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -37,8 +37,8 @@ function assertDanglingLink(path: string, target: string): void {
 
 test('project initialization never replaces a dangling ignore symlink', () => {
   const { project, runtime } = fixture();
-  const memoryRoot = join(project, '.agent-docs');
-  mkdirSync(memoryRoot);
+  initProject(runtime, project, capturedIo());
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const ignore = join(memoryRoot, '.gitignore');
   symlinkSync('missing-ignore-target', ignore);
 
@@ -47,20 +47,25 @@ test('project initialization never replaces a dangling ignore symlink', () => {
       captureInput(
         runtime,
         project,
-        { title: 'Unsafe initialization', content: 'Do not replace links.', source: 'chat' },
+        {
+          title: 'Unsafe initialization',
+          content: 'Do not replace links.',
+          source: 'chat',
+          mode: 'verbatim',
+          purpose: 'explicit-retain',
+          retention: 'durable',
+        },
         capturedIo(),
       ),
     /symbolic link/i,
   );
   assertDanglingLink(ignore, 'missing-ignore-target');
-  assert.equal(existsSync(join(memoryRoot, 'README.md')), false);
-  assert.equal(existsSync(join(memoryRoot, 'core.md')), false);
 });
 
 test('typed capture never replaces a dangling project core symlink', () => {
   const { project, runtime } = fixture();
   initProject(runtime, project, capturedIo());
-  const core = join(project, '.agent-docs', 'core.md');
+  const core = join(resolveMemoryRoot(runtime, project), 'core.md');
   rmSync(core);
   symlinkSync('missing-core-target', core);
 
@@ -69,7 +74,14 @@ test('typed capture never replaces a dangling project core symlink', () => {
       captureInput(
         runtime,
         project,
-        { title: 'Unsafe core', content: 'Preserve the dangling link.', source: 'chat' },
+        {
+          title: 'Unsafe core',
+          content: 'Preserve the dangling link.',
+          source: 'chat',
+          mode: 'verbatim',
+          purpose: 'explicit-retain',
+          retention: 'durable',
+        },
         capturedIo(),
       ),
     /symbolic link/i,
@@ -90,24 +102,30 @@ test('global initialization never replaces a dangling profile symlink', () => {
 
 test('snapshot failure does not leave a newly created project memory root', () => {
   const { project, runtime } = fixture();
-  const memoryRoot = join(project, '.agent-docs');
-  mkdirSync(memoryRoot);
-  const ignore = join(memoryRoot, '.gitignore');
-  writeFileSync(ignore, '');
-  truncateSync(ignore, maximumMemoryDocumentBytes + 1);
-  const before = statSync(ignore).size;
+  initProject(runtime, project, capturedIo());
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  const oversized = join(memoryRoot, 'oversized.md');
+  writeFileSync(oversized, '');
+  truncateSync(oversized, maximumMemoryDocumentBytes + 1);
+  const before = statSync(oversized).size;
 
   assert.throws(
     () =>
       captureInput(
         runtime,
         project,
-        { title: 'Oversized ignore', content: 'Do not leave scaffolding.', source: 'chat' },
+        {
+          title: 'Oversized document',
+          content: 'Do not leave scaffolding.',
+          source: 'chat',
+          mode: 'verbatim',
+          purpose: 'explicit-retain',
+          retention: 'durable',
+        },
         capturedIo(),
       ),
-    /exceeds .* bytes/i,
+    /exceeds .* bytes|byte budget exceeded/i,
   );
-  assert.equal(statSync(ignore).size, before);
-  assert.equal(existsSync(join(memoryRoot, 'README.md')), false);
-  assert.equal(existsSync(join(memoryRoot, 'core.md')), false);
+  assert.equal(statSync(oversized).size, before);
+  assert.equal(existsSync(join(memoryRoot, 'inputs')), false);
 });

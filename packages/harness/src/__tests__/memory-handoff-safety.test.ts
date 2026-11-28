@@ -16,6 +16,7 @@ import { initProject } from '../commands/init.js';
 import { memoryCheck } from '../commands/memory/memory.js';
 import * as memoryAutopilot from '../commands/memory/memory-autopilot.js';
 import { archiveMemory } from '../commands/memory/memory-lifecycle.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture(prefix: string) {
@@ -48,7 +49,7 @@ test('Closing a handoff rejects duplicate routes before removing its exact point
     { ...options, session: 'section-thread-2' },
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const validCore = readFileSync(corePath, 'utf8');
   const withOtherRoutes = validCore
     .replace('## Active Work\n', `## Active Work\n\n- historical route ${first.reference}\n`)
@@ -167,7 +168,7 @@ test('Unchanged handoff capture still validates unrelated managed memory', () =>
     reason: 'phase' as const,
   };
   memoryAutopilot.captureHandoff(runtime, project, options, capturedIo());
-  writeFileSync(join(project, '.agent-docs', 'bad.md'), 'missing frontmatter\n');
+  writeFileSync(join(resolveMemoryRoot(runtime, project), 'bad.md'), 'missing frontmatter\n');
 
   assert.throws(
     () => memoryAutopilot.captureHandoff(runtime, project, options, capturedIo()),
@@ -178,7 +179,7 @@ test('Unchanged handoff capture still validates unrelated managed memory', () =>
 test('typed handoff source references protect their memory target from archival', () => {
   const { project, runtime } = fixture('harness-handoff-source-reference-');
   initProject(runtime, project, capturedIo());
-  const target = join(project, '.agent-docs', 'evidence.md');
+  const target = join(resolveMemoryRoot(runtime, project), 'evidence.md');
   writeFileSync(
     target,
     `---
@@ -252,8 +253,8 @@ test('handoff identity rejects case-folded filename collisions without writing',
 test('handoff identity rejects a non-handoff document with the same session id', () => {
   const { project, runtime } = fixture('harness-handoff-type-collision-');
   initProject(runtime, project, capturedIo());
-  const path = join(project, '.agent-docs', 'sessions', 'unrelated.md');
-  mkdirSync(join(project, '.agent-docs', 'sessions'), { recursive: true });
+  const path = join(resolveMemoryRoot(runtime, project), 'sessions', 'unrelated.md');
+  mkdirSync(join(resolveMemoryRoot(runtime, project), 'sessions'), { recursive: true });
   const unrelated = `---
 title: Unrelated working note
 description: Must not become a handoff
@@ -276,7 +277,7 @@ session-id: collision-id
 # Preserve me
 `;
   writeFileSync(path, unrelated);
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const originalCore = readFileSync(corePath, 'utf8');
 
   assert.throws(
@@ -321,7 +322,7 @@ test('handoff identity rejects a case-folded legacy session collision', () => {
     .replace(/^snapshot-mode: replace\n/m, '');
   renameSync(created.path, legacyPath);
   writeFileSync(legacyPath, legacy);
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const originalCore = readFileSync(corePath, 'utf8').replace(
     created.reference,
     created.reference.replace(/legacy-id$/, 'legacy'),
@@ -365,7 +366,7 @@ test('closing a handoff removes a case-folded active reference alias', () => {
     },
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const alias = `memory:${created.reference.slice('memory:'.length).toUpperCase()}`;
   writeFileSync(corePath, readFileSync(corePath, 'utf8').replace(created.reference, alias));
 
@@ -397,7 +398,7 @@ test('closing a handoff removes a dot-segment active reference alias', () => {
     },
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const alias = created.reference.replace('memory:sessions/', 'memory:./sessions/');
   writeFileSync(corePath, readFileSync(corePath, 'utf8').replace(created.reference, alias));
 

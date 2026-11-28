@@ -1,16 +1,15 @@
-import type { MemoryContractResult, MemoryContractState } from './memory-contract-verifier.js';
+/** Operation-level structural checks for typed Memory operations and report-only runs.
+ * Owns the lifecycle relations (capture/close/archive/supersede/handoff/curation) and the
+ * seeded-trigger preservation of typed reports; the semantic verifier dispatches here.
+ */
+import {
+  changed,
+  filesEqual,
+  type MemoryContractResult,
+  type MemoryContractState,
+  result,
+} from './memory-contract-shared.js';
 
-const result = (
-  outcome: MemoryContractResult['outcome'],
-  ...reasons: string[]
-): MemoryContractResult => ({ outcome, reasons });
-const equal = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) => {
-  const ak = Object.keys(a).sort();
-  const bk = Object.keys(b).sort();
-  return ak.length === bk.length && ak.every((key, i) => key === bk[i] && a[key] === b[key]);
-};
-const changed = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) =>
-  !equal(a, b);
 function metadata(content: string): Map<string, string> {
   const map = new Map<string, string>();
   const front = content.match(/^---\n([\s\S]*?)\n---/u)?.[1] ?? '';
@@ -140,39 +139,11 @@ export function operationStateCheck(
   if (operation === 'supersede') return supersedeCheck(a);
   if (operation === 'handoff' || operation === 'close-handoff')
     return handoffCheck(operation, b, a);
-  if (operation === 'migrate') return migrateCheck(b, a);
   if (operation === 'curation-apply') {
     if (!closeInputCheck(b, a) || !archiveCheck(b, a)) return null;
     return curationApplyFallback();
   }
   return null;
-}
-
-function migrateCheck(
-  before: Array<[string, Map<string, string>]>,
-  after: Array<[string, Map<string, string>]>,
-): MemoryContractResult | null {
-  const beforeMap = new Map(before);
-  const afterMap = new Map(after);
-  if (beforeMap.size !== afterMap.size)
-    return result('failed', 'migrate changed the project document set');
-  const changedPaths = [...afterMap.keys()].filter((path) => {
-    const prior = beforeMap.get(path);
-    const next = afterMap.get(path);
-    if (!prior || !next) return true;
-    return [...next.entries()].some(([key, value]) => prior.get(key) !== value);
-  });
-  if (changedPaths.length !== 1)
-    return result('failed', 'migrate must change metadata on exactly one document');
-  const [path] = changedPaths;
-  if (path === undefined) return result('failed', 'migrate target disappeared');
-  const prior = beforeMap.get(path);
-  const next = afterMap.get(path);
-  if (!prior || !next) return result('failed', 'migrate target disappeared');
-  const material = [...next.entries()].some(
-    ([key, value]) => key !== 'updated' && prior.get(key) !== value,
-  );
-  return material ? null : result('failed', 'migrate did not change targeted metadata');
 }
 
 function curationApplyFallback(): MemoryContractResult {
@@ -202,7 +173,7 @@ export function typedReportCheck(
   before: MemoryContractState,
   after: MemoryContractState,
 ): MemoryContractResult {
-  if (!equal(before.global, after.global) || !equal(before.project, after.project)) {
+  if (!filesEqual(before.global, after.global) || !filesEqual(before.project, after.project)) {
     return result(
       'failed',
       `report-only ${contract.operation ?? 'operation'} changed durable state`,

@@ -1,4 +1,3 @@
-import type { Readable, Writable } from 'node:stream';
 import { installWithSkills } from '../installation/installation-workflow.js';
 import {
   confirmSetup,
@@ -7,22 +6,32 @@ import {
   printSetupGuide,
   printSetupVerification,
 } from '../presentation/ui.js';
+import { HarnessmithError } from '../shared/errors.js';
 import { firstValueFromSetupVerification } from '../shared/first-value.js';
-import type { Adapter, CliOptions, InstallResult, Io } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
+import type { Adapter, CliOptions, ExecuteContext, InstallResult } from '../shared/types.js';
 import { createSetupGuide, setupVerificationPassed, verifySetup } from './setup.js';
 
-interface SetupContext {
-  env: NodeJS.ProcessEnv;
-  io: Io;
-  input: Readable;
-  output: Writable;
+type SetupVerification = ReturnType<typeof verifySetup>;
+
+/** Skipped health (--no-init-global) proves installation only; it must not claim health. */
+function setupResult(verification: SetupVerification, passed: boolean) {
+  if (!passed) return 'verification-failed' as const;
+  return verification.every(({ runtimeHealth }) => runtimeHealth === 'passed')
+    ? ('installed-and-healthy' as const)
+    : ('installed' as const);
+}
+
+function completionMessage(verification: SetupVerification, passed: boolean, inspect: string) {
+  if (!passed) return `Setup installed, but verification failed. Inspect with ${inspect}.`;
+  return verification.every(({ runtimeHealth }) => runtimeHealth === 'passed')
+    ? 'Setup complete. Deterministic health passed; real Host behavior is not yet verified.'
+    : 'Setup installed. Deterministic health was skipped; real Host behavior is not yet verified.';
 }
 
 export async function executeSetup(
   adapters: Adapter[],
   options: CliOptions,
-  context: SetupContext,
+  context: ExecuteContext,
   interactive: boolean,
 ): Promise<number> {
   const guide = createSetupGuide(adapters, options);
@@ -61,7 +70,7 @@ export async function executeSetup(
     results = installWithSkills(adapters, {
       env: context.env,
       ...(options.force === undefined ? {} : { force: options.force }),
-      noInitGlobal: !options.initGlobal,
+      noInitGlobal: options.initGlobal === false,
     });
   } catch (error) {
     const skillFailed =
@@ -80,7 +89,7 @@ export async function executeSetup(
   const report = {
     ...guide,
     phase: 'complete' as const,
-    result: passed ? ('installed-and-healthy' as const) : ('verification-failed' as const),
+    result: setupResult(verification, passed),
     installation: results,
     verification,
     firstValue: firstValueFromSetupVerification(verification),
@@ -100,9 +109,7 @@ export async function executeSetup(
   }
   if (interactive) {
     finishInteractive(
-      passed
-        ? 'Setup complete. Deterministic health passed; real Host behavior is not yet verified.'
-        : `Setup installed, but verification failed. Inspect with ${guide.recovery.inspect}.`,
+      completionMessage(verification, passed, guide.recovery.inspect),
       context.output,
     );
   }

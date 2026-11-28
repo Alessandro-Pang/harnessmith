@@ -15,11 +15,11 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { closeTask, initTask } from '../commands/task/task.js';
-import { classifyGitFailure, gitRoot, gitVersion } from '../lib/filesystem/git.js';
-import { resolveGitExecutable } from '../lib/filesystem/run-git.js';
-import { projectSnapshot } from '../lib/project/project.js';
-import { createProjectGitBudget, projectGitRaw } from '../lib/project/project-git.js';
+import { gitRoot, gitVersion } from '../lib/filesystem/git.js';
+import { classifyGitFailure, resolveGitExecutable } from '../lib/filesystem/run-git.js';
 import { projectRoot } from '../lib/task/task-store.js';
+import { createProjectGitBudget, projectGitRaw } from '../lib/workspace/project-git.js';
+import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function gitExecutable(bin: string, source: string, mode = 0o755): void {
@@ -120,7 +120,7 @@ test('project snapshot applies one finite deadline to Git probes and fails close
 
 test('workspace digest opens changed files without following a symlink', () => {
   const source = readFileSync(
-    join(process.cwd(), 'packages/harness/src/lib/memory/project-snapshot.ts'),
+    join(process.cwd(), 'packages/harness/src/lib/workspace/project-snapshot.ts'),
     'utf8',
   );
   assert.match(source, /openSync\(path, constants\.O_RDONLY \| \(constants\.O_NOFOLLOW \|\| 0\)\)/);
@@ -319,11 +319,14 @@ test('project Git probes disable repository-controlled fsmonitor hooks', () => {
 });
 
 test('blocked close reuses one snapshot while holding the task lock', () => {
-  const project = mkdtempSync(join(tmpdir(), 'harness-task-close-snapshot-'));
-  onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+  const root = mkdtempSync(join(tmpdir(), 'harness-task-close-snapshot-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const project = join(root, 'project');
+  mkdirSync(project, { recursive: true });
   execFileSync('git', ['-C', project, 'init', '-q']);
+  const runtime = harnessRuntime(root);
   initTask(
-    harnessRuntime(project),
+    runtime,
     { project, id: 'blocked-budget', objective: 'Wait safely', acceptance: ['Access arrives'] },
     capturedIo(),
   );
@@ -339,8 +342,11 @@ test('blocked close reuses one snapshot while holding the task lock', () => {
         nextAction: 'Obtain access',
       },
       capturedIo(),
+      runtime,
     ),
   );
 
-  assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 7);
+  // One root discovery for the command, one for the central context, and a
+  // single six-probe snapshot reused inside the task lock (no re-snapshot).
+  assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 8);
 });

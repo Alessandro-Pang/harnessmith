@@ -1,14 +1,14 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { errorMessage, type Io, type Runtime } from '../../types.js';
-import type { MemoryRootKind } from '../memory/memory-autopilot-document-rules.js';
+import type { MemoryRootKind } from '../contract/memory-root-kind.js';
+import { memoryRootKindForContext } from '../memory/core/memory-root-kind.js';
+import { validateMemoryRoot } from '../memory/core/memory-validation.js';
 import {
   memoryMaintenanceReport,
   memoryMaintenanceWarnings,
-} from '../memory/memory-maintenance.js';
-import { memoryRootKindForContext } from '../memory/memory-root-kind.js';
-import { validateMemoryRoot } from '../memory/memory-validation.js';
-import { resolveProjectMemoryContext } from '../memory/project-memory-context.js';
+} from '../memory/maintenance/memory-maintenance.js';
+import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
 import { workflowRelationsForProject } from '../workflow/workflow-relations.js';
 import type { HealthCheck } from './health-types.js';
 
@@ -76,27 +76,12 @@ export function projectMemoryHealth(
   today: string,
 ): HealthCheck {
   const context = resolveProjectMemoryContext(runtime, projectRoot);
-  const memoryRoot = context.memoryRoot;
-  const check = memoryHealth(
+  return memoryHealth(
     'project-memory',
-    memoryRoot,
+    context.memoryRoot,
     today,
     ['README.md', 'core.md'],
     memoryRootKindForContext(context),
     context.projectRoot,
   );
-  if (check.status === 'failed') return check;
-  const missingIgnoreRules: string[] = [];
-  for (const name of ['.gitignore', '.ignore']) {
-    const path = join(memoryRoot, name);
-    if (!(existsSync(path) && readFileSync(path, 'utf8').split(/\r?\n/).includes('*')))
-      missingIgnoreRules.push(`missing project memory ignore rule: ${path}`);
-  }
-  if (missingIgnoreRules.length === 0) return check;
-  return {
-    id: 'project-memory',
-    status: 'failed',
-    message: 'Project memory ignore contract failed',
-    details: missingIgnoreRules,
-  };
 }

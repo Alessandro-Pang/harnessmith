@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { parseFrontmatter } from '../lib/documentation/frontmatter.js';
-import type { HandoffOptions } from '../lib/memory/memory-handoff.js';
-import { assertHandoffOptions, reconcileHandoffOptions } from '../lib/memory/memory-handoff.js';
-import { handoffIdentityFromMetadata } from '../lib/memory/memory-handoff-identity.js';
+import { parseFrontmatter } from '../lib/contract/frontmatter.js';
+import { handoffIdentityFromMetadata } from '../lib/memory/core/memory-handoff-identity.js';
+import type { HandoffOptions } from '../lib/memory/handoff/memory-handoff.js';
+import {
+  assertHandoffOptions,
+  reconcileHandoffOptions,
+} from '../lib/memory/handoff/memory-handoff.js';
 
 const base: HandoffOptions = {
   session: 'document-boundary',
@@ -136,8 +139,8 @@ test('handoff reconciliation refuses to update a completed snapshot', () => {
   );
 });
 
-test('handoff reconciliation preserves legacy unfinished and promotion sections when open is omitted', () => {
-  const legacy = legacyGenerationOneDocument(`# 目标
+test('handoff reconciliation only carries canonical sections and ignores legacy titles', () => {
+  const legacy = legacyGenerationOneDocument(`# 当前目标
 
 Resume an older handoff.
 
@@ -145,39 +148,34 @@ Resume an older handoff.
 
 Legacy fact.
 
-# 已完成变更
-
-Legacy completed work.
-
 # 验证证据
 
 Legacy verification.
-
-# 未完成项与风险
-
-Legacy unresolved risk.
 
 # 下一步
 
 Continue the legacy work.
 
+# 未完成项与风险
+
+Legacy unresolved risk.
+
 # 需要提升或更新的正式文档
 
 Promote the accepted decision to an ADR.`);
 
-  assert.deepEqual(handoffIdentityFromMetadata(parseFrontmatter(legacy)), {
-    sessionBase: 'document-boundary',
-    generation: 1,
-    sessionId: 'document-boundary',
-  });
+  assert.throws(
+    () => handoffIdentityFromMetadata(parseFrontmatter(legacy)),
+    /generation identity is incomplete/i,
+  );
   const reconciled = reconcileHandoffOptions(base, legacy);
 
   assert.equal(reconciled.facts, 'Legacy fact.');
   assert.equal(reconciled.verification, 'Legacy verification.');
-  assert.match(reconciled.open || '', /## 兼容保留：未完成项与风险\n\nLegacy unresolved risk\./);
-  assert.match(
-    reconciled.open || '',
-    /## 兼容保留：需要提升或更新的正式文档\n\nPromote the accepted decision to an ADR\./,
+  assert.equal(reconciled.open, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(reconciled),
+    /兼容保留|未完成项与风险|需要提升或更新的正式文档/,
   );
 });
 

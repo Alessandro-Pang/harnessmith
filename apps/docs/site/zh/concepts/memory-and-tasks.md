@@ -51,7 +51,7 @@ flowchart LR
 Memory 可能来自旧会话、摘要或自动提取。即使当时正确，也可能随代码、配置或外部服务变化而过期。因此这套设计里有几条硬规则：
 
 - canonical 用户画像由用户控制，项目规则不能修改它；
-- 项目 Memory 位于 `.agent-docs/`，保存项目相关且可追溯的线索；
+- 项目 Memory 位于中央项目 store，保存项目相关且可追溯的线索；
 - 检索先定位最小相关内容，再回到代码、测试、schema、配置或正式文档核对；
 - 时间敏感事实要标出可能过期，冲突时以当前事实源为准；
 - promotion 采用 proposal-first，不自动改写规则、源码或正式文档。
@@ -66,10 +66,10 @@ Memory 可能来自旧会话、摘要或自动提取。即使当时正确，也�
 | `~/.harnessmith/rules` | 用户维护的个人规则与跨仓库关系 | personal overlay；升级和卸载不覆盖 |
 | `~/.harnessmith/memory/profile.md` | 当前身份、工作方式与长期偏好 | Harness 内唯一 canonical 用户画像 |
 | `~/.harnessmith/memory/core.md` 与其他全局 Memory | 跨项目主题与高价值提炼入口 | 不保存第二份当前画像 |
-| `<project>/.agent-docs` | 输入、会话、工作状态、证据与提炼发现 | 可审阅但非权威 |
+| `~/.harnessmith/project-memory/projects/<projectId>/agent-docs` | 输入、会话、工作状态、证据与提炼发现 | 可审阅但非权威；checkout projection 只是同一数据的入口 |
 | `docs/`、代码、测试、schema、CI | 项目当前事实与可执行约束 | 权威层 |
 
-项目 `.agent-docs` 内部再细分：`core.md` 是活跃索引；`inputs/` 保存会影响决策的用户输入，`sessions/` 保存 handoff，`working/` 保存计划与 Task ledger，`distilled/` 保存带来源的昂贵发现，`evidence/` 保存脱敏证据 manifest，`_archive/` 保存已关闭或被替代的内容。读取时先看索引和元信息，不默认递归加载整个目录或 archive。
+项目中央 `agent-docs` 内部再细分：`core.md` 是活跃索引；`inputs/` 保存会影响决策的用户输入，`sessions/` 保存 handoff，`working/` 保存计划与 Task ledger，`distilled/` 保存带来源的昂贵发现，`evidence/` 保存脱敏证据 manifest，`_archive/` 保存已关闭或被替代的内容。读取时先看索引和元信息，不默认递归加载整个目录或 archive。
 
 有一个诚实的限制需要写明：当前没有稳定的 session-end 或 compaction-before 宿主 hook，因此 Harnessmith 不能机械保证每次上下文压缩前都已经写入 handoff。规则会要求在已知压缩信号、阶段完成且仍有后续、或恢复快照不足时更新，但这仍属于宿主执行边界。文档能要求的，和机制能保证的，是两件事。
 
@@ -77,7 +77,7 @@ Memory 可能来自旧会话、摘要或自动提取。即使当时正确，也�
 
 待办清单记录「想做什么」，Task 记录「凭什么说做完了」。它是带验收契约的状态机：创建时定义目标和 acceptance；推进时写入 checkpoint 与下一步；机械 verifier 更新证据；只有所有必需条件满足后，acceptance gate 才允许 `complete`。
 
-并发写入必须持有任务锁，防止两个会话同时改写同一份账本。旧 schema 迁移后，不能可靠对应当前现场的宽松 `passed` 会降为 `inconclusive`，需要重新验证。这能防止一次过期结论在升级后继续冒充有效证据。
+并发写入必须持有任务锁，防止两个会话同时改写同一份账本。Runtime 只读取 schemaVersion 3 的结构化 Task 与 evidence；v1/v2、transitional v3 字符串证据和 legacy evidence 会直接拒绝，不自动迁移。已迁移工作区中的验收仍必须绑定当前现场，过期结论不能继续冒充有效证据。
 
 ## Evidence 记录什么
 

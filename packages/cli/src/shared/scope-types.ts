@@ -13,9 +13,12 @@ export type AgentName =
   | 'deepseek'
   | 'pi';
 
+/** Instruction render shapes; the adapter instruction-format extension points cover this union. */
+export type InstructionFormatId = 'markdown' | 'mdc';
+
 export interface AdapterCapabilities {
   scope: 'global' | 'project';
-  instructionFormat: 'markdown' | 'mdc';
+  instructionFormat: InstructionFormatId;
   nativeRuleActivation: 'host-default' | 'always';
   enforcement: {
     fileOwnership: 'harnessmith';

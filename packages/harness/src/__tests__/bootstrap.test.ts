@@ -9,8 +9,9 @@ import { initProject } from '../commands/init.js';
 import { captureFinding } from '../commands/memory/memory-finding.js';
 import { initTask } from '../commands/task/task.js';
 import { readBootstrapMemory } from '../lib/bootstrap/bootstrap-memory.js';
-import { memoryCoreHardByteLimit } from '../lib/memory/memory-core-budget.js';
-import { projectSnapshot } from '../lib/project/project.js';
+import { memoryCoreHardByteLimit } from '../lib/memory/core/memory-core-budget.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
 import { capturedIo, harnessRuntime, sourceHarnessRoot } from './helpers/harness.js';
 
 function fixture({ git = true }: { git?: boolean } = {}) {
@@ -87,7 +88,7 @@ test('bootstrap distinguishes partial, invalid, and over-budget Memory', () => {
 
   const invalid = fixture();
   initProject(invalid.runtime, invalid.project, capturedIo());
-  const corePath = join(invalid.project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(invalid.runtime, invalid.project), 'core.md');
   const core = readFileSync(corePath, 'utf8');
   writeFileSync(corePath, `${core}${'界'.repeat(Math.ceil(memoryCoreHardByteLimit / 3))}`);
   const report = bootstrapProject(
@@ -137,7 +138,7 @@ test('bootstrap exposes fact semantics and reverification requirements', () => {
 test('bootstrap caps metadata and reports truncation without reading archive bodies', () => {
   const { project, runtime } = fixture();
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const date = '2026-08-31';
   for (let index = 0; index < bootstrapMetadataLimit + 2; index += 1) {
     const name = `working/note-${String(index).padStart(3, '0')}.md`;
@@ -202,8 +203,8 @@ test('bootstrap defaults to a compact brief and preserves full audit detail on r
 test('bootstrap reports invalid reads when initialized Memory changes after snapshot', () => {
   const { project, runtime } = fixture();
   initProject(runtime, project, capturedIo());
-  const snapshot = projectSnapshot(project);
-  const memoryRoot = join(project, '.agent-docs');
+  const snapshot = projectSnapshot(project, { runtime });
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   rmSync(join(memoryRoot, 'core.md'));
   writeFileSync(join(memoryRoot, 'malformed.md'), '---\ntitle: [unterminated\n---\n');
   const reasons: string[] = [];

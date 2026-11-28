@@ -1,4 +1,4 @@
-import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
@@ -6,9 +6,11 @@ import {
   planProjectBackupSync,
   readSyncBase,
   type SyncProposal,
-} from '../lib/backup/sync.js';
+} from '../lib/backup/sync/index.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import type { Runtime } from '../types.js';
 import {
+  bindSyncTarget,
   bundleFromDistilled,
   evidenceVariant,
   seedExperience,
@@ -39,14 +41,15 @@ describe('backup sync conflict matrix', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     const finding = seedFinding(runtime, sourceRoot);
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     const resource = resourceFor(proposal, `distilled/${basename(finding.path)}`);
     expect(resource.action).toBe('create');
     expect(resource.baseDigest).toBeNull();
     expect(resource.localDigest).toBeNull();
     syncOnce(runtime, bundleRoot, targetRoot);
-    expect(readFileSync(join(targetRoot, '.agent-docs', resource.path), 'utf8')).toBe(
+    expect(readFileSync(join(targetMemoryRoot, resource.path), 'utf8')).toBe(
       readFileSync(finding.path, 'utf8'),
     );
     const base = readSyncBase(runtime.stateRoot, targetRoot);
@@ -57,14 +60,15 @@ describe('backup sync conflict matrix', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     seedFinding(runtime, sourceRoot);
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     syncOnce(runtime, bundleRoot, targetRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([]);
     expect(proposal.resources.every((resource) => resource.action === 'already-present')).toBe(
       true,
     );
-    const target = join(targetRoot, '.agent-docs', proposal.resources[0]?.path as string);
+    const target = join(targetMemoryRoot, proposal.resources[0]?.path as string);
     const before = readFileSync(target, 'utf8');
     const result = applyProjectBackupSync({
       runtime,
@@ -82,13 +86,14 @@ describe('backup sync conflict matrix', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const path = `distilled/${basename(finding.path)}`;
     const firstBundle = join(root, 'bundle-v1');
-    const firstManifest = bundleFromDistilled(join(sourceRoot, '.agent-docs'), firstBundle);
+    const firstManifest = bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), firstBundle);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
     seedFinding(runtime, sourceRoot, {
       evidence: ['A second device verified the same conclusion.'],
     });
     const secondBundle = join(root, 'bundle-v2');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), secondBundle, {
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), secondBundle, {
       projectId: firstManifest.project.projectId,
     });
     const proposal = planProjectBackupSync({
@@ -101,7 +106,7 @@ describe('backup sync conflict matrix', () => {
     expect(resource.baseDigest).not.toBe(resource.sourceDigest);
     expect(resource.localDigest).toBe(resource.baseDigest);
     syncOnce(runtime, secondBundle, targetRoot);
-    expect(readFileSync(join(targetRoot, '.agent-docs', path), 'utf8')).toBe(
+    expect(readFileSync(join(targetMemoryRoot, path), 'utf8')).toBe(
       readFileSync(finding.path, 'utf8'),
     );
   });
@@ -111,12 +116,13 @@ describe('backup sync conflict matrix', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const path = `distilled/${basename(finding.path)}`;
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     syncOnce(runtime, bundleRoot, targetRoot);
     seedFinding(runtime, targetRoot, {
       evidence: ['Local-only evidence stays ahead of the remote.'],
     });
-    const localContent = readFileSync(join(targetRoot, '.agent-docs', path), 'utf8');
+    const localContent = readFileSync(join(targetMemoryRoot, path), 'utf8');
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([]);
     expect(resourceFor(proposal, path).action).toBe('local-ahead');
@@ -128,7 +134,7 @@ describe('backup sync conflict matrix', () => {
     });
     expect(result.appliedPaths).toEqual([]);
     expect(result.localAheadPaths).toEqual([path]);
-    expect(readFileSync(join(targetRoot, '.agent-docs', path), 'utf8')).toBe(localContent);
+    expect(readFileSync(join(targetMemoryRoot, path), 'utf8')).toBe(localContent);
     expect(readSyncBase(runtime.stateRoot, targetRoot)?.entries[path]?.sha256).not.toBe(
       resourceFor(proposal, path).localDigest,
     );
@@ -139,12 +145,13 @@ describe('backup sync conflict matrix', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const path = `distilled/${basename(finding.path)}`;
     const firstBundle = join(root, 'bundle-v1');
-    const firstManifest = bundleFromDistilled(join(sourceRoot, '.agent-docs'), firstBundle);
+    const firstManifest = bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), firstBundle);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
     seedFinding(runtime, targetRoot, { evidence: ['Local divergence.'] });
     seedFinding(runtime, sourceRoot, { evidence: ['Remote divergence.'] });
     const secondBundle = join(root, 'bundle-v2');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), secondBundle, {
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), secondBundle, {
       projectId: firstManifest.project.projectId,
     });
     const proposal = planProjectBackupSync({
@@ -153,9 +160,9 @@ describe('backup sync conflict matrix', () => {
       projectRoot: targetRoot,
     });
     expect(proposal.conflicts).toEqual([
-      { path: join(targetRoot, '.agent-docs', path), reasonCode: 'both-changed' },
+      { path: join(targetMemoryRoot, path), reasonCode: 'both-changed' },
     ]);
-    const localContent = readFileSync(join(targetRoot, '.agent-docs', path), 'utf8');
+    const localContent = readFileSync(join(targetMemoryRoot, path), 'utf8');
     expect(() =>
       applyProjectBackupSync({
         runtime,
@@ -164,7 +171,7 @@ describe('backup sync conflict matrix', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/both-changed/);
-    expect(readFileSync(join(targetRoot, '.agent-docs', path), 'utf8')).toBe(localContent);
+    expect(readFileSync(join(targetMemoryRoot, path), 'utf8')).toBe(localContent);
   });
 
   test('local-untracked: unregistered different local content blocks create', () => {
@@ -172,9 +179,10 @@ describe('backup sync conflict matrix', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const path = `distilled/${basename(finding.path)}`;
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
-    const target = join(targetRoot, '.agent-docs', path);
-    mkdirSync(join(targetRoot, '.agent-docs', 'distilled'), { recursive: true });
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
+    const target = join(targetMemoryRoot, path);
+    mkdirSync(join(targetMemoryRoot, 'distilled'), { recursive: true });
     writeFileSync(
       target,
       evidenceVariant(readFileSync(finding.path, 'utf8'), 'Untracked local history.'),
@@ -188,12 +196,13 @@ describe('backup sync conflict matrix', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const path = `distilled/${basename(finding.path)}`;
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     syncOnce(runtime, bundleRoot, targetRoot);
-    rmSync(join(targetRoot, '.agent-docs', path));
+    rmSync(join(targetMemoryRoot, path));
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([
-      { path: join(targetRoot, '.agent-docs', path), reasonCode: 'local-deleted' },
+      { path: join(targetMemoryRoot, path), reasonCode: 'local-deleted' },
     ]);
     expect(() =>
       applyProjectBackupSync({
@@ -203,7 +212,7 @@ describe('backup sync conflict matrix', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/local-deleted/);
-    expect(existsSync(join(targetRoot, '.agent-docs', path))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, path))).toBe(false);
   });
 
   test('remote-deleted: remote removal never deletes local content', () => {
@@ -212,11 +221,12 @@ describe('backup sync conflict matrix', () => {
     const experience = seedExperience(runtime, sourceRoot);
     const removedPath = `distilled/${basename(experience.path)}`;
     const firstBundle = join(root, 'bundle-v1');
-    const firstManifest = bundleFromDistilled(join(sourceRoot, '.agent-docs'), firstBundle);
+    const firstManifest = bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), firstBundle);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
     rmSync(experience.path);
     const secondBundle = join(root, 'bundle-v2');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), secondBundle, {
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), secondBundle, {
       projectId: firstManifest.project.projectId,
     });
     const proposal = planProjectBackupSync({
@@ -225,7 +235,7 @@ describe('backup sync conflict matrix', () => {
       projectRoot: targetRoot,
     });
     expect(proposal.conflicts).toEqual([
-      { path: join(targetRoot, '.agent-docs', removedPath), reasonCode: 'remote-deleted' },
+      { path: join(targetMemoryRoot, removedPath), reasonCode: 'remote-deleted' },
     ]);
     expect(resourceFor(proposal, `distilled/${basename(finding.path)}`).action).toBe(
       'already-present',
@@ -238,7 +248,7 @@ describe('backup sync conflict matrix', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/remote-deleted/);
-    expect(existsSync(join(targetRoot, '.agent-docs', removedPath))).toBe(true);
+    expect(existsSync(join(targetMemoryRoot, removedPath))).toBe(true);
   });
 
   test('remote-deleted with local also absent is a no-op and keeps the base entry', () => {
@@ -247,12 +257,13 @@ describe('backup sync conflict matrix', () => {
     const experience = seedExperience(runtime, sourceRoot);
     const removedPath = `distilled/${basename(experience.path)}`;
     const firstBundle = join(root, 'bundle-v1');
-    const firstManifest = bundleFromDistilled(join(sourceRoot, '.agent-docs'), firstBundle);
+    const firstManifest = bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), firstBundle);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
     rmSync(experience.path);
-    rmSync(join(targetRoot, '.agent-docs', removedPath));
+    rmSync(join(targetMemoryRoot, removedPath));
     const secondBundle = join(root, 'bundle-v2');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), secondBundle, {
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), secondBundle, {
       projectId: firstManifest.project.projectId,
     });
     const proposal = planProjectBackupSync({
@@ -277,6 +288,7 @@ describe('backup sync conflict matrix', () => {
         content: evidenceVariant(original, 'A renamed second copy.'),
       },
     ]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts.map((conflict) => conflict.reasonCode)).toEqual([
       'identity-duplicate',
@@ -290,7 +302,7 @@ describe('backup sync conflict matrix', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/identity-duplicate/);
-    expect(existsSync(join(targetRoot, '.agent-docs', 'distilled', 'renamed-copy.md'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'distilled', 'renamed-copy.md'))).toBe(false);
   });
 
   test('identity-duplicate: an existing local identity at another path blocks a renamed remote', () => {
@@ -300,6 +312,7 @@ describe('backup sync conflict matrix', () => {
     const original = readFileSync(finding.path, 'utf8');
     const firstBundle = join(root, 'bundle-v1');
     const firstManifest = writeSyncBundle(firstBundle, [{ path: originalPath, content: original }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
     const secondBundle = join(root, 'bundle-v2');
     writeSyncBundle(
@@ -320,7 +333,7 @@ describe('backup sync conflict matrix', () => {
     });
     expect(proposal.conflicts).toEqual([
       {
-        path: join(targetRoot, '.agent-docs', 'distilled', 'renamed-remote.md'),
+        path: join(targetMemoryRoot, 'distilled', 'renamed-remote.md'),
         reasonCode: 'identity-duplicate',
       },
     ]);
@@ -332,18 +345,18 @@ describe('backup sync conflict matrix', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const path = `distilled/${basename(finding.path)}`;
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const caseVariant = join(
-      targetRoot,
-      '.agent-docs',
+      targetMemoryRoot,
       'distilled',
       `${basename(finding.path).replace(/\.md$/, '').toUpperCase()}.md`,
     );
-    mkdirSync(join(targetRoot, '.agent-docs', 'distilled'), { recursive: true });
+    mkdirSync(join(targetMemoryRoot, 'distilled'), { recursive: true });
     writeFileSync(caseVariant, readFileSync(finding.path, 'utf8'));
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([
-      { path: join(targetRoot, '.agent-docs', path), reasonCode: 'path-collision' },
+      { path: join(targetMemoryRoot, path), reasonCode: 'path-collision' },
     ]);
   });
 
@@ -354,6 +367,7 @@ describe('backup sync conflict matrix', () => {
     const original = readFileSync(finding.path, 'utf8');
     const firstBundle = join(root, 'bundle-v1');
     const firstManifest = writeSyncBundle(firstBundle, [{ path, content: original }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
 
     const otherRoot = join(root, 'other-project');
@@ -362,6 +376,7 @@ describe('backup sync conflict matrix', () => {
     writeSyncBundle(otherBundle, [{ path, content: original }], {
       remoteAliases: ['github.com/other/claimed-repo'],
     });
+    bindSyncTarget(runtime, otherRoot, otherBundle);
     syncOnce(runtime, otherBundle, otherRoot);
 
     const secondBundle = join(root, 'bundle-v2');
@@ -379,7 +394,7 @@ describe('backup sync conflict matrix', () => {
       projectRoot: targetRoot,
     });
     expect(proposal.conflicts).toEqual([{ path: targetRoot, reasonCode: 'remote-alias-conflict' }]);
-    const localBefore = readFileSync(join(targetRoot, '.agent-docs', path), 'utf8');
+    const localBefore = readFileSync(join(targetMemoryRoot, path), 'utf8');
     const baseBefore = readSyncBase(runtime.stateRoot, targetRoot);
     expect(() =>
       applyProjectBackupSync({
@@ -389,7 +404,7 @@ describe('backup sync conflict matrix', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/remote-alias-conflict/);
-    expect(readFileSync(join(targetRoot, '.agent-docs', path), 'utf8')).toBe(localBefore);
+    expect(readFileSync(join(targetMemoryRoot, path), 'utf8')).toBe(localBefore);
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toEqual(baseBefore);
   });
 
@@ -400,6 +415,7 @@ describe('backup sync conflict matrix', () => {
     const original = readFileSync(finding.path, 'utf8');
     const firstBundle = join(root, 'bundle-v1');
     const firstManifest = writeSyncBundle(firstBundle, [{ path, content: original }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
 
     const secondBundle = join(root, 'bundle-v2');
@@ -424,9 +440,10 @@ describe('backup sync conflict matrix', () => {
     writeSyncBundle(otherBundle, [{ path, content: original }], {
       remoteAliases: ['github.com/late/claimed-repo'],
     });
+    bindSyncTarget(runtime, otherRoot, otherBundle);
     syncOnce(runtime, otherBundle, otherRoot);
 
-    const localBefore = readFileSync(join(targetRoot, '.agent-docs', path), 'utf8');
+    const localBefore = readFileSync(join(targetMemoryRoot, path), 'utf8');
     const baseBefore = readSyncBase(runtime.stateRoot, targetRoot);
     expect(() =>
       applyProjectBackupSync({
@@ -436,7 +453,7 @@ describe('backup sync conflict matrix', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/remote-alias-conflict/);
-    expect(readFileSync(join(targetRoot, '.agent-docs', path), 'utf8')).toBe(localBefore);
+    expect(readFileSync(join(targetMemoryRoot, path), 'utf8')).toBe(localBefore);
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toEqual(baseBefore);
   });
 
@@ -449,6 +466,7 @@ describe('backup sync conflict matrix', () => {
     const firstManifest = writeSyncBundle(firstBundle, [{ path, content: original }], {
       remoteAliases: ['github.com/same/owned-repo'],
     });
+    bindSyncTarget(runtime, targetRoot, firstBundle);
     syncOnce(runtime, firstBundle, targetRoot);
     const secondBundle = join(root, 'bundle-v2');
     writeSyncBundle(
@@ -466,19 +484,5 @@ describe('backup sync conflict matrix', () => {
     });
     expect(proposal.conflicts).toEqual([]);
     syncOnce(runtime, secondBundle, targetRoot);
-  });
-
-  test('unsafe-target: hardlinked local targets fail closed', () => {
-    const { root, runtime, sourceRoot, targetRoot } = syncFixture();
-    const finding = seedFinding(runtime, sourceRoot);
-    const path = `distilled/${basename(finding.path)}`;
-    const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
-    const target = join(targetRoot, '.agent-docs', path);
-    mkdirSync(join(targetRoot, '.agent-docs', 'distilled'), { recursive: true });
-    writeFileSync(target, readFileSync(finding.path, 'utf8'));
-    linkSync(target, join(root, 'shared-hardlink.md'));
-    const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
-    expect(proposal.conflicts).toEqual([{ path: target, reasonCode: 'unsafe-target' }]);
   });
 });

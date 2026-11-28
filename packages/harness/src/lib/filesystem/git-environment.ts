@@ -1,4 +1,4 @@
-export const gitRedirectVariables = [
+const gitRedirectVariables = [
   'GIT_ALTERNATE_OBJECT_DIRECTORIES',
   'GIT_CEILING_DIRECTORIES',
   'GIT_COMMON_DIR',

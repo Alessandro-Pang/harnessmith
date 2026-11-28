@@ -1,28 +1,28 @@
 import { existsSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 import memoryPromotionSchema from '../../../../../template/skills/agent-harness/assets/schemas/memory-promotion.schema.json' with {
   type: 'json',
 };
-import { parseFrontmatterDocument } from '../../lib/documentation/frontmatter.js';
+import { parseFrontmatterDocument } from '../../lib/contract/frontmatter.js';
 import { assertSafePath, sameCanonicalPath } from '../../lib/filesystem/safe-path.js';
 import {
   isInside,
   memoryDocumentPath,
   memoryReference,
   readMemoryDocument,
-} from '../../lib/memory/memory-path.js';
-import { validateMemoryPreflight } from '../../lib/memory/memory-preflight.js';
+} from '../../lib/memory/core/memory-path.js';
+import { validateMemoryPreflight } from '../../lib/memory/core/memory-preflight.js';
 import {
   assertPromotionTargetType,
   boundedPromotionValue,
   type MemoryPromotionOptions,
   type MemoryPromotionProposal,
   promotionSource,
-} from '../../lib/memory/memory-promotion-contract.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
-import { createProjectGitBudget, projectGit } from '../../lib/project/project-git.js';
+} from '../../lib/memory/finding/memory-promotion-contract.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
 import { assertMatchesSchema, compileJsonSchema } from '../../lib/schema/assert-json-schema.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
+import { createProjectGitBudget, projectGit } from '../../lib/workspace/project-git.js';
 import type { Io, Runtime } from '../../types.js';
 
 const validateMemoryPromotion = compileJsonSchema(memoryPromotionSchema);
@@ -30,7 +30,7 @@ const validateMemoryPromotion = compileJsonSchema(memoryPromotionSchema);
 export type {
   MemoryPromotionOptions,
   MemoryPromotionProposal,
-} from '../../lib/memory/memory-promotion-contract.js';
+} from '../../lib/memory/finding/memory-promotion-contract.js';
 
 function targetDirty(project: string, reference: string): boolean | null {
   const status = projectGit(
@@ -52,7 +52,7 @@ function promotionPaths(
   if (context.rootKind === 'global-personal' || !context.projectRoot) {
     throw new Error('Promotion requires a project memory scope');
   }
-  if (context.resolution === 'conflict' || context.resolution === 'ambiguous') {
+  if (context.resolution === 'conflict') {
     throw new Error(`Promotion requires a verified project memory scope: ${context.resolution}`);
   }
   const project = context.projectRoot;
@@ -60,16 +60,9 @@ function promotionPaths(
   if (sameCanonicalPath(root, runtime.memoryHome)) {
     throw new Error('Promotion requires a project memory scope');
   }
-  if (context.rootKind === 'legacy-project') {
-    if (dirname(root) !== project || !isInside(project, root)) {
-      throw new Error(`Promotion memory root must belong to the project: ${root}`);
-    }
-    assertSafePath(project, root);
-  } else {
-    // Central storage is authorized by the verified binding, not by physical
-    // parentage; the store root must still be a canonical non-symlink tree.
-    assertSafePath(root, root);
-  }
+  // Central storage is authorized by the verified binding, not by physical
+  // parentage; the store root must still be a canonical non-symlink tree.
+  assertSafePath(root, root);
   const source = memoryDocumentPath(root, name);
   assertSafePath(root, source);
   const target = resolve(project, options.target);

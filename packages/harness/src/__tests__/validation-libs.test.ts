@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { routeDocumentation } from '../lib/documentation/docs-routing.js';
 import { validateDocs } from '../lib/documentation/docs-validation.js';
-import { memoryDocumentPath } from '../lib/memory/memory-path.js';
-import { metadataReferences, validateMemoryRoot } from '../lib/memory/memory-validation.js';
+import { memoryDocumentPath } from '../lib/memory/core/memory-path.js';
+import { metadataReferences, validateMemoryRoot } from '../lib/memory/core/memory-validation.js';
 import { outputTask } from '../lib/task/task-output.js';
 import type { TaskSummary, ValidationReport } from '../types.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
@@ -191,16 +191,16 @@ test('documentation routing rejects malformed and escaping manifest entries', ()
 
   writeFileSync(manifest, 'entries:\n  invalid: []\n');
   assert.throws(() => routeDocumentation(root, ['review']), /entry invalid must be an object/);
-  writeFileSync(manifest, 'entries:\n  invalid: { kind: topic, triggers: [review] }\n');
+  writeFileSync(manifest, 'entries:\n  invalid: { kind: topic, conceptAliases: [review] }\n');
   assert.throws(() => routeDocumentation(root, ['review']), /has no valid path/);
   writeFileSync(
     manifest,
-    'entries:\n  invalid: { kind: topic, path: guide.md, triggers: review }\n',
+    'entries:\n  invalid: { kind: topic, path: guide.md, conceptAliases: review }\n',
   );
-  assert.throws(() => routeDocumentation(root, ['review']), /invalid triggers/);
+  assert.throws(() => routeDocumentation(root, ['review']), /invalid conceptAliases/);
   writeFileSync(
     manifest,
-    'entries:\n  invalid: { kind: topic, path: ../outside.md, triggers: [review] }\n',
+    'entries:\n  invalid: { kind: topic, path: ../outside.md, conceptAliases: [review] }\n',
   );
   assert.throws(() => routeDocumentation(root, ['review']), /escapes docs root/);
 
@@ -309,7 +309,7 @@ test('documentation routing accepts an in-root filename that starts with two dot
   const root = temporaryRoot();
   writeFileSync(
     join(root, 'manifest.yaml'),
-    'entries:\n  guide: { kind: topic, path: ..guide.md, triggers: [review] }\n',
+    'entries:\n  guide: { kind: topic, path: ..guide.md, conceptAliases: [review] }\n',
   );
   writeFileSync(join(root, '..guide.md'), '# Guide\n');
 

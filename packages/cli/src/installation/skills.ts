@@ -1,12 +1,14 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { execaSync } from 'execa';
 import { fdir } from 'fdir';
+import { errorMessage, HarnessmithError } from '../shared/errors.js';
+import { harnessTemplateRoot } from '../shared/package-metadata.js';
 import type { Adapter, AgentName } from '../shared/types.js';
-import { errorMessage, HarnessmithError } from '../shared/types.js';
-import { harnessTemplateRoot, installationRenderer } from './install-template.js';
+import { withTemporaryWorkspace } from '../temporary-resources/temporary-resource.js';
+import { installationRenderer } from './install-template.js';
 
 const skillsCli = createRequire(import.meta.url).resolve('skills/bin/cli.mjs');
 
@@ -69,8 +71,12 @@ function skillScopes(adapters: Adapter[]) {
   ];
 }
 
-function renderedSkillSource(scope: { adapters: Adapter[] }, env: NodeJS.ProcessEnv): string {
-  const stage = mkdtempSync(join(tmpdir(), 'harnessmith-skill-source-'));
+/** Render into a managed temporary workspace so every failure path stays cleanable and scannable. */
+function renderedSkillSource(
+  scope: { adapters: Adapter[] },
+  env: NodeJS.ProcessEnv,
+  stage: string,
+): string {
   const source = join(stage, 'agent-harness');
   cpSync(harnessTemplateRoot, source, { recursive: true, errorOnExist: true });
   const [adapter] = scope.adapters;
@@ -100,12 +106,10 @@ function runSkills(
     NO_COLOR: '1',
   };
   for (const name of agentDetectionVariables) delete childEnv[name];
-  let stage: string | null = null;
-  try {
+  const run = (source: string | null): void => {
     const args = [skillsCli, action];
     if (action === 'add') {
-      const source = renderedSkillSource(scope, env);
-      stage = join(source, '..');
+      if (!source) throw new Error('Cannot add a skill without a rendered source');
       args.push(source, '--skill', 'agent-harness');
     } else args.push('agent-harness');
     if (scope.global) args.push('--global');
@@ -123,6 +127,16 @@ function runSkills(
       stderr: 'pipe',
       timeout: 60_000,
     });
+  };
+  try {
+    if (action === 'add') {
+      // The marker keeps the staging directory visible to temp:scan while it exists, and
+      // withTemporaryWorkspace disposes it after success or any cp/fdir/render/spawn failure.
+      withTemporaryWorkspace(
+        { owner: 'installer', purpose: 'skill-source', lifecycle: 'operation' },
+        (workspace) => run(renderedSkillSource(scope, env, workspace.path)),
+      );
+    } else run(null);
   } catch (error) {
     throw new HarnessmithError(
       'INTEGRITY_ERROR',
@@ -130,8 +144,6 @@ function runSkills(
       3,
       { cause: error instanceof Error ? error : undefined },
     );
-  } finally {
-    if (stage) rmSync(stage, { recursive: true, force: true });
   }
 }
 

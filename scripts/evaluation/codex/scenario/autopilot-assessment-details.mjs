@@ -1,4 +1,4 @@
-import { profileEntryMutationIsExact } from '../eval-codex-support.mjs';
+import { profileEntryMutationIsExact } from '../support/eval-codex-support.mjs';
 
 /**
  * @param {import('./assertion-types.mjs').AssertionContext} context

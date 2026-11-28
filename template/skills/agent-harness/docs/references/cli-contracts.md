@@ -62,8 +62,8 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 - `backup remote set <url> --project <path>` 只写设备级 Git remote 配置，不开启上传；`backup enable` 逐项目启用，`--profile full` 必须同时提供 `--include-sensitive`。`backup disable` 停止上传但不删除本地或远端历史。
 - `backup run` 在 Memory 锁内生成一致快照、锁外 inspect 与执行有界 Git 操作，只普通 push `devices/<deviceId>/main`，non-fast-forward、离线和 secret 校验失败均不得覆盖本地或远端内容。`backup status` 不联网，重算 sourceDigest 并报告 drift、lastAttempt 和 lastSuccess。
 - 成功的受控写命令在释放 Memory 锁后 best-effort 触发已启用备份，失败不改变主命令退出码或本地内容；`backup` 命令和只读命令不触发。`backup restore --from <url> --device <id>` 只物化不可变 bundle 并完整 inspect，之后仍走 proposal/apply 与新 Task transfer。
-- legacy 项目与旧 backup binding 默认仍读 `<project>/.agent-docs`。`project store init` 只初始化独立 central store；`project migrate` 使用 proposal、staging digest、锁内复核和 create-only 发布，保留 legacy 树，central 不可用或 projection 漂移均 conflict。rollback 仅在 central 未漂移时切回。
-- `project move` 重绑定 checkout 并 rebase Task，旧 evidence 原文/cwd 不改，active Task 的 passed 变 inconclusive。`project projection create/remove` 必须显式 `--yes` 并匹配本机 record、projectId/storeId/target；普通 symlink 不因此获得豁免。
+- 项目 Memory 只使用中央 projectMemoryStore 与 schema 2 binding；没有 legacy 布局、迁移命令或旧记录回退。初始化通过同一事务创建 binding、store manifest、project record 和 Memory 脚手架，已有 checkout `.agent-docs` 实体目录直接拒绝且不读取、不移动、不删除。`project store init` 只初始化共享 store manifest，central context 或 projection 冲突均禁止写入。
+- `project move` 只重绑定中央项目的 checkout 并 rebase Task，旧 evidence 原文/cwd 不改，active Task 的 passed 变 inconclusive。`project projection create/remove` 必须显式 `--yes` 并匹配本机 record、projectId/storeId/target；普通 symlink 不因此获得豁免。
 - `backup sync <bundle> --project <path>` 仅对 typed durable finding/experience 生成 pull-only proposal；staging、base、项目身份、路径、secret 与 digest 全部复检。apply 必须同一 proposal+yes，在锁内重算并一次 writeValidated，默认不改 core；冲突整项目拒绝，删除互不传播，pre-image/journal 保存在 per-device state。
 - 当前只实现 Git BackupProvider。`harnessmith-project-backup`、manifest、sourceDigest、bundleDigest 和 restore proposal 保持 provider-neutral；未来其他存储方式须先通过独立 ADR，再新增实现，不在当前 CLI 或 npm exports 中预留未经实现的入口。
 
@@ -101,11 +101,11 @@ criterion，也不证明语义相关性；精确字段、执行与路径边界�
 
 ## Memory 与 Repository Map 入口
 
-- memory evaluate-capture 是只读资格判断；memory migrate 默认 proposal，显式 apply 才写入；memory repair 的
+- memory evaluate-capture 是只读资格判断；memory repair 的
   分阶段协议、分类与 backup/recovery 边界由 memory-contracts.md 独占，本文件不复制。
 - repository-map 把 personal canonical YAML、generated Markdown 和 runtime verification state 分离；
   check/maintain 默认只读，render --write、内置 discover ... --apply 和 verify --record 才写入。
-  schema、命令、预算和迁移见 repository-map-contracts.md。
+  schema、命令和预算见 repository-map-contracts.md。
 - memory、task、repository-map 的领域状态机由各自 owner 文档拥有；本文件只定义跨命令的身份、payload、
   证据和失败边界，不复制完整专题流程。
 

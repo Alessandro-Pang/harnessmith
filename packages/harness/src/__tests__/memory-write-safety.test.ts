@@ -17,7 +17,8 @@ import { initGlobal } from '../commands/init.js';
 import { captureHandoff } from '../commands/memory/memory-autopilot.js';
 import { reconcileProfile } from '../commands/memory/memory-profile.js';
 import { withUserDataCoordinationLocks } from '../lib/filesystem/user-data-lock.js';
-import { writeValidated } from '../lib/memory/memory-write.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { writeValidated } from '../lib/memory/core/memory-write.js';
 import { assertMode, capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function temporaryRoot(prefix: string): string {
@@ -214,7 +215,7 @@ test('project capture rejects a symlinked managed core on the unchanged fast pat
     reason: 'phase' as const,
   };
   captureHandoff(runtime, project, options, capturedIo());
-  const core = join(project, '.agent-docs', 'core.md');
+  const core = join(resolveMemoryRoot(runtime, project), 'core.md');
   const outside = join(root, 'outside-core.md');
   writeFileSync(outside, readFileSync(core, 'utf8'));
   rmSync(core);

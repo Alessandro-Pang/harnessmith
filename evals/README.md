@@ -173,13 +173,13 @@ behavior-failed, evaluator-inconclusive, evaluator-failed, infra-inconclusive, a
 outcomes. The default freshness window is 30 days; use `--max-age-days` only when the release policy
 explicitly chooses another bounded window.
 
-On failure, human-readable output prints a `Rejected record summary` grouped by root cause and caps inline
-audit details; use `eval:gate -- --json` for the complete machine-readable failure. JSON failures use the stable
-`EVAL_COVERAGE_INCOMPLETE` code and include the missing suite cases, rejection counts, grouped reasons, and
-all rejected record descriptions.
+The gate fails closed immediately when `suite-summary.json` is absent: standalone `run.json` behavior
+records are diagnostics only and can never satisfy the release gate. The failure message points to
+`pnpm run eval:codex` for producing the current unified suite evidence. Suite verification failures print
+the concrete reason on stderr; `--json` prints the machine-readable gate result only on success.
 
-When a host/scenario cell contains multiple valid records, only the record with the latest `evaluatedAt` is
-eligible for coverage. A tie at the latest timestamp is ambiguous and fails closed; an older passing record
+The host capability matrix report selects, for each host/scenario cell, only the record with the latest
+`evaluatedAt`. A tie at the latest timestamp is ambiguous and fails closed; an older passing record
 therefore cannot mask a newer failed or inconclusive evaluation.
 
 The rule fingerprint covers the files that are actually packaged: the outer `bin/` and compiled root `dist/`
@@ -228,7 +228,7 @@ The runner gives every attempt an `AbortSignal` and a hard deadline, enforces bo
 60-minute suite budgets, and preserves `behavior-failed`, `infra-inconclusive`, and `evaluator-failed` as
 separate outcomes. An injected executor and clock keep the scheduler deterministic in tests.
 
-`scripts/evaluation/codex/eval-codex-transport.ts` supplies the concrete transport for the current required Host. It invokes
+`scripts/evaluation/codex/transport/eval-codex-transport.ts` supplies the concrete transport for the current required Host. It invokes
 `codex exec` without a shell, sends the scenario prompt over stdin, selects JSONL output, an ephemeral session,
 the `workspace-write` sandbox, and automatic approval review, and never uses a dangerous sandbox-bypass flag.
 The workspace must be absolute and disposable. The runner `AbortSignal` terminates the process and its

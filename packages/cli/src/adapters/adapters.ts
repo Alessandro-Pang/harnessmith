@@ -1,15 +1,13 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { resolveUserData } from '../installation/user-data-paths.js';
+import { HarnessmithError } from '../shared/errors.js';
 import { canonicalPath } from '../shared/safe-path.js';
 import type { Adapter, AdapterCapabilities } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
+import { resolveUserData } from '../shared/user-data-paths.js';
 import { type AgentName, getAdapterDefinition } from './adapter-registry.js';
 import { resolveCursorAdapter } from './cursor-adapter.js';
 import { type AdapterResolveContext, type AdapterResolver, hostAdapter } from './host-adapter.js';
 import { normalizePiAgentDir } from './pi-paths.js';
-
-export { inspectGit, resolveGitExecutable } from './git-inspection.js';
 
 export function adapterCapabilities(name: AgentName): AdapterCapabilities {
   return getAdapterDefinition(name).capabilities;

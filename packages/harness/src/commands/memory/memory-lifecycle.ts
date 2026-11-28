@@ -1,31 +1,32 @@
 import { relative, resolve, sep } from 'node:path';
-import { parseFrontmatter, updateFrontmatter } from '../../lib/documentation/frontmatter.js';
+import { parseFrontmatter, updateFrontmatter } from '../../lib/contract/frontmatter.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
+import { withMemoryLock } from '../../lib/filesystem/memory-lock.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
-import { sameMemoryReference } from '../../lib/memory/memory-core.js';
-import {
-  archiveMemoryAndValidate,
-  assertPortableArchiveDestination,
-  replaceMemoryAndValidate,
-  snapshotMemoryFile,
-} from '../../lib/memory/memory-lifecycle-transaction.js';
-import { withMemoryLock } from '../../lib/memory/memory-lock.js';
+import { sameMemoryReference } from '../../lib/memory/core/memory-core.js';
 import {
   isInside,
   markdownFiles,
   memoryDocumentPath,
   memoryReference,
   readMemoryDocument,
-} from '../../lib/memory/memory-path.js';
-import { memoryRootKindForContext } from '../../lib/memory/memory-root-kind.js';
+} from '../../lib/memory/core/memory-path.js';
+import { memoryRootKindForContext } from '../../lib/memory/core/memory-root-kind.js';
 import {
   contentMemoryReferences,
   isOpaqueMemoryContent,
   metadataReferences,
   validateMemoryRoot,
-} from '../../lib/memory/memory-validation.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
+} from '../../lib/memory/core/memory-validation.js';
+import {
+  archiveMemoryAndValidate,
+  assertPortableArchiveDestination,
+  replaceMemoryAndValidate,
+  snapshotMemoryFile,
+} from '../../lib/memory/lifecycle/memory-lifecycle-transaction.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
-import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
+import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 type LifecycleRootKind = 'global' | 'project';

@@ -3,8 +3,8 @@ import { extname } from 'node:path';
 import { readInstallRecord } from '../installation/records.js';
 import { digestPath, sha256Hex } from '../shared/files.js';
 import { entryExists } from '../shared/safe-path.js';
+import { containsHighConfidenceSecret } from '../shared/security.js';
 import type { Adapter, InstallRecord, ManagedOutput } from '../shared/types.js';
-import { containsAdoptSecret } from './adopt-secret.js';
 
 const maxRuleBytes = 256 * 1024;
 
@@ -49,7 +49,7 @@ export function readAdoptRule(
   } catch {
     return { ok: false, reasonCode: 'UNKNOWN_FORMAT' };
   }
-  if (containsAdoptSecret(content)) return { ok: false, reasonCode: 'SECRET_DETECTED' };
+  if (containsHighConfidenceSecret(content)) return { ok: false, reasonCode: 'SECRET_DETECTED' };
   return { ok: true, content, checksum: adoptHash(content) };
 }
 
@@ -133,12 +133,14 @@ function inventoryOutput(
   const checksum = digestPath(output.path);
   result.expectedOutputChecksums[output.path] = checksum;
   if (!entryExists(output.path)) {
+    // Adopt only takes over existing rules. A missing destination has nothing to adopt and
+    // must not promise that adopt will install managed output; setup/install owns creation.
     result.inventory.push({
       path: output.path,
       owner: 'unknown',
       classification: 'managed-compatible',
       reasonCode: 'DESTINATION_MISSING',
-      proposal: 'create-managed-output',
+      proposal: 'no-existing-rule',
       checksum,
     });
     return;

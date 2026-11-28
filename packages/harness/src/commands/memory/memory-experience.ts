@@ -1,31 +1,32 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { stringify } from 'yaml';
+import { parseFrontmatterDocument } from '../../lib/contract/frontmatter.js';
 import { toSlug } from '../../lib/contract/slug.js';
-import { parseFrontmatterDocument } from '../../lib/documentation/frontmatter.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
-import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/memory-core.js';
-import { documentPurposeMetadata } from '../../lib/memory/memory-document-purpose.js';
-import {
-  assertSourceReferenceBoundary,
-  normalizedInputContent,
-  typedContentDigest,
-} from '../../lib/memory/memory-input.js';
+import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/core/memory-core.js';
+import { documentPurposeMetadata } from '../../lib/memory/core/memory-document-purpose.js';
 import {
   markdownFiles,
   memoryReference,
   readMemoryDocument,
-} from '../../lib/memory/memory-path.js';
-import { contextProjectRoot } from '../../lib/memory/memory-root-kind.js';
+} from '../../lib/memory/core/memory-path.js';
+import { contextProjectRoot } from '../../lib/memory/core/memory-root-kind.js';
 import {
   type MemoryWriteResult,
   output,
   validateUnchanged,
   writeValidated,
-} from '../../lib/memory/memory-write.js';
+} from '../../lib/memory/core/memory-write.js';
+import {
+  assertSourceReferenceBoundary,
+  normalizedInputContent,
+  typedContentDigest,
+} from '../../lib/memory/input/memory-input.js';
 import { withProjectMemoryTransaction } from '../../lib/project/project-memory.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
-import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
+import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 export interface ExperienceOptions {

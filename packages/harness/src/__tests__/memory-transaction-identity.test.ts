@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -31,8 +32,8 @@ const templateReplacement = vi.hoisted(() => ({
   skip: 0,
 }));
 
-vi.mock('../lib/memory/memory-validation.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../lib/memory/memory-validation.js')>();
+vi.mock('../lib/memory/core/memory-validation.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../lib/memory/core/memory-validation.js')>();
   return {
     ...original,
     validateMemoryRoot: (...args: Parameters<typeof original.validateMemoryRoot>) => {
@@ -106,16 +107,17 @@ vi.mock('../lib/filesystem/templates.js', async (importOriginal) => {
   };
 });
 
-import { initGlobal } from '../commands/init.js';
+import { initGlobal, initProject } from '../commands/init.js';
 import { archiveMemory } from '../commands/memory/memory-lifecycle.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { writeValidated } from '../lib/memory/core/memory-write.js';
 import {
   archiveMemoryAndValidate,
   replaceMemoryAndValidate,
   snapshotMemoryFile,
-} from '../lib/memory/memory-lifecycle-transaction.js';
-import { writeValidated } from '../lib/memory/memory-write.js';
+} from '../lib/memory/lifecycle/memory-lifecycle-transaction.js';
 import { withProjectMemoryTransaction } from '../lib/project/project-memory.js';
-import { calendarDate } from '../runtime.js';
 import { assertMode, capturedIo, escapeRegExp, harnessRuntime } from './helpers/harness.js';
 
 beforeEach(() => {
@@ -144,7 +146,7 @@ function memoryDocument(title: string, status = 'active'): string {
   return `---
 title: ${title}
 description: ${title} memory
-type: session-handoff
+type: working-note
 memory-kind: episode
 status: ${status}
 owners: [test-owner]
@@ -210,39 +212,48 @@ test('validated write preserves an empty directory replaced before rollback clea
 test('project transaction preserves an empty memory root replacement during rollback', () => {
   const { root, runtime } = fixture('harness-project-transaction-root-replacement-');
   const project = join(root, 'project');
-  const memoryRoot = join(project, '.agent-docs');
   mkdirSync(project);
+  execFileSync('git', ['-C', project, 'init', '-q']);
+  initProject(runtime, project, capturedIo());
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  // Force the next transaction to recreate the skeleton, then replace the
+  // whole central root during its preflight validation.
+  rmSync(join(memoryRoot, 'README.md'));
+  rmSync(join(memoryRoot, 'core.md'));
+  directoryFault.path = memoryRoot;
 
   assert.throws(
-    () =>
-      withProjectMemoryTransaction(runtime, project, () => {
-        rmSync(memoryRoot, { recursive: true, force: true });
-        mkdirSync(memoryRoot);
-        throw new Error('force rollback after root replacement');
-      }),
-    /rollback was incomplete.*recovery path .*\.agent-docs/i,
+    () => withProjectMemoryTransaction(runtime, project, () => undefined),
+    /rollback was incomplete.*recovery path.*agent-docs/i,
   );
   assert.equal(existsSync(memoryRoot), true);
 });
 
-test('project ignore update refuses an external replacement made after its bounded read', () => {
+test('project memory write refuses an external replacement made after its bounded read', () => {
   const { root, runtime } = fixture('harness-project-ignore-prewrite-conflict-');
   const project = join(root, 'project');
-  const memoryRoot = join(project, '.agent-docs');
-  const ignore = join(memoryRoot, '.gitignore');
-  const concurrent = '# external writer\n*.external\n';
-  mkdirSync(memoryRoot, { recursive: true });
-  writeFileSync(ignore, '# original\n');
-  boundedReplacement.path = ignore;
+  mkdirSync(project);
+  execFileSync('git', ['-C', project, 'init', '-q']);
+  initProject(runtime, project, capturedIo());
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  const core = join(memoryRoot, 'core.md');
+  const original = readFileSync(core, 'utf8');
+  const concurrent = '# external writer\n';
+  boundedReplacement.path = core;
   boundedReplacement.content = concurrent;
-  boundedReplacement.skip = 1;
 
   assert.throws(
-    () => withProjectMemoryTransaction(runtime, project, (initialization) => initialization),
-    new RegExp(`Project ignore update conflict.*recovery path ${escapeRegExp(ignore)}`, 'i'),
+    () =>
+      writeValidated(
+        memoryRoot,
+        [{ path: core, content: `${original}\n- added route memory:core\n` }],
+        capturedIo(),
+        { rootKind: 'project' },
+      ),
+    new RegExp(`Memory write conflict.*recovery path ${escapeRegExp(core)}`, 'i'),
   );
-  assert.equal(readFileSync(ignore, 'utf8'), concurrent);
-  assertMode(ignore, 0o640);
+  assert.equal(readFileSync(core, 'utf8'), concurrent);
+  assertMode(core, 0o640);
 });
 
 test.each(['README.md', 'core.md'])(
@@ -250,8 +261,11 @@ test.each(['README.md', 'core.md'])(
   (name) => {
     const { root, runtime } = fixture(`harness-project-${name.toLowerCase()}-prewrite-conflict-`);
     const project = join(root, 'project');
-    const destination = join(project, '.agent-docs', name);
     mkdirSync(project);
+    execFileSync('git', ['-C', project, 'init', '-q']);
+    initProject(runtime, project, capturedIo());
+    const destination = join(resolveMemoryRoot(runtime, project), name);
+    rmSync(destination);
     templateReplacement.path = destination;
     templateReplacement.skip = name === 'core.md' ? 1 : 0;
 

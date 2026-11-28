@@ -1,4 +1,4 @@
-import { multiTaskCheckpointReplacementIsProven } from '../eval-codex-support.mjs';
+import { multiTaskCheckpointReplacementIsProven } from '../support/eval-codex-support.mjs';
 import { buildAutopilotMultiEvidence } from './autopilot-multi-evidence.mjs';
 
 /**

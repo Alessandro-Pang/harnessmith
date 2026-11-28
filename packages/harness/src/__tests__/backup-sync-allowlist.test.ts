@@ -5,12 +5,15 @@ import {
   applyProjectBackupSync,
   planProjectBackupSync,
   type SyncProposal,
-} from '../lib/backup/sync.js';
-import { updateFrontmatter } from '../lib/documentation/frontmatter.js';
-import { findingDigest } from '../lib/memory/memory-finding.js';
+} from '../lib/backup/sync/index.js';
+import { updateFrontmatter } from '../lib/contract/frontmatter.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { findingDigest } from '../lib/memory/finding/memory-finding.js';
 import {
+  bindSyncTarget,
   bundleFromDistilled,
   evidenceVariant,
+  initSyncTarget,
   readJson,
   seedExperience,
   seedFinding,
@@ -28,7 +31,7 @@ describe('backup sync durable allowlist', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const experience = seedExperience(runtime, sourceRoot);
     const bundleRoot = join(root, 'bundle');
-    const distilled = join(sourceRoot, '.agent-docs', 'distilled');
+    const distilled = join(resolveMemoryRoot(runtime, sourceRoot), 'distilled');
     writeSyncBundle(bundleRoot, [
       {
         path: `distilled/${finding.path.split('/').pop()}`,
@@ -43,6 +46,7 @@ describe('backup sync durable allowlist', () => {
       { path: 'inputs/private.md', content: 'original input history' },
     ]);
     expect(existsSync(distilled)).toBe(true);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
 
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([]);
@@ -61,14 +65,13 @@ describe('backup sync durable allowlist', () => {
       proposalId: proposal.proposalId,
     });
     expect(result.appliedPaths).toHaveLength(2);
-    const targetMemory = join(targetRoot, '.agent-docs');
-    expect(
-      readFileSync(join(targetMemory, finding.path.split('.agent-docs/')[1] as string), 'utf8'),
-    ).toBe(readFileSync(finding.path, 'utf8'));
-    expect(existsSync(join(targetMemory, 'transfer'))).toBe(false);
-    expect(existsSync(join(targetMemory, '_archive'))).toBe(false);
-    expect(existsSync(join(targetMemory, 'inputs'))).toBe(false);
-    expect(existsSync(join(targetMemory, 'working'))).toBe(false);
+    expect(readFileSync(join(targetMemoryRoot, 'distilled', basename(finding.path)), 'utf8')).toBe(
+      readFileSync(finding.path, 'utf8'),
+    );
+    expect(existsSync(join(targetMemoryRoot, 'transfer'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, '_archive'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'inputs'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'working'))).toBe(false);
   });
 
   test('rejects untyped hand-written distilled documents fail-closed', () => {
@@ -79,6 +82,7 @@ describe('backup sync durable allowlist', () => {
     });
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, [{ path: 'distilled/untyped.md', content: untyped }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(conflictCodes(proposal)).toEqual(['invalid-durable-document']);
     expect(() =>
@@ -89,12 +93,13 @@ describe('backup sync durable allowlist', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/conflict/i);
-    expect(existsSync(join(targetRoot, '.agent-docs', 'distilled', 'untyped.md'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'distilled', 'untyped.md'))).toBe(false);
   });
 
   test('rejects a finding whose finding-digest does not match its conclusion', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     const finding = seedFinding(runtime, sourceRoot);
+    const targetProjectId = initSyncTarget(runtime, targetRoot);
     const original = readFileSync(finding.path, 'utf8');
     const tamperedDigest = original.replace(
       /finding-digest: sha256:[a-f0-9]{64}/,
@@ -106,7 +111,9 @@ describe('backup sync durable allowlist', () => {
     );
     for (const [index, content] of [tamperedDigest, tamperedConclusion].entries()) {
       const bundleRoot = join(root, `bundle-${index}`);
-      writeSyncBundle(bundleRoot, [{ path: 'distilled/tampered.md', content }]);
+      writeSyncBundle(bundleRoot, [{ path: 'distilled/tampered.md', content }], {
+        projectId: targetProjectId,
+      });
       const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
       expect(conflictCodes(proposal)).toEqual(['invalid-durable-document']);
     }
@@ -115,6 +122,7 @@ describe('backup sync durable allowlist', () => {
   test('rejects an experience with a tampered or missing experience-digest', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     const experience = seedExperience(runtime, sourceRoot);
+    const targetProjectId = initSyncTarget(runtime, targetRoot);
     const original = readFileSync(experience.path, 'utf8');
     const tampered = original.replace(
       /experience-digest: sha256:[a-f0-9]{64}/,
@@ -123,7 +131,9 @@ describe('backup sync durable allowlist', () => {
     const missing = original.replace(/experience-digest: sha256:[a-f0-9]{64}\n/, '');
     for (const [index, content] of [tampered, missing].entries()) {
       const bundleRoot = join(root, `bundle-${index}`);
-      writeSyncBundle(bundleRoot, [{ path: 'distilled/experience.md', content }]);
+      writeSyncBundle(bundleRoot, [{ path: 'distilled/experience.md', content }], {
+        projectId: targetProjectId,
+      });
       const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
       expect(conflictCodes(proposal)).toEqual(['invalid-durable-document']);
     }
@@ -132,6 +142,7 @@ describe('backup sync durable allowlist', () => {
   test('rejects current-state, recovery-state, workstream, and expired durable findings', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     const finding = seedFinding(runtime, sourceRoot);
+    const targetProjectId = initSyncTarget(runtime, targetRoot);
     const original = readFileSync(finding.path, 'utf8');
     const variants = [
       updateFrontmatter(original, { 'fact-class': 'current-state' }),
@@ -141,7 +152,9 @@ describe('backup sync durable allowlist', () => {
     ];
     for (const [index, content] of variants.entries()) {
       const bundleRoot = join(root, `bundle-${index}`);
-      writeSyncBundle(bundleRoot, [{ path: 'distilled/variant.md', content }]);
+      writeSyncBundle(bundleRoot, [{ path: 'distilled/variant.md', content }], {
+        projectId: targetProjectId,
+      });
       const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
       expect(conflictCodes(proposal)).toEqual(['invalid-durable-document']);
     }
@@ -155,6 +168,7 @@ describe('backup sync durable allowlist', () => {
     });
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, [{ path: 'distilled/superseded.md', content: superseded }]);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(conflictCodes(proposal)).toEqual(['invalid-durable-document']);
   });
@@ -178,6 +192,7 @@ describe('backup sync durable allowlist', () => {
       },
       { path: `distilled/${older.path.split('/').pop()}`, content: superseded },
     ]);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([]);
     const result = applyProjectBackupSync({
@@ -200,6 +215,7 @@ describe('backup sync durable allowlist', () => {
         content: evidenceVariant(readFileSync(finding.path, 'utf8'), secret),
       },
     ]);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     expect(() => planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot })).toThrow(
       /secret/i,
     );
@@ -215,9 +231,10 @@ describe('backup sync durable allowlist', () => {
     );
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, [{ path, content: remoteContent }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     // The local document is byte-identical except the U+FFFD is a raw 0xFF,
     // which is invalid UTF-8 and must never digest as the replacement text.
-    const target = join(targetRoot, '.agent-docs', path);
+    const target = join(targetMemoryRoot, path);
     mkdirSync(dirname(target), { recursive: true });
     const [head = '', tail = ''] = remoteContent.split('\uFFFD');
     writeFileSync(
@@ -255,6 +272,7 @@ describe('backup sync durable allowlist', () => {
     });
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, resources);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(conflictCodes(proposal)).toContain('sync-budget-exceeded');
     expect(() =>
@@ -283,6 +301,7 @@ describe('backup sync durable allowlist', () => {
     });
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, resources);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     expect(() => planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot })).toThrow(
       /budget/i,
     );
@@ -306,6 +325,7 @@ describe('backup sync durable allowlist', () => {
     });
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, resources);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(conflictCodes(proposal)).toContain('sync-budget-exceeded');
     expect(() =>
@@ -316,14 +336,15 @@ describe('backup sync durable allowlist', () => {
         proposalId: proposal.proposalId,
       }),
     ).toThrow(/conflict/i);
-    expect(existsSync(join(targetRoot, '.agent-docs', 'distilled'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'distilled'))).toBe(false);
   });
 
   test('plans are read-only for memory and bindings and persist staging plus journal', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     const finding = seedFinding(runtime, sourceRoot);
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(existsSync(join(targetRoot, '.agent-docs'))).toBe(false);
     const stagingProposal = join(

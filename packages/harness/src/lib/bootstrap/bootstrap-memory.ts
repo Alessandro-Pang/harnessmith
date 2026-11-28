@@ -1,25 +1,25 @@
 import { join, relative } from 'node:path';
 import type { Io, ProjectSnapshot, Runtime } from '../../types.js';
-import { parseFrontmatterDocument } from '../documentation/frontmatter.js';
+import { parseFrontmatterDocument } from '../contract/frontmatter.js';
+import {
+  classifyMemoryFact,
+  type MemoryFactClass,
+  type MemoryFactClassification,
+} from '../contract/memory-fact-semantics.js';
 import { calendarDate } from '../filesystem/calendar-date.js';
 import { toPosixPath } from '../filesystem/posix-path.js';
 import {
   type MemoryCoreBudgetReport,
   memoryCoreBudget,
   memoryHardBudgetPrefix,
-} from '../memory/memory-core-budget.js';
-import {
-  classifyMemoryFact,
-  type MemoryFactClass,
-  type MemoryFactClassification,
-} from '../memory/memory-fact-semantics.js';
+} from '../memory/core/memory-core-budget.js';
+import { MemoryPathError, markdownFiles, readMemoryDocument } from '../memory/core/memory-path.js';
+import { validateMemoryRoot } from '../memory/core/memory-validation.js';
 import {
   type MemoryMaintenanceReport,
   memoryMaintenanceReport,
-} from '../memory/memory-maintenance.js';
-import { MemoryPathError, markdownFiles, readMemoryDocument } from '../memory/memory-path.js';
-import { validateMemoryRoot } from '../memory/memory-validation.js';
-import { resolveProjectMemoryContext } from '../memory/project-memory-context.js';
+} from '../memory/maintenance/memory-maintenance.js';
+import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
 import { workflowRelationsForProject } from '../workflow/workflow-relations.js';
 
 export {

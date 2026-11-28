@@ -21,7 +21,8 @@ import { archiveMemory, supersedeMemory } from '../commands/memory/memory-lifecy
 import { memoryMaintenance } from '../commands/memory/memory-maintenance.js';
 import { closeTask, initTask, taskStatus } from '../commands/task/task.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { calendarDate } from '../runtime.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { assertMode, capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture(): { root: string; runtime: ReturnType<typeof harnessRuntime> } {
@@ -35,7 +36,7 @@ function memoryDocument(title: string): string {
     '---',
     `title: ${title}`,
     `description: ${title} memory`,
-    'type: session-handoff',
+    'type: working-note',
     'memory-kind: episode',
     'status: active',
     'owners: [test-owner]',
@@ -60,7 +61,7 @@ test('memory lifecycle commands reject reserved root entries even when archive i
   execFileSync('git', ['-C', project, 'init', '-q']);
   initProject(runtime, project, capturedIo());
   initGlobal(runtime, capturedIo());
-  const projectMemory = join(project, '.agent-docs');
+  const projectMemory = resolveMemoryRoot(runtime, project);
   writeFileSync(join(projectMemory, 'replacement.md'), memoryDocument('Replacement'));
 
   for (const name of ['README', 'core']) {
@@ -88,7 +89,7 @@ test('memory lifecycle commands reject portable aliases of reserved root entries
   mkdirSync(project, { recursive: true });
   execFileSync('git', ['-C', project, 'init', '-q']);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const canonical = join(memoryRoot, 'core.md');
   const temporary = join(memoryRoot, 'renaming-core.md');
   const alias = join(memoryRoot, 'CORE.md');
@@ -205,7 +206,7 @@ test('closed typed handoffs retain strict identity after canonical archive', () 
 
   assert.match(
     archived.replaceAll('\\', '/'),
-    /\/\.agent-docs\/_archive\/\d{4}\/\d{2}\/sessions\/\d{4}\/\d{2}\/\d{2}\/archived-handoff\.md$/,
+    /\/agent-docs\/_archive\/\d{4}\/\d{2}\/sessions\/\d{4}\/\d{2}\/\d{2}\/archived-handoff\.md$/,
   );
   assert.match(readFileSync(archived, 'utf8'), /snapshot-mode: replace/);
   assert.match(readFileSync(archived, 'utf8'), /status: archived/);
@@ -249,8 +250,9 @@ test('completed task progress remains a strict task ledger after canonical archi
       scope: ['verification.txt'],
     },
     capturedIo(),
+    runtime,
   );
-  closeTask({ project, id: task.id, summary: 'Task archive is validated' }, capturedIo());
+  closeTask({ project, id: task.id, summary: 'Task archive is validated' }, capturedIo(), runtime);
   assert.equal(
     memoryMaintenance(runtime, project, {}, capturedIo()).closed.includes(
       `working/${task.id}/progress.md`,
@@ -262,10 +264,10 @@ test('completed task progress remains a strict task ledger after canonical archi
 
   assert.match(
     archived.replaceAll('\\', '/'),
-    /\/\.agent-docs\/_archive\/\d{4}\/\d{2}\/working\/archived-task\/progress\.md$/,
+    /\/agent-docs\/_archive\/\d{4}\/\d{2}\/working\/archived-task\/progress\.md$/,
   );
   assert.doesNotThrow(() => memoryCheck(runtime, project, capturedIo()));
-  const persisted = taskStatus({ project, id: task.id }, capturedIo());
+  const persisted = taskStatus({ project, id: task.id }, capturedIo(), runtime);
   assert.equal(Array.isArray(persisted) ? undefined : persisted.status, 'complete');
 
   const forged = join(dirname(archived), 'other.md');

@@ -16,18 +16,20 @@ import { onTestFinished, test } from 'vitest';
 import { checkpointTask, closeTask, initTask, taskStatus } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { maximumMemoryDocumentBytes } from '../lib/memory/memory-path.js';
+import { maximumMemoryDocumentBytes, resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function projectFixture(): { project: string; runtime: ReturnType<typeof harnessRuntime> } {
   const root = mkdtempSync(join(tmpdir(), 'harness-task-record-boundary-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  execFileSync('git', ['-C', root, 'init', '-q']);
-  writeFileSync(join(root, 'verification.txt'), 'verification scope\n');
-  return { project: root, runtime: harnessRuntime(root) };
+  const project = join(root, 'project');
+  mkdirSync(project, { recursive: true });
+  execFileSync('git', ['-C', project, 'init', '-q']);
+  writeFileSync(join(project, 'verification.txt'), 'verification scope\n');
+  return { project, runtime: harnessRuntime(root) };
 }
 
-function verifyTest(project: string, id: string) {
+function verifyTest(runtime: ReturnType<typeof harnessRuntime>, project: string, id: string) {
   return verifyAcceptance(
     {
       project,
@@ -39,6 +41,7 @@ function verifyTest(project: string, id: string) {
       scope: ['verification.txt'],
     },
     capturedIo(),
+    runtime,
   );
 }
 
@@ -64,10 +67,16 @@ test('external evidence scans decoded JSON values before persistence', () => {
           evidence: [encodedEvidence],
         },
         capturedIo(),
+        runtime,
       ),
     /secret material/i,
   );
-  const taskPath = join(project, '.agent-docs', 'working', 'escaped-secret', 'task.json');
+  const taskPath = join(
+    resolveMemoryRoot(runtime, project),
+    'working',
+    'escaped-secret',
+    'task.json',
+  );
   assert.equal(readFileSync(taskPath, 'utf8').includes(decodedSecret), false);
 });
 
@@ -78,7 +87,7 @@ test('task status rejects a symlinked secret-bearing task record without reading
     { project, id: 'symlinked-task', objective: 'Reject task symlinks', acceptance: ['Safe'] },
     capturedIo(),
   );
-  const taskFile = join(project, '.agent-docs', 'working', created.id, 'task.json');
+  const taskFile = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
   const outside = `${project}-outside-task.json`;
   onTestFinished(() => rmSync(outside, { force: true }));
   const secret = ['ghp', '_', 'Q'.repeat(24)].join('');
@@ -88,7 +97,7 @@ test('task status rejects a symlinked secret-bearing task record without reading
 
   let message = '';
   try {
-    taskStatus({ project, id: created.id }, capturedIo());
+    taskStatus({ project, id: created.id }, capturedIo(), runtime);
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
@@ -108,7 +117,7 @@ test('task checkpoint rejects a symlinked secret-bearing progress record', () =>
     },
     capturedIo(),
   );
-  const progress = join(project, '.agent-docs', 'working', created.id, 'progress.md');
+  const progress = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'progress.md');
   const outside = `${project}-outside-progress.md`;
   onTestFinished(() => rmSync(outside, { force: true }));
   const secret = ['ghp', '_', 'R'.repeat(24)].join('');
@@ -118,7 +127,11 @@ test('task checkpoint rejects a symlinked secret-bearing progress record', () =>
 
   let message = '';
   try {
-    checkpointTask({ project, id: created.id, summary: 'Must fail safely.' }, capturedIo());
+    checkpointTask(
+      { project, id: created.id, summary: 'Must fail safely.' },
+      capturedIo(),
+      runtime,
+    );
   } catch (error) {
     message = error instanceof Error ? error.message : String(error);
   }
@@ -139,11 +152,17 @@ test('task and progress reads enforce bounded regular-file limits', () => {
     capturedIo(),
   );
   truncateSync(
-    join(taskFixture.project, '.agent-docs', 'working', task.id, 'task.json'),
+    join(
+      resolveMemoryRoot(taskFixture.runtime, taskFixture.project),
+      'working',
+      task.id,
+      'task.json',
+    ),
     maximumMemoryDocumentBytes + 1,
   );
   assert.throws(
-    () => taskStatus({ project: taskFixture.project, id: task.id }, capturedIo()),
+    () =>
+      taskStatus({ project: taskFixture.project, id: task.id }, capturedIo(), taskFixture.runtime),
     /exceeds .* bytes|byte (?:budget|limit)/i,
   );
 
@@ -159,7 +178,12 @@ test('task and progress reads enforce bounded regular-file limits', () => {
     capturedIo(),
   );
   truncateSync(
-    join(progressFixture.project, '.agent-docs', 'working', progressTask.id, 'progress.md'),
+    join(
+      resolveMemoryRoot(progressFixture.runtime, progressFixture.project),
+      'working',
+      progressTask.id,
+      'progress.md',
+    ),
     maximumMemoryDocumentBytes + 1,
   );
   assert.throws(
@@ -167,30 +191,30 @@ test('task and progress reads enforce bounded regular-file limits', () => {
       checkpointTask(
         { project: progressFixture.project, id: progressTask.id, summary: 'Must fail safely.' },
         capturedIo(),
+        progressFixture.runtime,
       ),
     /exceeds .* bytes|byte (?:budget|limit)/i,
   );
 });
 
-test('legacy tasks reject duplicate acceptance identifiers that cannot be addressed safely', () => {
+test('task records reject duplicate acceptance identifiers that cannot be addressed safely', () => {
   const { project, runtime } = projectFixture();
   const created = initTask(
     runtime,
     {
       project,
-      id: 'legacy-duplicate-criteria',
+      id: 'duplicate-criteria',
       objective: 'Reject ambiguous criteria',
       acceptance: ['First', 'Second'],
     },
     capturedIo(),
   );
-  const path = join(project, '.agent-docs', 'working', created.id, 'task.json');
+  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
   writeFileSync(
     path,
     `${JSON.stringify(
       {
         ...created,
-        schemaVersion: 1,
         acceptance: created.acceptance.map((criterion) => ({
           ...criterion,
           id: 'duplicate',
@@ -203,7 +227,7 @@ test('legacy tasks reject duplicate acceptance identifiers that cannot be addres
   );
 
   assert.throws(
-    () => taskStatus({ project, id: created.id }, capturedIo()),
+    () => taskStatus({ project, id: created.id }, capturedIo(), runtime),
     /duplicate acceptance criterion id: duplicate/i,
   );
 });
@@ -215,17 +239,18 @@ test('task records accept a project-root alias and normalize it to the active ro
   const alias = join(sandbox, 'project-alias');
   mkdirSync(project);
   symlinkSync(project, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  const runtime = harnessRuntime(sandbox);
   const created = initTask(
-    harnessRuntime(sandbox),
+    runtime,
     { project, id: 'root-alias', objective: 'Resume through an alias', acceptance: ['Proof'] },
     capturedIo(),
   );
-  const path = join(project, '.agent-docs', 'working', created.id, 'task.json');
+  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.projectRoot = alias;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
 
-  const loaded = taskStatus({ project, id: created.id }, capturedIo());
+  const loaded = taskStatus({ project, id: created.id }, capturedIo(), runtime);
   if (Array.isArray(loaded)) throw new Error('Expected one task');
   assert.equal(loaded.projectRoot, realpathSync.native(project));
 });
@@ -237,18 +262,19 @@ test('task records reject a project root copied from another directory', () => {
   const copiedRoot = join(sandbox, 'copied-project');
   mkdirSync(project);
   mkdirSync(copiedRoot);
+  const runtime = harnessRuntime(sandbox);
   const created = initTask(
-    harnessRuntime(sandbox),
+    runtime,
     { project, id: 'copied-root', objective: 'Reject copied roots', acceptance: ['Proof'] },
     capturedIo(),
   );
-  const path = join(project, '.agent-docs', 'working', created.id, 'task.json');
+  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.projectRoot = copiedRoot;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
 
   assert.throws(
-    () => taskStatus({ project, id: created.id }, capturedIo()),
+    () => taskStatus({ project, id: created.id }, capturedIo(), runtime),
     /projectRoot .* does not match/i,
   );
 });
@@ -263,14 +289,15 @@ test('mechanical evidence accepts a cwd alias for the same project root', () => 
     { project, id: 'cwd-alias', objective: 'Accept equivalent cwd', acceptance: ['Proof'] },
     capturedIo(),
   );
-  const verified = verifyTest(project, 'cwd-alias');
-  const path = join(project, '.agent-docs', 'working', verified.id, 'task.json');
+  const verified = verifyTest(runtime, project, 'cwd-alias');
+  const path = join(resolveMemoryRoot(runtime, project), 'working', verified.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.acceptance[0].evidence[0].cwd = alias;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
 
   assert.equal(
-    closeTask({ project, id: verified.id, summary: 'Equivalent proof' }).status,
+    closeTask({ project, id: verified.id, summary: 'Equivalent proof' }, capturedIo(), runtime)
+      .status,
     'complete',
   );
 });
@@ -285,14 +312,14 @@ test('mechanical evidence rejects a cwd copied from another directory', () => {
     { project, id: 'cwd-copy', objective: 'Reject copied cwd', acceptance: ['Proof'] },
     capturedIo(),
   );
-  const verified = verifyTest(project, 'cwd-copy');
-  const path = join(project, '.agent-docs', 'working', verified.id, 'task.json');
+  const verified = verifyTest(runtime, project, 'cwd-copy');
+  const path = join(resolveMemoryRoot(runtime, project), 'working', verified.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.acceptance[0].evidence[0].cwd = copiedRoot;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
 
   assert.throws(
-    () => closeTask({ project, id: verified.id, summary: 'Copied proof' }),
+    () => closeTask({ project, id: verified.id, summary: 'Copied proof' }, capturedIo(), runtime),
     /stale or non-passing evidence/i,
   );
 });

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initGlobal, initProject } from '../commands/init.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { type CapturedIo, capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function warningMemory(project: string): string {
@@ -44,7 +45,7 @@ test('JSON memory commands keep warnings off stdout', () => {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  writeFileSync(join(project, '.agent-docs', 'working.md'), warningMemory('project'));
+  writeFileSync(join(resolveMemoryRoot(runtime, project), 'working.md'), warningMemory('project'));
 
   const input = capturedIo();
   assert.equal(

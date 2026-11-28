@@ -10,6 +10,7 @@ import { captureFinding } from '../commands/memory/memory-finding.js';
 import { captureInput } from '../commands/memory/memory-input.js';
 import { initTask } from '../commands/task/task.js';
 import { digestPath } from '../lib/filesystem/files.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function fixture(taskId = 'curation-task') {
@@ -25,7 +26,7 @@ function fixture(taskId = 'curation-task') {
     { project, id: taskId, objective: 'Curate one task', acceptance: ['Curation is read-only'] },
     capturedIo(),
   );
-  return { project, runtime, taskId, memoryRoot: join(project, '.agent-docs') };
+  return { project, runtime, taskId, memoryRoot: resolveMemoryRoot(runtime, project) };
 }
 
 function writeMemory(

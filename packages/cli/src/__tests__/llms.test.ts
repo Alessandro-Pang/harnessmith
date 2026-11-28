@@ -6,7 +6,7 @@ import { test } from 'vitest';
 import {
   parseRepositoryMap,
   renderRepositoryMap,
-} from '../../../../packages/harness/src/lib/repository-map/repository-map-format.js';
+} from '../../../harness/src/lib/repository-map/repository-map-format.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const harnessDocs = join(root, 'template', 'skills', 'agent-harness', 'docs');
@@ -400,7 +400,7 @@ test('repository-map core delegates mechanical schema, command, and budget detai
     /discover packages --apply|migrate <candidate\.yaml>|200 个仓库|1000 条直接边/,
   );
   assert.match(reference, /discover packages --apply/);
-  assert.match(reference, /migrate <candidate\.yaml>/);
+  assert.doesNotMatch(reference, /migrate <candidate\.yaml>/);
   assert.match(reference, /200 个仓库.*1000 条直接边/s);
   assert.match(
     manifest,

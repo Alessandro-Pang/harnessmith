@@ -3,14 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { memoryPromotionProposal } from '../commands/memory/memory-promotion.js';
-import { initializeCentralStore } from '../lib/memory/central-store.js';
-import { findingDigest } from '../lib/memory/memory-finding.js';
-import { resolveProjectMemoryContext } from '../lib/memory/project-memory-context.js';
+import { findingDigest } from '../lib/memory/finding/memory-finding.js';
+import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
-import {
-  applyProjectMemoryMigration,
-  planProjectMemoryMigration,
-} from '../lib/project/project-memory-migration.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -40,6 +35,8 @@ function findingDocument(): string {
     'fact-class: settled-fact',
     `finding-digest: sha256:${findingDigest('analysis', 'Stable central finding.')}`,
     'retention: durable',
+    'document-purpose: Central finding',
+    'document-purpose-schema-version: 1',
     '---',
     '',
     '# 结论',
@@ -68,9 +65,6 @@ function centralFixture() {
   const projectRoot = join(root, 'checkout');
   mkdirSync(projectRoot, { recursive: true });
   initializeProjectMemory(runtime, projectRoot);
-  initializeCentralStore(runtime);
-  const migration = planProjectMemoryMigration(runtime, projectRoot);
-  applyProjectMemoryMigration(runtime, projectRoot, migration.proposalId);
   const memoryRoot = resolveProjectMemoryContext(runtime, projectRoot).memoryRoot;
   mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
   writeFileSync(join(memoryRoot, 'distilled', 'finding.md'), findingDocument());

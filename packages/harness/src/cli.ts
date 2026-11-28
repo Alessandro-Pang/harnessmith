@@ -7,7 +7,7 @@ import { initGlobal, initPersonal, initProject } from './commands/init.js';
 import { inspectProject } from './commands/project/project.js';
 import { contextSearch } from './commands/search/search.js';
 import { validate } from './commands/validate.js';
-import { runAutomaticGitBackupAfterCli } from './lib/backup/backup-auto.js';
+import { runAutomaticGitBackupAfterCli } from './lib/backup/git/backup-auto.js';
 import { containsHighConfidenceSecret } from './lib/security/secret-hygiene.js';
 import { registerAuditCommands } from './program/audit/audit.js';
 import { registerBackupCommands } from './program/backup.js';
@@ -151,8 +151,13 @@ function registerCoreCommands(
   );
   init
     .command('project [path]')
-    .description('initialize project memory')
-    .action(run((path = '.') => initProject(runtime, path, io)));
+    .description('initialize central project memory')
+    .option('--projection', 'also create the controlled .agent-docs root projection')
+    .action(
+      run((path = '.', options: { projection?: boolean }) =>
+        initProject(runtime, path, io, { projection: Boolean(options.projection) }),
+      ),
+    );
 }
 
 export function createHarnessProgram(

@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');
@@ -91,11 +91,14 @@ test('DeepSeek aliases resolve to the deepseek adapter', () => {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-deepseek-alias-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
-  for (const agent of ['dsh', 'deepseek-harness', '7']) {
+  for (const agent of ['dsh', 'deepseek-harness']) {
     const dryRun = execute(root, ['install', '--agent', agent, '--dry-run', '--json']);
     assert.equal(dryRun.status, 0, `${agent}\n${dryRun.stderr}`);
     assert.equal(JSON.parse(elementAt(dryRun.stdout.trim().split('\n'), 0)).adapter, 'deepseek');
   }
+  const numeric = execute(root, ['install', '--agent', '7', '--dry-run', '--json']);
+  assert.equal(numeric.status, 2);
+  assert.match(numeric.stderr, /Unsupported agent: 7/);
 });
 
 test('DeepSeek is preflighted before another target is changed', () => {

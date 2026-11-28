@@ -9,7 +9,7 @@ import {
   type CaptureEligibilityInput,
   captureEligibilityValues,
   evaluateCaptureEligibility,
-} from '../../lib/memory/memory-capture-eligibility.js';
+} from '../../lib/memory/input/memory-capture-eligibility.js';
 import type { Io } from '../../types.js';
 import type { CommandRunner } from '../types.js';
 

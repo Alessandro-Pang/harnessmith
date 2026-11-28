@@ -29,7 +29,6 @@ export const declaredCliAreaImports: readonly string[] = [
   '(root) -> application',
   '(root) -> runtime',
   '(root) -> shared',
-  'adapters -> installation',
   'adapters -> shared',
   'adoption -> installation',
   'adoption -> presentation',
@@ -46,16 +45,12 @@ export const declaredCliAreaImports: readonly string[] = [
   'application -> setup',
   'application -> shared',
   'application -> status',
-  'diagnostics -> installation',
   'diagnostics -> shared',
   'diagnostics -> status',
   'installation -> shared',
   'installation -> temporary-resources',
-  'portable-config -> adoption',
-  'portable-config -> installation',
   'portable-config -> shared',
   'presentation -> shared',
-  'runtime -> installation',
   'runtime -> shared',
   'setup -> installation',
   'setup -> presentation',
@@ -65,9 +60,6 @@ export const declaredCliAreaImports: readonly string[] = [
   'status -> shared',
   'temporary-resources -> shared',
 ];
-
-/** No cross-area import cycles are permitted. */
-export const declaredCliAreaCycles: readonly (readonly string[])[] = [];
 
 interface OpenedSources {
   relativePaths: string[];
@@ -100,9 +92,10 @@ function openSources(sourceRoot: string, patterns: string[]): OpenedSources {
 }
 
 /**
- * The cross-area import graph of a package, as `area -> area` edges. Reported rather than ranked:
- * `packages/cli/src` has mutual dependencies today, so the contract declares the current graph and
- * fails on any new edge instead of asserting a layer order the code does not yet satisfy.
+ * The cross-area import graph of a package, as `area -> area` edges. `packages/cli/src` is a DAG:
+ * `shared` depends on no feature area, `adapters`, `runtime`, and `portable-config` depend only on
+ * `shared`, and `application` is the aggregation layer. The contract declares the current graph
+ * and fails on any new edge; the cycle check rejects any regression to mutual dependencies.
  */
 export function areaImportEdges(sourceRoot: string): string[] {
   const { relativePaths, sources } = openSources(sourceRoot, ['**/*.ts']);

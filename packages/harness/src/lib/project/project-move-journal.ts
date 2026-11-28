@@ -1,16 +1,20 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Runtime } from '../../types.js';
+import { sameJsonValue } from '../contract/json-identity.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { atomicWrite } from '../filesystem/files.js';
 import { sha256Text } from '../filesystem/sha256.js';
-import { backupRegistryRoot, type ProjectBinding } from '../memory/project-registry-files.js';
+import {
+  backupRegistryRoot,
+  type ProjectBinding,
+} from '../memory/project/project-registry-files.js';
 import type { ProjectMoveProposal } from './project-move.js';
 
-export { sameJsonValue } from './project-memory-journal.js';
+export { sameJsonValue } from '../contract/json-identity.js';
 
 export interface MoveJournal {
-  schemaVersion: 1;
+  schemaVersion: 2;
   proposalId: string;
   status: 'pending' | 'complete' | 'failed';
   proposal: ProjectMoveProposal;
@@ -18,7 +22,8 @@ export interface MoveJournal {
   newBinding: ProjectBinding;
   sourceDigest: string;
   rebasedDigest?: string;
-  quarantinePath?: string;
+  /** Whether the source checkout had a valid projection when the move began. */
+  projection: boolean;
 }
 
 const moveJournalStatuses = ['pending', 'complete', 'failed'];
@@ -44,13 +49,19 @@ function parseMoveJournal(path: string): MoveJournal {
     readBoundedRegularFile(path, { maxBytes: 64 * 1024, subject: 'Project move journal' }).content,
   ) as MoveJournal;
   if (
-    journal.schemaVersion !== 1 ||
+    journal.schemaVersion !== 2 ||
     typeof journal.proposalId !== 'string' ||
     !moveJournalStatuses.includes(journal.status) ||
     !journal.proposal ||
+    journal.proposal.schemaVersion !== 2 ||
+    typeof journal.proposal.targetMemoryRoot !== 'string' ||
+    typeof journal.proposal.storeId !== 'string' ||
     !journal.oldBinding ||
+    journal.oldBinding.schemaVersion !== 2 ||
     !journal.newBinding ||
-    typeof journal.sourceDigest !== 'string'
+    journal.newBinding.schemaVersion !== 2 ||
+    typeof journal.sourceDigest !== 'string' ||
+    typeof journal.projection !== 'boolean'
   ) {
     throw new Error('Invalid project move journal');
   }
@@ -89,7 +100,13 @@ export function assertMoveJournalIdentity(journal: MoveJournal, expectedProposal
     journal.newBinding.projectRoot !== journal.proposal.newRoot ||
     journal.newBinding.projectId !== journal.oldBinding.projectId ||
     journal.newBinding.storeId !== journal.oldBinding.storeId ||
-    journal.newBinding.memoryLayout !== journal.oldBinding.memoryLayout
+    journal.proposal.storeId !== journal.oldBinding.storeId ||
+    !sameJsonValue(journal.newBinding, {
+      ...journal.oldBinding,
+      workspaceId: journal.newBinding.workspaceId,
+      projectRoot: journal.newBinding.projectRoot,
+      createdAt: journal.newBinding.createdAt,
+    })
   ) {
     throw new Error('Move journal identity does not match its proposal');
   }

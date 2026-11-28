@@ -14,7 +14,7 @@ describe('Monorepo structure', () => {
         'tsx',
         '--input-type=module',
         '-e',
-        "import { templateRoot } from './packages/cli/src/installation/install-template.ts'; console.log(templateRoot);",
+        "import { templateRoot } from './packages/cli/src/shared/package-metadata.ts'; console.log(templateRoot);",
       ],
       { cwd: root, encoding: 'utf8', timeout: 5_000 },
     );

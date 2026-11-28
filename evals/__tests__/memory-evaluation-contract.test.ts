@@ -56,7 +56,6 @@ test('seeded memory operations stay active with independent oracles', () => {
     'archive',
     'maintain',
     'repair',
-    'migrate',
     'curate',
     'curation-apply',
   ]) {

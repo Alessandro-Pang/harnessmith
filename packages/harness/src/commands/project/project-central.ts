@@ -1,10 +1,5 @@
-import { initializeCentralStore } from '../../lib/memory/central-store.js';
-import {
-  applyProjectMemoryMigration,
-  planProjectMemoryMigration,
-  rollbackProjectMemoryMigration,
-  verifyProjectMemory,
-} from '../../lib/project/project-memory-migration.js';
+import { initializeCentralStore } from '../../lib/memory/project/central-store.js';
+import { verifyProjectMemory } from '../../lib/project/project-memory.js';
 import { applyProjectMove, planProjectMove } from '../../lib/project/project-move.js';
 import {
   createProjectProjection,
@@ -20,34 +15,6 @@ function print(io: Io, json: boolean, value: unknown, text: string): void {
 export function projectStoreInitCommand(runtime: Runtime, json: boolean, io: Io): void {
   const result = initializeCentralStore(runtime);
   print(io, json, result, `Project Memory store ${result.action}: ${result.storeRoot}`);
-}
-
-export function projectMigrateCommand(
-  runtime: Runtime,
-  {
-    path,
-    proposal,
-    rollback,
-    yes = false,
-    json = false,
-  }: { path: string; proposal?: string; rollback?: string; yes?: boolean; json?: boolean },
-  io: Io,
-): void {
-  if (rollback) {
-    if (!yes || proposal) throw new Error('Migration rollback requires only --rollback <id> --yes');
-    const result = rollbackProjectMemoryMigration(runtime, path, rollback);
-    print(io, json, result, `Rolled back migration: ${rollback}`);
-    return;
-  }
-  if (proposal || yes) {
-    if (!proposal || !yes)
-      throw new Error('Migration apply requires both --proposal <id> and --yes');
-    const result = applyProjectMemoryMigration(runtime, path, proposal);
-    print(io, json, result, `Migrated project Memory: ${proposal}`);
-    return;
-  }
-  const result = planProjectMemoryMigration(runtime, path);
-  print(io, json, result, `Migration proposal: ${result.proposalId}`);
 }
 
 export function projectMoveCommand(

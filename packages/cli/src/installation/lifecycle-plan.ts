@@ -1,3 +1,4 @@
+import { HarnessmithError } from '../shared/errors.js';
 import { digestPath } from '../shared/files.js';
 import type {
   LifecycleChange,
@@ -6,7 +7,6 @@ import type {
 } from '../shared/lifecycle-types.js';
 import { assertSafePath, entryExists, ignoreRoot, outputRoot } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord, RecordOutput } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
 import { outputSpec, readInstallRecord, readInstallRecordAt } from './records.js';
 
 /**

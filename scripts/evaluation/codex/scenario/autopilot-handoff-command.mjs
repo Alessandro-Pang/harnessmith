@@ -1,5 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
-import { exactCommandTokens, sameCanonicalPath } from '../eval-codex-support.mjs';
+import { exactCommandTokens, sameCanonicalPath } from '../support/eval-codex-support.mjs';
 
 /** @param {import('./assertion-types.mjs').AssertionContext} context */
 export function createHandoffCommandExact(context) {

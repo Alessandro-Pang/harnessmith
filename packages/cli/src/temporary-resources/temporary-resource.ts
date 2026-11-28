@@ -10,7 +10,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { errorMessage } from '../shared/types.js';
+import { errorMessage } from '../shared/errors.js';
 import {
   assertTemporaryResourceLabel,
   canonicalTemporaryDirectory,

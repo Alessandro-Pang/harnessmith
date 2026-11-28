@@ -12,7 +12,7 @@ import {
 } from './release-state.js';
 
 export interface ReleaseAttestation {
-  schemaVersion: 2 | 3 | 4 | 5;
+  schemaVersion: 5;
   packageName: string;
   packageVersion: string;
   tag: string;
@@ -27,7 +27,7 @@ export interface ReleaseAttestation {
   exactArtifactCoverageCount: number;
   inheritedBehaviorCoverageCount: number;
   inheritedFrom: InheritedEvaluationSource[];
-  evidence?: EvaluationEvidence;
+  evidence: EvaluationEvidence;
   assurance: 'maintainer-attested-structure' | 'maintainer-attested-risk-exception';
   riskAcceptance?: ReleaseRiskAcceptance;
   preparedAt: string;
@@ -65,9 +65,8 @@ export function createReleaseAttestation(
   packageName: string,
   state: ReleaseState,
 ): ReleaseAttestation {
-  const hasEvidence = state.evaluation.evidence !== undefined;
   return {
-    schemaVersion: state.evaluation.riskAcceptance ? (hasEvidence ? 5 : 3) : hasEvidence ? 4 : 2,
+    schemaVersion: 5,
     packageName,
     packageVersion: state.packageVersion,
     tag: `v${state.packageVersion}`,
@@ -82,7 +81,7 @@ export function createReleaseAttestation(
     exactArtifactCoverageCount: state.evaluation.exactArtifactCoverageCount,
     inheritedBehaviorCoverageCount: state.evaluation.inheritedBehaviorCoverageCount,
     inheritedFrom: state.evaluation.inheritedFrom,
-    ...(state.evaluation.evidence ? { evidence: state.evaluation.evidence } : {}),
+    evidence: state.evaluation.evidence,
     assurance: state.evaluation.assurance,
     ...(state.evaluation.riskAcceptance ? { riskAcceptance: state.evaluation.riskAcceptance } : {}),
     preparedAt: state.preparedAt,
@@ -92,9 +91,8 @@ export function createReleaseAttestation(
 export function verifyReleaseAttestation(
   attestation: ReleaseAttestation,
   subject: ReleaseSubject,
-  options: { historicalReadOnly?: boolean } = {},
 ): void {
-  if (![2, 3, 4, 5].includes(attestation.schemaVersion)) {
+  if (attestation.schemaVersion !== 5) {
     throw new Error('Unsupported release attestation schema');
   }
   if (attestation.packageName !== subject.packageName) {
@@ -128,26 +126,32 @@ export function verifyReleaseAttestation(
       : (attestation.inheritedBehaviorCoverageCount === 0
           ? attestation.inheritedFrom.length === 0
           : attestation.inheritedFrom.length > 0) && attestation.requiredHosts.length > 0;
-  const requiresEvidence = [4, 5].includes(attestation.schemaVersion);
-  const evidenceValid = releaseEvaluationEvidenceIsValid(
-    attestation.evidence,
-    attestation.exactArtifactCoverageCount,
-    attestation.inheritedBehaviorCoverageCount,
-    attestation.inheritedFrom,
-    attestation.requiredHosts,
-    attestation.scenarios,
-  );
+  if (
+    !releaseEvaluationEvidenceIsValid(
+      attestation.evidence,
+      attestation.exactArtifactCoverageCount,
+      attestation.inheritedBehaviorCoverageCount,
+      attestation.inheritedFrom,
+      attestation.requiredHosts,
+      attestation.scenarios,
+    )
+  ) {
+    throw new Error('Release attestation Host evaluation evidence is invalid');
+  }
+  if (attestation.inheritedBehaviorCoverageCount !== 0) {
+    throw new Error(
+      'Inherited Host evaluation coverage is historical read-only; current releases require exact artifact coverage',
+    );
+  }
   const fullCoverage =
     attestation.assurance === 'maintainer-attested-structure' &&
-    [2, 4].includes(attestation.schemaVersion) &&
     !attestation.riskAcceptance &&
-    (!requiresEvidence || attestation.evidence?.infraBlocked.length === 0) &&
+    attestation.evidence.infraBlocked.length === 0 &&
     attestation.coverageCount >=
       attestation.requiredHosts.length * Object.keys(attestation.scenarios).length;
   const risk = attestation.riskAcceptance;
   const acceptedRisk =
     attestation.assurance === 'maintainer-attested-risk-exception' &&
-    [3, 5].includes(attestation.schemaVersion) &&
     attestation.coverageCount === 0 &&
     releaseRiskAcceptanceIsValid(
       risk,
@@ -155,17 +159,8 @@ export function verifyReleaseAttestation(
       subject.packageVersion,
       evaluationMatrix(subject.requiredHosts, subject.scenarios),
     ) &&
-    (!requiresEvidence ||
-      JSON.stringify(attestation.evidence?.infraBlocked) ===
-        JSON.stringify(risk?.infraBlockedScenarios ?? []));
-  if (requiresEvidence && !evidenceValid) {
-    throw new Error('Release attestation Host evaluation evidence is invalid');
-  }
-  if (attestation.inheritedBehaviorCoverageCount !== 0 && !options.historicalReadOnly) {
-    throw new Error(
-      'Inherited Host evaluation coverage is historical read-only; current releases require exact artifact coverage',
-    );
-  }
+    JSON.stringify(attestation.evidence.infraBlocked) ===
+      JSON.stringify(risk?.infraBlockedScenarios ?? []);
   if (!coverageShapeValid || (!fullCoverage && !acceptedRisk) || (fullCoverage && acceptedRisk)) {
     throw new Error('Release attestation does not cover the required Host evaluation matrix');
   }

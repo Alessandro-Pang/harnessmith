@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { buildReasoningResult } from '../../scripts/evaluation/codex/eval-codex-reasoning-observer.js';
+import { buildReasoningResult } from '../../scripts/evaluation/codex/reasoning/eval-codex-reasoning-observer.js';
 import { temporaryDirectory } from './run-fixture.js';
 
 const validEvents = [

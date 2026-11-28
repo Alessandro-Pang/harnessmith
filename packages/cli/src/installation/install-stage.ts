@@ -1,7 +1,10 @@
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { errorMessage, HarnessmithError } from '../shared/errors.js';
 import { atomicWrite, digestPath, removeExact } from '../shared/files.js';
+import { templateRoot } from '../shared/package-metadata.js';
 import { assertSafePath, assertSafeScopePaths } from '../shared/safe-path.js';
+import { snapshotFiles } from '../shared/snapshots.js';
 import type {
   Adapter,
   InstallOptions,
@@ -10,14 +13,8 @@ import type {
   StagedOutput,
   UserDataPaths,
 } from '../shared/types.js';
-import { errorMessage, HarnessmithError } from '../shared/types.js';
-import { installationRenderer, templateRoot } from './install-template.js';
-import {
-  assertScopeContract,
-  plannedOutputs,
-  readInstallRecord,
-  snapshotFiles,
-} from './records.js';
+import { installationRenderer } from './install-template.js';
+import { assertScopeContract, plannedOutputs, readInstallRecord } from './records.js';
 
 function assertInstallable(scope: Adapter, record: InstallRecord | null, force: boolean): void {
   const conflicts = plannedOutputs(scope, record).filter(({ action }) => action === 'conflict');

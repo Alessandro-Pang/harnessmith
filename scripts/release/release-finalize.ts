@@ -81,11 +81,6 @@ export function finalizeReleaseVersion(
   const directory = join(root, '.release');
   const state = readReleaseState(directory);
   if (!state) throw new Error('Run pnpm run release:prepare with fresh Host Eval evidence first');
-  if (!state.preparedHead) {
-    throw new Error(
-      'Release state has no preparedHead; run pnpm run release:prepare again before finalizing',
-    );
-  }
   const prepared = checkedPreparedState(directory, state);
   const manifest = packageManifest(root);
   if (manifest.version !== prepared.packageVersion) {

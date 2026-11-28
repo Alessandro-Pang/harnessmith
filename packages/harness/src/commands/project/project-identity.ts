@@ -1,8 +1,11 @@
-import { ensureProjectBinding, listProjectBindings } from '../../lib/backup/identity.js';
-import { applyProjectReconcile, planProjectReconcile } from '../../lib/backup/project-reconcile.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
-import { readProjectRemoteUrls } from '../../lib/memory/project-remotes.js';
-import { resolveProjectRoot } from '../../lib/project/project.js';
+import {
+  applyProjectReconcile,
+  planProjectReconcile,
+} from '../../lib/backup/identity/project-reconcile.js';
+import { listProjectBindings } from '../../lib/memory/project/project-binding.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
+import { ensureCentralProjectContext } from '../../lib/project/project-memory.js';
+import { resolveProjectRoot } from '../../lib/workspace/project-snapshot.js';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
@@ -37,12 +40,8 @@ export function projectBindCommand(
 ): void {
   assertRuntimeCanMutate(runtime);
   const projectRoot = resolveProjectRoot(project);
-  const binding = ensureProjectBinding({
-    stateRoot: runtime.stateRoot,
-    projectRoot,
-    projectId,
-    remoteUrls: readProjectRemoteUrls(projectRoot),
-  });
+  // Binding alone is a half-state: bind always initializes the central context.
+  const { binding } = ensureCentralProjectContext(runtime, projectRoot, { projectId });
   print(io, json, binding);
 }
 

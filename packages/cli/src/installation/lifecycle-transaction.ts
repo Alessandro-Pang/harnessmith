@@ -1,9 +1,9 @@
 import { chmodSync, copyFileSync, lstatSync, mkdirSync, utimesSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { errorMessage } from '../shared/errors.js';
 import { removeExact } from '../shared/files.js';
 import { assertSafePath, entryExists, ignoreRoot, outputRoot } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord } from '../shared/types.js';
-import { errorMessage } from '../shared/types.js';
 import {
   createTemporaryWorkspace,
   disposeTemporaryWorkspace,

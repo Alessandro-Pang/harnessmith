@@ -12,8 +12,11 @@ import {
   backupSourceDigest,
   type ProjectBackupManifest,
   sha256Text,
-} from '../../lib/backup/backup-contract.js';
-import type { MemoryWriteResult } from '../../lib/memory/memory-write.js';
+} from '../../lib/backup/bundle/backup-contract.js';
+import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
+import type { MemoryWriteResult } from '../../lib/memory/core/memory-write.js';
+import { readProjectBinding } from '../../lib/memory/project/project-registry-files.js';
+import { initializeProjectMemory } from '../../lib/project/project-memory.js';
 import type { Runtime } from '../../types.js';
 import { capturedIo, harnessRuntime } from './harness.js';
 
@@ -151,6 +154,27 @@ export function bundleFromDistilled(
       content: readFileSync(join(distilled, name), 'utf8'),
     }));
   return writeSyncBundle(bundleRoot, resources, project);
+}
+
+/**
+ * Sync requires an initialized central target. Bind the target to the bundle
+ * identity and return its central memory root.
+ */
+export function bindSyncTarget(runtime: Runtime, targetRoot: string, bundleRoot: string): string {
+  const manifest = readJson<ProjectBackupManifest>(join(bundleRoot, 'manifest.json'));
+  initializeProjectMemory(runtime, targetRoot, {
+    projectId: manifest.project.projectId,
+    identityHint: manifest.project,
+  });
+  return resolveMemoryRoot(runtime, targetRoot);
+}
+
+/** Initialize a central sync target and return its projectId for bundle seeding. */
+export function initSyncTarget(runtime: Runtime, targetRoot: string): string {
+  initializeProjectMemory(runtime, targetRoot);
+  const binding = readProjectBinding(runtime.stateRoot, targetRoot);
+  if (!binding) throw new Error('Expected a target binding');
+  return binding.projectId;
 }
 
 export function readJson<T>(path: string): T {

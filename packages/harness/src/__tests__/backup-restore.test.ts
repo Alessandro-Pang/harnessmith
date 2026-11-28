@@ -17,19 +17,21 @@ import {
   backupSourceDigest,
   type ProjectBackupManifest,
   sha256Text,
-} from '../lib/backup/backup-contract.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
+} from '../lib/backup/bundle/backup-contract.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
-import { readProjectBinding } from '../lib/backup/identity.js';
-import { updateFrontmatter } from '../lib/documentation/frontmatter.js';
-import { removeCoreReference } from '../lib/memory/memory-core.js';
-import { validateMemoryPreflight } from '../lib/memory/memory-preflight.js';
+} from '../lib/backup/restore/backup-restore.js';
+import { updateFrontmatter } from '../lib/contract/frontmatter.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { removeCoreReference } from '../lib/memory/core/memory-core.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { validateMemoryPreflight } from '../lib/memory/core/memory-preflight.js';
+import { readProjectBinding } from '../lib/memory/project/project-binding.js';
+import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { readTask, taskDirectory, taskPath } from '../lib/task/task-store.js';
 import { workflowRelationsForProject } from '../lib/workflow/workflow-relations.js';
-import { calendarDate } from '../runtime.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -70,14 +72,6 @@ A durable decision that must survive restore.
 }
 
 function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRuntime>): void {
-  const memoryRoot = join(projectRoot, '.agent-docs');
-  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
-  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
-  mkdirSync(join(memoryRoot, '_archive', '2026', '11', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(memoryRoot, '_archive', '2026', '11', 'distilled', 'old.md'),
-    memoryDocument('Archived finding', 'archived'),
-  );
   initTask(runtime, {
     project: projectRoot,
     id: 'source-task',
@@ -85,6 +79,14 @@ function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRunt
     acceptance: ['Restore durable memory'],
     nextAction: 'Verify the restored workspace',
   });
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
+  mkdirSync(join(memoryRoot, '_archive', '2026', '11', 'distilled'), { recursive: true });
+  writeFileSync(
+    join(memoryRoot, '_archive', '2026', '11', 'distilled', 'old.md'),
+    memoryDocument('Archived finding', 'archived'),
+  );
   checkpointTask(
     {
       project: projectRoot,
@@ -93,6 +95,7 @@ function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRunt
       nextAction: 'Verify the restored workspace',
     },
     capturedIo(),
+    runtime,
   );
   checkpointTask(
     {
@@ -101,6 +104,7 @@ function seedProject(projectRoot: string, runtime: ReturnType<typeof harnessRunt
       summary: 'Kept a checkpoint without a next action',
     },
     capturedIo(),
+    runtime,
   );
 }
 
@@ -153,24 +157,25 @@ describe('project backup restore', () => {
       projectRoot: targetRoot,
       proposalId: proposal.proposalId,
     });
+    const targetMemoryRoot = resolveMemoryRoot(targetRuntime, targetRoot);
     expect(result.taskIds).toHaveLength(1);
     const [taskId] = result.taskIds;
     if (!taskId) throw new Error('Expected a transferred task ID');
     expect(taskId).not.toBe('source-task');
-    const restored = readTask(targetRoot, taskId).value;
+    const restored = readTask(targetRoot, taskId, targetMemoryRoot).value;
     expect(restored.projectRoot).toBe(targetRoot);
     expect(restored.nextAction).toBe('Verify the restored workspace');
     expect(restored.acceptance.every((criterion) => criterion.status === 'pending')).toBe(true);
     expect(restored.acceptance.every((criterion) => criterion.evidence.length === 0)).toBe(true);
     expect(restored.checkpoints).toEqual([]);
-    expect(
-      readFileSync(join(targetRoot, '.agent-docs', 'distilled', 'example.md'), 'utf8'),
-    ).toContain('Example finding');
-    expect(readFileSync(join(targetRoot, '.agent-docs', 'core.md'), 'utf8')).toContain(
+    expect(readFileSync(join(targetMemoryRoot, 'distilled', 'example.md'), 'utf8')).toContain(
+      'Example finding',
+    );
+    expect(readFileSync(join(targetMemoryRoot, 'core.md'), 'utf8')).toContain(
       'memory:distilled/example',
     );
     expect(
-      existsSync(join(targetRoot, '.agent-docs', '_archive', '2026', '11', 'distilled', 'old.md')),
+      existsSync(join(targetMemoryRoot, '_archive', '2026', '11', 'distilled', 'old.md')),
     ).toBe(true);
     expect(readProjectBinding(targetRuntime.stateRoot, targetRoot)?.projectId).toBe(
       readProjectBinding(runtime.stateRoot, projectRoot)?.projectId,
@@ -178,8 +183,9 @@ describe('project backup restore', () => {
     expect(readProjectBinding(targetRuntime.stateRoot, targetRoot)?.workspaceId).not.toBe(
       readProjectBinding(runtime.stateRoot, projectRoot)?.workspaceId,
     );
-    expect(workflowRelationsForProject(targetRoot).conflicts).toEqual([]);
-    expect(() => validateMemoryPreflight(join(targetRoot, '.agent-docs'), 'project')).not.toThrow();
+    expect(workflowRelationsForProject(targetRoot, targetMemoryRoot).conflicts).toEqual([]);
+    expect(() => validateMemoryPreflight(targetMemoryRoot, 'project')).not.toThrow();
+    expect(existsSync(join(targetRoot, '.agent-docs'))).toBe(false);
 
     const repeated = applyProjectBackupRestore({
       runtime: targetRuntime,
@@ -188,7 +194,7 @@ describe('project backup restore', () => {
       proposalId: proposal.proposalId,
     });
     expect(repeated.taskIds).toEqual(result.taskIds);
-    const taskFiles = readdirSync(join(targetRoot, '.agent-docs', 'working'), { recursive: true })
+    const taskFiles = readdirSync(join(targetMemoryRoot, 'working'), { recursive: true })
       .map(String)
       .filter((path) => path.endsWith('task.json'));
     expect(taskFiles).toHaveLength(1);
@@ -255,8 +261,12 @@ describe('project backup restore', () => {
     mkdirSync(targetRoot, { recursive: true });
     const proposal = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot });
 
-    const target = join(targetRoot, '.agent-docs', 'distilled', 'example.md');
-    mkdirSync(join(targetRoot, '.agent-docs', 'distilled'), { recursive: true });
+    const sourceBinding = readProjectBinding(runtime.stateRoot, projectRoot);
+    if (!sourceBinding) throw new Error('Expected a source binding');
+    initializeProjectMemory(runtime, targetRoot, { projectId: sourceBinding.projectId });
+    const targetMemoryRoot = resolveMemoryRoot(runtime, targetRoot);
+    const target = join(targetMemoryRoot, 'distilled', 'example.md');
+    mkdirSync(join(targetMemoryRoot, 'distilled'), { recursive: true });
     writeFileSync(target, memoryDocument('Locally owned finding'));
     expect(() =>
       applyProjectBackupRestore({
@@ -300,7 +310,7 @@ describe('project backup restore', () => {
     seedProject(projectRoot, runtime);
     privateInput(projectRoot, runtime);
     writeFileSync(
-      join(projectRoot, '.agent-docs', 'inputs', 'plain.md'),
+      join(resolveMemoryRoot(runtime, projectRoot), 'inputs', 'plain.md'),
       memoryDocument('Undated private input'),
     );
     const bundleRoot = join(root, 'bundle');
@@ -313,16 +323,22 @@ describe('project backup restore', () => {
     });
     const targetRoot = join(root, 'target-project');
     mkdirSync(targetRoot, { recursive: true });
-    const proposal = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot });
+    const targetRuntime = harnessRuntime(join(root, 'target-home'));
+    const proposal = planProjectBackupRestore({
+      runtime: targetRuntime,
+      bundleRoot,
+      projectRoot: targetRoot,
+    });
     applyProjectBackupRestore({
-      runtime,
+      runtime: targetRuntime,
       bundleRoot,
       projectRoot: targetRoot,
       proposalId: proposal.proposalId,
     });
 
-    expect(existsSync(join(targetRoot, '.agent-docs', 'inputs'))).toBe(false);
-    const archiveRoot = join(targetRoot, '.agent-docs', '_archive');
+    const targetMemoryRoot = resolveMemoryRoot(targetRuntime, targetRoot);
+    expect(existsSync(join(targetMemoryRoot, 'inputs'))).toBe(false);
+    const archiveRoot = join(targetMemoryRoot, '_archive');
     const archivedFiles = readdirSync(archiveRoot, { recursive: true }).map(String);
     expect(archivedFiles.some((path) => path.endsWith('.md') && path.includes('inputs'))).toBe(
       true,
@@ -332,22 +348,29 @@ describe('project backup restore', () => {
       .map((path) => join(archiveRoot, path));
     if (!archivedInput) throw new Error('Expected archived sensitive input');
     expect(readFileSync(archivedInput, 'utf8')).toContain('status: archived');
-    expect(() => validateMemoryPreflight(join(targetRoot, '.agent-docs'), 'project')).not.toThrow();
+    expect(() => validateMemoryPreflight(targetMemoryRoot, 'project')).not.toThrow();
   });
 
   test('restores closed tasks only as history and never as an active passed task', () => {
     const { root, runtime, projectRoot } = fixture();
     seedProject(projectRoot, runtime);
-    const completed = readTask(projectRoot, 'source-task').value;
+    const sourceMemoryRoot = resolveMemoryRoot(runtime, projectRoot);
+    const completed = readTask(projectRoot, 'source-task', sourceMemoryRoot).value;
     completed.status = 'complete';
     for (const criterion of completed.acceptance) criterion.status = 'passed';
-    writeFileSync(taskPath(projectRoot, 'source-task'), `${JSON.stringify(completed, null, 2)}\n`);
-    const progressPath = join(taskDirectory(projectRoot, 'source-task'), 'progress.md');
+    writeFileSync(
+      taskPath(projectRoot, 'source-task', sourceMemoryRoot),
+      `${JSON.stringify(completed, null, 2)}\n`,
+    );
+    const progressPath = join(
+      taskDirectory(projectRoot, 'source-task', sourceMemoryRoot),
+      'progress.md',
+    );
     writeFileSync(
       progressPath,
       updateFrontmatter(readFileSync(progressPath, 'utf8'), { status: 'complete' }),
     );
-    const corePath = join(projectRoot, '.agent-docs', 'core.md');
+    const corePath = join(sourceMemoryRoot, 'core.md');
     writeFileSync(
       corePath,
       removeCoreReference(
@@ -366,20 +389,23 @@ describe('project backup restore', () => {
 
     const targetRoot = join(root, 'target-project');
     mkdirSync(targetRoot, { recursive: true });
-    const proposal = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot });
+    const targetRuntime = harnessRuntime(join(root, 'target-home'));
+    const proposal = planProjectBackupRestore({
+      runtime: targetRuntime,
+      bundleRoot,
+      projectRoot: targetRoot,
+    });
     const result = applyProjectBackupRestore({
-      runtime,
+      runtime: targetRuntime,
       bundleRoot,
       projectRoot: targetRoot,
       proposalId: proposal.proposalId,
     });
+    const targetMemoryRoot = resolveMemoryRoot(targetRuntime, targetRoot);
     expect(result.taskIds).toEqual([]);
-    expect(existsSync(join(targetRoot, '.agent-docs', 'working', 'source-task', 'task.json'))).toBe(
-      false,
-    );
+    expect(existsSync(join(targetMemoryRoot, 'working', 'source-task', 'task.json'))).toBe(false);
     const historyPath = join(
-      targetRoot,
-      '.agent-docs',
+      targetMemoryRoot,
       '_archive',
       '2026',
       '11',

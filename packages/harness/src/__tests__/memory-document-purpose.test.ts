@@ -10,11 +10,12 @@ import {
   analyzeDocumentPurpose,
   documentPurposeMetadata,
   validateDocumentPurpose,
-} from '../lib/memory/memory-document-purpose.js';
+} from '../lib/memory/core/memory-document-purpose.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import {
   memoryMaintenanceReport,
   memoryMaintenanceWarnings,
-} from '../lib/memory/memory-maintenance.js';
+} from '../lib/memory/maintenance/memory-maintenance.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -24,7 +25,7 @@ function fixture() {
   mkdirSync(project, { recursive: true });
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  return { project, runtime, memoryRoot: join(project, '.agent-docs') };
+  return { project, runtime, memoryRoot: resolveMemoryRoot(runtime, project) };
 }
 
 function legacyDocument(title: string, description: string, body: string): string {

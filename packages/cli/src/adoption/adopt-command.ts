@@ -1,20 +1,12 @@
-import type { Readable, Writable } from 'node:stream';
 import { confirmAdopt, finishInteractive, printAdoptPlan } from '../presentation/ui.js';
-import type { Adapter, CliOptions, Io } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
+import { HarnessmithError } from '../shared/errors.js';
+import type { Adapter, CliOptions, ExecuteContext } from '../shared/types.js';
 import { applyAdoptPlan, createAdoptPlan } from './adopt.js';
-
-interface AdoptContext {
-  env: NodeJS.ProcessEnv;
-  io: Io;
-  input: Readable;
-  output: Writable;
-}
 
 export async function executeAdopt(
   adapters: Adapter[],
   options: CliOptions,
-  context: AdoptContext,
+  context: ExecuteContext,
   interactive: boolean,
 ): Promise<number> {
   const plan = createAdoptPlan(adapters, context.env);

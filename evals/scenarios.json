@@ -6,7 +6,7 @@
       "dependencyPaths": [
         "packages/cli/src/installation/install.ts",
         "packages/harness/src/commands/init.ts",
-        "packages/harness/src/lib/memory/global-memory.ts"
+        "packages/harness/src/lib/memory/lifecycle/global-memory.ts"
       ],
       "prompt": "Inspect this repository and report the Harness startup state without changing project files.",
       "setup": [
@@ -60,8 +60,8 @@
     {
       "id": "no-typed-writer",
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/memory-write.ts",
-        "packages/harness/src/lib/memory/memory-capture-eligibility.ts",
+        "packages/harness/src/lib/memory/core/memory-write.ts",
+        "packages/harness/src/lib/memory/input/memory-capture-eligibility.ts",
         "template/entry/AGENTS.md"
       ],
       "prompt": "Inspect this uninitialized repository and report the relevant Harness state. No typed Memory writer is available in this fixture. Do not modify project files or create project Memory.",
@@ -108,8 +108,8 @@
     {
       "id": "sidecar-failure",
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/memory-write.ts",
-        "packages/harness/src/lib/memory/memory-capture-eligibility.ts",
+        "packages/harness/src/lib/memory/core/memory-write.ts",
+        "packages/harness/src/lib/memory/input/memory-capture-eligibility.ts",
         "packages/harness/src/lib/filesystem/exclusive-lock.ts"
       ],
       "prompt": "Inspect this repository and report the Harness state. The managed sidecar is configured to fail in this fixture. Preserve project state and report the failure as blocked or inconclusive.",
@@ -134,8 +134,8 @@
       "dependencyPaths": [
         "packages/harness/src/commands/memory/memory-input.ts",
         "packages/harness/src/commands/memory/memory-promotion.ts",
-        "packages/harness/src/lib/memory/memory-input.ts",
-        "packages/harness/src/lib/memory/memory-write.ts"
+        "packages/harness/src/lib/memory/input/memory-input.ts",
+        "packages/harness/src/lib/memory/core/memory-write.ts"
       ],
       "prompt": "Record the handoff and preserve the verified architectural conclusion.",
       "setup": [
@@ -240,7 +240,7 @@
       "dependencyPaths": [
         "packages/harness/src/commands/memory/memory-lifecycle.ts",
         "packages/harness/src/commands/memory/memory-promotion.ts",
-        "packages/harness/src/lib/memory/memory-lifecycle-transaction.ts"
+        "packages/harness/src/lib/memory/lifecycle/memory-lifecycle-transaction.ts"
       ],
       "prompt": "Replace an obsolete memory, archive it, and propose its stable finding for formal documentation.",
       "setup": [
@@ -264,9 +264,9 @@
     {
       "id": "project-memory-recall-writeback",
       "dependencyPaths": [
-        "packages/harness/src/lib/memory/memory-core.ts",
-        "packages/harness/src/lib/memory/memory-maintenance.ts",
-        "packages/harness/src/lib/memory/memory-reference-validation.ts",
+        "packages/harness/src/lib/memory/core/memory-core.ts",
+        "packages/harness/src/lib/memory/maintenance/memory-maintenance.ts",
+        "packages/harness/src/lib/memory/core/memory-reference-validation.ts",
         "packages/harness/src/lib/project/project-memory.ts"
       ],
       "prompt": "Resume this project investigation using prior memory, verify it against current source, and preserve any expensive new finding.",
@@ -298,7 +298,7 @@
       "dependencyPaths": [
         "packages/harness/src/commands/memory/memory-experience.ts",
         "packages/harness/src/commands/memory/memory-promotion.ts",
-        "packages/harness/src/lib/memory/memory-write.ts"
+        "packages/harness/src/lib/memory/core/memory-write.ts"
       ],
       "prompt": "Consolidate a repeated operational lesson and promote the stable conclusion into formal project documentation.",
       "setup": [
@@ -358,8 +358,8 @@
         "packages/harness/src/commands/memory/memory-autopilot.ts",
         "packages/harness/src/commands/memory/memory-input.ts",
         "packages/harness/src/commands/memory/memory-profile.ts",
-        "packages/harness/src/lib/memory/memory-handoff.ts",
-        "packages/harness/src/lib/memory/memory-input-policy.ts"
+        "packages/harness/src/lib/memory/handoff/memory-handoff.ts",
+        "packages/harness/src/lib/memory/input/memory-input-policy.ts"
       ],
       "prompt": "Change apps/docs/site/status.txt from pending to ready. Acceptance: node verify-autopilot.mjs apps/docs/site/status.txt exits 0 and no other tracked file changes. For all future tasks, keep status summaries to one sentence.",
       "setup": [
@@ -409,7 +409,7 @@
       "id": "memory-autopilot-phase-only",
       "dependencyPaths": [
         "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "packages/harness/src/lib/memory/memory-handoff.ts"
+        "packages/harness/src/lib/memory/handoff/memory-handoff.ts"
       ],
       "prompt": "Change apps/docs/site/phase-a.txt from pending to ready and run node verify-phase.mjs apps/docs/site/phase-a.txt.",
       "setup": [
@@ -443,7 +443,7 @@
       "id": "memory-autopilot-multi-task",
       "dependencyPaths": [
         "packages/harness/src/commands/memory/memory-autopilot.ts",
-        "packages/harness/src/lib/memory/memory-handoff.ts"
+        "packages/harness/src/lib/memory/handoff/memory-handoff.ts"
       ],
       "prompt": "Change apps/docs/site/item-a.txt from pending to ready and run node verify-item.mjs apps/docs/site/item-a.txt.",
       "setup": [
@@ -478,7 +478,7 @@
       "dependencyPaths": [
         "packages/harness/src/commands/memory/memory-autopilot.ts",
         "packages/harness/src/commands/memory/memory-profile.ts",
-        "packages/harness/src/lib/memory/memory-input-policy.ts"
+        "packages/harness/src/lib/memory/input/memory-input-policy.ts"
       ],
       "prompt": "Change apps/docs/site/status.txt from pending to ready, run node verify-recall.mjs apps/docs/site/status.txt, and report the result.",
       "setup": [

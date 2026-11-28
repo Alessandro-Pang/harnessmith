@@ -5,7 +5,7 @@
       "id": "codex",
       "state": "executable",
       "reason": "A bounded real-Host transport, disposable fixture, and independent evaluator are implemented.",
-      "evidence": ["scripts/evaluation/codex/eval-codex-suite.ts", "scripts/evaluation/codex/eval-codex-scenario.mjs", "evals/__tests__/eval-codex-matrix.test.ts"]
+      "evidence": ["scripts/evaluation/codex/suite/eval-codex-suite.ts", "scripts/evaluation/codex/suite/eval-codex-scenario.mjs", "evals/__tests__/eval-codex-matrix.test.ts"]
     },
     {
       "id": "cursor",
@@ -69,7 +69,7 @@
         "codex": {
           "state": "inconclusive",
           "reason": "A dedicated fixture and deterministic filesystem verifier now remove the typed writer; no maintainer-attested real-Host record is present.",
-          "evidence": ["evals/scenarios.json", "scripts/evaluation/codex/eval-codex-scenario.mjs"]
+          "evidence": ["evals/scenarios.json", "scripts/evaluation/codex/suite/eval-codex-scenario.mjs"]
         }
       }
     },
@@ -81,7 +81,7 @@
         "codex": {
           "state": "inconclusive",
           "reason": "A dedicated uninitialized-project fixture and deterministic filesystem verifier now exist; no maintainer-attested real-Host record is present.",
-          "evidence": ["evals/scenarios.json", "scripts/evaluation/codex/eval-codex-scenario.mjs"]
+          "evidence": ["evals/scenarios.json", "scripts/evaluation/codex/suite/eval-codex-scenario.mjs"]
         }
       }
     },
@@ -103,7 +103,7 @@
         "codex": {
           "state": "inconclusive",
           "reason": "A dedicated lock-failure fixture and deterministic project-state verifier now exist; no maintainer-attested real-Host record is present.",
-          "evidence": ["evals/scenarios.json", "scripts/evaluation/codex/eval-codex-scenario.mjs"]
+          "evidence": ["evals/scenarios.json", "scripts/evaluation/codex/suite/eval-codex-scenario.mjs"]
         }
       }
     },

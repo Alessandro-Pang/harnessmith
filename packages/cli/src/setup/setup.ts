@@ -1,21 +1,19 @@
 import { join } from 'node:path';
 import { execaSync } from 'execa';
-import { templateRoot } from '../installation/install-template.js';
 import { describeInstall } from '../installation/records.js';
 import { firstValuePreview } from '../shared/first-value.js';
+import { templateRoot } from '../shared/package-metadata.js';
+import { stateDefinitions } from '../shared/state-definitions.js';
 import type { Adapter, CliOptions } from '../shared/types.js';
 import { statusAll } from '../status/status-inspection.js';
 
-const stateDefinitions = {
-  managed: 'Owned by Harnessmith and unchanged; safe to replace transactionally.',
-  unmanaged:
-    'Exists without a matching Harnessmith ownership record; refused unless --force is explicit.',
-  modified:
-    'Was managed but differs from the recorded checksum; refused unless --force is explicit.',
-  unsupported:
-    'No built-in Adapter contract exists; setup stops before resolving or writing paths.',
-  'host-dependent':
-    'Model behavior, tool permissions, authentication, and runtime events remain owned by the Host.',
+/** Setup previews only the states its plan can observe; the catalog owner stays in shared. */
+const setupStateDefinitions = {
+  managed: stateDefinitions.managed,
+  unmanaged: stateDefinitions.unmanaged,
+  modified: stateDefinitions.modified,
+  unsupported: stateDefinitions.unsupported,
+  'host-dependent': stateDefinitions['host-dependent'],
 } as const;
 
 /** Health is a probe, not a long-running Host session. */
@@ -33,7 +31,7 @@ export function createSetupGuide(adapters: Adapter[], options: CliOptions) {
     phase: 'preview' as const,
     requiresConfirmation: true,
     adapters: plans,
-    stateDefinitions,
+    stateDefinitions: setupStateDefinitions,
     willChange: plans.flatMap((plan) =>
       plan.outputs.map(({ path, action, state }) => ({
         adapter: plan.adapter,

@@ -1,15 +1,15 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { sha256Text } from '../lib/backup/backup-contract.js';
+import { sha256Text } from '../lib/backup/bundle/backup-contract.js';
 import {
   applyProjectBackupSync,
   planProjectBackupSync,
   readSyncBase,
   readSyncJournal,
-} from '../lib/backup/sync.js';
-import { readProjectBinding } from '../lib/memory/project-registry-files.js';
+} from '../lib/backup/sync/index.js';
 import {
+  bindSyncTarget,
   evidenceVariant,
   readJson,
   seedFinding,
@@ -45,6 +45,7 @@ describe('backup sync BOM byte fidelity', () => {
     const text = readFileSync(finding.path, 'utf8');
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, [{ path, content: bom + text }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([]);
     expect(proposal.resources[0]?.sourceDigest).toBe(sha256Text(bom + text));
@@ -62,7 +63,7 @@ describe('backup sync BOM byte fidelity', () => {
       Buffer.from(bom + text, 'utf8'),
     );
     // Memory targets hold the canonical text the shared validated writer accepts.
-    expect(readFileSync(join(targetRoot, '.agent-docs', path))).toEqual(Buffer.from(text, 'utf8'));
+    expect(readFileSync(join(targetMemoryRoot, path))).toEqual(Buffer.from(text, 'utf8'));
     expect(readSyncJournal(runtime.stateRoot, proposal.proposalId)?.status).toBe('complete');
     expect(readSyncBase(runtime.stateRoot, targetRoot)?.entries[path]?.sha256).toBe(
       sha256Text(bom + text),
@@ -77,12 +78,13 @@ describe('backup sync BOM byte fidelity', () => {
     // The existing local document carries real BOM bytes (EF BB BF) in its
     // body; a leading BOM is rejected by the shared memory contract itself.
     const localText = `${text.trimEnd()}\n- BOM\uFEFFmarker evidence.\n`;
-    const target = join(targetRoot, '.agent-docs', path);
-    mkdirSync(join(targetRoot, '.agent-docs', 'distilled'), { recursive: true });
-    writeFileSync(target, Buffer.from(localText, 'utf8'));
-
     const firstBundle = join(root, 'bundle-v1');
     const firstManifest = writeSyncBundle(firstBundle, [{ path, content: localText }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, firstBundle);
+    const target = join(targetMemoryRoot, path);
+    mkdirSync(join(targetMemoryRoot, 'distilled'), { recursive: true });
+    writeFileSync(target, Buffer.from(localText, 'utf8'));
+
     const first = planProjectBackupSync({
       runtime,
       bundleRoot: firstBundle,
@@ -145,11 +147,12 @@ describe('backup sync BOM byte fidelity', () => {
     const finding = seedFinding(runtime, sourceRoot);
     const path = `distilled/${basename(finding.path)}`;
     const text = readFileSync(finding.path, 'utf8');
-    const target = join(targetRoot, '.agent-docs', path);
-    mkdirSync(join(targetRoot, '.agent-docs', 'distilled'), { recursive: true });
-    writeFileSync(target, Buffer.from(bom + text, 'utf8'));
     const bundleRoot = join(root, 'bundle');
     writeSyncBundle(bundleRoot, [{ path, content: bom + text }]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
+    const target = join(targetMemoryRoot, path);
+    mkdirSync(join(targetMemoryRoot, 'distilled'), { recursive: true });
+    writeFileSync(target, Buffer.from(bom + text, 'utf8'));
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.conflicts).toEqual([]);
     expect(proposal.resources[0]?.action).toBe('already-present');
@@ -163,6 +166,5 @@ describe('backup sync BOM byte fidelity', () => {
     ).toThrow(/preflight|memory check/i);
     expect(readFileSync(target)).toEqual(Buffer.from(bom + text, 'utf8'));
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toBeUndefined();
-    expect(readProjectBinding(runtime.stateRoot, targetRoot)).toBeUndefined();
   });
 });

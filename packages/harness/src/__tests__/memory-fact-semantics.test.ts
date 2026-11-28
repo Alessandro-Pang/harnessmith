@@ -3,14 +3,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { parseFrontmatterDocument } from '../lib/documentation/frontmatter.js';
+import { parseFrontmatterDocument } from '../lib/contract/frontmatter.js';
 import {
   assertFindingFactSemantics,
   classifyMemoryDocument,
   classifyMemoryFact,
   type MemoryFactClass,
   validFactExpiry,
-} from '../lib/memory/memory-fact-semantics.js';
+} from '../lib/contract/memory-fact-semantics.js';
 import { searchText } from '../lib/search/search.js';
 import { searchWithIndex } from '../lib/search/search-index.js';
 import { harnessRuntime } from './helpers/harness.js';
@@ -46,7 +46,7 @@ test('fact semantics preserve explicit classes and only derive authoritative con
   });
   assert.deepEqual(classifyMemoryFact(new Map([['type', 'analytical-finding']])), {
     factClass: null,
-    classification: 'legacy-unclassified',
+    classification: 'unclassified',
     requiresReverification: false,
   });
 });
@@ -64,7 +64,7 @@ test('finding fact semantics fail closed and malformed legacy documents remain u
   assert.equal(validFactExpiry('2026-02-30'), false);
   assert.deepEqual(classifyMemoryDocument('---\ntitle: [unterminated\n---\n'), {
     factClass: null,
-    classification: 'legacy-unclassified',
+    classification: 'unclassified',
     requiresReverification: false,
   });
 });

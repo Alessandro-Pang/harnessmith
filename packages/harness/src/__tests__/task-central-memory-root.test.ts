@@ -33,15 +33,11 @@ function centralTask(projectRoot: string, id: string): TaskRecord {
   };
 }
 
-test('taskDirectory and taskPath honor an explicit memory root while legacy stays unchanged', () => {
+test('taskDirectory and taskPath require an explicit central memory root', () => {
   const { projectRoot, memoryRoot } = centralProjectFixture();
   const id = 'explicit-root-task';
   expect(taskDirectory(projectRoot, id, memoryRoot)).toBe(join(memoryRoot, 'working', id));
   expect(taskPath(projectRoot, id, memoryRoot)).toBe(join(memoryRoot, 'working', id, 'task.json'));
-  expect(taskDirectory(projectRoot, id)).toBe(join(projectRoot, '.agent-docs', 'working', id));
-  expect(taskPath(projectRoot, id)).toBe(
-    join(projectRoot, '.agent-docs', 'working', id, 'task.json'),
-  );
   assert.throws(() => taskDirectory(projectRoot, '../escape', memoryRoot), /invalid task id/i);
 });
 
@@ -50,7 +46,6 @@ test('writeTaskWithProgress writes ledger, progress, and core only into the expl
   const task = centralTask(projectRoot, 'coordinated-central-task');
   const taskFile = taskPath(projectRoot, task.id, memoryRoot);
   const progressFile = join(taskDirectory(projectRoot, task.id, memoryRoot), 'progress.md');
-  const legacyCoreBefore = readFileSync(join(projectRoot, '.agent-docs', 'core.md'), 'utf8');
 
   writeTaskWithProgress(
     taskFile,
@@ -66,15 +61,13 @@ test('writeTaskWithProgress writes ledger, progress, and core only into the expl
   expect(readFileSync(join(memoryRoot, 'core.md'), 'utf8')).toContain(
     `memory:working/${task.id}/progress`,
   );
-  expect(existsSync(join(projectRoot, '.agent-docs', 'working', task.id))).toBe(false);
-  expect(readFileSync(join(projectRoot, '.agent-docs', 'core.md'), 'utf8')).toBe(legacyCoreBefore);
+  expect(existsSync(join(projectRoot, '.agent-docs'))).toBe(false);
 
   const loaded = readTask(projectRoot, task.id, memoryRoot);
   expect(loaded.path).toBe(taskFile);
   expect(loaded.value.projectRoot).toBe(projectRoot);
   expect(loaded.snapshot.root).toBe(projectRoot);
   expect(readTaskProgress(projectRoot, progressFile, memoryRoot)).toContain(task.objective);
-  assert.throws(() => readTask(projectRoot, task.id), /does not exist/i);
 });
 
 test('writeTask updates the ledger in the explicit memory root and rejects forged canonical paths', () => {
@@ -99,13 +92,15 @@ test('writeTask updates the ledger in the explicit memory root and rejects forge
 
   const forged = join(projectRoot, '.agent-docs', 'working', task.id, 'task.json');
   assert.throws(() => writeTask(forged, task, capturedIo(), memoryRoot), /canonical path/i);
-  assert.throws(() => writeTask(taskFile, task, capturedIo()), /canonical path/i);
 });
 
 test('withTaskLock locks the task directory inside the explicit memory root', () => {
   const { projectRoot, memoryRoot } = centralProjectFixture();
   const id = 'locked-central-task';
-  assert.throws(() => withTaskLock(projectRoot, id, () => undefined), /does not exist/i);
+  assert.throws(
+    () => withTaskLock(projectRoot, id, () => undefined, { memoryRoot }),
+    /does not exist/i,
+  );
   const result = withTaskLock(
     projectRoot,
     id,
@@ -116,5 +111,5 @@ test('withTaskLock locks the task directory inside the explicit memory root', ()
     { create: true, memoryRoot },
   );
   expect(result).toBe('locked');
-  expect(existsSync(join(projectRoot, '.agent-docs', 'working', id))).toBe(false);
+  expect(existsSync(join(projectRoot, '.agent-docs'))).toBe(false);
 });

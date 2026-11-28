@@ -5,30 +5,30 @@ import type { TaskRecord } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { sameCanonicalPath } from '../filesystem/safe-path.js';
 import { sha256Text } from '../filesystem/sha256.js';
-import type { ProjectBinding } from '../memory/project-registry-files.js';
+import type { ProjectBinding } from '../memory/project/project-registry-files.js';
 import { normalizeTaskRecord } from '../task/task-record.js';
 import { withTaskLock } from '../task/task-store.js';
-import { type MigrationEntry, migrationEntries, migrationEntryPath } from './migration-entries.js';
-import { projectSnapshot } from './project.js';
+import { projectSnapshot } from '../workspace/project-snapshot.js';
+import { type MemoryTreeEntry, memoryEntryPath, memoryTreeEntries } from './memory-entries.js';
 
 /**
- * Rebases only Tasks owned by `oldRoot`. Legacy evidence is first frozen
- * through normalizeTaskRecord so original cwd/recordedAt never leak into the
- * rebased ledger. Foreign-checkout Tasks (central stores) stay byte-identical.
+ * Rebases only Tasks owned by `oldRoot`. Ledgers are validated as schemaVersion 3
+ * through normalizeTaskRecord; evidence keeps its original cwd/recordedAt
+ * bindings. Foreign-checkout Tasks (central stores) stay byte-identical.
  */
 export function rebasedEntries(
   memoryRoot: string,
   oldRoot: string,
   newRoot: string,
   preserveForeign: boolean,
-): MigrationEntry[] {
+): MemoryTreeEntry[] {
   const baseline = projectSnapshot(newRoot);
   const now = new Date().toISOString();
-  return migrationEntries(memoryRoot).map((entry) => {
+  return memoryTreeEntries(memoryRoot).map((entry) => {
     if (!/^working\/[^/]+\/task\.json$/.test(entry.path)) return entry;
     const task = normalizeTaskRecord(
       JSON.parse(entry.content),
-      migrationEntryPath(memoryRoot, entry.path),
+      memoryEntryPath(memoryRoot, entry.path),
     );
     if (sameCanonicalPath(task.projectRoot, newRoot)) return entry;
     if (!sameCanonicalPath(task.projectRoot, oldRoot)) {

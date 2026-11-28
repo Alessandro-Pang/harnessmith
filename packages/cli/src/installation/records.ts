@@ -1,6 +1,6 @@
-import { readFileSync, statSync } from 'node:fs';
 import { basename, dirname, resolve, sep } from 'node:path';
-import { atomicWrite, digestPath, readJson, removeExact } from '../shared/files.js';
+import { errorMessage, HarnessmithError } from '../shared/errors.js';
+import { digestPath, readJson } from '../shared/files.js';
 import { assertSafeOutputPath, assertSafeScopePaths, entryExists } from '../shared/safe-path.js';
 import type {
   Adapter,
@@ -10,9 +10,7 @@ import type {
   ManagedOutput,
   OutputAction,
   PlannedOutput,
-  Snapshot,
 } from '../shared/types.js';
-import { errorMessage, HarnessmithError } from '../shared/types.js';
 import { validateRecord } from './record-validation.js';
 
 export const managedBlockMarker = 'harnessmith managed files';
@@ -141,25 +139,4 @@ export function describeInstall(adapter: Adapter): InstallPlan {
     userData: adapter.userData,
     outputs: plannedOutputs(adapter, record),
   };
-}
-
-export function snapshotFiles(files: Array<{ path: string }>): Snapshot[] {
-  return files.map(({ path }) => {
-    // One lstat-based existence probe avoids a TOCTOU window between three existsSync calls.
-    const existed = entryExists(path);
-    return {
-      path,
-      existed,
-      content: existed ? readFileSync(path, 'utf8') : null,
-      mode: existed ? statSync(path).mode & 0o777 : 0o644,
-    };
-  });
-}
-
-export function restoreSnapshots(snapshots: Snapshot[]): void {
-  for (const snapshot of snapshots) {
-    if (snapshot.existed && snapshot.content !== null)
-      atomicWrite(snapshot.path, snapshot.content, snapshot.mode);
-    else removeExact(snapshot.path);
-  }
 }

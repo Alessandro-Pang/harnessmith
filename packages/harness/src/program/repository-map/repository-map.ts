@@ -7,7 +7,6 @@ import {
 } from '../../commands/repository-map/repository-map.js';
 import {
   repositoryMapDiscoverPackages,
-  repositoryMapMigrate,
   repositoryMapReconcile,
 } from '../../commands/repository-map/repository-map-lifecycle.js';
 import type { Io, Runtime } from '../../types.js';
@@ -50,16 +49,6 @@ export function registerRepositoryMapCommands(
     .action(
       run((options: { maxAgeDays: string; json?: boolean }) =>
         repositoryMapMaintain(runtime, { ...options, maxAgeDays: Number(options.maxAgeDays) }, io),
-      ),
-    );
-  repositoryMap
-    .command('migrate <canonical>')
-    .description('propose or apply an explicit legacy Markdown migration')
-    .option('--apply', 'backup the legacy view and install the validated canonical map')
-    .option('--json', 'write a machine-readable report')
-    .action(
-      run((canonical: string, options: { apply?: boolean; json?: boolean }) =>
-        repositoryMapMigrate(runtime, canonical, options, io),
       ),
     );
   repositoryMap

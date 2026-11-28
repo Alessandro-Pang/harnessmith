@@ -45,7 +45,7 @@ export function evaluateCorpus(
     const route = routeDocumentation(docsRoot, [entry.query]);
     const actual = {
       status: route.status,
-      top1: route.top1?.name ?? null,
+      top1: route.primaryPlaybook?.name ?? null,
       topics: route.topics.map(({ name }) => name).sort(),
       reasoningModes: route.reasoningModes.map(({ mode }) => mode).sort(),
       ambiguity: [...route.ambiguity].sort(),

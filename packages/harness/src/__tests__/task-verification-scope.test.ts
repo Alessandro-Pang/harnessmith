@@ -38,10 +38,12 @@ function commit(project: string, message: string): void {
 }
 
 test('explicit scopes include ignored files and nested repository content', () => {
-  const project = mkdtempSync(join(tmpdir(), 'harness-task-verify-scope-'));
-  onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+  const root = mkdtempSync(join(tmpdir(), 'harness-task-verify-scope-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const project = join(root, 'project');
+  mkdirSync(project, { recursive: true });
   git(project, ['init', '-q']);
-  const runtime = harnessRuntime(project);
+  const runtime = harnessRuntime(root);
   const initialize = (id: string) =>
     initTask(
       runtime,
@@ -64,10 +66,16 @@ test('explicit scopes include ignored files and nested repository content', () =
       scope: ['ignored.txt'],
     },
     capturedIo(),
+    runtime,
   );
   writeFileSync(join(project, 'ignored.txt'), 'ignored-after\n');
   assert.throws(
-    () => closeTask({ project, id: 'ignored-proof', summary: 'stale ignored scope' }),
+    () =>
+      closeTask(
+        { project, id: 'ignored-proof', summary: 'stale ignored scope' },
+        capturedIo(),
+        runtime,
+      ),
     /stale or non-passing evidence/,
   );
 
@@ -88,19 +96,27 @@ test('explicit scopes include ignored files and nested repository content', () =
       scope: ['nested-repository'],
     },
     capturedIo(),
+    runtime,
   );
   writeFileSync(join(nested, 'tracked.txt'), 'nested-after\n');
   assert.throws(
-    () => closeTask({ project, id: 'nested-proof', summary: 'stale nested scope' }),
+    () =>
+      closeTask(
+        { project, id: 'nested-proof', summary: 'stale nested scope' },
+        capturedIo(),
+        runtime,
+      ),
     /stale or non-passing evidence/,
   );
 });
 
 test('diff verification binds the Git workspace and explicit scope', () => {
-  const project = mkdtempSync(join(tmpdir(), 'harness-task-diff-'));
-  onTestFinished(() => rmSync(project, { recursive: true, force: true }));
+  const root = mkdtempSync(join(tmpdir(), 'harness-task-diff-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const project = join(root, 'project');
+  mkdirSync(project, { recursive: true });
   git(project, ['init', '-q']);
-  const runtime = harnessRuntime(project);
+  const runtime = harnessRuntime(root);
   writeFileSync(join(project, 'scope.txt'), 'stable\n');
   commit(project, 'diff baseline');
   initTask(
@@ -118,21 +134,25 @@ test('diff verification binds the Git workspace and explicit scope', () => {
       scope: ['scope.txt'],
     },
     capturedIo(),
+    runtime,
   );
   const evidence = elementAt(elementAt(verified.acceptance, 0).evidence, 0);
   if (evidence.type !== 'diff') throw new Error('Expected diff evidence');
   assert.equal(evidence.reference, 'git-workspace');
   assert.equal(evidence.artifactDigest, evidence.workspaceDigest);
   assert.equal(
-    closeTask({ project, id: 'diff-proof', summary: 'Current diff proof' }).status,
+    closeTask({ project, id: 'diff-proof', summary: 'Current diff proof' }, capturedIo(), runtime)
+      .status,
     'complete',
   );
 });
 
 test('diff verification fails closed outside Git', () => {
-  const project = mkdtempSync(join(tmpdir(), 'harness-task-diff-nongit-'));
-  onTestFinished(() => rmSync(project, { recursive: true, force: true }));
-  const runtime = harnessRuntime(project);
+  const root = mkdtempSync(join(tmpdir(), 'harness-task-diff-nongit-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const project = join(root, 'project');
+  mkdirSync(project, { recursive: true });
+  const runtime = harnessRuntime(root);
   writeFileSync(join(project, 'scope.txt'), 'stable\n');
   initTask(
     runtime,
@@ -142,13 +162,17 @@ test('diff verification fails closed outside Git', () => {
 
   assert.throws(
     () =>
-      verifyAcceptance({
-        project,
-        id: 'diff-nongit',
-        criterion: 'criterion-1',
-        type: 'diff',
-        scope: ['scope.txt'],
-      }),
+      verifyAcceptance(
+        {
+          project,
+          id: 'diff-nongit',
+          criterion: 'criterion-1',
+          type: 'diff',
+          scope: ['scope.txt'],
+        },
+        capturedIo(),
+        runtime,
+      ),
     /requires a readable Git workspace/,
   );
 });

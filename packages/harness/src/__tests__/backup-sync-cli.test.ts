@@ -2,8 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
-import type { SyncProposal } from '../lib/backup/sync.js';
+import type { SyncProposal } from '../lib/backup/sync/index.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import {
+  bindSyncTarget,
   bundleFromDistilled,
   seedFinding,
   syncFixture,
@@ -16,7 +18,8 @@ describe('backup sync CLI', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     const finding = seedFinding(runtime, sourceRoot);
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
 
     const planIo = capturedIo();
     expect(
@@ -28,7 +31,7 @@ describe('backup sync CLI', () => {
     const proposal = JSON.parse(elementAt(planIo.logs, 0)) as SyncProposal;
     expect(proposal.action).toBe('sync');
     expect(proposal.proposalId).toMatch(/^sha256:[a-f0-9]{64}$/);
-    expect(existsSync(join(targetRoot, '.agent-docs', 'distilled'))).toBe(false);
+    expect(existsSync(join(targetRoot, '.agent-docs'))).toBe(false);
 
     const applyIo = capturedIo();
     expect(
@@ -50,7 +53,10 @@ describe('backup sync CLI', () => {
     const result = JSON.parse(elementAt(applyIo.logs, 0)) as { appliedPaths: string[] };
     expect(result.appliedPaths).toEqual([`distilled/${basename(finding.path)}`]);
     expect(
-      readFileSync(join(targetRoot, '.agent-docs', 'distilled', basename(finding.path)), 'utf8'),
+      readFileSync(
+        join(resolveMemoryRoot(runtime, targetRoot), 'distilled', basename(finding.path)),
+        'utf8',
+      ),
     ).toBe(readFileSync(finding.path, 'utf8'));
   });
 
@@ -58,7 +64,8 @@ describe('backup sync CLI', () => {
     const { root, runtime, sourceRoot, targetRoot } = syncFixture();
     seedFinding(runtime, sourceRoot);
     const bundleRoot = join(root, 'bundle');
-    bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+    bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     expect(() =>
       runCli(['backup', 'sync', bundleRoot, '--project', targetRoot, '--yes'], {
         runtime,
@@ -90,6 +97,7 @@ describe('backup sync CLI', () => {
       { path: 'transfer/active-task.json', content: '{"taskId":"active-task"}' },
       { path: '_archive/2026/11/distilled/old.md', content: 'closed history' },
     ]);
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const planIo = capturedIo();
     runCli(['backup', 'sync', bundleRoot, '--project', targetRoot, '--json'], {
       runtime,
@@ -110,9 +118,9 @@ describe('backup sync CLI', () => {
       ],
       { runtime, io: capturedIo() },
     );
-    expect(existsSync(join(targetRoot, '.agent-docs', 'working'))).toBe(false);
-    expect(existsSync(join(targetRoot, '.agent-docs', '_archive'))).toBe(false);
-    expect(existsSync(join(targetRoot, '.agent-docs', 'transfer'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'working'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, '_archive'))).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'transfer'))).toBe(false);
   });
 
   test('conflicted plans report conflicts and refuse apply', () => {
@@ -123,6 +131,7 @@ describe('backup sync CLI', () => {
       { path: `distilled/${basename(finding.path)}`, content: readFileSync(finding.path, 'utf8') },
       { path: 'distilled/untyped.md', content: '---\ntitle: Untyped\n---\n\nplain text\n' },
     ]);
+    bindSyncTarget(runtime, targetRoot, bundleRoot);
     const planIo = capturedIo();
     runCli(['backup', 'sync', bundleRoot, '--project', targetRoot, '--json'], {
       runtime,

@@ -1,11 +1,9 @@
-import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
-import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
+import type { WorkflowRelationReport } from '../../lib/contract/workflow-relations.js';
+import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
+import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { projectRoot } from '../../lib/task/task-store.js';
-import {
-  type WorkflowRelationReport,
-  workflowRelationsForProject,
-} from '../../lib/workflow/workflow-relations.js';
+import { workflowRelationsForProject } from '../../lib/workflow/workflow-relations.js';
 import type { Io, Runtime } from '../../types.js';
 
 function render(report: WorkflowRelationReport, io: Io): void {

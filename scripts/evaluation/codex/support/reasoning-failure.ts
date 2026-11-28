@@ -1,4 +1,7 @@
-import type { ReasoningResult, ReasoningScenario } from '../eval-codex-reasoning-types.js';
+import type {
+  ReasoningResult,
+  ReasoningScenario,
+} from '../reasoning/eval-codex-reasoning-types.js';
 
 export function reasoningEvaluatorFailure(
   scenario: ReasoningScenario,

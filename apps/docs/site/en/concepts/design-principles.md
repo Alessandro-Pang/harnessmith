@@ -27,8 +27,9 @@ If rules routing and Memory lived remotely, you could not even look up "where di
 **Decision.** The Harness, Memory, Task, and the bounded audit are stored on the local file system by default, managed
 with schema and CLI. Every piece of state is a file you can open and read, not a remote black box. `~/.harnessmith/rules`
 is your personal rules and cross-repo relationships, `~/.harnessmith/memory` is your cross-project Memory, and
-`<project>/.agent-docs` is project work state — all local directories you can inspect directly with `ls`, `cat`, and
-`grep`, and pack up with `export`.
+`~/.harnessmith/project-memory/projects/<projectId>/agent-docs` holds project work state. A checkout can expose the
+same central data through a controlled `.agent-docs` projection. All are local directories you can inspect directly
+with `ls`, `cat`, and `grep`, and pack up with `export`.
 
 **Cost.** Harnessmith provides no multi-primary real-time cloud sync, centralized team policy, or trusted remote
 attestation. Project Git backup is disabled by default and enabled explicitly per project; durable sync is limited to

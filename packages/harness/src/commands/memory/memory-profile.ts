@@ -3,7 +3,8 @@ import {
   parseFrontmatter,
   parseFrontmatterDocument,
   updateFrontmatter,
-} from '../../lib/documentation/frontmatter.js';
+} from '../../lib/contract/frontmatter.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import {
   isCanonicalUserProfileRecord,
   maximumUserProfileKeyLength,
@@ -12,17 +13,17 @@ import {
   parseUserProfileRecords,
   userProfileKeyPattern,
 } from '../../lib/filesystem/user-profile-record.js';
-import { withGlobalMemoryTransaction } from '../../lib/memory/global-memory.js';
-import { readMemoryDocument } from '../../lib/memory/memory-path.js';
+import { readMemoryDocument } from '../../lib/memory/core/memory-path.js';
 import {
   type MemoryWriteCandidate,
   type MemoryWriteResult,
   output,
   validateUnchanged,
   writeValidated,
-} from '../../lib/memory/memory-write.js';
+} from '../../lib/memory/core/memory-write.js';
+import { withGlobalMemoryTransaction } from '../../lib/memory/lifecycle/global-memory.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
-import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
+import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 type ProfileEvidence = 'explicit' | 'observed';

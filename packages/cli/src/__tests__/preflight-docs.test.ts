@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { parse } from 'yaml';
 import { promptRuleContractIssues } from '../../../../scripts/benchmarks/prompt-route/prompt-rule-contract.js';
-import { capabilityEvidenceIssues } from '../../../../scripts/evaluation/capability-evidence.js';
+import { capabilityEvidenceIssues } from '../../../../scripts/evaluation/reporting/capability-evidence.js';
 import {
   documentRouteOwnershipIssues,
   filesUnder,

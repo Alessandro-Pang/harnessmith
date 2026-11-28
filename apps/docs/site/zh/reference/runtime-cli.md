@@ -48,7 +48,7 @@ harnessmith bootstrap --project /path/to/project --detail full --json
 
 ## 文档路由与检索
 
-`route` 和 `explain` 根据显式 intent、manifest 的 `actionAliases` 与 `conceptAliases` 返回命中的文档名称、路径和 alias，不加载正文。能够可靠判断动作时使用受限 `--intent`；未提供时只做保守自动推断。JSON 报告保留调用方的 `rawQuery` 与匹配用的 `normalizedQuery`，显式区分 `matched`、`unmatched` 与 `ambiguous`，并只在唯一动作时给出 `top1`；未命中或多个真实动作返回 exit 2，不按条目顺序猜测（manifest 不含 priority 字段）。宁可让你再问一次，不给一个貌似确定的错误答案。Supporting topics 按匹配 alias 数量稳定排序并最多返回四个；required topic 有独立的四个预算、不占用 supporting 名额，超出的进入 `omittedRequiredTopics` 并返回 exit 2，可选候选进入 `omittedTopics`。低频 deferred reference 单独进入 `references`/`omittedReferences`，省略只表示延迟加载，不表示不存在。该结构化契约为 version 3。路由只负责文档发现，不传递授权：
+`route` 和 `explain` 根据显式 intent、manifest 的 `actionAliases` 与 `conceptAliases` 返回命中的文档名称、路径和 alias，不加载正文。能够可靠判断动作时使用受限 `--intent`；未提供时只做保守自动推断。JSON 报告保留调用方的 `rawQuery` 与匹配用的 `normalizedQuery`，显式区分 `matched`、`unmatched` 与 `ambiguous`，并只在唯一动作时给出 `primaryPlaybook`；未命中或多个真实动作返回 exit 2，不按条目顺序猜测（manifest 不含 priority 字段）。宁可让你再问一次，不给一个貌似确定的错误答案。Supporting topics 按匹配 alias 数量稳定排序并最多返回四个；required topic 有独立的四个预算、不占用 supporting 名额，超出的进入 `omittedRequiredTopics` 并返回 exit 2，可选候选进入 `omittedTopics`。低频 deferred reference 单独进入 `references`/`omittedReferences`，省略只表示延迟加载，不表示不存在。该结构化契约为 version 4。路由只负责文档发现，不传递授权：
 
 ```bash
 harnessmith route --intent diagnose payment callback --json
@@ -89,13 +89,13 @@ harnessmith project inspect /path/to/project --json
 ```
 
 - `init global` 初始化共享全局 Memory：只创建缺失文件，不覆盖已有内容，必要时修复 `core.md` 中的 profile 路由。
-- `init personal` 初始化个人 overlay（README、AGENTS.md、Repository Map 的 canonical YAML 与生成视图），只创建缺失文件。唯一的窄例外是旧指针修复：把既有文件中指向 pre-hub `~/.agent-harness/projects/repository-map.md` 的指针原位替换为当前指针，其他用户正文不覆盖。
-- `init project [path]` 初始化项目 `.agent-docs/` Memory 脚手架与项目内 ignore 文件；省略路径时使用当前目录。
+- `init personal` 初始化个人 overlay（README、AGENTS.md、Repository Map 的 canonical YAML 与生成视图），只创建缺失文件，不覆盖已有用户正文。
+- `init project [path]` 初始化中央项目 Memory store 与可选的受控 `.agent-docs` projection；省略路径时使用当前目录。`--projection` 会同时创建受控根 projection（等价于 `project projection create --yes`）；不传时 checkout 保持干净。
 - `project inspect [path] --json` 只读检查项目上下文。
 
 ## 项目身份与 Memory Bundle
 
-`project list/status` 只读查看本机项目关联。`project bind <projectId>` 显式绑定一个已知身份；`project reconcile --roots <paths...>` 只扫描明确授权的 roots，唯一 remote 候选可以批量形成一个 proposal，缺 remote、多候选或既有冲突不会被静默选中。只有同时传入同一个 `--proposal <id> --yes` 才写入 binding。binding 与搜索索引只存本机 state，不是项目 Memory 正文。
+`project list/status` 只读查看本机项目关联。`project bind <projectId>` 显式绑定一个已知身份，并初始化与 `init project` 相同的中央 context（binding、store manifest、project record 与 Memory 脚手架），不会留下只有 binding 没有中央 context 的半状态；`project reconcile --roots <paths...>` 只扫描明确授权的 roots，唯一 remote 候选可以批量形成一个 proposal，缺 remote、多候选或既有冲突不会被静默选中。只有同时传入同一个 `--proposal <id> --yes` 才写入 binding。binding 与搜索索引只存本机 state，不是项目 Memory 正文。
 
 ```bash
 harnessmith project list --json
@@ -115,19 +115,16 @@ harnessmith backup sync /path/to/bundle --project /path/to/project --proposal <p
 
 apply 使用同一 proposal，在 Memory 锁内重算 staging、base 与目标 digest，并保存 pre-image 和设备本地 journal。该能力不是多主实时同步或自动收敛。
 
-## 可选 Central Store、迁移与 Projection
+## Central Store 与 Projection
 
-legacy 项目默认继续使用 `<project>/.agent-docs`，已有 backup binding 不表示启用 central store。`project store init` 只初始化独立 store；`project migrate` 先生成 proposal，apply 复制完整 Memory 树、保留 legacy 原目录并切换显式 binding。central 不可用时报告 conflict，不回落旧副本。rollback 只允许 central 未漂移时切回 legacy，`project verify` 核对 context、record 与 Memory 内容。
+所有项目统一使用中央 `projectMemoryStore`，不再提供 legacy 布局、迁移命令或 checkout Memory 回退。普通项目初始化通过同一事务创建 schema 2 binding、store manifest、project record 和 Memory 脚手架。`project store init` 只初始化共享 store manifest；`project verify` 核对当前 context、record 与 Memory 内容。已有 `<project>/.agent-docs` 实体目录属于未接管内容，直接 fail closed，不读取、不移动、不删除。
 
 ```bash
 harnessmith project store init --json
-harnessmith project migrate /path/to/project --json
-harnessmith project migrate /path/to/project --proposal <proposalId> --yes --json
 harnessmith project verify /path/to/project --json
-harnessmith project migrate /path/to/project --rollback <proposalId> --yes --json
 ```
 
-`project move --from <old> --to <new>` 使用同样的 proposal/apply 边界。legacy 移动 Memory 目录，central 只改 checkout binding；Task rebase 保留旧 evidence 及其 cwd，但 active Task 的 passed 验收变为 inconclusive，必须在新工作区重新验证。受控 projection 还要求独立的 create/remove `--yes` 和本机身份记录，普通或漂移的 `.agent-docs` symlink 不会被跟随。
+`project move --from <old> --to <new>` 使用同样的 proposal/apply 边界，只改 checkout binding 与 projection 所有权。Task rebase 保留 evidence 及其原始 cwd，但 active Task 的 passed 验收变为 inconclusive，必须在新工作区重新验证。受控 projection 还要求独立的 create/remove `--yes` 和本机身份记录，普通或漂移的 `.agent-docs` symlink 不会被跟随。
 
 ```bash
 harnessmith project move --from /path/to/old --to /path/to/new --json
@@ -158,7 +155,7 @@ harnessmith backup disable --project /path/to/project --json
 harnessmith backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
 ```
 
-Git 恢复只物化指定设备 ref 的不可变 bundle，完整 inspect 后仍使用上述 proposal/apply 语义。当前没有全局 live store，也没有 active Task/Handoff 的多设备自动同步或 durable 双向合并。
+Git 恢复只物化指定设备 ref 的不可变 bundle，完整 inspect 后仍使用上述 proposal/apply 语义。中央 store 仍只保存在本机，不提供 active Task/Handoff 的多设备自动同步或 durable 双向合并。
 
 ## Host signal replay：只读幂等判定
 
@@ -187,7 +184,7 @@ harnessmith memory curate /path/to/project --task task-id --apply-file /tmp/cura
 
 `memory relationships` 是项目级只读报告：统一列出 Task、默认 phase/workstream、Memory owner、session 与 lifecycle role，并报告 orphan task reference 和 cross-workstream binding。它不把 Task 完成推断为 workstream 完成，也不把 Handoff 当作 acceptance evidence 或事实源。关系归关系，验收归验收。
 
-`memory maintain` 只报告未索引、过期、重复、可归档和替代关系异常，不会自行删除或改写。旧 metadata 通过 `memory migrate` 先生成 proposal；只有提案状态为 ready 且显式传入 `--apply` 才写入。`supersede` 建立替代关系，`archive` 只处理已关闭内容，`promote` 只输出提升到权威事实层的提案。
+`memory maintain` 只报告未索引、过期、重复、可归档和替代关系异常，不会自行删除或改写。只支持当前 metadata schema，没有旧格式迁移命令。`supersede` 建立替代关系，`archive` 只处理已关闭内容，`promote` 只输出提升到权威事实层的提案。
 
 `memory curate` 默认仍是零写入的 `proposal-only` 报告，Task close 不会自动执行候选。每个 promote、close、supersede 或 archive 候选包含稳定 `proposalId`、`sourceDigest`、排除 `.agent-docs` 的 workspace digest、`expiresOn`、前置条件和精确 verifier。显式执行必须选择 1–16 个 proposal，并传入 `--yes`；需要 replacement 或 promotion 参数时使用项目外的有界 `--apply-file`。执行前会重新生成并比对 proposal identity，因此 source、工作区、Task 状态、引用关系或日期变化都会 fail closed 并要求重新生成。close、supersede 与 archive 只调用既有 typed lifecycle，继续执行 inbound reference、cycle、锁和 rollback 门禁；promotion 只调用正式 promotion proposal 流程，不写事实源。批量报告逐项 action、reason、validation、recovery path 和 remaining proposals，单项失败只形成 `partial`，不能把整批标为成功。该执行层与 Task acceptance gate 独立。
 
@@ -240,15 +237,13 @@ harnessmith repository-map render --write
 harnessmith repository-map discover packages --apply
 harnessmith repository-map verify --record --json
 harnessmith repository-map maintain --json
-harnessmith repository-map migrate /absolute/candidate.yaml --json
-harnessmith repository-map migrate /absolute/candidate.yaml --apply --json
 harnessmith repository-map reconcile /absolute/observations.json --json
 harnessmith repository-map reconcile /absolute/observations.json --apply --json
 ```
 
 `check` 与 `maintain` 只读；`render --write` 更新视图；内置 `discover packages --apply` 只根据本地 package manifest 维护可确定的直接依赖；`verify --record` 把来源 fingerprint 与时效记录写入 Runtime state。外部或启发式 observation 只能形成 review proposal，不能因为 extractor 自称 deterministic 就自动写回。「自称确定」和「可验证确定」之间隔着人工复核。
 
-`migrate <canonical>` 把显式提供的候选 YAML 迁移为 canonical map：先校验两侧权威来源，报告 `ready` 后加 `--apply` 才写入 canonical YAML、生成视图与验证状态；存在 legacy Markdown 视图时先备份为 `projects/repository-map.legacy.md`，备份已存在则拒绝再次迁移。`reconcile <observations>` 对 observation 集去重并输出 review proposal；`--apply` 只应用内置确定性 extractor 的合格 observation，其余仍只能形成提案。两者默认都是 proposal-only，`--json` 输出机器可读报告。
+`reconcile <observations>` 对 observation 集去重并输出 review proposal；`--apply` 只应用内置确定性 extractor 的合格 observation，其余仍只能形成提案。它默认是 proposal-only，`--json` 输出机器可读报告。没有旧 Markdown 视图迁移命令；缺少 generated marker 的既有视图不会被覆盖。
 
 ## Task：带验收条件的长任务账本
 

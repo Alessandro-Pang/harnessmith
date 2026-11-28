@@ -1,11 +1,10 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
-import { resolveMemoryRoot } from '../lib/memory/memory-path.js';
-import { resolveProjectMemoryContext } from '../lib/memory/project-memory-context.js';
-import { bindingPath, readProjectBinding } from '../lib/memory/project-registry-files.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
+import { bindingPath, readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import {
   initializeProjectMemory,
   withProjectMemoryTransaction,
@@ -23,69 +22,93 @@ function fixture() {
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');
   mkdirSync(projectRoot, { recursive: true });
-  initializeProjectMemory(runtime, projectRoot);
   return { root, runtime, projectRoot };
 }
 
-test('global and legacy project resolution preserve existing roots', () => {
-  const { runtime, projectRoot } = fixture();
+test('global resolution is unbound personal memory, never legacy', () => {
+  const { runtime } = fixture();
   expect(resolveProjectMemoryContext(runtime, 'global')).toMatchObject({
     rootKind: 'global-personal',
     projectRoot: null,
     memoryRoot: runtime.memoryHome,
+    resolution: 'unbound',
   });
+});
+
+test('an unbound checkout reports the prospective projection path without reading it', () => {
+  const { runtime, projectRoot } = fixture();
   expect(resolveProjectMemoryContext(runtime, projectRoot)).toMatchObject({
-    rootKind: 'legacy-project',
+    rootKind: 'central-project',
     projectRoot,
     projectId: null,
     memoryRoot: join(projectRoot, '.agent-docs'),
-    resolution: 'legacy',
+    resolution: 'unbound',
   });
   expect(resolveMemoryRoot(runtime, projectRoot)).toBe(join(projectRoot, '.agent-docs'));
 });
 
-test('an existing backup binding never implies central storage', () => {
-  const { root, runtime, projectRoot } = fixture();
-  exportProjectBackup({ runtime, projectRoot, output: join(root, 'bundle') });
+test('init binds the checkout to the central store and transactions expose that context', () => {
+  const { runtime, projectRoot } = fixture();
+  initializeProjectMemory(runtime, projectRoot);
   const binding = readProjectBinding(runtime.stateRoot, projectRoot);
   expect(binding).toBeDefined();
   const context = resolveProjectMemoryContext(runtime, projectRoot);
   expect(context).toMatchObject({
-    rootKind: 'legacy-project',
+    rootKind: 'central-project',
     projectId: binding?.projectId,
     workspaceId: binding?.workspaceId,
-    memoryRoot: join(projectRoot, '.agent-docs'),
     resolution: 'bound',
+  });
+  expect(context.memoryRoot).not.toBe(join(projectRoot, '.agent-docs'));
+  withProjectMemoryTransaction(runtime, projectRoot, ({ memoryRoot, context: inner }) => {
+    expect(memoryRoot).toBe(context.memoryRoot);
+    expect(inner).toMatchObject({ rootKind: 'central-project', resolution: 'bound', memoryRoot });
   });
 });
 
-test('project transactions expose the same context without changing legacy writes', () => {
+test('relative project inputs canonicalize to the same context', () => {
   const { runtime, projectRoot } = fixture();
-  withProjectMemoryTransaction(runtime, projectRoot, ({ memoryRoot, context }) => {
-    expect(memoryRoot).toBe(join(projectRoot, '.agent-docs'));
-    expect(context).toMatchObject({ rootKind: 'legacy-project', memoryRoot });
-  });
+  initializeProjectMemory(runtime, projectRoot);
+  const absolute = resolveProjectMemoryContext(runtime, projectRoot);
+  const relative = resolveProjectMemoryContext(runtime, join(projectRoot, '.'));
+  expect(relative).toEqual(absolute);
 });
 
 test('a central binding with an unavailable store conflicts instead of falling back', () => {
   const { root, runtime, projectRoot } = fixture();
-  exportProjectBackup({ runtime, projectRoot, output: join(root, 'bundle') });
-  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
-  if (!binding) throw new Error('Expected backup binding');
-  writeFileSync(
-    bindingPath(runtime.stateRoot, projectRoot),
-    `${JSON.stringify({ ...binding, memoryLayout: 'central' }, null, 2)}\n`,
-  );
+  initializeProjectMemory(runtime, projectRoot);
   const storeRoot = join(root, 'central-store');
   const centralRuntime = harnessRuntime(root, { projectMemoryStore: storeRoot });
   const context = resolveProjectMemoryContext(centralRuntime, projectRoot);
+  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
   expect(context).toMatchObject({
     rootKind: 'central-project',
-    memoryRoot: join(storeRoot, 'projects', binding.projectId, 'agent-docs'),
+    memoryRoot: join(storeRoot, 'projects', String(binding?.projectId), 'agent-docs'),
     resolution: 'conflict',
   });
   expect(() => initializeProjectMemory(centralRuntime, projectRoot)).toThrow(/conflict/i);
-  expect(readFileSync(join(projectRoot, '.agent-docs', 'core.md'), 'utf8')).toContain(
-    '# Memory Core',
+});
+
+test('an occupied real directory is a conflict and is never initialized over', () => {
+  const { runtime, projectRoot } = fixture();
+  const occupied = join(projectRoot, '.agent-docs');
+  mkdirSync(occupied, { recursive: true });
+  writeFileSync(join(occupied, 'core.md'), '# old content\n');
+  expect(resolveProjectMemoryContext(runtime, projectRoot).resolution).toBe('conflict');
+  expect(() => initializeProjectMemory(runtime, projectRoot)).toThrow(/occupied/i);
+  expect(readProjectBinding(runtime.stateRoot, projectRoot)).toBeUndefined();
+});
+
+test('an old binding record fails closed with no legacy fallback', () => {
+  const { runtime, projectRoot } = fixture();
+  initializeProjectMemory(runtime, projectRoot);
+  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
+  if (!binding) throw new Error('Expected a binding');
+  writeFileSync(
+    bindingPath(runtime.stateRoot, projectRoot),
+    `${JSON.stringify({ ...binding, schemaVersion: 1, memoryLayout: 'central' }, null, 2)}\n`,
+  );
+  expect(() => resolveProjectMemoryContext(runtime, projectRoot)).toThrow(
+    /invalid project binding/i,
   );
 });

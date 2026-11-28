@@ -7,7 +7,8 @@ import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { initTask } from '../commands/task/task.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { renderHandoff } from '../lib/memory/memory-handoff.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { renderHandoff } from '../lib/memory/handoff/memory-handoff.js';
 import { assertAcceptanceEvidenceRole } from '../lib/workflow/workflow-relations.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
@@ -24,7 +25,7 @@ test('a Handoff recovery snapshot cannot satisfy file acceptance evidence', () =
     { project, id: 'handoff-evidence', objective: 'Reject recovery state', acceptance: ['Proof'] },
     capturedIo(),
   );
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const handoff = join(memoryRoot, 'sessions', '2026', '09', '01', 'evidence-handoff.md');
   mkdirSync(dirname(handoff), { recursive: true });
   writeFileSync(
@@ -47,7 +48,7 @@ test('a Handoff recovery snapshot cannot satisfy file acceptance evidence', () =
   );
 
   assert.throws(
-    () => assertAcceptanceEvidenceRole(project, handoff),
+    () => assertAcceptanceEvidenceRole(project, handoff, memoryRoot),
     /handoff.*recovery.*acceptance evidence/i,
   );
   assert.throws(
@@ -61,6 +62,7 @@ test('a Handoff recovery snapshot cannot satisfy file acceptance evidence', () =
           file: handoff,
         },
         capturedIo(),
+        runtime,
       ),
     /handoff.*recovery.*acceptance evidence/i,
   );

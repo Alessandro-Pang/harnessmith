@@ -2,7 +2,7 @@ import {
   buildCodexInvocation,
   type RunHostProcess,
   runBoundedHostProcess,
-} from '../codex/eval-codex-transport.js';
+} from '../codex/transport/eval-codex-transport.js';
 
 export function executeMemoryHostTurn(options: {
   workspace: string;

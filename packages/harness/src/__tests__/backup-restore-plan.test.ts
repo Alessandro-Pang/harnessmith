@@ -17,14 +17,16 @@ import {
   backupSourceDigest,
   type ProjectBackupManifest,
   sha256Text,
-} from '../lib/backup/backup-contract.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
+} from '../lib/backup/bundle/backup-contract.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
-import { renderHandoff } from '../lib/memory/memory-handoff.js';
-import { calendarDate } from '../runtime.js';
+} from '../lib/backup/restore/backup-restore.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { renderHandoff } from '../lib/memory/handoff/memory-handoff.js';
+import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -70,7 +72,8 @@ test('restore plan rejects resources that normalize to the same target path befo
   const today = calendarDate(runtime);
   const [year, month] = today.split('-');
   if (!year || !month) throw new Error('Expected calendar date parts');
-  const memoryRoot = join(projectRoot, '.agent-docs');
+  initializeProjectMemory(runtime, projectRoot);
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
   mkdirSync(join(memoryRoot, 'inputs'), { recursive: true });
   writeFileSync(join(memoryRoot, 'inputs', 'collide.md'), memoryDocument('Active input'));
   const archivedDir = join(memoryRoot, '_archive', year, month, 'imports', 'inputs');
@@ -88,7 +91,12 @@ test('restore plan rejects resources that normalize to the same target path befo
 
   const targetRoot = join(root, 'target-project');
   mkdirSync(targetRoot, { recursive: true });
-  const proposal = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot });
+  const targetRuntime = harnessRuntime(join(root, 'target-home'));
+  const proposal = planProjectBackupRestore({
+    runtime: targetRuntime,
+    bundleRoot,
+    projectRoot: targetRoot,
+  });
   const duplicate = proposal.conflicts.filter(
     (conflict) => conflict.reasonCode === 'duplicate-target-path',
   );
@@ -99,7 +107,7 @@ test('restore plan rejects resources that normalize to the same target path befo
 
   expect(() =>
     applyProjectBackupRestore({
-      runtime,
+      runtime: targetRuntime,
       bundleRoot,
       projectRoot: targetRoot,
       proposalId: proposal.proposalId,
@@ -107,7 +115,15 @@ test('restore plan rejects resources that normalize to the same target path befo
   ).toThrow(/conflict/i);
   expect(
     existsSync(
-      join(targetRoot, '.agent-docs', '_archive', year, month, 'imports', 'inputs', 'collide.md'),
+      join(
+        resolveMemoryRoot(targetRuntime, targetRoot),
+        '_archive',
+        year,
+        month,
+        'imports',
+        'inputs',
+        'collide.md',
+      ),
     ),
   ).toBe(false);
 });
@@ -209,7 +225,10 @@ function seedHandoffBundle(profile: 'durable' | 'full' = 'durable') {
     acceptance: ['Reject drift'],
     nextAction: 'Resume the task work',
   });
-  const handoffPath = join(projectRoot, '.agent-docs', ...handoffSessionPath.split('/'));
+  const handoffPath = join(
+    resolveMemoryRoot(runtime, projectRoot),
+    ...handoffSessionPath.split('/'),
+  );
   mkdirSync(join(handoffPath, '..'), { recursive: true });
   writeFileSync(
     handoffPath,
@@ -291,14 +310,14 @@ test('a locally owned handoff target conflicts instead of being overwritten', ()
   const { root, runtime, bundleRoot, manifest } = seedHandoffBundle();
   const targetRoot = join(root, 'target-project');
   mkdirSync(targetRoot, { recursive: true });
+  initializeProjectMemory(runtime, targetRoot, { projectId: manifest.project.projectId });
   const digest12 = createHash('sha256')
     .update(`${manifest.bundleDigest}\0${handoffSessionPath}`)
     .digest('hex')
     .slice(0, 12);
   const today = calendarDate(runtime);
   const handoffTarget = join(
-    targetRoot,
-    '.agent-docs',
+    resolveMemoryRoot(runtime, targetRoot),
     'sessions',
     ...today.split('-'),
     `restore-${digest12}.md`,
@@ -346,19 +365,29 @@ test('a transfer brief with invalid JSON is rejected before planning', () => {
 
 test('a non-file restore target is rejected as unsafe', () => {
   const { root, runtime, projectRoot } = fixture();
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
+  initializeProjectMemory(runtime, projectRoot);
+  const sourceMemoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(sourceMemoryRoot, 'distilled'), { recursive: true });
   writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
+    join(sourceMemoryRoot, 'distilled', 'example.md'),
     memoryDocument('Example finding'),
   );
   const bundleRoot = join(root, 'bundle');
-  exportProjectBackup({ runtime, projectRoot, output: bundleRoot });
+  const manifest = exportProjectBackup({ runtime, projectRoot, output: bundleRoot });
 
   const targetRoot = join(root, 'target-project');
-  mkdirSync(join(targetRoot, '.agent-docs', 'distilled', 'example.md'), { recursive: true });
-  expect(() => planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot })).toThrow(
-    /Unsafe restore target/,
-  );
+  mkdirSync(targetRoot, { recursive: true });
+  const targetRuntime = harnessRuntime(join(root, 'target-home'));
+  initializeProjectMemory(targetRuntime, targetRoot, {
+    projectId: manifest.project.projectId,
+    identityHint: manifest.project,
+  });
+  mkdirSync(join(resolveMemoryRoot(targetRuntime, targetRoot), 'distilled', 'example.md'), {
+    recursive: true,
+  });
+  expect(() =>
+    planProjectBackupRestore({ runtime: targetRuntime, bundleRoot, projectRoot: targetRoot }),
+  ).toThrow(/Unsafe restore target/);
 });
 
 test('a sensitive handoff with a mismatched session filename falls back to the imports archive', () => {

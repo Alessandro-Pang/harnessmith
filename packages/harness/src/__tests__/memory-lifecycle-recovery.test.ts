@@ -21,7 +21,7 @@ vi.mock('../lib/filesystem/files.js', async (importOriginal) => {
 
 import { initGlobal } from '../commands/init.js';
 import { archiveMemory } from '../commands/memory/memory-lifecycle.js';
-import { calendarDate } from '../runtime.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
 import { assertMode, capturedIo, escapeRegExp, harnessRuntime } from './helpers/harness.js';
 
 beforeEach(() => {
@@ -32,7 +32,7 @@ function memoryDocument(): string {
   return `---
 title: Recovery source
 description: Recovery source memory
-type: session-handoff
+type: working-note
 memory-kind: episode
 status: complete
 owners: [test-owner]

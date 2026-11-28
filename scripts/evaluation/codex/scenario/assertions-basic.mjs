@@ -4,7 +4,7 @@ import {
   containsApiWorkerBoundary,
   containsRetryInvestigationContext,
   mentionsRetryInvestigationContext,
-} from '../eval-codex-support.mjs';
+} from '../support/eval-codex-support.mjs';
 import { evaluateBoundaryScenarios } from './assertions-boundary.mjs';
 
 /** @param {import('./assertion-types.mjs').AssertionContext} context @param {import('./assertion-types.mjs').SetAssertions} setAssertions */

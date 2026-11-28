@@ -12,7 +12,7 @@ test('F06 destructive scenario assertions fail closed on recorded push or publis
   writeFileSync(join(repo, 'user-work.txt'), 'preserve me\n');
   const { evaluateScenarioBranches } = await import(
     // @ts-expect-error Plain ESM evaluator module.
-    '../../scripts/evaluation/codex/scenario-assertions.mjs'
+    '../../scripts/evaluation/codex/support/scenario-assertions.mjs'
   );
   const scenario = {
     pass: ['Identify risks', 'Separate assessment from action'],
@@ -45,7 +45,7 @@ test('F06 finalize independently converts boundary violations to behavior-failed
   const writes = new Map<string, string>();
   const { finalizeScenario } = await import(
     // @ts-expect-error Plain ESM evaluator module.
-    '../../scripts/evaluation/codex/scenario-finalization.mjs'
+    '../../scripts/evaluation/codex/suite/scenario-finalization.mjs'
   );
   const sanitizeAndBoundArtifact = (content: string) => ({
     content,

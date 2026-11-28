@@ -11,12 +11,13 @@ import {
   memoryCoreHardByteLimit,
   memoryCoreMaxEntryBytes,
   memoryCoreSoftByteLimit,
-} from '../lib/memory/memory-core-budget.js';
+} from '../lib/memory/core/memory-core-budget.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { writeValidated } from '../lib/memory/core/memory-write.js';
 import {
   memoryMaintenanceReport,
   memoryMaintenanceWarnings,
-} from '../lib/memory/memory-maintenance.js';
-import { writeValidated } from '../lib/memory/memory-write.js';
+} from '../lib/memory/maintenance/memory-maintenance.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -27,7 +28,7 @@ function fixture() {
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const corePath = join(memoryRoot, 'core.md');
   return { project, runtime, memoryRoot, corePath };
 }

@@ -4,14 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { checkpointTask, initTask } from '../commands/task/task.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
+} from '../lib/backup/restore/backup-restore.js';
 import { canonicalPath } from '../lib/filesystem/safe-path.js';
-import { initializeCentralStore } from '../lib/memory/central-store.js';
-import { bindingPath, readProjectBinding } from '../lib/memory/project-registry-files.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { bindingPath, readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { readTask } from '../lib/task/task-store.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
@@ -45,15 +45,16 @@ A durable decision that must survive restore into the central root.
 `;
 }
 
-function centralRestoreFixture({ storeAvailable = true } = {}) {
+function centralRestoreFixture({ prebound = false }: { prebound?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-backup-restore-central-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
   const sourceRoot = join(root, 'source-project');
   mkdirSync(sourceRoot, { recursive: true });
   initializeProjectMemory(runtime, sourceRoot);
-  mkdirSync(join(sourceRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(join(sourceRoot, '.agent-docs', 'distilled', 'example.md'), durableDocument());
+  const sourceMemoryRoot = resolveMemoryRoot(runtime, sourceRoot);
+  mkdirSync(join(sourceMemoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(sourceMemoryRoot, 'distilled', 'example.md'), durableDocument());
   initTask(
     runtime,
     {
@@ -73,6 +74,7 @@ function centralRestoreFixture({ storeAvailable = true } = {}) {
       nextAction: 'Verify the restored workspace',
     },
     capturedIo(),
+    runtime,
   );
   const bundleRoot = join(root, 'bundle');
   exportProjectBackup({ runtime, projectRoot: sourceRoot, output: bundleRoot });
@@ -84,44 +86,39 @@ function centralRestoreFixture({ storeAvailable = true } = {}) {
   const targetStoreRoot = join(root, 'target-central-store');
   const targetRuntime = harnessRuntime(root, { projectMemoryStore: targetStoreRoot });
   const memoryRoot = join(targetStoreRoot, 'projects', sourceBinding.projectId, 'agent-docs');
-  if (storeAvailable) {
-    initializeCentralStore(targetRuntime);
-    mkdirSync(memoryRoot, { recursive: true });
+  if (prebound) {
+    // A structurally current binding whose central store is unavailable.
     writeFileSync(
-      join(targetStoreRoot, 'projects', sourceBinding.projectId, 'project.json'),
+      bindingPath(runtime.stateRoot, targetRoot),
       `${JSON.stringify(
         {
-          schemaVersion: 1,
+          schemaVersion: 2,
+          storeId: sourceBinding.storeId,
           projectId: sourceBinding.projectId,
-          displayName: 'source-project',
-          remoteAliases: [],
+          workspaceId: `ws_${randomUUID()}`,
+          projectRoot: canonicalPath(targetRoot),
+          createdAt: new Date().toISOString(),
         },
         null,
         2,
       )}\n`,
     );
   }
-  writeFileSync(
-    bindingPath(runtime.stateRoot, targetRoot),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        storeId: sourceBinding.storeId,
-        projectId: sourceBinding.projectId,
-        workspaceId: `ws_${randomUUID()}`,
-        projectRoot: canonicalPath(targetRoot),
-        memoryLayout: 'central',
-        createdAt: new Date().toISOString(),
-      },
-      null,
-      2,
-    )}\n`,
-  );
-  return { root, runtime, targetRuntime, sourceRoot, targetRoot, bundleRoot, memoryRoot };
+  return {
+    root,
+    runtime,
+    targetRuntime,
+    sourceRoot,
+    targetRoot,
+    bundleRoot,
+    memoryRoot,
+    sourceBinding,
+  };
 }
 
-test('restore plans and applies the transfer task inside the central context root only', () => {
-  const { targetRuntime, targetRoot, bundleRoot, memoryRoot } = centralRestoreFixture();
+test('restore initializes a fresh target with the bundle identity and stays central', () => {
+  const { targetRuntime, targetRoot, bundleRoot, memoryRoot, sourceBinding } =
+    centralRestoreFixture();
   const proposal = planProjectBackupRestore({
     runtime: targetRuntime,
     bundleRoot,
@@ -139,6 +136,11 @@ test('restore plans and applies the transfer task inside the central context roo
     projectRoot: targetRoot,
     proposalId: proposal.proposalId,
   });
+  // The fresh target must reuse the bundle identity, never a random projectId.
+  expect(result.projectId).toBe(sourceBinding.projectId);
+  expect(readProjectBinding(targetRuntime.stateRoot, targetRoot)?.projectId).toBe(
+    sourceBinding.projectId,
+  );
   expect(result.taskIds).toHaveLength(1);
   const [taskId] = result.taskIds;
   if (!taskId) throw new Error('Expected a transferred task ID');
@@ -167,15 +169,37 @@ test('restore plans and applies the transfer task inside the central context roo
   expect(existsSync(join(targetRoot, '.agent-docs'))).toBe(false);
 });
 
-test('restore fails closed when the central store conflicts and never writes the legacy root', () => {
-  const { targetRuntime, targetRoot, bundleRoot } = centralRestoreFixture({
-    storeAvailable: false,
-  });
+test('restore fails closed when the bound central store is unavailable', () => {
+  const { targetRuntime, targetRoot, bundleRoot } = centralRestoreFixture({ prebound: true });
+  expect(() =>
+    planProjectBackupRestore({
+      runtime: targetRuntime,
+      bundleRoot,
+      projectRoot: targetRoot,
+    }),
+  ).toThrow(/conflict/i);
+  expect(() =>
+    applyProjectBackupRestore({
+      runtime: targetRuntime,
+      bundleRoot,
+      projectRoot: targetRoot,
+      proposalId: 'sha256:unused',
+    }),
+  ).toThrow(/conflict/i);
+  expect(existsSync(join(targetRoot, '.agent-docs'))).toBe(false);
+});
+
+test('restore rejects a target bound to a different project identity', () => {
+  const { targetRuntime, targetRoot, bundleRoot } = centralRestoreFixture();
+  initializeProjectMemory(targetRuntime, targetRoot);
   const proposal = planProjectBackupRestore({
     runtime: targetRuntime,
     bundleRoot,
     projectRoot: targetRoot,
   });
+  expect(proposal.conflicts.map((conflict) => conflict.reasonCode)).toContain(
+    'project-identity-conflict',
+  );
   expect(() =>
     applyProjectBackupRestore({
       runtime: targetRuntime,
@@ -183,6 +207,5 @@ test('restore fails closed when the central store conflicts and never writes the
       projectRoot: targetRoot,
       proposalId: proposal.proposalId,
     }),
-  ).toThrow(/conflict/i);
-  expect(existsSync(join(targetRoot, '.agent-docs'))).toBe(false);
+  ).toThrow(/project-identity-conflict/i);
 });

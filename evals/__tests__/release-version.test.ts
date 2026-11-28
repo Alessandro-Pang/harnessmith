@@ -73,7 +73,7 @@ test('release attestation rejects a candidate digest that differs from local gat
     () =>
       verifyReleaseAttestation(
         {
-          schemaVersion: 2,
+          schemaVersion: 5,
           packageName: 'harnessmith',
           packageVersion: '0.5.0',
           tag: 'v0.5.0',
@@ -83,10 +83,15 @@ test('release attestation rejects a candidate digest that differs from local gat
           rulesSha256: 'b'.repeat(64),
           scenarios: {},
           requiredHosts: ['codex'],
-          coverageCount: 11,
+          coverageCount: 0,
           exactArtifactCoverageCount: 0,
-          inheritedBehaviorCoverageCount: 11,
-          inheritedFrom: [{ packageVersion: '0.4.1', packageArtifactSha256: 'e'.repeat(64) }],
+          inheritedBehaviorCoverageCount: 0,
+          inheritedFrom: [],
+          evidence: {
+            exact: [],
+            inherited: [],
+            infraBlocked: [],
+          },
           assurance: 'maintainer-attested-structure',
           preparedAt: '2026-08-24T12:00:00.000Z',
         },
@@ -120,12 +125,17 @@ test('release attestation preserves an explicit risk exception without claiming 
     requiredHosts: ['codex'],
   };
   const attestation = {
-    schemaVersion: 3 as const,
+    schemaVersion: 5 as const,
     ...subject,
     coverageCount: 0,
     exactArtifactCoverageCount: 0,
     inheritedBehaviorCoverageCount: 0,
     inheritedFrom: [],
+    evidence: {
+      exact: [],
+      inherited: [],
+      infraBlocked: [],
+    },
     assurance: 'maintainer-attested-risk-exception' as const,
     riskAcceptance: {
       schemaVersion: 1 as const,
@@ -189,7 +199,7 @@ test('release finalization rejects changelog edits because release notes live on
   copyFileSync(candidateArtifact, artifact);
   chmodSync(artifact, 0o400);
   writeReleaseState(directory, {
-    schemaVersion: 3,
+    schemaVersion: 5,
     status: 'prepared',
     artifactPath: artifact,
     artifactSha256: fingerprint.packageArtifactSha256,
@@ -202,6 +212,11 @@ test('release finalization rejects changelog edits because release notes live on
       exactArtifactCoverageCount: Object.keys(fingerprint.scenarios).length,
       inheritedBehaviorCoverageCount: 0,
       inheritedFrom: [],
+      evidence: {
+        exact: Object.keys(fingerprint.scenarios).map((scenario) => `codex/${scenario}`),
+        inherited: [],
+        infraBlocked: [],
+      },
       packageArtifactSha256: fingerprint.packageArtifactSha256,
       behaviorSha256: fingerprint.behaviorSha256,
       harnessVersion: fingerprint.harnessVersion,
@@ -245,7 +260,7 @@ async function finalizeFixture() {
   copyFileSync(candidateArtifact, artifact);
   chmodSync(artifact, 0o400);
   writeReleaseState(directory, {
-    schemaVersion: 3,
+    schemaVersion: 5,
     status: 'prepared',
     artifactPath: artifact,
     artifactSha256: fingerprint.packageArtifactSha256,
@@ -258,6 +273,11 @@ async function finalizeFixture() {
       exactArtifactCoverageCount: Object.keys(fingerprint.scenarios).length,
       inheritedBehaviorCoverageCount: 0,
       inheritedFrom: [],
+      evidence: {
+        exact: Object.keys(fingerprint.scenarios).map((scenario) => `codex/${scenario}`),
+        inherited: [],
+        infraBlocked: [],
+      },
       packageArtifactSha256: fingerprint.packageArtifactSha256,
       behaviorSha256: fingerprint.behaviorSha256,
       harnessVersion: fingerprint.harnessVersion,
@@ -344,7 +364,7 @@ test('release finalization rejects an existing tag before any write or Git mutat
   assertNoFinalizeWritesOrMutations(fixture, calls);
 });
 
-test('release finalization requires legacy state without preparedHead to be prepared again', async () => {
+test('release state reader rejects persisted state without preparedHead before finalization', async () => {
   const { finalizeReleaseVersion } = await import('../../scripts/release/release-finalize.js');
   const { directory, fixture, preparedHead } = await finalizeFixture();
   const statePath = join(directory, 'release-state.json');
@@ -355,8 +375,33 @@ test('release finalization requires legacy state without preparedHead to be prep
 
   assert.throws(
     () => finalizeReleaseVersion(finalizeRunner({ head: preparedHead, calls }), fixture),
-    /preparedHead.*prepare|prepare.*preparedHead|prepare again|re-prepare/i,
+    /invalid release state structure/i,
   );
+  assertNoFinalizeWritesOrMutations(fixture, calls);
+});
+
+test('release state reader rejects legacy schema versions and missing evaluation evidence', async () => {
+  const { finalizeReleaseVersion } = await import('../../scripts/release/release-finalize.js');
+  const { directory, fixture, preparedHead } = await finalizeFixture();
+  const statePath = join(directory, 'release-state.json');
+  const current = JSON.parse(readFileSync(statePath, 'utf8'));
+  const calls: string[][] = [];
+  const runner = finalizeRunner({ head: preparedHead, calls });
+
+  for (const legacySchemaVersion of [3, 4]) {
+    writeFileSync(
+      statePath,
+      `${JSON.stringify({ ...current, schemaVersion: legacySchemaVersion }, null, 2)}\n`,
+    );
+    assert.throws(
+      () => finalizeReleaseVersion(runner, fixture),
+      /invalid release state structure/i,
+    );
+  }
+  const withoutEvidence = { ...current, evaluation: { ...current.evaluation } };
+  delete withoutEvidence.evaluation.evidence;
+  writeFileSync(statePath, `${JSON.stringify(withoutEvidence, null, 2)}\n`);
+  assert.throws(() => finalizeReleaseVersion(runner, fixture), /invalid release state structure/i);
   assertNoFinalizeWritesOrMutations(fixture, calls);
 });
 
@@ -368,6 +413,9 @@ test('release finalization is deterministic when resumed at the same prepared HE
 
   const first = finalizeReleaseVersion(runner, fixture);
   const firstAttestation = readFileSync(join(fixture, 'release-attestation.json'), 'utf8');
+  const created = JSON.parse(firstAttestation) as { schemaVersion: number; evidence?: unknown };
+  assert.equal(created.schemaVersion, 5);
+  assert.ok(created.evidence);
   const second = finalizeReleaseVersion(runner, fixture);
 
   assert.deepEqual(second, first);

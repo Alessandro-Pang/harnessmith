@@ -1,12 +1,12 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { containsAdoptSecret } from '../adoption/adopt-secret.js';
-import { restoreSnapshots, snapshotFiles } from '../installation/records.js';
-import { withUserDataCoordinationLocks } from '../installation/user-data-lock.js';
-import { resolveUserData } from '../installation/user-data-paths.js';
+import { errorMessage, HarnessmithError } from '../shared/errors.js';
 import { atomicWrite, atomicWriteExclusive } from '../shared/files.js';
 import { assertSafePath, entryExists } from '../shared/safe-path.js';
-import { errorMessage, HarnessmithError } from '../shared/types.js';
+import { containsHighConfidenceSecret } from '../shared/security.js';
+import { restoreSnapshots, snapshotFiles } from '../shared/snapshots.js';
+import { withUserDataCoordinationLocks } from '../shared/user-data-lock.js';
+import { resolveUserData } from '../shared/user-data-paths.js';
 import {
   type PortableConfigBundle,
   type PortableConfigExclusion,
@@ -81,7 +81,7 @@ export function createPortableConfigBundle({
       continue;
     }
     const content = readUtf8(path);
-    if (containsAdoptSecret(content)) {
+    if (containsHighConfidenceSecret(content)) {
       exclusions.push({ path: relative, reasonCode: 'SECRET_DETECTED' });
       continue;
     }

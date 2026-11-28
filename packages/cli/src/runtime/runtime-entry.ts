@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { templateRoot } from '../installation/install-template.js';
+import { templateRoot } from '../shared/package-metadata.js';
 import type { Io } from '../shared/types.js';
 
 const runtimeCommands = new Set([

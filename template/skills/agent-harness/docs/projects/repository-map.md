@@ -48,7 +48,7 @@ provider -> contract -> consumer
 - `proposed`：观察等待证据审阅，或用户禁止写入；
 - `updated`：canonical map 已更新并完成对应视图/状态同步；
 - `unchanged`：没有达到门槛的新关系，或稳定 key 已覆盖；
-- `blocked`：路径、legacy view、证据或校验失败，并说明恢复条件。
+- `blocked`：路径、未接管视图、证据或校验失败，并说明恢复条件。
 
-需要 schema、relation key、精确命令、预算、legacy migration、结果字段或 verifier 时，按需加载
+需要 schema、relation key、精确命令、预算、结果字段或 verifier 时，按需加载
 [Repository Map Contracts](../references/repository-map-contracts.md)。本文件只保留跨仓任务每次都要判断的语义和授权。

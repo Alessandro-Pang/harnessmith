@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { updateFrontmatter } from '../../lib/documentation/frontmatter.js';
+import { updateFrontmatter } from '../../lib/contract/frontmatter.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { assertTaskCanComplete, captureTaskEvidence } from '../../lib/task/task-evidence.js';
@@ -41,8 +41,8 @@ function checkpointTaskAtRoot(
   id: string,
   { summary, nextAction, status, evidence = [], json = false }: CheckpointOptions,
   io: Io,
-  loaded?: ReturnType<typeof readTask>,
-  memoryRoot?: string,
+  loaded: ReturnType<typeof readTask> | undefined,
+  memoryRoot: string,
 ): TaskRecord {
   const normalizedSummary = summary?.trim() || '';
   const { path, value: task, snapshot } = loaded ?? readTask(root, id, memoryRoot);
@@ -59,7 +59,7 @@ function checkpointTaskAtRoot(
   if (nextAction !== undefined) task.nextAction = nextAction;
   if (status) task.status = status;
   const progressPath = join(taskDirectory(root, id, memoryRoot), 'progress.md');
-  assertSafePath(memoryRoot ?? root, progressPath);
+  assertSafePath(memoryRoot, progressPath);
   let progress = existsSync(progressPath)
     ? readTaskProgress(root, progressPath, memoryRoot)
     : progressDocument(task, 'agent');

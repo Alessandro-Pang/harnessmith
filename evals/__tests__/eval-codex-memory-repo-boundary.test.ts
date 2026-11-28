@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, vi } from 'vitest';
-import { bindCaseEvidence } from '../../scripts/evaluation/codex/eval-suite-evidence.js';
-import type { EvaluationCase } from '../../scripts/evaluation/codex/eval-suite-registry.js';
+import { bindCaseEvidence } from '../../scripts/evaluation/codex/suite/eval-suite-evidence.js';
+import type { EvaluationCase } from '../../scripts/evaluation/codex/suite/eval-suite-registry.js';
 import { temporaryDirectory } from './run-fixture.js';
 
 const hostTurnBehavior = vi.hoisted(() => ({

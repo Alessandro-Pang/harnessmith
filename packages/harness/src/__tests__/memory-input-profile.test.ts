@@ -20,6 +20,7 @@ import {
   removeProfileEntry,
   setProfileAutopilot,
 } from '../commands/memory/memory-profile.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture(prefix: string) {
@@ -38,13 +39,22 @@ test('summarized input identity uses normalized content across title and date pa
     content: '  Durable input\r\nwith two lines.  ',
     source: 'chat',
     mode: 'summary',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
   const inputFilename = basename(first.path);
   assert.match(inputFilename, /-[a-f0-9]{64}\.md$/);
-  const priorDatePath = join(project, '.agent-docs', 'inputs', '2020', '01', '02', inputFilename);
+  const priorDatePath = join(
+    resolveMemoryRoot(runtime, project),
+    'inputs',
+    '2020',
+    '01',
+    '02',
+    inputFilename,
+  );
   mkdirSync(dirname(priorDatePath), { recursive: true });
   renameSync(first.path, priorDatePath);
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     readFileSync(corePath, 'utf8').replace(
@@ -58,6 +68,8 @@ test('summarized input identity uses normalized content across title and date pa
     content: 'Durable input\nwith two lines.',
     source: 'chat',
     mode: 'summary',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
 
   assert.equal(repeated.action, 'unchanged');
@@ -76,6 +88,9 @@ test('input capture accepts an exclusive content file payload without shell inte
     title: 'Literal payload',
     contentFile: payloadPath,
     source: 'file',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
 
   assert.match(
@@ -89,11 +104,21 @@ test('input capture accepts an exclusive content file payload without shell inte
         content: payload,
         contentFile: payloadPath,
         source: 'file',
+        mode: 'verbatim',
+        purpose: 'explicit-retain',
+        retention: 'durable',
       }),
     /exactly one of content or contentFile/i,
   );
   assert.throws(
-    () => captureInput(runtime, project, { title: 'Missing payload', source: 'file' }),
+    () =>
+      captureInput(runtime, project, {
+        title: 'Missing payload',
+        source: 'file',
+        mode: 'verbatim',
+        purpose: 'explicit-retain',
+        retention: 'durable',
+      }),
     /exactly one of content or contentFile/i,
   );
 });
@@ -105,6 +130,8 @@ test('summarized input is labelled as a reliable summary instead of original inp
     content: 'The user approved quiet local memory updates.',
     source: 'chat',
     mode: 'summary',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
   const content = readFileSync(result.path, 'utf8');
 
@@ -119,17 +146,25 @@ test('input identity keeps source and verbatim semantics distinct', () => {
     title: 'Shared payload',
     content: 'The same visible payload.',
     source: 'chat',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
   const summarizedChat = captureInput(runtime, project, {
     title: 'Shared payload summary',
     content: 'The same visible payload.',
     source: 'chat',
     mode: 'summary',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
   const verbatimFile = captureInput(runtime, project, {
     title: 'Shared payload file',
     content: 'The same visible payload.',
     source: 'file',
+    mode: 'verbatim',
+    purpose: 'explicit-retain',
+    retention: 'durable',
   });
 
   assert.equal(new Set([verbatimChat.path, summarizedChat.path, verbatimFile.path]).size, 3);
@@ -138,7 +173,9 @@ test('input identity keeps source and verbatim semantics distinct', () => {
   );
   assert.equal(new Set(digests).size, 3);
   assert.equal(
-    readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8').match(/memory:inputs\//g)?.length,
+    readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8').match(
+      /memory:inputs\//g,
+    )?.length,
     3,
   );
 });
@@ -149,6 +186,9 @@ test('input digest detects tampering and never overwrites an identity path', () 
     title: 'Immutable input',
     content: 'Original acceptance criterion.',
     source: 'chat' as const,
+    mode: 'verbatim' as const,
+    purpose: 'explicit-retain' as const,
+    retention: 'durable' as const,
   };
   const result = captureInput(runtime, project, options, capturedIo());
   const tampered = readFileSync(result.path, 'utf8').replace(
@@ -176,6 +216,9 @@ test('verbatim input treats memory-like text as data rather than an index refere
       title: 'Literal memory syntax',
       content: 'The user literally wrote memory:does-not-exist as an example.',
       source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
     },
     capturedIo(),
   );
@@ -206,10 +249,13 @@ test('verbatim input references do not make another document reachable', () => {
       title: 'Literal existing reference',
       content: `The user quoted ${handoff.reference} as raw text.`,
       source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
     },
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     `${readFileSync(corePath, 'utf8')
@@ -230,6 +276,9 @@ test('duplicate input identities fail closed during validation and recapture', (
     title: 'Unique input identity',
     content: 'One immutable payload.',
     source: 'chat' as const,
+    mode: 'verbatim' as const,
+    purpose: 'explicit-retain' as const,
+    retention: 'durable' as const,
   };
   const created = captureInput(runtime, project, options, capturedIo());
   const duplicate = join(dirname(created.path), 'duplicate-input.md');

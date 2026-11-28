@@ -1,4 +1,7 @@
-import { checkpointIdempotencyIsProven, sanitizeAndBoundArtifact } from '../eval-codex-support.mjs';
+import {
+  checkpointIdempotencyIsProven,
+  sanitizeAndBoundArtifact,
+} from '../support/eval-codex-support.mjs';
 import { auditScenarioBoundaries } from './assertion-boundary-audit.mjs';
 import {
   collectChangedPaths,
@@ -39,7 +42,7 @@ export async function evaluateRunAssertions(context, services, baseline, turns, 
     sanitizeAndBoundArtifact,
     asksRoutineMemoryPermission: null,
   };
-  const { evaluateScenarioBranches } = await import('../scenario-assertions.mjs');
+  const { evaluateScenarioBranches } = await import('../support/scenario-assertions.mjs');
   const evaluation = evaluateScenarioBranches(assertionContext);
   applyCompletionFailures(context, turns, artifacts, evaluation);
   return { ...evaluation, ...changed, ...audit, rawToolActionDescriptors };

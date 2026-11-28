@@ -77,7 +77,7 @@ Memory may come from old sessions, summaries, or automatic extraction. Even if i
 stale as code, configuration, or external services change. So this design has a few hard rules:
 
 - the canonical user profile is controlled by the user; project rules cannot modify it;
-- project Memory lives in `.agent-docs/` and stores project-related, traceable leads;
+- project Memory lives in the central project store and stores project-related, traceable leads;
 - retrieval first locates the smallest relevant content, then goes back to code, tests, schemas, configuration, or
   official documentation to verify;
 - time-sensitive facts must be flagged as possibly stale, and conflicts are resolved in favor of the current source
@@ -96,10 +96,10 @@ verification".
 | `~/.harnessmith/rules` | User-maintained personal rules and cross-repository relationships | Personal overlay; upgrades and uninstalls never overwrite it |
 | `~/.harnessmith/memory/profile.md` | Current identity, working style, and long-term preferences | The only canonical user profile in the Harness |
 | `~/.harnessmith/memory/core.md` and other global Memory | Cross-project topics and high-value distilled entry points | Never stores a second current profile |
-| `<project>/.agent-docs` | Inputs, sessions, work state, evidence, and distilled findings | Reviewable but non-authoritative |
+| `~/.harnessmith/project-memory/projects/<projectId>/agent-docs` | Inputs, sessions, work state, evidence, and distilled findings | Reviewable but non-authoritative; a checkout projection is only an entry to the same data |
 | `docs/`, code, tests, schemas, CI | The project's current facts and executable constraints | The authoritative layer |
 
-Inside the project's `.agent-docs` there is a further split: `core.md` is the active index; `inputs/` stores user
+Inside the project's central `agent-docs` there is a further split: `core.md` is the active index; `inputs/` stores user
 input that affects decisions, `sessions/` stores handoffs, `working/` stores plans and the Task ledger, `distilled/`
 stores expensive findings with their sources, `evidence/` stores sanitized evidence manifests, and `_archive/`
 stores closed or superseded content. When reading, look at the index and metadata first; never recursively load the
@@ -118,10 +118,10 @@ machine with an acceptance contract: objectives and acceptance items are defined
 steps are written as work progresses; mechanical verifiers update the evidence; and the acceptance gate allows
 `complete` only after every required condition is satisfied.
 
-Concurrent writes must hold the task lock, preventing two sessions from rewriting the same ledger at once. After an
-old schema is migrated, a loose `passed` that can no longer be reliably mapped to the current scene is downgraded to
-`inconclusive` and must be re-verified. This prevents a stale conclusion from continuing to pass itself off as valid
-evidence after an upgrade.
+Concurrent writes must hold the task lock, preventing two sessions from rewriting the same ledger at once. The
+Runtime reads only schemaVersion 3 structured Tasks and evidence; v1/v2 records, transitional v3 string evidence,
+and legacy evidence are rejected without automatic migration. Acceptance in a migrated workspace must still be
+re-verified against the current checkout, so a stale conclusion cannot continue to pass itself off as valid evidence.
 
 ## What evidence records
 

@@ -186,30 +186,6 @@ test('repository-map CLI initializes, checks, renders, verifies, maintains, and 
   writeFileSync(join(runtime.personalHome, 'projects', 'repository-map.md'), '# legacy user map\n');
   assert.throws(
     () => runCli(['repository-map', 'render', '--write'], { runtime, io: capturedIo() }),
-    /Refusing to overwrite a legacy or user-managed repository map view/,
+    /Refusing to overwrite an unmanaged repository map view/,
   );
-  rmSync(runtime.stateRoot, { recursive: true, force: true });
-  const migration = join(root, 'repository-map.migration.yaml');
-  writeFileSync(
-    migration,
-    readFileSync(join(runtime.personalHome, 'projects', 'repository-map.yaml'), 'utf8'),
-  );
-  const migrated = capturedIo();
-  assert.equal(
-    runCli(['repository-map', 'migrate', migration, '--apply', '--json'], {
-      runtime,
-      io: migrated,
-    }),
-    0,
-  );
-  assert.equal(JSON.parse(elementAt(migrated.logs, 0)).ready, true);
-  assert.equal(
-    readFileSync(join(runtime.personalHome, 'projects', 'repository-map.legacy.md'), 'utf8'),
-    '# legacy user map\n',
-  );
-  assert.match(
-    readFileSync(join(runtime.personalHome, 'projects', 'repository-map.md'), 'utf8'),
-    /generated from repository-map\.yaml/,
-  );
-  assert.equal(existsSync(join(runtime.stateRoot, 'repository-map', 'verification.json')), true);
 });

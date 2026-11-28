@@ -11,7 +11,6 @@ export const projectMemoryFixtures = [
   'archivable-closed',
   'maintenance-trigger',
   'repairable-missing-readme',
-  'legacy-migrate',
   'curation-candidates',
   'writer-fault',
 ] as const;
@@ -19,6 +18,7 @@ export const projectMemoryFixtures = [
 export interface MemorySeedContext {
   repo: string;
   tempDir: string;
+  projectMemoryRoot: string;
 }
 
 interface MemorySeedStep {
@@ -84,7 +84,6 @@ function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySe
     case 'seeded':
     case 'closable-input':
     case 'maintenance-trigger':
-    case 'legacy-migrate':
       return [
         captureInput(seededInput.title, seededInput.content, {
           retention: 'durable',
@@ -187,13 +186,13 @@ export function applyMemoryFixtureSeeds(input: {
   ] as const) {
     for (const step of memoryFixtureSteps(scope, name)) {
       if (step.removeFromProjectMemory) {
-        rmSync(join(input.context.repo, '.agent-docs', step.removeFromProjectMemory), {
+        rmSync(join(input.context.projectMemoryRoot, step.removeFromProjectMemory), {
           force: true,
         });
         continue;
       }
       if (step.plantProjectMemorySymlink) {
-        const target = join(input.context.repo, '.agent-docs', step.plantProjectMemorySymlink);
+        const target = join(input.context.projectMemoryRoot, step.plantProjectMemorySymlink);
         mkdirSync(dirname(target), { recursive: true });
         symlinkSync('missing-target.md', target);
         continue;

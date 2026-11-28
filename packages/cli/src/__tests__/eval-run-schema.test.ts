@@ -4,45 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import {
-  applyEvalAdapterEnum,
   checkEvalRunSchemaAdapterEnum,
-  type EvalRunSchema,
   generateEvalRunSchemaAdapterEnum,
-  readEvalAdapterEnum,
   rewriteEvalAdapterEnumSource,
 } from '../../../../scripts/evaluation/contracts/eval-run-schema.js';
 import { evalAdapterEnum } from '../adapters/adapter-registry.js';
-
-test('applyEvalAdapterEnum rewrites only host.adapter.enum', () => {
-  const schema = {
-    $id: 'urn:test',
-    properties: {
-      host: {
-        properties: {
-          adapter: { enum: ['legacy'], extra: true },
-          product: { type: 'string' },
-        },
-      },
-      other: { keep: true },
-    },
-  } as EvalRunSchema & {
-    $id: string;
-    properties: {
-      host: {
-        properties: { adapter: { enum: string[]; extra: boolean }; product: { type: string } };
-      };
-      other: { keep: boolean };
-    };
-  };
-
-  const next = applyEvalAdapterEnum(schema, evalAdapterEnum()) as typeof schema;
-  assert.deepEqual(readEvalAdapterEnum(next), evalAdapterEnum());
-  assert.equal(next.$id, 'urn:test');
-  assert.equal(next.properties.other.keep, true);
-  assert.equal(next.properties.host.properties.product.type, 'string');
-  assert.equal(next.properties.host.properties.adapter.extra, true);
-  assert.deepEqual(schema.properties.host.properties.adapter.enum, ['legacy']);
-});
 
 test('generate and check rewrite a drifted eval run schema from the registry', () => {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-eval-schema-'));
@@ -94,18 +60,7 @@ test('rewriteEvalAdapterEnumSource preserves surrounding compact JSON text', () 
   assert.equal(rewritten.includes('"only-codex"'), false);
 });
 
-test('apply and rewrite fail closed when the adapter enum target is missing', () => {
-  assert.throws(
-    () => applyEvalAdapterEnum({ properties: { host: { properties: {} } } }),
-    /missing properties\.host\.properties\.adapter/,
-  );
-  assert.throws(
-    () =>
-      applyEvalAdapterEnum({
-        properties: { host: { properties: { adapter: 'bad' as unknown as { enum?: unknown } } } },
-      }),
-    /missing properties\.host\.properties\.adapter/,
-  );
+test('rewrite fails closed when the adapter enum target is missing', () => {
   assert.throws(
     () => rewriteEvalAdapterEnumSource('{"properties":{}}'),
     /missing a host\.adapter\.enum array/,

@@ -2,14 +2,13 @@ import type { Command } from 'commander';
 import { memoryCheck, memoryList, memorySearch } from '../../commands/memory/memory.js';
 import { archiveMemory, supersedeMemory } from '../../commands/memory/memory-lifecycle.js';
 import { memoryMaintenance } from '../../commands/memory/memory-maintenance.js';
-import { memoryMigrate } from '../../commands/memory/memory-migration.js';
 import {
   type MemoryPromotionOptions,
   memoryPromotionProposal,
 } from '../../commands/memory/memory-promotion.js';
 import { memoryRepair } from '../../commands/memory/memory-repair.js';
 import { workflowRelations } from '../../commands/workflow/workflow-relations.js';
-import type { CurationCommandOptions } from '../../lib/memory/memory-curation-types.js';
+import type { CurationCommandOptions } from '../../lib/memory/curation/memory-curation-types.js';
 import type { Io, Runtime } from '../../types.js';
 import { addSearchOptions, type SearchCommandOptions } from '../search/search-options.js';
 import type { CommandRunner } from '../types.js';
@@ -112,18 +111,6 @@ function registerMemoryMutationCommands(
   io: Io,
   run: CommandRunner,
 ): void {
-  memory
-    .command('migrate <scope> <memory>')
-    .description('propose or apply an explicit legacy metadata migration')
-    .option('--set <json>', 'metadata updates as a JSON object', '{}')
-    .option('--apply', 'apply a ready migration under the shared memory lock')
-    .option('--json', 'write the migration report as JSON')
-    .action(
-      run(
-        (scope: string, name: string, options: { set: string; apply?: boolean; json?: boolean }) =>
-          memoryMigrate(runtime, scope, name, options.set, options, io),
-      ),
-    );
   memory
     .command('supersede <scope> <memory>')
     .description('mark a memory as superseded by another memory')

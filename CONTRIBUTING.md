@@ -36,10 +36,15 @@ host-neutrality test passing.
   plugin loader or Pack Registry.
 - Runtime source is strict TypeScript under `packages/cli/src/` and `packages/harness/src/`. Generated `dist/`
   files are build products: change the TypeScript source and run `pnpm run build`; never edit them directly.
+- Project Memory has only the central-store layout defined in `docs/adr/0005-single-central-project-memory.md`.
+  Checkout/Git/package/workspace evidence belongs in `packages/harness/src/lib/workspace/`; do not add legacy
+  checkout-Memory fallbacks, migration commands, or compatibility forwarding modules.
 - Biome is the shared formatter and linter, Knip rejects unreachable files or exports, and Secretlint scans
-  source plus prompt/document surfaces for known credential formats. Run `pnpm run format` after source
-  changes; `pnpm run check` rejects quality drift before rebuilding the published runtimes. CI also runs
-  `pnpm run quality:dependencies` to reject high-severity known dependency vulnerabilities.
+  source plus prompt/document surfaces for known credential formats. Domain implementations belong in
+  responsibility directories rather than flat roots; preflight enforces this for Memory, Backup, and Codex Eval.
+  Run `pnpm run format` after source changes; `pnpm run check` rejects quality drift before rebuilding the
+  published runtimes. CI also runs `pnpm run quality:dependencies` to reject high-severity known dependency
+  vulnerabilities.
 - Markdownlint checks repository documentation. `scripts/preflight/preflight.ts` checks package and CLI contracts plus
   Harness document routing, frontmatter, relative links, template tokens, and host-neutrality.
 - Vitest owns unit and integration tests. Its V8 gate covers imported runtime and release helpers; c8 merges

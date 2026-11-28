@@ -3,16 +3,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
+import {
+  closedTaskHistoryContent,
+  closedTaskHistoryPath,
+} from '../lib/backup/bundle/task-transfer.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
-import { closedTaskHistoryContent, closedTaskHistoryPath } from '../lib/backup/task-transfer.js';
-import { updateFrontmatter } from '../lib/documentation/frontmatter.js';
-import { removeCoreReference } from '../lib/memory/memory-core.js';
+} from '../lib/backup/restore/backup-restore.js';
+import { updateFrontmatter } from '../lib/contract/frontmatter.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { removeCoreReference } from '../lib/memory/core/memory-core.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { readTask, taskDirectory, taskPath } from '../lib/task/task-store.js';
-import { calendarDate } from '../runtime.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -37,19 +41,23 @@ function closeSourceTask(projectRoot: string, runtime: ReturnType<typeof harness
     acceptance: ['Keep closed history exportable'],
     nextAction: 'Archive the completed task',
   });
-  const completed = readTask(projectRoot, 'closed-source-task').value;
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  const completed = readTask(projectRoot, 'closed-source-task', memoryRoot).value;
   completed.status = 'complete';
   for (const criterion of completed.acceptance) criterion.status = 'passed';
   writeFileSync(
-    taskPath(projectRoot, 'closed-source-task'),
+    taskPath(projectRoot, 'closed-source-task', memoryRoot),
     `${JSON.stringify(completed, null, 2)}\n`,
   );
-  const progressPath = join(taskDirectory(projectRoot, 'closed-source-task'), 'progress.md');
+  const progressPath = join(
+    taskDirectory(projectRoot, 'closed-source-task', memoryRoot),
+    'progress.md',
+  );
   writeFileSync(
     progressPath,
     updateFrontmatter(readFileSync(progressPath, 'utf8'), { status: 'complete' }),
   );
-  const corePath = join(projectRoot, '.agent-docs', 'core.md');
+  const corePath = join(memoryRoot, 'core.md');
   writeFileSync(
     corePath,
     removeCoreReference(
@@ -84,7 +92,10 @@ test('selection keeps archived closed-task JSON history across a second export',
     projectRoot: targetRoot,
     proposalId: proposal.proposalId,
   });
-  const restoredHistory = join(targetRoot, '.agent-docs', ...historyPath.split('/'));
+  const restoredHistory = join(
+    resolveMemoryRoot(targetRuntime, targetRoot),
+    ...historyPath.split('/'),
+  );
   expect(existsSync(restoredHistory)).toBe(true);
 
   const second = exportProjectBackup({
@@ -108,10 +119,11 @@ test('selection includes closed-task JSON history that only exists on disk', () 
     acceptance: ['Keep closed history exportable'],
     nextAction: 'Archive the completed task',
   });
-  const task = readTask(projectRoot, 'closed-source-task').value;
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  const task = readTask(projectRoot, 'closed-source-task', memoryRoot).value;
   task.status = 'superseded';
   const historyPath = closedTaskHistoryPath(task);
-  const archiveFile = join(projectRoot, '.agent-docs', ...historyPath.split('/'));
+  const archiveFile = join(memoryRoot, ...historyPath.split('/'));
   mkdirSync(join(archiveFile, '..'), { recursive: true });
   writeFileSync(archiveFile, closedTaskHistoryContent(task));
 
@@ -130,8 +142,9 @@ test('selection includes closed-task JSON history that only exists on disk', () 
 test('a closed working task and its archived JSON copy export as one resource', () => {
   const { root, runtime, projectRoot } = fixture();
   const historyPath = closeSourceTask(projectRoot, runtime);
-  const task = readTask(projectRoot, 'closed-source-task').value;
-  const archiveFile = join(projectRoot, '.agent-docs', ...historyPath.split('/'));
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  const task = readTask(projectRoot, 'closed-source-task', memoryRoot).value;
+  const archiveFile = join(memoryRoot, ...historyPath.split('/'));
   mkdirSync(join(archiveFile, '..'), { recursive: true });
   writeFileSync(archiveFile, closedTaskHistoryContent(task));
 

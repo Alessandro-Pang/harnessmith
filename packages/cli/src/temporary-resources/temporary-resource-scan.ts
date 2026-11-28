@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { errorMessage } from '../shared/types.js';
+import { errorMessage } from '../shared/errors.js';
 import {
   canonicalTemporaryDirectory,
   readTemporaryResourceMarker,

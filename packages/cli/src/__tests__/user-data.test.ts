@@ -13,8 +13,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initializeUserData } from '../installation/user-data.js';
-import { resolveUserData } from '../installation/user-data-paths.js';
 import type { UserDataPaths } from '../shared/types.js';
+import { resolveUserData } from '../shared/user-data-paths.js';
 
 function runtimeEntryFixture(root: string): string {
   const script = join(root, 'runtime-fixture.mjs');

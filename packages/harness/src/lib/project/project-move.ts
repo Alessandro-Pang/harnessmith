@@ -3,13 +3,11 @@ import { join } from 'node:path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { calendarDate } from '../filesystem/calendar-date.js';
-import { canonicalPath, isPathInside, sameCanonicalPath } from '../filesystem/safe-path.js';
-import { withMemoryLock } from '../memory/memory-lock.js';
-import { ensureProjectBinding } from '../memory/project-binding.js';
-import { resolveProjectMemoryContext } from '../memory/project-memory-context.js';
-import { type ProjectBinding, readProjectBinding } from '../memory/project-registry-files.js';
-import { readProjectRemoteUrls } from '../memory/project-remotes.js';
-import { migrationEntries, migrationSourceDigest } from './migration-entries.js';
+import { withMemoryLock } from '../filesystem/memory-lock.js';
+import { canonicalPath, isPathInside } from '../filesystem/safe-path.js';
+import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
+import { readProjectBinding } from '../memory/project/project-registry-files.js';
+import { memoryTreeDigest, memoryTreeEntries } from './memory-entries.js';
 import { applyCentralMove, recoverCentralMove } from './project-move-central.js';
 import {
   assertMoveJournalIdentity,
@@ -19,16 +17,16 @@ import {
   readMoveJournal,
   sameJsonValue,
 } from './project-move-journal.js';
-import { applyLegacyMove } from './project-move-legacy.js';
-import { recoverLegacyMove } from './project-move-legacy-recovery.js';
 
 export interface ProjectMoveProposal {
-  schemaVersion: 1;
+  schemaVersion: 2;
   action: 'move-project';
   proposalId: string;
   oldRoot: string;
   newRoot: string;
-  layout: 'legacy-project' | 'central-project';
+  /** Central Memory root bound at plan time; recovery must verify it again. */
+  targetMemoryRoot: string;
+  storeId: string;
   sourceDigest: string;
   expiresOn: string;
 }
@@ -37,22 +35,16 @@ export interface MoveHooks {
   beforeRebase?: () => void;
   beforeBindingPublish?: () => void;
   afterBindingPublish?: () => void;
-  afterSourceQuarantine?: () => void;
 }
 
 function plan(runtime: Runtime, oldRoot: string, newRoot: string): ProjectMoveProposal {
   const context = resolveProjectMemoryContext(runtime, oldRoot);
-  if (context.resolution === 'conflict' || context.rootKind === 'global-personal') {
-    throw new Error('Project move requires a valid project Memory context');
+  if (context.resolution !== 'bound' || !context.binding || !context.storeId) {
+    throw new Error('Project move requires a bound central project Memory context');
   }
-  const targetMemory = join(newRoot, '.agent-docs');
-  if (
-    context.rootKind === 'legacy-project' &&
-    (sameCanonicalPath(context.memoryRoot, targetMemory) ||
-      isPathInside(context.memoryRoot, targetMemory) ||
-      isPathInside(targetMemory, context.memoryRoot))
-  ) {
-    throw new Error('Project move target must not be inside the source Memory root');
+  const targetMemory = context.memoryRoot;
+  if (isPathInside(targetMemory, newRoot) || isPathInside(newRoot, targetMemory)) {
+    throw new Error('Project move target must not overlap the central Memory root');
   }
   if (!existsSync(newRoot) || existsSync(join(newRoot, '.agent-docs'))) {
     throw new Error('Project move target must be an existing directory without project Memory');
@@ -61,12 +53,13 @@ function plan(runtime: Runtime, oldRoot: string, newRoot: string): ProjectMovePr
     throw new Error('Project move target already has a binding');
   }
   const proposal = {
-    schemaVersion: 1 as const,
+    schemaVersion: 2 as const,
     action: 'move-project' as const,
     oldRoot,
     newRoot,
-    layout: context.rootKind,
-    sourceDigest: migrationSourceDigest(migrationEntries(context.memoryRoot)),
+    targetMemoryRoot: targetMemory,
+    storeId: context.storeId,
+    sourceDigest: memoryTreeDigest(memoryTreeEntries(targetMemory)),
     expiresOn: calendarDate(runtime),
   };
   return { ...proposal, proposalId: moveProposalDigest(proposal) };
@@ -80,11 +73,6 @@ export function planProjectMove(runtime: Runtime, oldRoot: string, newRoot: stri
     assertMoveJournalIdentity(pending, pending.proposalId);
     return pending.proposal;
   }
-  ensureProjectBinding({
-    stateRoot: runtime.stateRoot,
-    projectRoot: oldRoot,
-    remoteUrls: readProjectRemoteUrls(oldRoot),
-  });
   return plan(runtime, oldRoot, newRoot);
 }
 
@@ -127,15 +115,11 @@ export function applyProjectMove(
     if (journal.status === 'pending') {
       mkdirSync(newRoot, { recursive: true });
       return withMemoryLock(oldRoot, () =>
-        withMemoryLock(newRoot, () =>
-          journal.proposal.layout === 'central-project'
-            ? recoverCentralMove(runtime, journal)
-            : recoverLegacyMove(runtime, journal),
-        ),
+        withMemoryLock(newRoot, () => recoverCentralMove(runtime, journal)),
       );
     }
   }
-  const binding: ProjectBinding | undefined = readProjectBinding(runtime.stateRoot, oldRoot);
+  const binding = readProjectBinding(runtime.stateRoot, oldRoot);
   if (!binding) throw new Error('Project move requires an existing binding');
   mkdirSync(newRoot, { recursive: true });
   let applied: ProjectMoveProposal | undefined;
@@ -146,11 +130,7 @@ export function applyProjectMove(
         throw new Error('Project move proposal is stale or source content changed');
       }
       applied = proposal;
-      if (proposal.layout === 'central-project') {
-        applyCentralMove(runtime, proposal, binding, hooks);
-      } else {
-        applyLegacyMove(runtime, proposal, binding, hooks);
-      }
+      applyCentralMove(runtime, proposal, binding, hooks);
     }),
   );
   return { ...(applied as ProjectMoveProposal), action: 'moved' as const };

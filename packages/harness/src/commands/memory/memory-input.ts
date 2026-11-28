@@ -2,29 +2,33 @@ import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { stringify } from 'yaml';
 import { toSlug } from '../../lib/contract/slug.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
-import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/memory-core.js';
-import { documentPurposeMetadata } from '../../lib/memory/memory-document-purpose.js';
-import { inputContentDigest } from '../../lib/memory/memory-input.js';
-import { findExistingInput, repairExistingInput } from '../../lib/memory/memory-input-identity.js';
-import type { InputOptions } from '../../lib/memory/memory-input-policy.js';
-import { prepareInput } from '../../lib/memory/memory-input-preparation.js';
-import { memoryReference, readMemoryDocument } from '../../lib/memory/memory-path.js';
-import { contextProjectRoot } from '../../lib/memory/memory-root-kind.js';
+import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/core/memory-core.js';
+import { documentPurposeMetadata } from '../../lib/memory/core/memory-document-purpose.js';
+import { memoryReference, readMemoryDocument } from '../../lib/memory/core/memory-path.js';
+import { contextProjectRoot } from '../../lib/memory/core/memory-root-kind.js';
 import {
   type MemoryWriteCandidate,
   type MemoryWriteResult,
   output,
   writeValidated,
-} from '../../lib/memory/memory-write.js';
+} from '../../lib/memory/core/memory-write.js';
+import { inputContentDigest } from '../../lib/memory/input/memory-input.js';
+import type { InputOptions } from '../../lib/memory/input/memory-input-policy.js';
+import { prepareInput } from '../../lib/memory/input/memory-input-preparation.js';
+import {
+  findExistingInput,
+  repairExistingInput,
+} from '../../lib/memory/lifecycle/memory-input-identity.js';
 import { withProjectMemoryTransaction } from '../../lib/project/project-memory.js';
-import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
+import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 export {
   type InputOptions,
   maximumInputContentBytes,
-} from '../../lib/memory/memory-input-policy.js';
+} from '../../lib/memory/input/memory-input-policy.js';
 
 function frontmatter(metadata: Record<string, unknown>): string {
   return `---\n${stringify(metadata, { lineWidth: 0 })}---\n\n`;

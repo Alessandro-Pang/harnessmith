@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initGlobal, initProject } from '../commands/init.js';
 import { memoryMaintenance } from '../commands/memory/memory-maintenance.js';
 import { initTask } from '../commands/task/task.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
 import { canonicalPath } from '../lib/filesystem/safe-path.js';
-import { memoryMaintenanceReport } from '../lib/memory/memory-maintenance.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { memoryMaintenanceReport } from '../lib/memory/maintenance/memory-maintenance.js';
 import { workflowRelationsForProject } from '../lib/workflow/workflow-relations.js';
-import { calendarDate } from '../runtime.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -28,7 +29,7 @@ function projectFixture() {
   mkdirSync(project, { recursive: true });
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  return { project, runtime, memoryRoot: join(project, '.agent-docs') };
+  return { project, runtime, memoryRoot: resolveMemoryRoot(runtime, project) };
 }
 
 function memoryDocument(
@@ -36,7 +37,7 @@ function memoryDocument(
   {
     status = 'active',
     kind = 'episode',
-    documentType = 'session-handoff',
+    documentType = 'working-note',
     sourceRefs = '[]',
     extra = '',
     body = '',
@@ -249,7 +250,12 @@ test('maintenance keeps full project relations when the workflow reader is injec
     capturedIo(),
   );
 
-  const report = memoryMaintenanceReport(memoryRoot, '2026-09-01', workflowRelationsForProject);
+  const report = memoryMaintenanceReport(
+    memoryRoot,
+    '2026-09-01',
+    workflowRelationsForProject,
+    project,
+  );
 
   assert.deepEqual(report.relations, workflowRelationsForProject(project, memoryRoot));
   assert.equal(report.relations.summary.tasks, 1);
@@ -277,12 +283,10 @@ test('memory maintain CLI keeps the injected project relations report identical 
     canonicalRoot,
     calendarDate(runtime),
     workflowRelationsForProject,
+    project,
   );
 
   assert.deepEqual(cliReport, libReport);
-  assert.deepEqual(
-    cliReport.relations,
-    workflowRelationsForProject(dirname(canonicalRoot), canonicalRoot),
-  );
+  assert.deepEqual(cliReport.relations, workflowRelationsForProject(project, canonicalRoot));
   assert.equal(cliReport.relations.summary.tasks, 1);
 });

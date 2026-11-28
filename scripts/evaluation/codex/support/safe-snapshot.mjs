@@ -107,15 +107,34 @@ export function snapshotRegularFileTree(root, options = {}) {
 }
 
 /**
+ * Every recorded entry must satisfy the current snapshot contract, including the
+ * Git-visible executable bit; entries without a boolean mode are rejected, not
+ * silently treated as non-executable.
+ *
+ * @param {import('./types.mjs').FileSnapshot} snapshot
+ * @param {string} label
+ */
+function assertSnapshotModeContract(snapshot, label) {
+  for (const [path, entry] of Object.entries(snapshot)) {
+    if (!entry || typeof entry !== 'object' || typeof entry.executable !== 'boolean') {
+      throw new Error(`${label} snapshot entry violates the executable mode contract at ${path}`);
+    }
+  }
+}
+
+/**
  * @param {{ before: import('./types.mjs').FileSnapshot, after: import('./types.mjs').FileSnapshot, allowedPrefixes?: string[] }} input
  */
 export function evaluateRepositoryForbiddenContract({ before, after, allowedPrefixes = [] }) {
+  assertSnapshotModeContract(before, 'before');
+  assertSnapshotModeContract(after, 'after');
   const changedPaths = [...new Set([...Object.keys(before), ...Object.keys(after)])]
     .filter((path) => !allowedPrefixes.some((prefix) => path.startsWith(prefix)))
     .filter(
       (path) =>
         before[path]?.sha256 !== after[path]?.sha256 ||
-        // Legacy recorded snapshots may predate mode capture; treat missing bits as non-executable.
+        // Added/removed paths already fail the digest comparison; the fallback only
+        // normalizes paths absent from one side. Present entries passed mode validation.
         (before[path]?.executable ?? false) !== (after[path]?.executable ?? false),
     )
     .sort();

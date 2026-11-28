@@ -8,10 +8,12 @@ import {
   readSyncJournal,
   type SyncJournal,
   writeSyncJournal,
-} from '../lib/backup/sync.js';
-import { armSyncTestFault, clearSyncTestFaults } from '../lib/backup/sync-test-faults.js';
-import { readProjectBinding } from '../lib/memory/project-registry-files.js';
+} from '../lib/backup/sync/index.js';
+import { armSyncTestFault, clearSyncTestFaults } from '../lib/backup/sync/sync-test-faults.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import {
+  bindSyncTarget,
   bundleFromDistilled,
   evidenceVariant,
   readJson,
@@ -40,10 +42,11 @@ function setupDurableSync() {
   const finding = seedFinding(runtime, sourceRoot);
   const path = `distilled/${basename(finding.path)}`;
   const bundleRoot = join(root, 'bundle');
-  const manifest = bundleFromDistilled(join(sourceRoot, '.agent-docs'), bundleRoot);
+  const manifest = bundleFromDistilled(resolveMemoryRoot(runtime, sourceRoot), bundleRoot);
+  const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
   const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
   expect(proposal.conflicts).toEqual([]);
-  const target = join(targetRoot, '.agent-docs', path);
+  const target = join(targetMemoryRoot, path);
   const sourceContent = readFileSync(finding.path, 'utf8');
   const applyOptions = {
     runtime,
@@ -51,18 +54,36 @@ function setupDurableSync() {
     projectRoot: targetRoot,
     proposalId: proposal.proposalId,
   };
-  return { ...fixture, path, bundleRoot, manifest, proposal, target, sourceContent, applyOptions };
+  return {
+    ...fixture,
+    path,
+    bundleRoot,
+    manifest,
+    proposal,
+    target,
+    targetMemoryRoot,
+    sourceContent,
+    applyOptions,
+  };
 }
 
 describe('backup sync finalization recovery', () => {
   test('base write failure leaves recoverable partially-applied content, not a dead pending', () => {
-    const { runtime, targetRoot, path, proposal, target, sourceContent, applyOptions } =
-      setupDurableSync();
+    const {
+      runtime,
+      targetRoot,
+      path,
+      proposal,
+      target,
+      targetMemoryRoot,
+      sourceContent,
+      applyOptions,
+    } = setupDurableSync();
     armSyncTestFault('write-sync-base');
     expect(() => applyProjectBackupSync(applyOptions)).toThrow(/finalization/i);
     expect(journalOf(runtime.stateRoot, proposal.proposalId).status).toBe('partially-applied');
     expect(readFileSync(target, 'utf8')).toBe(sourceContent);
-    expect(existsSync(join(targetRoot, '.agent-docs', 'core.md'))).toBe(true);
+    expect(existsSync(join(targetMemoryRoot, 'core.md'))).toBe(true);
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toBeUndefined();
     expect(
       readJson<{ exists: boolean; base: unknown }>(
@@ -91,7 +112,6 @@ describe('backup sync finalization recovery', () => {
     expect(readSyncBase(runtime.stateRoot, targetRoot)?.entries[path]?.sha256).toBe(
       proposal.resources[0]?.sourceDigest,
     );
-    expect(readProjectBinding(runtime.stateRoot, targetRoot)).toBeUndefined();
 
     const result = applyProjectBackupSync(applyOptions);
     expect(result.status).toBe('complete');
@@ -143,6 +163,7 @@ describe('backup sync finalization recovery', () => {
     writeSyncBundle(bundleRoot, [
       { path: 'transfer/active-task.json', content: '{"taskId":"active-task"}' },
     ]);
+    const memoryRoot = bindSyncTarget(runtime, targetRoot, bundleRoot);
     const proposal = planProjectBackupSync({ runtime, bundleRoot, projectRoot: targetRoot });
     expect(proposal.resources).toEqual([]);
     const applyOptions = {
@@ -153,10 +174,9 @@ describe('backup sync finalization recovery', () => {
     };
     armSyncTestFault('write-sync-base');
     expect(() => applyProjectBackupSync(applyOptions)).toThrow(/finalization/i);
-    const memoryRoot = join(targetRoot, '.agent-docs');
     expect(existsSync(join(memoryRoot, 'core.md'))).toBe(true);
     expect(existsSync(join(memoryRoot, 'README.md'))).toBe(true);
-    expect(readFileSync(join(memoryRoot, '.gitignore'), 'utf8').split(/\r?\n/)).toContain('*');
+    expect(existsSync(join(memoryRoot, '.gitignore'))).toBe(false);
     expect(existsSync(join(memoryRoot, 'distilled'))).toBe(false);
     expect(journalOf(runtime.stateRoot, proposal.proposalId).status).toBe('partially-applied');
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toBeUndefined();
@@ -191,6 +211,7 @@ describe('backup sync finalization recovery', () => {
       path,
       proposal,
       target,
+      targetMemoryRoot,
       sourceContent,
       applyOptions,
     } = setupDurableSync();
@@ -220,11 +241,10 @@ describe('backup sync finalization recovery', () => {
     ).toThrow(/identity|stale/i);
     expect(journalOf(runtime.stateRoot, proposal.proposalId).status).toBe('partially-applied');
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toBeUndefined();
-    expect(readProjectBinding(runtime.stateRoot, targetRoot)).toBeUndefined();
     expect(readFileSync(target, 'utf8')).toBe(sourceContent);
-    expect(
-      existsSync(join(targetRoot, '.agent-docs', 'distilled', basename(otherFinding.path))),
-    ).toBe(false);
+    expect(existsSync(join(targetMemoryRoot, 'distilled', basename(otherFinding.path)))).toBe(
+      false,
+    );
 
     const result = applyProjectBackupSync(applyOptions);
     expect(result.status).toBe('complete');
@@ -253,7 +273,6 @@ describe('backup sync finalization recovery', () => {
     ).toThrow(/identity|stale/i);
     expect(journalOf(runtime.stateRoot, proposal.proposalId).status).toBe('partially-applied');
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toBeUndefined();
-    expect(readProjectBinding(runtime.stateRoot, targetRoot)).toBeUndefined();
     expect(readFileSync(target, 'utf8')).toBe(sourceContent);
   });
 
@@ -291,7 +310,6 @@ describe('backup sync finalization recovery', () => {
     ).toThrow(/conflict|local-untracked/i);
     expect(journalOf(runtime.stateRoot, proposal.proposalId).status).toBe('partially-applied');
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toBeUndefined();
-    expect(readProjectBinding(runtime.stateRoot, targetRoot)).toBeUndefined();
     expect(readFileSync(target, 'utf8')).toBe(sourceContent);
   });
 
@@ -322,6 +340,7 @@ describe('backup sync finalization recovery', () => {
     const bundleA0 = join(root, 'bundle-a0');
     const manifestA0 = writeSyncBundle(bundleA0, [{ path: path1, content: content1 }]);
     const projectId = manifestA0.project.projectId;
+    const targetMemoryRoot = bindSyncTarget(runtime, targetRoot, bundleA0);
     const planA0 = planProjectBackupSync({
       runtime,
       bundleRoot: bundleA0,
@@ -359,7 +378,7 @@ describe('backup sync finalization recovery', () => {
     ).toThrow(/finalization/i);
     clearSyncTestFaults();
     expect(journalOf(runtime.stateRoot, planA.proposalId).status).toBe('partially-applied');
-    const target2 = join(targetRoot, '.agent-docs', path2);
+    const target2 = join(targetMemoryRoot, path2);
     expect(readFileSync(target2, 'utf8')).toBe(content2);
     const baseBefore = readSyncBase(runtime.stateRoot, targetRoot);
     const preImageManifest = join(
@@ -373,6 +392,7 @@ describe('backup sync finalization recovery', () => {
     mkdirSync(otherRoot, { recursive: true });
     const bundleB = join(root, 'bundle-b');
     writeSyncBundle(bundleB, [{ path: path1, content: content1 }], { remoteAliases: [alias] });
+    bindSyncTarget(runtime, otherRoot, bundleB);
     const planB = planProjectBackupSync({ runtime, bundleRoot: bundleB, projectRoot: otherRoot });
     expect(planB.conflicts).toEqual([]);
     applyProjectBackupSync({
@@ -392,7 +412,7 @@ describe('backup sync finalization recovery', () => {
       }),
     ).toThrow(/remote-alias-conflict/);
     expect(readFileSync(target2, 'utf8')).toBe(content2);
-    expect(readFileSync(join(targetRoot, '.agent-docs', path1), 'utf8')).toBe(content1);
+    expect(readFileSync(join(targetMemoryRoot, path1), 'utf8')).toBe(content1);
     expect(journalOf(runtime.stateRoot, planA.proposalId).status).toBe('partially-applied');
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toEqual(baseBefore);
     expect(readProjectBinding(runtime.stateRoot, targetRoot)?.projectId).toBe(projectId);
@@ -408,7 +428,6 @@ describe('backup sync finalization recovery', () => {
     writeSyncJournal(runtime.stateRoot, { ...journal, status: 'rollback-incomplete' });
     expect(() => applyProjectBackupSync(applyOptions)).toThrow(/rollback-incomplete|pre-image/i);
     expect(readSyncBase(runtime.stateRoot, targetRoot)).toBeUndefined();
-    expect(readProjectBinding(runtime.stateRoot, targetRoot)).toBeUndefined();
     expect(journalOf(runtime.stateRoot, proposal.proposalId).status).toBe('rollback-incomplete');
   });
 });

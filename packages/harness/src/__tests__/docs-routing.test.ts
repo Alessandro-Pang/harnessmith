@@ -10,7 +10,7 @@ const docsRoot = join(sourceHarnessRoot, 'docs');
 
 test('documentation routing accepts canonical Chinese task aliases', () => {
   const report = routeDocumentation(docsRoot, ['评审']);
-  assert.equal(report.version, 3);
+  assert.equal(report.version, 4);
   assert.deepEqual(report.rawQuery, ['评审']);
   assert.deepEqual(report.normalizedQuery, ['评审']);
   assert.equal(report.status, 'matched');
@@ -48,7 +48,7 @@ test('documentation routing maps an explicit intent without re-inferring it from
     intent: 'research-and-design',
   });
 
-  assert.equal(report.version, 3);
+  assert.equal(report.version, 4);
   assert.deepEqual(report.intent, {
     requested: 'research-and-design',
     source: 'explicit',

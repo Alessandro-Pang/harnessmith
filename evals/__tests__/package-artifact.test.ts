@@ -88,6 +88,17 @@ test('packed root entry has declarations and passes the clean TypeScript consume
   assert.equal(result.runtimeVersion, harnessManifest.harnessVersion);
 });
 
+test('packed public JSON schema contracts remain available to consumers', () => {
+  for (const path of [
+    'config/contracts/diagnostics-report.schema.json',
+    'config/contracts/portable-config-bundle.schema.json',
+  ]) {
+    assert.ok(files.has(path), `packed public schema is missing: ${path}`);
+    const schema = JSON.parse(files.get(path)?.toString('utf8') ?? '{}') as { $id?: string };
+    assert.match(schema.$id ?? '', /^urn:harnessmith:schema:.+:v1$/);
+  }
+});
+
 test('CLI and embedded Harness ship external sourcemaps and map a controlled exception to TS', () => {
   for (const path of ['dist/cli.js.map', 'dist/harness.mjs.map']) {
     assert.ok(files.has(path), `packed external sourcemap is missing: ${path}`);

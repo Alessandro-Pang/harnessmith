@@ -1,7 +1,6 @@
 {
   "name": "@harnessmith/harness",
   "private": true,
-  "version": "0.9.0",
   "type": "module",
   "description": "Host-neutral embedded Harness runtime for Harnessmith",
   "scripts": {

@@ -25,20 +25,6 @@ export function evalRunSchemaPath(root: string = repositoryRoot): string {
   return join(root, 'evals', 'run.schema.json');
 }
 
-/** Patch only `host.adapter.enum`; leave every other field untouched. */
-export function applyEvalAdapterEnum(
-  schema: EvalRunSchema,
-  adapters: readonly string[] = evalAdapterEnum(),
-): EvalRunSchema {
-  const next = structuredClone(schema) as EvalRunSchema;
-  const adapter = next.properties?.host?.properties?.adapter;
-  if (!adapter || typeof adapter !== 'object') {
-    throw new Error('evals/run.schema.json is missing properties.host.properties.adapter');
-  }
-  adapter.enum = [...adapters];
-  return next;
-}
-
 export function readEvalAdapterEnum(schema: EvalRunSchema): unknown {
   return schema.properties?.host?.properties?.adapter?.enum;
 }

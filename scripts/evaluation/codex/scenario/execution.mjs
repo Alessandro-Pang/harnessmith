@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { sanitizeAndBoundArtifact } from '../eval-codex-support.mjs';
+import { sanitizeAndBoundArtifact } from '../support/eval-codex-support.mjs';
 import { createRunArtifacts } from './execution-artifacts.mjs';
 import { evaluateRunAssertions } from './execution-assertions.mjs';
 import { createBoundedObservations } from './execution-observations.mjs';
@@ -23,7 +23,7 @@ export async function runCodexScenario(context) {
     boundedObservations,
   );
   services.write(join(context.recordDir, 'observations.json'), review.observationsText);
-  const { finalizeScenario } = await import('../scenario-finalization.mjs');
+  const { finalizeScenario } = await import('../suite/scenario-finalization.mjs');
   finalizeScenario({
     ...context,
     ...services,

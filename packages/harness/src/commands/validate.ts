@@ -5,7 +5,7 @@ import addFormatsModule from 'ajv-formats';
 import { validateDocs } from '../lib/documentation/docs-validation.js';
 import { digestBudgetDefaults, listFiles } from '../lib/filesystem/files.js';
 import { addCheck as check } from '../lib/filesystem/validation-report.js';
-import { projectSnapshot } from '../lib/project/project.js';
+import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
 import type { Io, Runtime, ValidationReport, ValidationSummary } from '../types.js';
 import { errorMessage } from '../types.js';
 
@@ -90,17 +90,6 @@ function validateProject(runtime: Runtime, input: string, report: ValidationRepo
     project.memory.initialized ? 'Project memory initialized' : 'Project memory is partial',
     project.memory.root,
   );
-  for (const name of ['.gitignore', '.ignore']) {
-    const path = join(project.memory.root, name);
-    const ignored = existsSync(path) && readFileSync(path, 'utf8').split(/\r?\n/).includes('*');
-    check(
-      report,
-      'project-memory-ignore',
-      ignored ? 'passed' : 'failed',
-      `${name} memory rule`,
-      path,
-    );
-  }
   const working = join(project.memory.root, 'working');
   if (!existsSync(working)) return;
   const ajv = new Ajv2020({ allErrors: true, strict: true });

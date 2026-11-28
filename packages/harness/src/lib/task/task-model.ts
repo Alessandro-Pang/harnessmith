@@ -7,8 +7,8 @@ import type {
   TaskSummary,
 } from '../../types.js';
 import { escapeCoreLabel } from '../contract/core-label.js';
+import { isPortableIdentityComponent } from '../contract/portable-path-component.js';
 import { toSlug } from '../contract/slug.js';
-import { isPortableIdentityComponent } from '../filesystem/portable-path-component.js';
 import { evidenceSupportsPass, taskBaselineDrift } from './task-evidence.js';
 
 export interface TaskBaseOptions {

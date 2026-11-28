@@ -1,6 +1,6 @@
 import { dirname } from 'node:path';
-import { runBoundedHostProcess } from '../eval-codex-transport.ts';
 import { buildCodexTurn } from '../support/host.mjs';
+import { runBoundedHostProcess } from '../transport/eval-codex-transport.ts';
 
 /**
  * @typedef {{ repo: string, scenarioId: string, nodeBin: string, model: string, host: string, home: string, commonEnv: Record<string, string>, configHomePath: () => string, scenarioSignal: AbortSignal, maxOutputBytes: number, memory: string, personal: string }} HostObservationConfig

@@ -82,7 +82,6 @@ export default withMermaid(
           },
         },
       },
-      // Locale contract: en: { label: 'English', lang: 'en', link: '/en/' }
       en: {
         label: 'English',
         lang: 'en',

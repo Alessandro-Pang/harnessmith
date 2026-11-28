@@ -9,7 +9,7 @@ vi.mock('../installation/skills.js', () => skills);
 
 import { createAdapter } from '../adapters/adapters.js';
 import { applyAdoptPlan, createAdoptPlan } from '../adoption/adopt.js';
-import { HarnessmithError } from '../shared/types.js';
+import { HarnessmithError } from '../shared/errors.js';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-adopt-skill-failure-'));

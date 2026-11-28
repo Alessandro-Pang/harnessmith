@@ -14,7 +14,7 @@ export function createFixtureCommands(config, workspace) {
     return outerBin;
   }
   function initProjectMemory() {
-    checked(nodeBin, [harnessBin(), 'init', 'project', repo], {
+    checked(nodeBin, [harnessBin(), 'init', 'project', repo, '--projection'], {
       env: { ...commonEnv, HOME: home },
     });
   }

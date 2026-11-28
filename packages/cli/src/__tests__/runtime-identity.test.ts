@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { resolveRuntimeIdentity } from '../../../../packages/harness/src/runtime.js';
+import { resolveRuntimeIdentity } from '../../../harness/src/runtime.js';
 
 const packageRoot = join(dirname(dirname(dirname(fileURLToPath(import.meta.url)))), '..', '..');
 const bundledSkill = join(packageRoot, 'template', 'skills', 'agent-harness');

@@ -1,5 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { HarnessmithError } from '../shared/errors.js';
+import { type GitInspection, inspectGit } from '../shared/git-inspection.js';
 import { canonicalPath, isPathInside } from '../shared/safe-path.js';
 import type {
   Adapter,
@@ -8,9 +10,7 @@ import type {
   ManagedOutput,
   UserDataPaths,
 } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
 import { type AgentName, getAdapterDefinition } from './adapter-registry.js';
-import { type GitInspection, inspectGit } from './git-inspection.js';
 import { instructionRenderer } from './instruction-formats.js';
 
 export interface AdapterResolveContext {

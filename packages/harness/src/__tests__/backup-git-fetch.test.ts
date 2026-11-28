@@ -12,8 +12,8 @@ import {
 import { basename, join } from 'node:path';
 import { execa } from 'execa';
 import { afterEach, expect, test } from 'vitest';
-import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/backup-export.js';
-import { materializeGitBackup } from '../lib/backup/git-backup-fetch.js';
+import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/bundle/backup-export.js';
+import { materializeGitBackup } from '../lib/backup/git/git-backup-fetch.js';
 import {
   backupGitMemoryDocument,
   cleanupBackupGitRoots,

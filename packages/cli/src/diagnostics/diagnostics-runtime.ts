@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { templateRoot } from '../installation/install-template.js';
+import { HarnessmithError } from '../shared/errors.js';
+import { templateRoot } from '../shared/package-metadata.js';
 import { entryExists } from '../shared/safe-path.js';
 import type { Adapter, AdapterStatusInspection } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
 import { inspectStatusAll } from '../status/status-inspection.js';
 import {
   type DiagnosticCommandResult,

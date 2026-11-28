@@ -125,11 +125,11 @@ export function initializeMemoryFixture(setup) {
   );
   const harnessBin = outerBin;
   checked(nodeBin, [harnessBin, 'init', 'global'], { env });
-  checked(nodeBin, [harnessBin, 'init', 'project', repo], { cwd: repo, env });
+  checked(nodeBin, [harnessBin, 'init', 'project', repo, '--projection'], { cwd: repo, env });
   applyMemoryFixtureSeeds({
     globalMemory: setup.scenario.setup.globalMemory,
     projectMemory: setup.scenario.setup.projectMemory,
-    context: { repo, tempDir: temp },
+    context: { repo, tempDir: temp, projectMemoryRoot: join(repo, '.agent-docs') },
     run: (argv) => checked(nodeBin, [harnessBin, ...argv], { cwd: repo, env }),
   });
   return { nodeBin, harnessBin, env };

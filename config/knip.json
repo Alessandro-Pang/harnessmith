@@ -2,14 +2,8 @@
   "$schema": "../node_modules/knip/schema.json",
   "ignoreDependencies": [
     "@secretlint/secretlint-rule-preset-recommend",
-    "cytoscape",
-    "cytoscape-cose-bilkent",
-    "dayjs",
-    "debug",
-    "mermaid",
     "skills",
-    "@commitlint/config-conventional",
-    "vitepress-plugin-mermaid"
+    "@commitlint/config-conventional"
   ],
   "workspaces": {
     ".": {
@@ -18,12 +12,12 @@
         ".husky/install.mjs",
         "scripts/evaluation/records/eval-gate.ts",
         "scripts/evaluation/contracts/eval-run-schema.ts",
-        "scripts/evaluation/codex/eval-reasoning-process.ts",
+        "scripts/evaluation/codex/reasoning/eval-reasoning-process.ts",
         "scripts/benchmarks/prompt-route/prompt-route-benchmark.ts",
         "scripts/preflight/preflight.ts",
         "scripts/release/release-publish.ts",
         "evals/__tests__/scripts-c8-eval.ts",
-        "scripts/evaluation/codex/eval-codex-memory-scenario.mjs",
+        "scripts/evaluation/codex/suite/eval-codex-memory-scenario.mjs",
         "packages/harness/src/cli.ts",
         "config/*.config.{ts,mjs}",
         "config/.markdownlint-cli2.mjs"

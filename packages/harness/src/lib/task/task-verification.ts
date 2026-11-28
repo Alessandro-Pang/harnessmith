@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { execaSync } from 'execa';
 import type { ProjectSnapshot, TaskEvidence } from '../../types.js';
-import { projectSnapshot } from '../memory/project-snapshot.js';
 import { containsHighConfidenceSecret } from '../security/secret-hygiene.js';
+import { projectSnapshot } from '../workspace/project-snapshot.js';
 import { captureScopeDigests, fileDigest } from './task-verification-scope.js';
 
 const maximumOutputBytes = 4 * 1024 * 1024;

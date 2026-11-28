@@ -1,18 +1,18 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { parseFrontmatter } from '../../lib/documentation/frontmatter.js';
+import { parseFrontmatter } from '../../lib/contract/frontmatter.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { toPosixPath } from '../../lib/filesystem/posix-path.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
-import { memoryMaintenanceReport } from '../../lib/memory/memory-maintenance.js';
-import { markdownFiles, readMemoryDocument } from '../../lib/memory/memory-path.js';
-import { memoryRootKindForContext } from '../../lib/memory/memory-root-kind.js';
-import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
+import { markdownFiles, readMemoryDocument } from '../../lib/memory/core/memory-path.js';
+import { memoryRootKindForContext } from '../../lib/memory/core/memory-root-kind.js';
+import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
+import { memoryMaintenanceReport } from '../../lib/memory/maintenance/memory-maintenance.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
 import { outputSearch, type SearchOptions } from '../../lib/search/search.js';
 import { searchWithIndex } from '../../lib/search/search-index.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { workflowRelationsForProject } from '../../lib/workflow/workflow-relations.js';
-import { calendarDate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 export interface MemoryListReport {
@@ -44,7 +44,7 @@ export function memoryList(
     const metadata = parseFrontmatter(readMemoryDocument(path));
     return {
       path: toPosixPath(relative(root, path)),
-      kind: String(metadata.get('memory-kind') || metadata.get('type') || 'unknown'),
+      kind: String(metadata.get('memory-kind')),
       status: String(metadata.get('status') || 'unknown'),
       updated: String(metadata.get('updated') || 'unknown'),
       title: String(metadata.get('title') || 'untitled'),
@@ -172,4 +172,4 @@ export function memoryCheck(
   return result;
 }
 
-export { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
+export { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';

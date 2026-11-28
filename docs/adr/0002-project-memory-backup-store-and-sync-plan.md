@@ -585,8 +585,8 @@ npm pack --dry-run
 - `packages/harness/src/lib/task/task-store.ts`
 - `packages/harness/src/lib/task/task-evidence.ts`
 - `packages/harness/src/lib/project/project-memory.ts`
-- `packages/harness/src/lib/memory/memory-path.ts`
-- `packages/harness/src/lib/memory/memory-write.ts`
+- `packages/harness/src/lib/memory/core/memory-path.ts`
+- `packages/harness/src/lib/memory/core/memory-write.ts`
 - `packages/harness/src/lib/filesystem/safe-path.ts`
 - `packages/harness/src/lib/filesystem/user-data-lock.ts`
 - `packages/harness/src/commands/bootstrap/bootstrap.ts`

@@ -7,7 +7,8 @@ import { onTestFinished, test } from 'vitest';
 import { memoryCheck } from '../commands/memory/memory.js';
 import { captureHandoff, closeHandoff } from '../commands/memory/memory-autopilot.js';
 import { captureInput } from '../commands/memory/memory-input.js';
-import { parseFrontmatter } from '../lib/documentation/frontmatter.js';
+import { parseFrontmatter } from '../lib/contract/frontmatter.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime, sourceHarnessRoot } from './helpers/harness.js';
 
 function projectFixture(): { project: string; runtime: ReturnType<typeof harnessRuntime> } {
@@ -47,7 +48,7 @@ test('updating a handoff removes only the exact core reference', () => {
 
   captureHandoff(runtime, project, handoffOptions('task-1', 'Verify task one.'), capturedIo());
 
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   assert.equal(core.split(/\r?\n/).filter((line) => line.endsWith(taskOne.reference)).length, 1);
   assert.equal(core.split(/\r?\n/).filter((line) => line.endsWith(taskTen.reference)).length, 1);
 });
@@ -60,7 +61,7 @@ test('updating a handoff treats an explicit markdown extension as the same exact
     handoffOptions('extension-safe', 'Continue the work.'),
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     readFileSync(corePath, 'utf8').replace(handoff.reference, `${handoff.reference}.md`),
@@ -85,7 +86,7 @@ test('updating a handoff replaces a case-folded reference alias', () => {
     handoffOptions('case-alias', 'Continue the work.'),
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const alias = `memory:${handoff.reference.slice('memory:'.length).toUpperCase()}`;
   writeFileSync(corePath, readFileSync(corePath, 'utf8').replace(handoff.reference, alias));
 
@@ -109,7 +110,7 @@ test('updating a handoff rejects a core line that contains another reference', (
     handoffOptions('same-line-2', 'Continue the second task.'),
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     readFileSync(corePath, 'utf8').replace(
@@ -142,7 +143,14 @@ test('capture-input emits every frontmatter key declared by the project-agent-do
   const result = captureInput(
     runtime,
     project,
-    { title: 'Template contract', content: 'Exact input bytes.', source: 'chat' },
+    {
+      title: 'Template contract',
+      content: 'Exact input bytes.',
+      source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
+    },
     capturedIo(),
   );
   const metadata = parseFrontmatter(readFileSync(result.path, 'utf8'));
@@ -158,11 +166,14 @@ test('capturing an input removes the generated section placeholder', () => {
       title: 'Stable input',
       content: 'Preserve this exact project input.',
       source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
     },
     capturedIo(),
   );
 
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   const section = core.slice(
     core.indexOf('## Important Inputs'),
     core.indexOf('## Distilled Memory'),
@@ -183,7 +194,7 @@ test('repeated handoff updates keep the core section compact', () => {
     result = captureHandoff(runtime, project, handoffOptions('phase-work', next), capturedIo());
   }
 
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   const section = core.slice(core.indexOf('## Recent Handoffs'));
   assert.equal(
     section,
@@ -193,13 +204,20 @@ test('repeated handoff updates keep the core section compact', () => {
 
 test('typed memory commands reject multiline values before they can inject core sections', () => {
   const { project, runtime } = projectFixture();
-  const corePath = join(project, '.agent-docs', 'core.md');
   captureInput(
     runtime,
     project,
-    { title: 'Baseline input', content: 'Keep the baseline.', source: 'chat' },
+    {
+      title: 'Baseline input',
+      content: 'Keep the baseline.',
+      source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
+    },
     capturedIo(),
   );
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const baseline = readFileSync(corePath, 'utf8');
 
   assert.throws(
@@ -224,6 +242,9 @@ test('typed memory commands reject multiline values before they can inject core 
           title: 'Safe title\n## Recent Handoffs\n- injected',
           content: 'This must not be indexed.',
           source: 'chat',
+          mode: 'verbatim',
+          purpose: 'explicit-retain',
+          retention: 'durable',
         },
         capturedIo(),
       ),
@@ -238,6 +259,9 @@ test('unchanged typed documents repair missing exact core references', () => {
     title: 'Repairable input',
     content: 'Keep this indexed.',
     source: 'chat' as const,
+    mode: 'verbatim' as const,
+    purpose: 'explicit-retain' as const,
+    retention: 'durable' as const,
   };
   const handoff = captureHandoff(
     runtime,
@@ -246,7 +270,7 @@ test('unchanged typed documents repair missing exact core references', () => {
     capturedIo(),
   );
   const input = captureInput(runtime, project, inputOptions, capturedIo());
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     `${readFileSync(corePath, 'utf8')
@@ -290,6 +314,9 @@ test('core labels treat literal memory syntax as display text', () => {
       title: 'Discuss memory:does-not-exist',
       content: 'Preserve the literal token as user data.',
       source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
     },
     capturedIo(),
   );
@@ -303,7 +330,7 @@ test('core labels treat literal memory syntax as display text', () => {
     capturedIo(),
   );
 
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   assert.match(core, /memory&#58;does-not-exist/);
   assert.match(core, /memory&#58;not-a-reference/);
   assert.match(core, /memory&#58;also-not-a-reference/);
@@ -314,7 +341,7 @@ test('handoff update and close fail closed when a managed core section is duplic
   const { project, runtime } = projectFixture();
   const options = handoffOptions('duplicate-section', 'Continue safely.');
   const handoff = captureHandoff(runtime, project, options, capturedIo());
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   const duplicatedCore = `${readFileSync(corePath, 'utf8')}\n## Recent Handoffs\n\n- duplicate；${handoff.reference}\n`;
   writeFileSync(corePath, duplicatedCore);
   const handoffBefore = readFileSync(handoff.path, 'utf8');
@@ -352,10 +379,17 @@ test('core validation rejects Markdown-equivalent managed heading aliases', () =
   captureInput(
     runtime,
     project,
-    { title: 'Heading baseline', content: 'Keep canonical headings.', source: 'chat' },
+    {
+      title: 'Heading baseline',
+      content: 'Keep canonical headings.',
+      source: 'chat',
+      mode: 'verbatim',
+      purpose: 'explicit-retain',
+      retention: 'durable',
+    },
     capturedIo(),
   );
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     readFileSync(corePath, 'utf8').replace('## Important Inputs', '## Important Inputs ##'),

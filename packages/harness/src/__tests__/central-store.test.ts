@@ -4,10 +4,9 @@ import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initTask } from '../commands/task/task.js';
-import { resolveProjectMemoryContext } from '../lib/memory/project-memory-context.js';
-import { readProjectBinding } from '../lib/memory/project-registry-files.js';
+import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
+import { bindingPath, readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
-import { applyProjectMemoryMigration } from '../lib/project/project-memory-migration.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -21,38 +20,6 @@ function fixture() {
   const runtime = harnessRuntime(root);
   const projectRoot = join(root, 'checkout');
   mkdirSync(projectRoot, { recursive: true });
-  initTask(runtime, {
-    project: projectRoot,
-    id: 'central-task',
-    objective: 'Migrate the complete Memory root',
-    acceptance: ['Reverify in the central store'],
-    nextAction: 'Verify migration',
-  });
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    `---
-title: Central finding
-description: Central finding validates whole-root migration
-type: distilled-memory
-memory-kind: distilled
-status: active
-owners: [test-owner]
-created: '2026-11-22'
-updated: '2026-11-22'
-project: checkout
-tags: [central]
-scope: []
-source-refs: []
-source-of-truth: false
-schema-version: 1
----
-
-# Central finding
-
-Legacy bytes must be preserved.
-`,
-  );
   return { root, runtime, projectRoot };
 }
 
@@ -75,137 +42,76 @@ test('project store init is idempotent and writes a valid manifest', () => {
   expect(manifest).toMatchObject({ schemaVersion: 1, storeId: first.storeId });
 });
 
-test('migration and rollback preserve legacy bytes and switch only explicit bindings', () => {
+test('fresh init creates binding, store, record, and central Memory without ignore files', () => {
   const { runtime, projectRoot } = fixture();
-  command(runtime, ['project', 'store', 'init', '--json']);
-  const proposal = command(runtime, ['project', 'migrate', projectRoot, '--json']);
-  expect(proposal).toMatchObject({ action: 'migrate-to-central', proposalId: expect.any(String) });
-  const legacyDocument = readFileSync(join(projectRoot, '.agent-docs', 'distilled', 'example.md'));
-
-  const migrated = command(runtime, [
-    'project',
-    'migrate',
-    projectRoot,
-    '--proposal',
-    String(proposal.proposalId),
-    '--yes',
-    '--json',
-  ]);
-  expect(migrated).toMatchObject({ action: 'migrated', proposalId: proposal.proposalId });
-  const central = resolveProjectMemoryContext(runtime, projectRoot);
-  expect(central).toMatchObject({ rootKind: 'central-project', resolution: 'bound' });
-  expect(readFileSync(join(central.memoryRoot, 'distilled', 'example.md'))).toEqual(legacyDocument);
-  expect(readFileSync(join(projectRoot, '.agent-docs', 'distilled', 'example.md'))).toEqual(
-    legacyDocument,
-  );
-  expect(readProjectBinding(runtime.stateRoot, projectRoot)?.memoryLayout).toBe('central');
-  expect(existsSync(join(central.memoryRoot, '.gitignore'))).toBe(false);
-  initializeProjectMemory(runtime, projectRoot);
-  expect(existsSync(join(central.memoryRoot, '.gitignore'))).toBe(false);
-  expect(existsSync(join(central.memoryRoot, '.ignore'))).toBe(false);
+  const initialization = initializeProjectMemory(runtime, projectRoot);
+  const context = resolveProjectMemoryContext(runtime, projectRoot);
+  expect(context).toMatchObject({ rootKind: 'central-project', resolution: 'bound' });
+  expect(initialization.memoryRoot).toBe(context.memoryRoot);
+  expect(context.memoryRoot).not.toBe(join(projectRoot, '.agent-docs'));
+  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
+  expect(binding).toMatchObject({ schemaVersion: 2, projectId: context.projectId });
+  expect(binding).not.toHaveProperty('memoryLayout');
+  expect(existsSync(join(context.memoryRoot, 'README.md'))).toBe(true);
+  expect(existsSync(join(context.memoryRoot, 'core.md'))).toBe(true);
+  expect(existsSync(join(context.memoryRoot, '.gitignore'))).toBe(false);
+  expect(existsSync(join(context.memoryRoot, '.ignore'))).toBe(false);
+  expect(existsSync(join(projectRoot, '.gitignore'))).toBe(false);
+  expect(existsSync(join(projectRoot, '.ignore'))).toBe(false);
+  const record = JSON.parse(
+    readFileSync(join(context.memoryRoot, '..', 'project.json'), 'utf8'),
+  ) as { projectId: string };
+  expect(record.projectId).toBe(binding?.projectId);
   expect(command(runtime, ['project', 'verify', projectRoot, '--json'])).toMatchObject({
     valid: true,
     rootKind: 'central-project',
   });
-
-  const rolledBack = command(runtime, [
-    'project',
-    'migrate',
-    projectRoot,
-    '--rollback',
-    String(proposal.proposalId),
-    '--yes',
-    '--json',
-  ]);
-  expect(rolledBack).toMatchObject({ action: 'rolled-back' });
-  expect(resolveProjectMemoryContext(runtime, projectRoot)).toMatchObject({
-    rootKind: 'legacy-project',
-    memoryRoot: join(projectRoot, '.agent-docs'),
-  });
-  expect(readProjectBinding(runtime.stateRoot, projectRoot)?.memoryLayout).toBe('legacy');
+  // Re-initialization is idempotent and never overwrites central content.
+  const corePath = join(context.memoryRoot, 'core.md');
+  const coreBefore = readFileSync(corePath, 'utf8');
+  const again = initializeProjectMemory(runtime, projectRoot);
+  expect(again.created).toEqual([]);
+  expect(readFileSync(corePath, 'utf8')).toBe(coreBefore);
 });
 
-test('migration rejects source drift without publishing a target', () => {
+test('init rejects an occupied .agent-docs directory with zero side effects', () => {
   const { runtime, projectRoot } = fixture();
-  command(runtime, ['project', 'store', 'init', '--json']);
-  const proposal = command(runtime, ['project', 'migrate', projectRoot, '--json']);
+  const occupied = join(projectRoot, '.agent-docs');
+  mkdirSync(occupied, { recursive: true });
+  writeFileSync(join(occupied, 'core.md'), '# old content\n');
+  expect(() => initializeProjectMemory(runtime, projectRoot)).toThrow(/occupied/i);
+  expect(readFileSync(join(occupied, 'core.md'), 'utf8')).toBe('# old content\n');
+  expect(readProjectBinding(runtime.stateRoot, projectRoot)).toBeUndefined();
+  expect(existsSync(join(runtime.harnessHome, 'project-memory'))).toBe(false);
+  expect(resolveProjectMemoryContext(runtime, projectRoot).resolution).toBe('conflict');
+});
+
+test('an old schemaVersion 1 binding fails closed instead of falling back', () => {
+  const { runtime, projectRoot } = fixture();
+  initializeProjectMemory(runtime, projectRoot);
+  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
+  if (!binding) throw new Error('Expected a binding');
   writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    `${readFileSync(join(projectRoot, '.agent-docs', 'distilled', 'example.md'), 'utf8')}\nChanged after proposal.\n`,
+    bindingPath(runtime.stateRoot, projectRoot),
+    `${JSON.stringify({ ...binding, schemaVersion: 1, memoryLayout: 'legacy' }, null, 2)}\n`,
   );
-  expect(() =>
-    command(runtime, [
-      'project',
-      'migrate',
-      projectRoot,
-      '--proposal',
-      String(proposal.proposalId),
-      '--yes',
-      '--json',
-    ]),
-  ).toThrow(/stale|changed/i);
-  expect(existsSync(String(proposal.targetMemoryRoot))).toBe(false);
+  expect(() => resolveProjectMemoryContext(runtime, projectRoot)).toThrow(
+    /invalid project binding/i,
+  );
+  expect(() => initializeProjectMemory(runtime, projectRoot)).toThrow(/invalid project binding/i);
 });
 
-test('rollback refuses to hide central changes made after migration', () => {
+test('task init writes the ledger into the central store, not the checkout', () => {
   const { runtime, projectRoot } = fixture();
-  command(runtime, ['project', 'store', 'init', '--json']);
-  const proposal = command(runtime, ['project', 'migrate', projectRoot, '--json']);
-  command(runtime, [
-    'project',
-    'migrate',
-    projectRoot,
-    '--proposal',
-    String(proposal.proposalId),
-    '--yes',
-    '--json',
-  ]);
-  writeFileSync(
-    join(String(proposal.targetMemoryRoot), 'distilled', 'example.md'),
-    `${readFileSync(join(String(proposal.targetMemoryRoot), 'distilled', 'example.md'), 'utf8')}\nCentral-only change.\n`,
-  );
-  expect(() =>
-    command(runtime, [
-      'project',
-      'migrate',
-      projectRoot,
-      '--rollback',
-      String(proposal.proposalId),
-      '--yes',
-      '--json',
-    ]),
-  ).toThrow(/changed|conflict/i);
-  expect(
-    readFileSync(join(String(proposal.targetMemoryRoot), 'distilled', 'example.md'), 'utf8'),
-  ).toContain('Central-only change.');
-  expect(readProjectBinding(runtime.stateRoot, projectRoot)?.memoryLayout).toBe('central');
-});
-
-test('a crash before binding publication quarantines the target and preserves legacy resolution', () => {
-  const { runtime, projectRoot } = fixture();
-  command(runtime, ['project', 'store', 'init', '--json']);
-  const proposal = command(runtime, ['project', 'migrate', projectRoot, '--json']);
-  expect(() =>
-    applyProjectMemoryMigration(runtime, projectRoot, String(proposal.proposalId), {
-      beforeBinding: () => {
-        throw new Error('Injected binding crash');
-      },
-    }),
-  ).toThrow(/binding crash/i);
-  expect(existsSync(String(proposal.targetMemoryRoot))).toBe(false);
-  expect(readProjectBinding(runtime.stateRoot, projectRoot)?.memoryLayout).not.toBe('central');
-  expect(resolveProjectMemoryContext(runtime, projectRoot)).toMatchObject({
-    rootKind: 'legacy-project',
-    memoryRoot: join(projectRoot, '.agent-docs'),
+  initTask(runtime, {
+    project: projectRoot,
+    id: 'central-task',
+    objective: 'Validate central task storage',
+    acceptance: ['Ledger lives in the central store'],
+    nextAction: 'Verify the central root',
   });
-  const trash = join(
-    String(proposal.targetMemoryRoot),
-    '..',
-    '..',
-    '..',
-    '.trash',
-    String(proposal.proposalId).replace(/[^a-zA-Z0-9]/g, ''),
-    'agent-docs',
-  );
-  expect(existsSync(trash)).toBe(true);
+  const context = resolveProjectMemoryContext(runtime, projectRoot);
+  expect(context.resolution).toBe('bound');
+  expect(existsSync(join(context.memoryRoot, 'working', 'central-task', 'task.json'))).toBe(true);
+  expect(existsSync(join(projectRoot, '.agent-docs'))).toBe(false);
 });

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { executeEvaluatorProcess } from '../../scripts/evaluation/codex/evaluator-process.js';
+import { executeEvaluatorProcess } from '../../scripts/evaluation/codex/transport/evaluator-process.js';
 
 const root = mkdtempSync(join(tmpdir(), 'harnessmith-evaluator-process-'));
 try {

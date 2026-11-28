@@ -7,6 +7,7 @@ import {
   replaceManagedBlock,
   timestamp,
 } from '../shared/files.js';
+import { packageVersion } from '../shared/package-metadata.js';
 import {
   assertSafeOutputPath,
   assertSafePath,
@@ -15,9 +16,9 @@ import {
   ignoreRoot,
   pruneEmptyDirectories,
 } from '../shared/safe-path.js';
+import { restoreSnapshots } from '../shared/snapshots.js';
 import type { InstallRecord, PreparedInstall } from '../shared/types.js';
-import { packageVersion } from './install-template.js';
-import { managedBlockMarker, restoreSnapshots } from './records.js';
+import { managedBlockMarker } from './records.js';
 
 function assertCommitPaths(prepared: PreparedInstall, stamp: string): void {
   const { scope } = prepared;

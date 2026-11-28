@@ -5,8 +5,8 @@ import { afterEach, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { checkpointTask, closeTask, initTask } from '../commands/task/task.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { resolveProjectMemoryContext } from '../lib/memory/project-memory-context.js';
-import { readProjectBinding } from '../lib/memory/project-registry-files.js';
+import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
+import { readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import { applyProjectMove } from '../lib/project/project-move.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
@@ -22,7 +22,7 @@ function command(runtime: ReturnType<typeof harnessRuntime>, args: string[]) {
   return JSON.parse(io.logs.join('\n')) as Record<string, unknown>;
 }
 
-test('legacy project move rebases Tasks and invalidates old acceptance evidence', () => {
+test('central move rebases Tasks and invalidates old acceptance evidence', () => {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-project-move-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
@@ -47,12 +47,15 @@ test('legacy project move rebases Tasks and invalidates old acceptance evidence'
       file: 'proof.txt',
     },
     capturedIo(),
+    runtime,
   );
+  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
 
   const from = relative(process.cwd(), oldRoot);
   const to = relative(process.cwd(), newRoot);
   const proposal = command(runtime, ['project', 'move', '--from', from, '--to', to, '--json']);
   expect(typeof proposal.proposalId).toBe('string');
+  expect(proposal).toMatchObject({ targetMemoryRoot: centralRoot, schemaVersion: 2 });
   command(runtime, [
     'project',
     'move',
@@ -67,11 +70,12 @@ test('legacy project move rebases Tasks and invalidates old acceptance evidence'
   ]);
 
   expect(existsSync(join(oldRoot, '.agent-docs'))).toBe(false);
-  expect(existsSync(join(newRoot, '.agent-docs'))).toBe(true);
+  expect(existsSync(join(newRoot, '.agent-docs'))).toBe(false);
   expect(readProjectBinding(runtime.stateRoot, oldRoot)).toBeUndefined();
   expect(readProjectBinding(runtime.stateRoot, newRoot)).toBeDefined();
+  expect(resolveProjectMemoryContext(runtime, newRoot).memoryRoot).toBe(centralRoot);
   const task = JSON.parse(
-    readFileSync(join(newRoot, '.agent-docs', 'working', 'move-task', 'task.json'), 'utf8'),
+    readFileSync(join(centralRoot, 'working', 'move-task', 'task.json'), 'utf8'),
   ) as {
     projectRoot: string;
     acceptance: Array<{ status: string; evidence: Array<{ cwd?: string }> }>;
@@ -79,12 +83,12 @@ test('legacy project move rebases Tasks and invalidates old acceptance evidence'
   expect(task.projectRoot).toBe(newRoot);
   expect(task.acceptance[0]?.status).toBe('inconclusive');
   expect(task.acceptance[0]?.evidence[0]?.cwd).toBe(oldRoot);
-  expect(() => closeTask({ project: newRoot, id: 'move-task', summary: 'Must fail' })).toThrow(
-    /stale|not passed|evidence/i,
-  );
+  expect(() =>
+    closeTask({ project: newRoot, id: 'move-task', summary: 'Must fail' }, capturedIo(), runtime),
+  ).toThrow(/stale|not passed|evidence/i);
 });
 
-test('central project move keeps the store root and only changes checkout binding and Task identity', () => {
+test('central move keeps the store root and only changes checkout binding and Task identity', () => {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-central-move-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
@@ -99,17 +103,6 @@ test('central project move keeps the store root and only changes checkout bindin
     acceptance: ['Reverify without moving the store'],
     nextAction: 'Reverify after move',
   });
-  command(runtime, ['project', 'store', 'init', '--json']);
-  const migration = command(runtime, ['project', 'migrate', oldRoot, '--json']);
-  command(runtime, [
-    'project',
-    'migrate',
-    oldRoot,
-    '--proposal',
-    String(migration.proposalId),
-    '--yes',
-    '--json',
-  ]);
   const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
 
   const proposal = command(runtime, [
@@ -140,16 +133,16 @@ test('central project move keeps the store root and only changes checkout bindin
     resolution: 'bound',
   });
   expect(readProjectBinding(runtime.stateRoot, oldRoot)).toBeUndefined();
-  expect(readProjectBinding(runtime.stateRoot, newRoot)?.memoryLayout).toBe('central');
+  expect(readProjectBinding(runtime.stateRoot, newRoot)?.schemaVersion).toBe(2);
   expect(existsSync(join(newRoot, '.agent-docs'))).toBe(false);
-  expect(existsSync(join(oldRoot, '.agent-docs'))).toBe(true);
+  expect(existsSync(join(oldRoot, '.agent-docs'))).toBe(false);
   const task = JSON.parse(
     readFileSync(join(centralRoot, 'working', 'central-move-task', 'task.json'), 'utf8'),
   ) as { projectRoot: string };
   expect(task.projectRoot).toBe(newRoot);
 });
 
-test('legacy move rejects a target inside the source Memory root without deleting either side', () => {
+test('move rejects a target inside the central Memory root without deleting either side', () => {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-move-containment-'));
   roots.push(root);
   const runtime = harnessRuntime(root);
@@ -162,14 +155,15 @@ test('legacy move rejects a target inside the source Memory root without deletin
     acceptance: ['Keep both copies'],
     nextAction: 'Reject containment',
   });
-  const newRoot = join(oldRoot, '.agent-docs', 'nested-checkout');
+  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const newRoot = join(centralRoot, 'nested-checkout');
   mkdirSync(newRoot, { recursive: true });
-  const ledger = join(oldRoot, '.agent-docs', 'working', 'containment-task', 'task.json');
+  const ledger = join(centralRoot, 'working', 'containment-task', 'task.json');
   const before = readFileSync(ledger, 'utf8');
 
   expect(() =>
     command(runtime, ['project', 'move', '--from', oldRoot, '--to', newRoot, '--json']),
-  ).toThrow(/inside|containment|source Memory/i);
+  ).toThrow(/overlap|inside|containment|source Memory/i);
   expect(readFileSync(ledger, 'utf8')).toBe(before);
   expect(readProjectBinding(runtime.stateRoot, newRoot)).toBeUndefined();
 });
@@ -189,17 +183,6 @@ test('central move excludes stale Task read-modify-write during rebase', () => {
     acceptance: ['Keep one checkout identity'],
     nextAction: 'Verify lock order',
   });
-  command(runtime, ['project', 'store', 'init', '--json']);
-  const migration = command(runtime, ['project', 'migrate', oldRoot, '--json']);
-  command(runtime, [
-    'project',
-    'migrate',
-    oldRoot,
-    '--proposal',
-    String(migration.proposalId),
-    '--yes',
-    '--json',
-  ]);
   const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
   const proposal = command(runtime, [
     'project',

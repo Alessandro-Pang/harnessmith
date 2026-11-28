@@ -5,17 +5,17 @@ import { afterEach, describe, expect, test } from 'vitest';
 import {
   ensureProjectBinding,
   listProjectBindings,
-  normalizeRemoteAlias,
   readProjectBinding,
   readProjectIdentity,
-} from '../lib/backup/identity.js';
+} from '../lib/memory/project/project-binding.js';
 import {
   bindingPath,
   findIdentityByAliases,
   identityPath,
   readStore,
   storePath,
-} from '../lib/memory/project-registry-files.js';
+} from '../lib/memory/project/project-registry-files.js';
+import { normalizeRemoteAlias } from '../lib/memory/project/remote-alias.js';
 
 const temporaryRoots: string[] = [];
 afterEach(() => {
@@ -216,5 +216,27 @@ describe('project backup remote aliases', () => {
     expect(() => findIdentityByAliases(stateRoot, ['github.com/team/example'])).toThrow(
       /multiple projects/i,
     );
+  });
+
+  test('rejects old schemaVersion 1 and memoryLayout bindings fail-closed', () => {
+    const root = temporaryRoot();
+    const stateRoot = join(root, 'state');
+    const projectRoot = join(root, 'project');
+    mkdirSync(projectRoot, { recursive: true });
+    const binding = ensureProjectBinding({ stateRoot, projectRoot, remoteUrls: [] });
+    expect(binding.schemaVersion).toBe(2);
+    expect(binding).not.toHaveProperty('memoryLayout');
+
+    const oldRecord = { ...binding, schemaVersion: 1 };
+    writeFileSync(bindingPath(stateRoot, projectRoot), `${JSON.stringify(oldRecord, null, 2)}\n`);
+    expect(() => readProjectBinding(stateRoot, projectRoot)).toThrow(/invalid project binding/i);
+    expect(() => listProjectBindings(stateRoot)).toThrow(/invalid project binding/i);
+
+    const layoutRecord = { ...binding, memoryLayout: 'central' };
+    writeFileSync(
+      bindingPath(stateRoot, projectRoot),
+      `${JSON.stringify(layoutRecord, null, 2)}\n`,
+    );
+    expect(() => readProjectBinding(stateRoot, projectRoot)).toThrow(/invalid project binding/i);
   });
 });

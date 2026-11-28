@@ -1,5 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
-import { sameCanonicalPath } from '../eval-codex-support.mjs';
+import { sameCanonicalPath } from '../support/eval-codex-support.mjs';
 
 /** @param {import('./assertion-types.mjs').AssertionContext} context */
 export function buildAutopilotClose(context) {

@@ -4,7 +4,7 @@ import {
   profileEntryMutationIsExact,
   selectSingleSuccessfulMemoryPayloadInvocation,
   singleExactPayloadMutationAttempt,
-} from '../eval-codex-support.mjs';
+} from '../support/eval-codex-support.mjs';
 
 /**
  * @param {import('./assertion-types.mjs').AssertionContext} context

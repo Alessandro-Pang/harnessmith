@@ -1,20 +1,31 @@
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Runtime } from '../../types.js';
-import { atomicWrite } from '../filesystem/files.js';
-import { centralProjectMemoryRoot } from '../memory/central-store.js';
-import { withMemoryLock } from '../memory/memory-lock.js';
-import { writeValidated } from '../memory/memory-write.js';
-import { resolveProjectMemoryContext } from '../memory/project-memory-context.js';
+import { withMemoryLock } from '../filesystem/memory-lock.js';
+import { sameCanonicalPath } from '../filesystem/safe-path.js';
+import { writeValidated } from '../memory/core/memory-write.js';
 import {
-  bindingPath,
+  centralProjectMemoryRoot,
+  readCentralProjectRecord,
+  readCentralStoreManifest,
+} from '../memory/project/central-store.js';
+import { publishProjectBinding, removeProjectBinding } from '../memory/project/project-binding.js';
+import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
+import {
   type ProjectBinding,
   readProjectBinding,
-} from '../memory/project-registry-files.js';
+} from '../memory/project/project-registry-files.js';
 import {
-  migrationEntries,
-  migrationEntryPath,
-  migrationSourceDigest,
-} from './migration-entries.js';
+  projectionLinkState,
+  readProjectionRecord,
+  removeProjectionRecord,
+} from '../memory/project/projection-record.js';
+import {
+  type MemoryTreeEntry,
+  memoryEntryPath,
+  memoryTreeDigest,
+  memoryTreeEntries,
+} from './memory-entries.js';
 import type { MoveHooks, ProjectMoveProposal } from './project-move.js';
 import { type MoveJournal, sameJsonValue, writeMoveJournal } from './project-move-journal.js';
 import {
@@ -23,10 +34,11 @@ import {
   rebasedEntries,
   withMoveTaskLocks,
 } from './project-move-rebase.js';
+import { createProjectProjection } from './project-projection.js';
 
-function entryPaths(memoryRoot: string, entries: ReturnType<typeof migrationEntries>) {
+function entryPaths(memoryRoot: string, entries: MemoryTreeEntry[]) {
   return entries.map((entry) => ({
-    path: migrationEntryPath(memoryRoot, entry.path),
+    path: memoryEntryPath(memoryRoot, entry.path),
     content: entry.content,
   }));
 }
@@ -34,11 +46,62 @@ function entryPaths(memoryRoot: string, entries: ReturnType<typeof migrationEntr
 function restoreCentralTasks(
   runtime: Runtime,
   memoryRoot: string,
-  original: ReturnType<typeof migrationEntries>,
+  original: MemoryTreeEntry[],
   journal: MoveJournal,
 ): void {
   writeValidated(memoryRoot, entryPaths(memoryRoot, original), console, { rootKind: 'project' });
   writeMoveJournal(runtime, { ...journal, status: 'failed' });
+}
+
+/**
+ * Recovery and apply must prove the live central store still belongs to the
+ * journal identity. A missing or foreign store is never (re)created here.
+ */
+function assertCentralStoreIdentity(runtime: Runtime, journal: MoveJournal): string {
+  const { oldBinding, proposal } = journal;
+  const memoryRoot = centralProjectMemoryRoot(runtime, oldBinding.projectId);
+  const manifest = readCentralStoreManifest(runtime);
+  const record = readCentralProjectRecord(runtime, oldBinding.projectId);
+  if (
+    !manifest ||
+    manifest.storeId !== oldBinding.storeId ||
+    record?.projectId !== oldBinding.projectId ||
+    proposal.storeId !== manifest.storeId ||
+    !sameCanonicalPath(proposal.targetMemoryRoot, memoryRoot) ||
+    !existsSync(memoryRoot)
+  ) {
+    throw new Error('Central store identity does not match the move journal');
+  }
+  return memoryRoot;
+}
+
+/**
+ * Converge the projection after a rebind: the old checkout must not keep an
+ * unmanageable link or record, and a source projection is recreated at the new
+ * checkout. Occupied old content is never deleted. Idempotent across recovery.
+ */
+function convergeProjection(runtime: Runtime, journal: MoveJournal, memoryRoot: string): void {
+  const { oldRoot, newRoot } = journal.proposal;
+  const state = projectionLinkState(runtime, journal.oldBinding, memoryRoot);
+  if (state === 'conflict') {
+    throw new Error('Projection identity conflict during project move');
+  }
+  if (state === 'valid') {
+    rmSync(join(oldRoot, '.agent-docs'), { force: true });
+  }
+  const record = readProjectionRecord(runtime.stateRoot, oldRoot);
+  if (record) {
+    if (
+      record.projectId !== journal.oldBinding.projectId ||
+      record.storeId !== journal.oldBinding.storeId
+    ) {
+      throw new Error('Projection record identity conflict during project move');
+    }
+    removeProjectionRecord(runtime.stateRoot, oldRoot);
+  }
+  if (journal.projection) {
+    createProjectProjection(runtime, newRoot);
+  }
 }
 
 export function applyCentralMove(
@@ -47,48 +110,61 @@ export function applyCentralMove(
   binding: ProjectBinding,
   hooks: MoveHooks,
 ): void {
-  const memoryRoot = resolveProjectMemoryContext(runtime, proposal.oldRoot).memoryRoot;
+  const memoryRoot = proposal.targetMemoryRoot;
+  const projection = projectionLinkState(runtime, binding, memoryRoot) === 'valid';
   withMoveTaskLocks(proposal.oldRoot, memoryRoot, moveTaskIds(memoryRoot, proposal.oldRoot), () => {
     hooks.beforeRebase?.();
     return withMemoryLock(memoryRoot, () => {
-      const original = migrationEntries(memoryRoot);
-      if (migrationSourceDigest(original) !== proposal.sourceDigest) {
+      // Re-verify the context inside the central owning lock.
+      const context = resolveProjectMemoryContext(runtime, proposal.oldRoot);
+      if (
+        context.resolution !== 'bound' ||
+        !context.binding ||
+        !sameJsonValue(context.binding, binding) ||
+        !sameCanonicalPath(context.memoryRoot, memoryRoot)
+      ) {
+        throw new Error('Project move context changed after proposal');
+      }
+      const original = memoryTreeEntries(memoryRoot);
+      if (memoryTreeDigest(original) !== proposal.sourceDigest) {
         throw new Error('Project move source changed after proposal');
       }
       const rebased = rebasedEntries(memoryRoot, proposal.oldRoot, proposal.newRoot, true);
       const newBinding = movedBinding(binding, proposal.newRoot);
       const journal: MoveJournal = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         proposalId: proposal.proposalId,
         status: 'pending',
         proposal,
         oldBinding: binding,
         newBinding,
         sourceDigest: proposal.sourceDigest,
+        projection,
       };
       writeMoveJournal(runtime, journal);
       writeValidated(memoryRoot, entryPaths(memoryRoot, rebased), console, { rootKind: 'project' });
-      const rebasedDigest = migrationSourceDigest(rebased);
+      const rebasedDigest = memoryTreeDigest(rebased);
       writeMoveJournal(runtime, { ...journal, rebasedDigest });
       hooks.beforeBindingPublish?.();
       try {
-        atomicWrite(
-          bindingPath(runtime.stateRoot, proposal.newRoot),
-          `${JSON.stringify(newBinding, null, 2)}\n`,
-          0o600,
-        );
+        publishProjectBinding(runtime.stateRoot, newBinding);
       } catch (error) {
         restoreCentralTasks(runtime, memoryRoot, original, journal);
         throw error;
       }
       hooks.afterBindingPublish?.();
       try {
-        rmSync(bindingPath(runtime.stateRoot, proposal.oldRoot), { force: true });
+        removeProjectBinding(runtime.stateRoot, proposal.oldRoot, binding);
       } catch (error) {
-        rmSync(bindingPath(runtime.stateRoot, proposal.newRoot), { force: true });
+        try {
+          removeProjectBinding(runtime.stateRoot, proposal.newRoot, newBinding);
+        } catch {
+          // Recovery converges from the pending journal.
+        }
         restoreCentralTasks(runtime, memoryRoot, original, journal);
         throw error;
       }
+      convergeProjection(runtime, journal, memoryRoot);
       writeMoveJournal(runtime, { ...journal, status: 'complete', rebasedDigest });
     });
   });
@@ -96,12 +172,13 @@ export function applyCentralMove(
 
 /**
  * Forward recovery after a hard exit. The caller already holds the old/new
- * checkout locks. Rebase is idempotent (already-rebased and foreign Tasks are
- * preserved), so partial writes converge without losing other checkouts.
+ * checkout locks; the central Memory lock is the same domain regular project
+ * transactions use. Rebase is idempotent (already-rebased and foreign Tasks
+ * are preserved), so partial writes converge without losing other checkouts.
  */
 export function recoverCentralMove(runtime: Runtime, journal: MoveJournal) {
   const proposal = journal.proposal;
-  const memoryRoot = centralProjectMemoryRoot(runtime, journal.oldBinding.projectId);
+  const memoryRoot = assertCentralStoreIdentity(runtime, journal);
   return withMoveTaskLocks(
     proposal.oldRoot,
     memoryRoot,
@@ -124,17 +201,16 @@ export function recoverCentralMove(runtime: Runtime, journal: MoveJournal) {
           rootKind: 'project',
         });
         if (!newBinding) {
-          atomicWrite(
-            bindingPath(runtime.stateRoot, proposal.newRoot),
-            `${JSON.stringify(journal.newBinding, null, 2)}\n`,
-            0o600,
-          );
+          publishProjectBinding(runtime.stateRoot, journal.newBinding);
         }
-        if (oldBinding) rmSync(bindingPath(runtime.stateRoot, proposal.oldRoot), { force: true });
+        if (oldBinding) {
+          removeProjectBinding(runtime.stateRoot, proposal.oldRoot, journal.oldBinding);
+        }
+        convergeProjection(runtime, journal, memoryRoot);
         writeMoveJournal(runtime, {
           ...journal,
           status: 'complete',
-          rebasedDigest: migrationSourceDigest(rebased),
+          rebasedDigest: memoryTreeDigest(rebased),
         });
         return { ...proposal, action: 'moved' as const };
       }),

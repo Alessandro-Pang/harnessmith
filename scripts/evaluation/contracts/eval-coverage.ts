@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
-import type { SuiteCaseResult } from '../codex/eval-suite-evidence.js';
-import { type EvaluationCase, evaluationRegistry } from '../codex/eval-suite-registry.js';
+import type { SuiteCaseResult } from '../codex/suite/eval-suite-evidence.js';
+import { type EvaluationCase, evaluationRegistry } from '../codex/suite/eval-suite-registry.js';
 import { repositoryRoot } from '../records/eval-fingerprint.js';
 
 type CoverageCell = {

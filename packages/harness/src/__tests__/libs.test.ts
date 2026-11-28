@@ -18,7 +18,8 @@ import {
   parseFrontmatter,
   parseFrontmatterDocument,
   updateFrontmatter,
-} from '../lib/documentation/frontmatter.js';
+} from '../lib/contract/frontmatter.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
 import {
   atomicWrite,
   atomicWriteMany,
@@ -29,14 +30,9 @@ import {
 import { gitRoot, gitVersion } from '../lib/filesystem/git.js';
 import { canonicalPath } from '../lib/filesystem/safe-path.js';
 import { render } from '../lib/filesystem/templates.js';
-import { projectSnapshot } from '../lib/project/project.js';
 import { outputSearch, searchableFiles, searchText } from '../lib/search/search.js';
-import {
-  assertRuntimeCanMutate,
-  calendarDate,
-  createRuntime,
-  verifyRuntimeIdentity,
-} from '../runtime.js';
+import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
+import { assertRuntimeCanMutate, createRuntime, verifyRuntimeIdentity } from '../runtime.js';
 import { capturedIo, elementAt, harnessRuntime, packageRoot } from './helpers/harness.js';
 
 function temporaryRoot(prefix: string): string {
@@ -280,7 +276,6 @@ test('bundled standalone runtime defaults user data to ~/.harnessmith and honors
   assert.equal(defaults.distributionRoot, packageRoot);
   assert.equal(defaults.harnessRoot, join(packageRoot, 'template', 'skills', 'agent-harness'));
   assert.equal(defaults.docsRoot, join(defaults.harnessRoot, 'docs'));
-  assert.equal('installedHarness' in defaults, false);
   assert.equal(defaults.harnessHome, join(home, '.harnessmith'));
   assert.equal(defaults.stateRoot, join(home, '.harnessmith', 'state'));
   assert.equal(defaults.memoryHome, canonicalPath(join(home, '.harnessmith', 'memory')));

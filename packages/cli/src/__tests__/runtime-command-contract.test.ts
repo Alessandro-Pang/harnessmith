@@ -4,11 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { onTestFinished, test } from 'vitest';
-import {
-  capturedIo,
-  harnessRuntime,
-} from '../../../../packages/harness/src/__tests__/helpers/harness.js';
-import { createHarnessProgram } from '../../../../packages/harness/src/cli.js';
+import { capturedIo, harnessRuntime } from '../../../harness/src/__tests__/helpers/harness.js';
+import { createHarnessProgram } from '../../../harness/src/cli.js';
 import { createProgram } from '../app/program.js';
 import { formatRuntimeCommandsHelp, runtimeCommandNames } from '../runtime/runtime-entry.js';
 

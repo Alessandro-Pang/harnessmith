@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
-import { isExecutableVerificationPath } from '../../evaluation/capability-evidence.js';
+import { isExecutableVerificationPath } from '../../evaluation/reporting/capability-evidence.js';
 
 interface PromptRule {
   id?: unknown;

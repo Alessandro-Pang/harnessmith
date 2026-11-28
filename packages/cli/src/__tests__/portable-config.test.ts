@@ -12,10 +12,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { createProgram } from '../app/program.js';
+import { executeCommand } from '../application/command-executor.js';
 import {
   applyPortableConfigImport,
   createPortableConfigBundle,
@@ -376,5 +379,96 @@ test('CLI handlers preview export and require an exact proposal before import', 
   assert.equal(
     readFileSync(join(target.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), 'utf8'),
     '# command\n',
+  );
+});
+
+test('global --dry-run keeps export --output and confirmed import fully read-only', async () => {
+  const source = fixture('harnessmith-portable-dry-run-source-');
+  const target = fixture('harnessmith-portable-dry-run-target-');
+  write(join(source.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), '# dry run\n');
+  const bundlePath = join(source.root, 'bundle.json');
+  writePortableConfigBundle(bundlePath, createPortableConfigBundle({ env: source.env }));
+  const preview = planPortableConfigImport(bundlePath, { env: target.env });
+  const dryOutput = join(source.root, 'dry-run-bundle.json');
+  const logs: string[] = [];
+  const program = createProgram(async (command, options) => {
+    await executeCommand(command, options, {
+      env: command === 'export' ? source.env : target.env,
+      io: { log: (value) => logs.push(String(value)) },
+      input: new PassThrough(),
+      output: new PassThrough(),
+    });
+  });
+
+  await program.parseAsync(['--dry-run', 'export', '--output', dryOutput, '--json'], {
+    from: 'user',
+  });
+  assert.equal(existsSync(dryOutput), false);
+  assert.equal(JSON.parse(elementAt(logs, 0)).kind, 'harnessmith-portable-config');
+
+  await program.parseAsync(
+    [
+      '--dry-run',
+      'import',
+      '--input',
+      bundlePath,
+      '--proposal',
+      preview.proposalId,
+      '--yes',
+      '--json',
+    ],
+    { from: 'user' },
+  );
+  const plan = JSON.parse(elementAt(logs, 1));
+  assert.equal(plan.applied, false);
+  assert.equal(plan.proposalId, preview.proposalId);
+  assert.ok(plan.changes.every(({ action }: { action: string }) => action === 'create'));
+  assert.equal(existsSync(target.env.HARNESS_PERSONAL_HOME), false);
+
+  const textLogs: string[] = [];
+  const io = { log: (value: unknown) => textLogs.push(String(value)) };
+  assert.equal(
+    executePortableConfigExport(
+      { agent: [], project: source.root, output: dryOutput, dryRun: true },
+      { env: source.env, io },
+    ),
+    0,
+  );
+  assert.ok(textLogs.some((line) => /Persisted: no \(dry-run preview, not applied\)/.test(line)));
+  assert.equal(existsSync(dryOutput), false);
+  assert.equal(
+    executePortableConfigImport(
+      {
+        agent: [],
+        project: target.root,
+        input: bundlePath,
+        proposal: preview.proposalId,
+        yes: true,
+        dryRun: true,
+      },
+      { env: target.env, io },
+    ),
+    0,
+  );
+  assert.ok(textLogs.some((line) => /import: preview \(dry-run, not applied\)/.test(line)));
+  assert.equal(existsSync(target.env.HARNESS_PERSONAL_HOME), false);
+
+  // The same proposal still applies once --dry-run is removed.
+  assert.equal(
+    executePortableConfigImport(
+      {
+        agent: [],
+        project: target.root,
+        input: bundlePath,
+        proposal: preview.proposalId,
+        yes: true,
+      },
+      { env: target.env, io: { log: () => undefined } },
+    ),
+    0,
+  );
+  assert.equal(
+    readFileSync(join(target.env.HARNESS_PERSONAL_HOME, 'AGENTS.md'), 'utf8'),
+    '# dry run\n',
   );
 });

@@ -70,14 +70,14 @@ in detail mode go into `omitted`. Neither mode performs repairs, archiving, migr
 the manifest's `actionAliases` and `conceptAliases`, without loading bodies. Use the constrained `--intent` when
 the action can be reliably determined; when it is not provided, only conservative automatic inference is
 performed. The JSON report keeps the caller's `rawQuery` and the `normalizedQuery` used for matching, explicitly
-distinguishes `matched`, `unmatched`, and `ambiguous`, and provides `top1` only when there is a single action;
+distinguishes `matched`, `unmatched`, and `ambiguous`, and provides `primaryPlaybook` only when there is a single action;
 no match or multiple real actions returns exit 2 rather than guessing by entry order (the manifest has no
 `priority` field). It would rather make you ask again than give a wrong answer that looks certain. Supporting
 topics are stably sorted by the number of matched aliases and at most four are returned; required topics have
 their own budget of four and never consume supporting slots, those beyond it go into `omittedRequiredTopics` and
 return exit 2, while optional candidates go into `omittedTopics`. Low-frequency
 deferred references go separately into `references`/`omittedReferences`; omission there only means loaded on
-demand, not nonexistent. This structured contract is version 3. Routing is only responsible for document
+demand, not nonexistent. This structured contract is version 4. Routing is only responsible for document
 discovery; it does not convey authorization:
 
 ```bash
@@ -129,16 +129,15 @@ harnessmith project inspect /path/to/project --json
 - `init global` initializes shared global Memory: it creates only missing files, never overwrites existing
   content, and repairs the profile route in `core.md` when needed.
 - `init personal` initializes the personal overlay (README, AGENTS.md, the canonical Repository Map YAML, and its
-  generated view), creating only missing files. The one narrow exception is stale-pointer repair: pre-hub
-  `~/.agent-harness/projects/repository-map.md` pointers inside existing files are replaced in place with the
-  current pointer, and no other user content is overwritten.
-- `init project [path]` initializes the project's `.agent-docs/` Memory scaffolding and in-project ignore files;
-  the current directory is used when the path is omitted.
+  generated view), creating only missing files; existing user content is never overwritten.
+- `init project [path]` initializes the central project Memory store and optional recorded `.agent-docs` projection;
+  the current directory is used when the path is omitted. `--projection` also creates the controlled root projection
+  (equivalent to `project projection create --yes`); without it the checkout stays clean.
 - `project inspect [path] --json` inspects project context read-only.
 
 ## Project identity and Memory bundles
 
-`project list/status` reads local associations. `project bind <projectId>` explicitly binds a known identity; `project reconcile --roots <paths...>` scans only explicitly authorized roots. A unique remote match may be included in a bulk proposal, while missing remotes, multiple candidates, and existing conflicts are never silently selected. A binding is written only when the same `--proposal <id> --yes` is supplied. Bindings and search indexes remain in device-local state, not project Memory content.
+`project list/status` reads local associations. `project bind <projectId>` explicitly binds a known identity and initializes the same central context as `init project` (binding, store manifest, project record, and Memory scaffolding); a bare binding without central context is never left behind. `project reconcile --roots <paths...>` scans only explicitly authorized roots. A unique remote match may be included in a bulk proposal, while missing remotes, multiple candidates, and existing conflicts are never silently selected. A binding is written only when the same `--proposal <id> --yes` is supplied. Bindings and search indexes remain in device-local state, not project Memory content.
 
 ```bash
 harnessmith project list --json
@@ -158,19 +157,16 @@ harnessmith backup sync /path/to/bundle --project /path/to/project --proposal <p
 
 Apply requires the same proposal, recomputes staging, base, and target digests inside the Memory lock, and preserves pre-images plus a device-local journal. This is not multi-primary real-time synchronization or automatic convergence.
 
-## Optional central store, migration, and projection
+## Central store and projection
 
-Legacy projects continue using `<project>/.agent-docs`; an existing backup binding does not enable central storage. `project store init` only initializes the separate store. `project migrate` creates a proposal, then apply copies the complete Memory root, preserves the legacy tree, and switches the explicit binding. An unavailable central store reports conflict rather than silently reading the old copy. Rollback switches back only when central content has not drifted, while `project verify` checks context, records, and Memory content.
+Every project uses the central `projectMemoryStore`; there is no legacy layout, migration command, or fallback to a checkout Memory directory. Normal project initialization creates the schema 2 binding, store manifest, project record, and Memory scaffolding through one transaction. `project store init` initializes only the shared store manifest, while `project verify` checks the active context, records, and Memory content. An existing real `<project>/.agent-docs` directory is treated as unmanaged content and fails closed without being read, moved, or deleted.
 
 ```bash
 harnessmith project store init --json
-harnessmith project migrate /path/to/project --json
-harnessmith project migrate /path/to/project --proposal <proposalId> --yes --json
 harnessmith project verify /path/to/project --json
-harnessmith project migrate /path/to/project --rollback <proposalId> --yes --json
 ```
 
-`project move --from <old> --to <new>` uses the same proposal/apply boundary. Legacy moves the Memory directory; central only changes the checkout binding. Task rebase preserves old evidence and its cwd, but passed acceptance on an active Task becomes inconclusive and must be verified in the new workspace. Controlled projection additionally requires explicit create/remove `--yes` and a device-local identity record; ordinary or retargeted `.agent-docs` symlinks are never followed.
+`project move --from <old> --to <new>` uses the same proposal/apply boundary but changes only the checkout binding and projection ownership. Task rebase preserves evidence and its original cwd, but passed acceptance on an active Task becomes inconclusive and must be verified in the new workspace. Controlled projection additionally requires explicit create/remove `--yes` and a device-local identity record; ordinary or retargeted `.agent-docs` symlinks are never followed.
 
 ```bash
 harnessmith project move --from /path/to/old --to /path/to/new --json
@@ -201,7 +197,7 @@ harnessmith backup disable --project /path/to/project --json
 harnessmith backup restore --from /path/to/backup.git --device <deviceId> --project /path/to/target --json
 ```
 
-Git restore materializes an immutable bundle from the selected device ref, fully inspects it, and retains the same proposal/apply contract. There is still no global live store, multi-device active Task/Handoff synchronization, or bidirectional durable merge.
+Git restore materializes an immutable bundle from the selected device ref, fully inspects it, and retains the same proposal/apply contract. The central store remains device-local; it does not provide multi-device active Task/Handoff synchronization or bidirectional durable merge.
 
 ## Host signal replay: read-only idempotent determination
 
@@ -245,8 +241,8 @@ bindings. It does not infer workstream completion from Task completion, and it d
 acceptance evidence or a source of truth. Relationships are relationships; acceptance is acceptance.
 
 `memory maintain` only reports unindexed, expired, duplicate, archivable, and supersession-relationship
-anomalies; it never deletes or rewrites on its own. Old metadata goes through `memory migrate` to generate a
-proposal first; a write happens only when the proposal state is ready and `--apply` is passed explicitly.
+anomalies; it never deletes or rewrites on its own. Only the current metadata schema is supported; there is
+no legacy-format migration command.
 `supersede` establishes supersession relationships, `archive` handles only closed content, and `promote` only
 outputs proposals to promote content to the authoritative fact layer.
 
@@ -331,8 +327,6 @@ harnessmith repository-map render --write
 harnessmith repository-map discover packages --apply
 harnessmith repository-map verify --record --json
 harnessmith repository-map maintain --json
-harnessmith repository-map migrate /absolute/candidate.yaml --json
-harnessmith repository-map migrate /absolute/candidate.yaml --apply --json
 harnessmith repository-map reconcile /absolute/observations.json --json
 harnessmith repository-map reconcile /absolute/observations.json --apply --json
 ```
@@ -344,13 +338,10 @@ observations can only form review proposals — they are never written back auto
 extractor claims to be deterministic. Between "self-declared deterministic" and "verifiably deterministic"
 stands human review.
 
-`migrate <canonical>` migrates an explicitly supplied candidate YAML into the canonical map: it verifies the
-authoritative sources on both sides first, and only a `ready` report plus `--apply` writes the canonical YAML,
-the generated view, and the verification state; an existing legacy Markdown view is backed up as
-`projects/repository-map.legacy.md` first, and an already-existing backup blocks a second migration.
 `reconcile <observations>` deduplicates an observation set and emits review proposals; `--apply` applies only
-eligible observations from built-in deterministic extractors, and everything else still forms proposals. Both
-commands are proposal-only by default, and `--json` writes a machine-readable report.
+eligible observations from built-in deterministic extractors, and everything else still forms proposals. It
+is proposal-only by default, and `--json` writes a machine-readable report. There is no legacy Markdown view
+migration command; an existing view without the generated marker is never overwritten.
 
 ## Task: the long-running task ledger with acceptance criteria
 

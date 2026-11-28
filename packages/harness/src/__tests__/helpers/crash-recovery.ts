@@ -57,21 +57,3 @@ export function moveCrashCode(): string {
     `});`,
   ].join('\n');
 }
-
-export function migrationCrashCode(): string {
-  const helper = join(packageRoot, 'packages/harness/src/__tests__/helpers/harness.ts');
-  const migration = join(
-    packageRoot,
-    'packages/harness/src/lib/project/project-memory-migration.ts',
-  );
-  return [
-    `import { join } from 'node:path';`,
-    `import { harnessRuntime } from ${JSON.stringify(helper)};`,
-    `import { applyProjectMemoryMigration } from ${JSON.stringify(migration)};`,
-    `const [root, proposalId, hook] = process.argv.slice(1);`,
-    `const runtime = harnessRuntime(root);`,
-    `applyProjectMemoryMigration(runtime, join(root, 'checkout'), proposalId, {`,
-    `  [hook]: () => process.exit(9),`,
-    `});`,
-  ].join('\n');
-}

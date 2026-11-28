@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { archiveMemory, supersedeMemory } from '../commands/memory/memory-lifecycle.js';
-import { memoryMigrate } from '../commands/memory/memory-migration.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 test('maintenance mutations never initialize a missing project memory root', () => {
@@ -15,8 +14,6 @@ test('maintenance mutations never initialize a missing project memory root', () 
   const operations = [
     (project: string) => archiveMemory(runtime, project, 'missing', {}, capturedIo()),
     (project: string) => supersedeMemory(runtime, project, 'missing', 'replacement', capturedIo()),
-    (project: string) =>
-      memoryMigrate(runtime, project, 'missing', '{}', { apply: true }, capturedIo()),
   ];
 
   for (const [index, operation] of operations.entries()) {

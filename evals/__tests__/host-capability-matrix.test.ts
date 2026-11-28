@@ -8,7 +8,7 @@ import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.
 import {
   buildHostCapabilityMatrixReport,
   readHostCapabilityMatrix,
-} from '../../scripts/evaluation/eval-host-capability-matrix.js';
+} from '../../scripts/evaluation/reporting/eval-host-capability-matrix.js';
 import {
   candidateArtifact,
   currentFingerprint,

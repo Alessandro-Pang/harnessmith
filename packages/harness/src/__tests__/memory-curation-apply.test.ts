@@ -10,6 +10,7 @@ import { captureFinding } from '../commands/memory/memory-finding.js';
 import { captureInput } from '../commands/memory/memory-input.js';
 import { initTask } from '../commands/task/task.js';
 import { digestPath } from '../lib/filesystem/files.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { readTask } from '../lib/task/task-store.js';
 import { applyMemoryCuration, memoryCuration } from '../program/memory/memory-curation-apply.js';
 import { capturedIo, first, harnessRuntime } from './helpers/harness.js';
@@ -27,7 +28,7 @@ function fixture(taskId = 'curation-apply-task') {
     { project, id: taskId, objective: 'Apply curation', acceptance: ['Independent gate'] },
     capturedIo(),
   );
-  return { root, project, runtime, taskId, memoryRoot: join(project, '.agent-docs') };
+  return { root, project, runtime, taskId, memoryRoot: resolveMemoryRoot(runtime, project) };
 }
 
 function proposals(report: ReturnType<typeof curateMemory>) {
@@ -112,7 +113,10 @@ test('explicit curation close applies through the typed command and replay fails
   assert.equal(first(result.items).validation.status, 'passed');
   assert.match(readFileSync(input.path, 'utf8'), /status: complete/);
   assert.match(readFileSync(input.path, 'utf8'), /close-reason: workstream-complete/);
-  assert.equal(readTask(project, taskId).value.status, 'in_progress');
+  assert.equal(
+    readTask(project, taskId, resolveMemoryRoot(runtime, project)).value.status,
+    'in_progress',
+  );
   assert.equal(result.remainingValidation.status, 'passed');
   assert.ok(
     !result.remainingProposals.some(({ proposalId }) => proposalId === proposal.proposalId),

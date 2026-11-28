@@ -31,10 +31,7 @@ test('initTask writes ledger, progress, and core into the central context root o
   expect(readFileSync(join(memoryRoot, 'core.md'), 'utf8')).toContain(
     'memory:working/central-init-task/progress',
   );
-  expect(existsSync(join(projectRoot, '.agent-docs', 'working'))).toBe(false);
-  expect(readFileSync(join(projectRoot, '.agent-docs', 'core.md'), 'utf8')).not.toContain(
-    'central-init-task',
-  );
+  expect(existsSync(join(projectRoot, '.agent-docs'))).toBe(false);
   expect(readTask(projectRoot, created.id, memoryRoot).value.id).toBe(created.id);
 });
 
@@ -50,7 +47,8 @@ test('checkpoint, status, acceptance, verification, and closure stay in the cent
     },
     capturedIo(),
   );
-  const legacyCoreBefore = readFileSync(join(projectRoot, '.agent-docs', 'core.md'), 'utf8');
+  const legacyCoreBefore = existsSync(join(projectRoot, '.agent-docs'));
+  expect(legacyCoreBefore).toBe(false);
   writeFileSync(join(projectRoot, 'scope.txt'), 'stable\n');
 
   const checkpointed = checkpointTask(
@@ -127,8 +125,7 @@ test('checkpoint, status, acceptance, verification, and closure stay in the cent
   expect(readFileSync(join(memoryRoot, 'core.md'), 'utf8')).not.toContain(
     'memory:working/central-lifecycle-task/progress',
   );
-  expect(existsSync(join(projectRoot, '.agent-docs', 'working'))).toBe(false);
-  expect(readFileSync(join(projectRoot, '.agent-docs', 'core.md'), 'utf8')).toBe(legacyCoreBefore);
+  expect(existsSync(join(projectRoot, '.agent-docs'))).toBe(false);
 });
 
 test('mutating task commands fail closed on a conflicting central context without legacy writes', () => {

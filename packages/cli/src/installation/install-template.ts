@@ -1,36 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
-import { basename, dirname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, join, resolve, sep } from 'node:path';
 import type { UserDataPaths } from '../shared/types.js';
-
-function resolvePackageRoot(start: string): string {
-  let current = resolve(start);
-  for (;;) {
-    try {
-      const manifest = JSON.parse(readFileSync(join(current, 'package.json'), 'utf8')) as {
-        name?: string;
-      };
-      if (
-        manifest.name === 'harnessmith' &&
-        existsSync(join(current, 'template', 'skills', 'agent-harness'))
-      )
-        return current;
-    } catch {
-      // Missing or malformed manifests do not identify the distribution root.
-    }
-    const parent = dirname(current);
-    if (parent === current) throw new Error('Unable to locate Harnessmith package root');
-    current = parent;
-  }
-}
-
-const packageRoot = resolvePackageRoot(dirname(fileURLToPath(import.meta.url)));
-export const templateRoot = packageRoot;
-export const harnessTemplateRoot = join(packageRoot, 'template', 'skills', 'agent-harness');
-export const packageVersion = JSON.parse(
-  readFileSync(join(packageRoot, 'package.json'), 'utf8'),
-).version;
 
 function owner(env: NodeJS.ProcessEnv): string {
   if (env.HARNESS_OWNER) return env.HARNESS_OWNER;

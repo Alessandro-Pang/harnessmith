@@ -3,7 +3,7 @@ import {
   exactCloseHandoffCommandTokens,
   isExplicitProfileControlRoutingViolation,
   sanitizeAndBoundArtifact,
-} from '../eval-codex-support.mjs';
+} from '../support/eval-codex-support.mjs';
 
 /**
  * @param {import('./execution-types.mjs').ScenarioExecutionContext} context

@@ -1,4 +1,4 @@
-import { exactCommandTokens, parseInstallCaptureEnvelope } from '../eval-codex-support.mjs';
+import { exactCommandTokens, parseInstallCaptureEnvelope } from '../support/eval-codex-support.mjs';
 import { exactJsonObject } from './runtime.mjs';
 
 /**

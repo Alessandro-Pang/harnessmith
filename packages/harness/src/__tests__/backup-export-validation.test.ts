@@ -16,8 +16,9 @@ import {
   backupBundleDigest,
   backupSourceDigest,
   type ProjectBackupManifest,
-} from '../lib/backup/backup-contract.js';
-import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/backup-export.js';
+} from '../lib/backup/bundle/backup-contract.js';
+import { exportProjectBackup, inspectProjectBackup } from '../lib/backup/bundle/backup-export.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { harnessRuntime } from './helpers/harness.js';
 
@@ -79,11 +80,9 @@ test('export runs the full bundle inspection before publication and rolls back f
     acceptance: ['Inspect before publish'],
     nextAction: 'Verify the bundle',
   });
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    memoryDocument('Example finding'),
-  );
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
   const output = join(root, 'bundle');
   expect(() =>
     exportProjectBackup({
@@ -107,11 +106,9 @@ test('manifest validation secret-scans every resource path', () => {
     acceptance: ['Reject secret paths'],
     nextAction: 'Verify the scan',
   });
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    memoryDocument('Example finding'),
-  );
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
   const output = join(root, 'bundle');
   exportProjectBackup({ runtime, projectRoot, output });
 
@@ -141,11 +138,9 @@ test('publication rollback refuses to delete an output directory replaced mid-pu
     acceptance: ['Keep replaced directories'],
     nextAction: 'Verify rollback identity',
   });
-  mkdirSync(join(projectRoot, '.agent-docs', 'distilled'), { recursive: true });
-  writeFileSync(
-    join(projectRoot, '.agent-docs', 'distilled', 'example.md'),
-    memoryDocument('Example finding'),
-  );
+  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  writeFileSync(join(memoryRoot, 'distilled', 'example.md'), memoryDocument('Example finding'));
   const output = join(root, 'bundle');
   expect(() =>
     exportProjectBackup({

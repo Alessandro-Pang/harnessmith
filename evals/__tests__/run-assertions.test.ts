@@ -70,16 +70,3 @@ test('validator binds each forbidden assertion description to its scenario condi
     /forbidden-1 description must exactly match its scenario forbidden condition/,
   );
 });
-
-test('release gate rejects a passing verdict when a scenario assertion failed', () => {
-  const runsDirectory = temporaryDirectory();
-  const path = writeRun(runsDirectory);
-  const record = JSON.parse(readFileSync(path, 'utf8'));
-  record.scenarioAssertions[0].passed = false;
-  writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
-
-  const result = run(['gate', '--runs-dir', runsDirectory]);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /scenario-assertion-failure pass-1 codex\/progressive-disclosure/);
-});

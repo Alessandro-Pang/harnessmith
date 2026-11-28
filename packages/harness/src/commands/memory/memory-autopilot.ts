@@ -1,8 +1,19 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseFrontmatter, updateFrontmatter } from '../../lib/documentation/frontmatter.js';
+import { parseFrontmatter, updateFrontmatter } from '../../lib/contract/frontmatter.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
+import { withMemoryLock } from '../../lib/filesystem/memory-lock.js';
 import { assertSafePath } from '../../lib/filesystem/safe-path.js';
-import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/memory-core.js';
+import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/core/memory-core.js';
+import { memoryReference, readMemoryDocument } from '../../lib/memory/core/memory-path.js';
+import { validateMemoryPreflight } from '../../lib/memory/core/memory-preflight.js';
+import { contextProjectRoot } from '../../lib/memory/core/memory-root-kind.js';
+import {
+  type MemoryWriteResult,
+  output,
+  validateUnchanged,
+  writeValidated,
+} from '../../lib/memory/core/memory-write.js';
 import {
   assertHandoffOptions,
   assertHandoffSessionId,
@@ -12,25 +23,18 @@ import {
   removeHandoffCoreReference,
   renderHandoff,
   resolveHandoffTarget,
-} from '../../lib/memory/memory-handoff.js';
-import { withMemoryLock } from '../../lib/memory/memory-lock.js';
-import { memoryReference, readMemoryDocument } from '../../lib/memory/memory-path.js';
-import { validateMemoryPreflight } from '../../lib/memory/memory-preflight.js';
-import { contextProjectRoot } from '../../lib/memory/memory-root-kind.js';
-import {
-  type MemoryWriteResult,
-  output,
-  validateUnchanged,
-  writeValidated,
-} from '../../lib/memory/memory-write.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
+} from '../../lib/memory/handoff/memory-handoff.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
 import { withProjectMemoryTransaction } from '../../lib/project/project-memory.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { readTask } from '../../lib/task/task-store.js';
-import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
+import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
-export type { CloseHandoffOptions, HandoffOptions } from '../../lib/memory/memory-handoff.js';
+export type {
+  CloseHandoffOptions,
+  HandoffOptions,
+} from '../../lib/memory/handoff/memory-handoff.js';
 
 export function captureHandoff(
   runtime: Runtime,
@@ -59,7 +63,7 @@ export function captureHandoff(
       const reference = `memory:${memoryReference(memoryRoot, path)}`;
       const reconciled = reconcileHandoffOptions(options, existing);
       if (reconciled.taskId) {
-        const task = readTask(contextProjectRoot(context), reconciled.taskId).value;
+        const task = readTask(contextProjectRoot(context), reconciled.taskId, memoryRoot).value;
         if (['complete', 'superseded'].includes(task.status)) {
           throw new Error(`Cannot capture a handoff for closed task ${task.id}`);
         }
@@ -151,7 +155,7 @@ export function closeHandoff(
     }
     const taskId = metadata.get('task-id');
     if (typeof taskId === 'string') {
-      const task = readTask(contextProjectRoot(context), taskId).value;
+      const task = readTask(contextProjectRoot(context), taskId, memoryRoot).value;
       if (!['complete', 'superseded'].includes(task.status)) {
         throw new Error(`Cannot close handoff while task ${task.id} is ${task.status}`);
       }

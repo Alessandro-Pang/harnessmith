@@ -7,6 +7,7 @@ import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { memoryList } from '../commands/memory/memory.js';
 import { memoryMaintenance } from '../commands/memory/memory-maintenance.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function memoryDocument(title: string): string {
@@ -37,7 +38,7 @@ test('memory titles and managed paths cannot inject forged output lines', () => 
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const titlePath = join(memoryRoot, 'unsafe-title.md');
   writeFileSync(
     titlePath,

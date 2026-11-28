@@ -1,29 +1,29 @@
+import { otherTaskOwners, taskReferences } from '../../lib/contract/workflow-relations.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
+import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
+import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
 import {
   type CurationDocument,
   canonicalMemoryReference,
   loadCurationDocuments,
-} from '../../lib/memory/memory-curation-documents.js';
-import { buildCurationProposals } from '../../lib/memory/memory-curation-proposals.js';
+} from '../../lib/memory/curation/memory-curation-documents.js';
+import { buildCurationProposals } from '../../lib/memory/curation/memory-curation-proposals.js';
 import type {
   CurationCandidate,
   CurationOptions,
   CurationOutcome,
   MemoryCurationReport,
-} from '../../lib/memory/memory-curation-types.js';
-import { resolveMemoryRoot } from '../../lib/memory/memory-path.js';
-import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
+} from '../../lib/memory/curation/memory-curation-types.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { projectRoot, readTask } from '../../lib/task/task-store.js';
-import { otherTaskOwners, taskReferences } from '../../lib/workflow/workflow-relations.js';
-import { calendarDate } from '../../runtime.js';
 import type { Io, Runtime, TaskStatus } from '../../types.js';
 
-export type { CurationApplySelection } from '../../lib/memory/memory-curation-contract.js';
+export type { CurationApplySelection } from '../../lib/memory/curation/memory-curation-contract.js';
 
 export type {
   CurationOptions,
   MemoryCurationReport,
-} from '../../lib/memory/memory-curation-types.js';
+} from '../../lib/memory/curation/memory-curation-types.js';
 
 const outcomes = new Set<CurationOutcome>([
   'phase-complete',
@@ -190,7 +190,7 @@ export function curateMemory(
   const root = projectRoot(project);
   const memoryRoot = resolveMemoryRoot(runtime, root);
   validateMemoryRoot(memoryRoot, io, { quietSuccess: true, rootKind: 'project' });
-  const task = readTask(root, options.task).value;
+  const task = readTask(root, options.task, memoryRoot).value;
   const outcome = options.outcome ?? defaultOutcome(task.status);
   if (!outcomes.has(outcome)) throw new Error(`Invalid curation outcome: ${String(outcome)}`);
   const workstream = options.workstream?.trim() || task.id;

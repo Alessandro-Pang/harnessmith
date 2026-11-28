@@ -58,7 +58,7 @@ export async function reviewScenarioAssertions(
 async function requestSemanticReview(context, artifacts, evaluation, observationsText) {
   const requests = artifacts.observationArtifact.semanticReviewRequests ?? [];
   try {
-    const { runSemanticReview } = await import('../eval-semantic-review.ts');
+    const { runSemanticReview } = await import('../semantic-review/eval-semantic-review-run.ts');
     const criteria = requests.map((request) => ({
       criterionId: request.assertionId,
       criterion: request.criterion,

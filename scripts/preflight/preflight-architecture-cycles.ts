@@ -57,11 +57,7 @@ function cycleKey(component: readonly string[]): string {
   return [...component].sort().join(' -> ');
 }
 
-export function checkAreaImportCycles(
-  sourceRoot: string,
-  declared: readonly (readonly string[])[],
-  check: Check,
-): void {
+export function checkAreaImportCycles(sourceRoot: string, check: Check): void {
   const relativePaths = globSync(['**/*.ts'], { cwd: sourceRoot }).filter(
     (path) => !path.includes('__tests__/'),
   );
@@ -71,11 +67,6 @@ export function checkAreaImportCycles(
   }
 
   const actualKeys = new Set(areaImportCycles(sourceRoot).map(cycleKey));
-  const declaredKeys = new Set(declared.map(cycleKey));
-  for (const cycle of actualKeys) {
-    if (!declaredKeys.has(cycle)) check(false, `${sourceRoot}: new cross-area cycle: ${cycle}`);
-  }
-  // Retiring a legacy cycle is progress, not drift. Only newly introduced components fail.
-  if ([...actualKeys].every((cycle) => declaredKeys.has(cycle)))
-    check(true, `${sourceRoot} introduces no cross-area cycles beyond the declared baseline`);
+  for (const cycle of actualKeys) check(false, `${sourceRoot}: cross-area cycle: ${cycle}`);
+  if (actualKeys.size === 0) check(true, `${sourceRoot} has no cross-area cycles`);
 }

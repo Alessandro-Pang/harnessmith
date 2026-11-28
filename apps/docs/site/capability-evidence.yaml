@@ -88,7 +88,7 @@ claims:
     claim: Mark, dispose, retain, and dry-run report managed temporary resources without wildcard deletion.
     implementation:
       - packages/cli/src/temporary-resources/temporary-resource.ts
-      - packages/cli/src/installation/user-data-lock.ts
+      - packages/cli/src/shared/user-data-lock.ts
       - packages/harness/src/lib/filesystem/user-data-lock.ts
       - scripts/temporary-resources/temp-resources.ts
     verification:
@@ -101,7 +101,7 @@ claims:
     claim: Fail closed when source ownership, work-state write boundaries, task completion gates, or capability evidence contracts drift.
     implementation:
       - scripts/preflight/preflight-architecture.ts
-      - scripts/evaluation/capability-evidence.ts
+      - scripts/evaluation/reporting/capability-evidence.ts
       - scripts/preflight/preflight-docs.ts
     verification:
       - packages/cli/src/__tests__/preflight-architecture.test.ts
@@ -123,9 +123,9 @@ claims:
     owner: embedded Harness Memory runtime
     claim: Evaluate Memory capture candidates with negative eligibility first and return stable machine-readable status and reason codes before any typed mutation.
     implementation:
-      - packages/harness/src/lib/memory/memory-capture-eligibility.ts
+      - packages/harness/src/lib/memory/input/memory-capture-eligibility.ts
       - packages/harness/src/program/memory/memory-capture-eligibility.ts
-      - packages/harness/src/lib/memory/memory-write.ts
+      - packages/harness/src/lib/memory/core/memory-write.ts
     verification:
       - packages/harness/src/__tests__/memory-capture-eligibility.test.ts
       - packages/harness/src/__tests__/memory-finding.test.ts
@@ -162,7 +162,7 @@ claims:
     implementation:
       - packages/harness/src/commands/memory/memory-curation.ts
       - packages/harness/src/program/memory/memory-curation-apply.ts
-      - packages/harness/src/lib/memory/memory-curation-contract.ts
+      - packages/harness/src/lib/memory/curation/memory-curation-contract.ts
     verification:
       - packages/harness/src/__tests__/memory-curation.test.ts
       - packages/harness/src/__tests__/memory-curation-apply.test.ts
@@ -211,13 +211,13 @@ claims:
     owner: embedded Harness project Memory backup runtime
     claim: Export selected project Memory into a versioned create-only bundle, inspect all resources and digests, and restore durable documents, archived history, and fresh Task transfer briefs through proposal-bound transactions without importing old acceptance evidence. Optional per-project Git backup is disabled by default, reconciles current source digests, and pushes only device refs without force; durable selective sync is a separate explicit proposal/apply workflow rather than multi-primary real-time convergence.
     implementation:
-      - packages/harness/src/lib/backup/backup-contract.ts
-      - packages/harness/src/lib/backup/backup-export.ts
-      - packages/harness/src/lib/backup/backup-restore.ts
-      - packages/harness/src/lib/backup/git-backup.ts
-      - packages/harness/src/lib/backup/git-backup-run.ts
-      - packages/harness/src/lib/backup/identity.ts
-      - packages/harness/src/lib/backup/task-restore.ts
+      - packages/harness/src/lib/backup/bundle/backup-contract.ts
+      - packages/harness/src/lib/backup/bundle/backup-export.ts
+      - packages/harness/src/lib/backup/restore/backup-restore.ts
+      - packages/harness/src/lib/backup/git/git-backup.ts
+      - packages/harness/src/lib/backup/git/git-backup-run.ts
+      - packages/harness/src/lib/memory/project/project-binding.ts
+      - packages/harness/src/lib/backup/restore/task-restore.ts
       - template/skills/agent-harness/assets/schemas/project-backup-manifest.schema.json
     verification:
       - packages/harness/src/__tests__/backup-bundle.test.ts
@@ -234,11 +234,11 @@ claims:
     owner: embedded Harness durable selective sync runtime
     claim: Stage and validate typed durable Memory before proposal-bound apply, enforce identity and conflict matrices, preserve pre-images and per-project journals, and never synchronize active Tasks, Handoffs, core, acceptance evidence, or deletions.
     implementation:
-      - packages/harness/src/lib/backup/sync-plan.ts
-      - packages/harness/src/lib/backup/sync-allowlist.ts
-      - packages/harness/src/lib/backup/sync-matrix.ts
-      - packages/harness/src/lib/backup/sync-apply.ts
-      - packages/harness/src/lib/backup/sync-journal.ts
+      - packages/harness/src/lib/backup/sync/sync-plan.ts
+      - packages/harness/src/lib/backup/sync/sync-allowlist.ts
+      - packages/harness/src/lib/backup/sync/sync-matrix.ts
+      - packages/harness/src/lib/backup/sync/sync-apply.ts
+      - packages/harness/src/lib/backup/sync/sync-journal.ts
     verification:
       - packages/harness/src/__tests__/backup-sync-allowlist.test.ts
       - packages/harness/src/__tests__/backup-sync-matrix.test.ts
@@ -248,11 +248,11 @@ claims:
   - id: central-project-memory-store
     status: implemented
     owner: embedded Harness project Memory context and central store
-    claim: Preserve legacy Memory by default while supporting proposal-bound whole-root migration to an explicit central store, verified rollback, checkout moves with Task rebase, and identity-checked root projections without following unrecorded or retargeted symlinks.
+    claim: Use one central project Memory store with schema 2 checkout bindings, atomic initialization, proposal-bound checkout moves with Task rebase, and identity-checked optional projections; legacy directories and records fail closed without migration or fallback.
     implementation:
-      - packages/harness/src/lib/memory/project-memory-context.ts
-      - packages/harness/src/lib/memory/central-store.ts
-      - packages/harness/src/lib/project/project-memory-migration.ts
+      - packages/harness/src/lib/memory/project/project-memory-context.ts
+      - packages/harness/src/lib/memory/project/central-store.ts
+      - packages/harness/src/lib/project/project-memory.ts
       - packages/harness/src/lib/project/project-move.ts
       - packages/harness/src/lib/project/project-projection.ts
       - packages/harness/src/lib/task/task-store.ts
@@ -287,7 +287,6 @@ claims:
     claim: Validate maintainer-attested Host Eval records against the exact candidate artifact and release policy.
     implementation:
       - scripts/evaluation/records/eval-gate.ts
-      - scripts/evaluation/records/eval-gate-failure.ts
       - scripts/evaluation/records/eval-fingerprint.ts
     verification:
       - evals/__tests__/gate-observability.test.ts
@@ -335,10 +334,10 @@ claims:
     owner: Codex Host Eval execution and evidence
     claim: Run the complete unified Codex registry against one authorized candidate and explicit model through shell-free bounded processes, disposable fixtures, independent verifiers, and suite evidence schema v2.
     implementation:
-      - scripts/evaluation/codex/eval-codex-suite.ts
-      - scripts/evaluation/codex/eval-codex-scenario-process.ts
-      - scripts/evaluation/codex/eval-codex-scenario.mjs
-      - scripts/evaluation/codex/eval-suite-evidence.ts
+      - scripts/evaluation/codex/suite/eval-codex-suite.ts
+      - scripts/evaluation/codex/transport/eval-codex-scenario-process.ts
+      - scripts/evaluation/codex/suite/eval-codex-scenario.mjs
+      - scripts/evaluation/codex/suite/eval-suite-evidence.ts
     verification:
       - evals/__tests__/eval-codex-transport.test.ts
       - evals/__tests__/eval-suite-scheduler.test.ts
@@ -362,8 +361,8 @@ claims:
     owner: unified Host evaluation and release verification
     claim: Bind behavior, Memory, reasoning-mode, playbook, and evidence-kind coverage to one candidate-bound Codex suite summary; incomplete or unsupported cells remain inconclusive.
     implementation:
-      - scripts/evaluation/codex/eval-codex-suite.ts
-      - scripts/evaluation/codex/eval-suite-registry.ts
+      - scripts/evaluation/codex/suite/eval-codex-suite.ts
+      - scripts/evaluation/codex/suite/eval-suite-registry.ts
       - scripts/evaluation/contracts/eval-coverage.ts
       - scripts/evaluation/contracts/eval-suite-gate.ts
     verification:
@@ -388,10 +387,10 @@ claims:
     claim: Diagnose repair candidates without writing, apply one content-bound proposal with exact authority and paths, and retain or roll back unverifiable recovery state.
     implementation:
       - packages/harness/src/commands/memory/memory-repair.ts
-      - packages/harness/src/lib/memory/memory-repair-plan.ts
-      - packages/harness/src/lib/memory/memory-repair-apply.ts
-      - packages/harness/src/lib/memory/memory-repair-journal.ts
-      - packages/harness/src/lib/memory/memory-repair-transaction.ts
+      - packages/harness/src/lib/memory/repair/memory-repair-plan.ts
+      - packages/harness/src/lib/memory/repair/memory-repair-apply.ts
+      - packages/harness/src/lib/memory/repair/memory-repair-journal.ts
+      - packages/harness/src/lib/memory/repair/memory-repair-transaction.ts
     verification:
       - packages/harness/src/__tests__/memory-repair.test.ts
 

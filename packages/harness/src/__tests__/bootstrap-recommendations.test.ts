@@ -5,8 +5,8 @@ import {
   type BootstrapMetadata,
   recommendedBootstrapReads,
 } from '../lib/bootstrap/bootstrap-memory.js';
-import type { MemoryCoreBudgetReport } from '../lib/memory/memory-core-budget.js';
-import type { MemoryMaintenanceReport } from '../lib/memory/memory-maintenance.js';
+import type { MemoryCoreBudgetReport } from '../lib/memory/core/memory-core-budget.js';
+import type { MemoryMaintenanceReport } from '../lib/memory/maintenance/memory-maintenance.js';
 
 function metadata(path: string, status: string, requiresReverification = false): BootstrapMetadata {
   return {
@@ -17,7 +17,7 @@ function metadata(path: string, status: string, requiresReverification = false):
     updated: '2026-09-01',
     title: path,
     factClass: requiresReverification ? ('current-state' as const) : null,
-    classification: requiresReverification ? 'explicit' : 'legacy-unclassified',
+    classification: requiresReverification ? 'explicit' : 'unclassified',
     requiresReverification,
   };
 }
@@ -41,7 +41,6 @@ test('bootstrap recommendations rank recovery context and explain duplicate evid
       workstreamInputs: ['workstream.md'],
       unindexed: ['unindexed.md', 'blocked.md'],
       genericActionInputs: [],
-      legacyInputs: [],
       expiredWorking: ['expired.md'],
       closed: ['closed.md'],
     } as unknown as MemoryMaintenanceReport,

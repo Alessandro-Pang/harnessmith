@@ -1,4 +1,4 @@
-import { applyProjectBackupSync, planProjectBackupSync } from '../../lib/backup/sync.js';
+import { applyProjectBackupSync, planProjectBackupSync } from '../../lib/backup/sync/index.js';
 import type { Io, Runtime } from '../../types.js';
 
 function print(io: Io, json: boolean, value: unknown, text: string): void {

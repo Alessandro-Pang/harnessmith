@@ -83,7 +83,7 @@ export function captureTaskEvidence(
         ...(value.host !== undefined ? { host: requiredString(value, 'host') } : {}),
       };
     }
-    if (type === 'legacy') throw new Error('Legacy evidence can only be migrated from an old task');
+    if (type === 'legacy') throw new Error('Legacy evidence is not supported');
     throw new Error(`Unsupported evidence type: ${String(type)}`);
   });
 }

@@ -8,6 +8,7 @@ import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { applyMemoryRepair, diagnoseMemoryRepair } from '../commands/memory/memory-repair.js';
 import { canonicalPath } from '../lib/filesystem/safe-path.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 test('repair rejects an active memory lock and reclaims only the exact stale lock through typed acquisition', () => {
@@ -18,7 +19,7 @@ test('repair rejects an active memory lock and reclaims only the exact stale loc
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(fixture);
   initProject(runtime, project, capturedIo());
-  const memoryRoot = canonicalPath(join(project, '.agent-docs'));
+  const memoryRoot = canonicalPath(resolveMemoryRoot(runtime, project));
   rmSync(join(memoryRoot, 'README.md'));
   const proposal = diagnoseMemoryRepair(runtime, project, capturedIo()).proposals.find(
     ({ action }) => action === 'initialize-missing-memory',

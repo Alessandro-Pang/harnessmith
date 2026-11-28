@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../release/npm-tarball.js';
-import { scenarioTurnPlan } from '../eval-codex-support.mjs';
+import { scenarioTurnPlan } from '../support/eval-codex-support.mjs';
 import { createScenarioFixture } from './fixture.mjs';
 import { createScenarioObservation } from './observation.mjs';
 import { createScenarioRuntime } from './runtime.mjs';

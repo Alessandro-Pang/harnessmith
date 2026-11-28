@@ -15,8 +15,8 @@ import { hostAdapter } from '../adapters/host-adapter.js';
 import { installAll } from '../installation/install.js';
 import { installWithSkills, uninstallWithSkills } from '../installation/installation-workflow.js';
 import { operationLockPath } from '../installation/operation-lock.js';
-import { resolveUserData } from '../installation/user-data-paths.js';
 import type { Adapter } from '../shared/types.js';
+import { resolveUserData } from '../shared/user-data-paths.js';
 
 const worker = fileURLToPath(
   new URL('./fixtures/installation-workflow-worker.ts', import.meta.url),

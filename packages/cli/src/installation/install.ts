@@ -1,7 +1,7 @@
+import { errorMessage } from '../shared/errors.js';
 import { removeExact, timestamp } from '../shared/files.js';
 import { entryExists } from '../shared/safe-path.js';
 import type { Adapter, InstallOptions, InstallResult, PreparedInstall } from '../shared/types.js';
-import { errorMessage } from '../shared/types.js';
 import { commitInstall, rollbackInstall } from './install-commit.js';
 import { prepareInstall } from './install-stage.js';
 import { type ScopeLockContext, withScopeLocks } from './operation-lock.js';

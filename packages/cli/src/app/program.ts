@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Command, Option } from 'commander';
 import { formatRuntimeCommandsHelp } from '../runtime/runtime-entry.js';
 import { collectAgents } from '../shared/agents.js';
+import { packageVersion } from '../shared/package-metadata.js';
 import type { CliOptions } from '../shared/types.js';
 
 export type HarnessmithCommand =
@@ -21,9 +19,6 @@ export type CommandExecutor = (
   command: HarnessmithCommand,
   options: CliOptions,
 ) => void | Promise<void>;
-
-const packageRoot = fileURLToPath(new URL('../..', import.meta.url));
-const manifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
 
 function addSharedOptions(command: Command): Command {
   return command
@@ -51,7 +46,7 @@ export function createProgram(
   const program = addSharedOptions(new Command())
     .name('harnessmith')
     .description('Forge and safely manage a portable personal coding-agent harness.')
-    .version(manifest.version, '-v, --version')
+    .version(packageVersion, '-v, --version')
     .exitOverride()
     .configureHelp({ showGlobalOptions: true })
     .option('--dry-run', 'preview destinations without writing')

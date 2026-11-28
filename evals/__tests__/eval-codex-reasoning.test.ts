@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reasoningScenarioManifest } from '../../scripts/evaluation/codex/eval-codex-reasoning.js';
+import { reasoningScenarioManifest } from '../../scripts/evaluation/codex/reasoning/eval-codex-reasoning.js';
 
 describe('reasoning Host scenario contract', () => {
   it('covers every mode with inferred and explicit activation plus a no-mode negative', () => {

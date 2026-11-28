@@ -1,14 +1,17 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import type { CodexSuiteSummary } from '../codex/eval-codex-suite.js';
+import type { CodexSuiteSummary } from '../codex/suite/eval-codex-suite.js';
 import {
   bindCaseEvidence,
   collectSuiteArtifacts,
   readSuiteArtifact,
-} from '../codex/eval-suite-evidence.js';
-import { evaluationContractDigest, evaluationRegistry } from '../codex/eval-suite-registry.js';
-import { summarizeSuiteResults } from '../codex/eval-suite-scheduler.js';
+} from '../codex/suite/eval-suite-evidence.js';
+import {
+  evaluationContractDigest,
+  evaluationRegistry,
+} from '../codex/suite/eval-suite-registry.js';
+import { summarizeSuiteResults } from '../codex/suite/eval-suite-scheduler.js';
 import { evaluateCoverage } from './eval-coverage.js';
 
 export function verifySuiteEvidence(options: {

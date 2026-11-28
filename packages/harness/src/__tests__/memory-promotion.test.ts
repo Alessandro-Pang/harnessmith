@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { resolveMemoryRoot } from '../commands/memory/memory.js';
 import { memoryPromotionProposal } from '../commands/memory/memory-promotion.js';
-import { findingDigest } from '../lib/memory/memory-finding.js';
-import { assertPromotionTargetType } from '../lib/memory/memory-promotion-contract.js';
+import { findingDigest } from '../lib/memory/finding/memory-finding.js';
+import { assertPromotionTargetType } from '../lib/memory/finding/memory-promotion-contract.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function memoryDocument(title: string): string {
@@ -33,6 +33,8 @@ function memoryDocument(title: string): string {
     'fact-class: settled-fact',
     `finding-digest: sha256:${findingDigest('analysis', 'Stable finding.')}`,
     'retention: durable',
+    `document-purpose: ${title}`,
+    'document-purpose-schema-version: 1',
     '---',
     '',
     '# 结论',
@@ -58,15 +60,17 @@ test('memory promotion produces a proposal without writing authoritative docs', 
   const root = mkdtempSync(join(tmpdir(), 'harness-memory-promotion-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const project = join(root, 'project');
-  mkdirSync(join(project, '.agent-docs', 'distilled'), { recursive: true });
+  mkdirSync(project, { recursive: true });
   execFileSync('git', ['-C', project, 'init', '-q']);
   const runtime = harnessRuntime(root);
   initProject(runtime, project, capturedIo());
-  const memory = join(project, '.agent-docs', 'distilled', 'finding.md');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
+  const memory = join(memoryRoot, 'distilled', 'finding.md');
   writeFileSync(memory, memoryDocument('Finding'));
   mkdirSync(join(project, 'docs'), { recursive: true });
   writeFileSync(join(project, 'docs', 'source.md'), 'Source evidence.\n');
-  const target = join(dirname(resolveMemoryRoot(runtime, project)), 'docs', 'finding.md');
+  const target = join(project, 'docs', 'finding.md');
 
   const proposal = memoryPromotionProposal(
     runtime,
@@ -113,7 +117,7 @@ test('memory promotion produces a proposal without writing authoritative docs', 
         project,
         'distilled/finding',
         {
-          target: '.agent-docs/promoted.md',
+          target: '../outside-memory.md',
           artifactType: 'docs',
           owner: 'docs-owner',
           reason: 'Invalid target.',

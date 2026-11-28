@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readdirSync, realpathSync, rmdirSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { HarnessmithError } from './errors.js';
 import type { Adapter, IgnoreFile, ManagedOutput } from './types.js';
-import { HarnessmithError } from './types.js';
 
 export function isPathInside(root: string, target: string): boolean {
   const path = relative(root, target);

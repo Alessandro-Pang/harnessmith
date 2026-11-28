@@ -1,17 +1,20 @@
-import type { BackupProfile } from '../../lib/backup/backup-contract.js';
-import { exportProjectBackup, inspectProjectBackup } from '../../lib/backup/backup-export.js';
+import type { BackupProfile } from '../../lib/backup/bundle/backup-contract.js';
 import {
-  applyProjectBackupRestore,
-  planProjectBackupRestore,
-} from '../../lib/backup/backup-restore.js';
+  exportProjectBackup,
+  inspectProjectBackup,
+} from '../../lib/backup/bundle/backup-export.js';
 import {
   configureGitBackup,
   disableGitBackup,
   enableGitBackup,
   gitBackupStatus,
   runGitBackup,
-} from '../../lib/backup/git-backup.js';
-import { materializeGitBackup } from '../../lib/backup/git-backup-fetch.js';
+} from '../../lib/backup/git/git-backup.js';
+import { materializeGitBackup } from '../../lib/backup/git/git-backup-fetch.js';
+import {
+  applyProjectBackupRestore,
+  planProjectBackupRestore,
+} from '../../lib/backup/restore/backup-restore.js';
 import type { Io, Runtime } from '../../types.js';
 
 function print(io: Io, json: boolean, value: unknown, text: string): void {

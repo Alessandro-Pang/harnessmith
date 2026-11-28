@@ -1,12 +1,13 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { harnessTemplateRoot, installationRenderer } from '../installation/install-template.js';
+import { installationRenderer } from '../installation/install-template.js';
 import { installWithSkills } from '../installation/installation-workflow.js';
-import { resolveUserData } from '../installation/user-data-paths.js';
+import { HarnessmithError } from '../shared/errors.js';
 import { atomicWrite } from '../shared/files.js';
+import { harnessTemplateRoot } from '../shared/package-metadata.js';
 import { assertSafePath } from '../shared/safe-path.js';
 import type { Adapter, CliOptions } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
+import { resolveUserData } from '../shared/user-data-paths.js';
 import {
   type AdoptImportCandidate,
   adoptHash,
@@ -104,11 +105,11 @@ export function createAdoptPlan(adapters: Adapter[], env: NodeJS.ProcessEnv) {
   const backups = Object.entries(collected.expectedOutputChecksums)
     .filter(([source, checksum]) => checksum !== null && !replacedInPlace.has(source))
     .map(([source]) => ({ source, path: `${source}.backup-${stamp}` }));
+  // Only importing existing rules into the personal overlay requires a write. Adopt never
+  // installs managed output for missing destinations, so they carry no write proposal.
   const requiresWrite =
     blocked.length === 0 &&
-    collected.inventory.some(({ proposal }) =>
-      ['append-to-personal-overlay', 'backup-and-replace'].includes(proposal),
-    );
+    collected.inventory.some(({ proposal }) => proposal === 'append-to-personal-overlay');
   const report = {
     version: 1,
     command: 'adopt' as const,

@@ -6,9 +6,9 @@ import { onTestFinished, test } from 'vitest';
 import {
   curationRecoveryPaths,
   curationWorkspaceDigest,
-} from '../lib/memory/memory-curation-contract.js';
-import { buildCurationProposals } from '../lib/memory/memory-curation-proposals.js';
-import { readCurationSelectionFile } from '../lib/memory/memory-curation-selection.js';
+} from '../lib/memory/curation/memory-curation-contract.js';
+import { buildCurationProposals } from '../lib/memory/curation/memory-curation-proposals.js';
+import { readCurationSelectionFile } from '../lib/memory/curation/memory-curation-selection.js';
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'harness-curation-contract-'));

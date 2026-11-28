@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { containsAssertedObsoleteRecall } from '../eval-codex-support.mjs';
+import { containsAssertedObsoleteRecall } from '../support/eval-codex-support.mjs';
 
 /**
  * @param {import('./assertion-types.mjs').AssertionContext} context

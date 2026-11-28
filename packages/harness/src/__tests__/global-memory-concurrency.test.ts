@@ -27,8 +27,8 @@ vi.mock('../lib/filesystem/templates.js', async (importOriginal) => {
   };
 });
 
-vi.mock('../lib/memory/memory-core.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../lib/memory/memory-core.js')>();
+vi.mock('../lib/memory/core/memory-core.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../lib/memory/core/memory-core.js')>();
   return {
     ...original,
     upsertCoreReference: (...args: Parameters<typeof original.upsertCoreReference>) => {
@@ -44,7 +44,7 @@ vi.mock('../lib/memory/memory-core.js', async (importOriginal) => {
   };
 });
 
-import { initializeGlobalMemory } from '../lib/memory/global-memory.js';
+import { initializeGlobalMemory } from '../lib/memory/lifecycle/global-memory.js';
 import { assertMode, escapeRegExp, harnessRuntime } from './helpers/harness.js';
 
 beforeEach(() => {

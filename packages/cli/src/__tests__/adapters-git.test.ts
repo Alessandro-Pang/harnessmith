@@ -12,9 +12,10 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { elementAt } from '../../../../packages/harness/src/__tests__/helpers/harness.js';
 import { checkBranch } from '../../../../scripts/preflight/preflight-git.js';
-import { createAdapter, resolveGitExecutable } from '../adapters/adapters.js';
+import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
+import { createAdapter } from '../adapters/adapters.js';
+import { resolveGitExecutable } from '../shared/git-inspection.js';
 
 function withPath<T>(path: string, operation: () => T): T {
   const original = process.env.PATH;

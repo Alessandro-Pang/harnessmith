@@ -7,15 +7,11 @@ import {
   digestBudgetDefaults as harnessDigestBudget,
   digestPath as harnessDigestPath,
 } from '../../../harness/src/lib/filesystem/files.js';
-import {
-  gitRedirectVariables as harnessGitRedirect,
-  sanitizeGitEnvironment as harnessSanitizeGitEnvironment,
-} from '../../../harness/src/lib/filesystem/git-environment.js';
+import { sanitizeGitEnvironment as harnessSanitizeGitEnvironment } from '../../../harness/src/lib/filesystem/git-environment.js';
 import { lockStaleMilliseconds as harnessLockStale } from '../../../harness/src/lib/filesystem/lock-stale.js';
 import { resolveGitExecutable as harnessResolveGitExecutable } from '../../../harness/src/lib/filesystem/run-git.js';
 import { userDataCoordinationTargets as harnessCoordinationTargets } from '../../../harness/src/lib/filesystem/user-data-lock.js';
-import { resolveGitExecutable as cliResolveGitExecutable } from '../adapters/git-inspection.js';
-import { userDataCoordinationTargets as cliCoordinationTargets } from '../installation/user-data-lock.js';
+import { containsHighConfidenceSecret as harnessContainsSecret } from '../../../harness/src/lib/security/secret-hygiene.js';
 import {
   digestBudgetDefaults as cliDigestBudget,
   digestPath as cliDigestPath,
@@ -24,7 +20,10 @@ import {
   gitRedirectVariables as cliGitRedirect,
   sanitizeGitEnvironment as cliSanitizeGitEnvironment,
 } from '../shared/git-environment.js';
+import { resolveGitExecutable as cliResolveGitExecutable } from '../shared/git-inspection.js';
 import { lockStaleMilliseconds as cliLockStale } from '../shared/lock-stale.js';
+import { containsHighConfidenceSecret as cliContainsSecret } from '../shared/security.js';
+import { userDataCoordinationTargets as cliCoordinationTargets } from '../shared/user-data-lock.js';
 
 function fixture(prefix: string): string {
   const root = mkdtempSync(join(tmpdir(), prefix));
@@ -43,7 +42,6 @@ test('digest path budgets stay aligned across the CLI and harness copies', () =>
 });
 
 test('Git redirection variables stay pinned to the shared hygiene list', () => {
-  assert.deepEqual([...cliGitRedirect], [...harnessGitRedirect]);
   assert.ok(cliGitRedirect.includes('GIT_DIR'));
   assert.ok(cliGitRedirect.includes('GIT_WORK_TREE'));
 });
@@ -124,4 +122,33 @@ test('Git executable resolution stays aligned across CLI and runtime copies', ()
     assert.equal(cli, harness);
     assert.equal(cli, platform === 'win32' ? executable : 'git');
   }
+});
+
+test('high-confidence secret detection stays aligned across CLI and runtime copies', () => {
+  // Synthetic shapes only; no real credential material. Each sample exercises one pattern family.
+  const samples = [
+    '-----BEGIN ENCRYPTED PRIVATE KEY-----',
+    '-----BEGIN DSA PRIVATE KEY-----',
+    '-----BEGIN PGP PRIVATE KEY BLOCK-----',
+    `AKIA${'A'.repeat(16)}`,
+    `github_pat_${'a'.repeat(24)}`,
+    `ghp_${'b'.repeat(24)}`,
+    `npm_${'c'.repeat(36)}`,
+    `glpat-${'d'.repeat(24)}`,
+    `AIza${'e'.repeat(35)}`,
+    `sk_live_${'f'.repeat(24)}`,
+    `xoxb-${'g'.repeat(24)}`,
+    `Bearer ${'h'.repeat(24)}`,
+    'plain rules text without credential shapes',
+    '',
+  ];
+  for (const sample of samples) {
+    assert.equal(
+      cliContainsSecret(sample),
+      harnessContainsSecret(sample),
+      `secret detection diverged for sample: ${sample.slice(0, 24)}`,
+    );
+  }
+  assert.equal(cliContainsSecret('-----BEGIN DSA PRIVATE KEY-----'), true);
+  assert.equal(cliContainsSecret('plain rules text without credential shapes'), false);
 });

@@ -19,8 +19,8 @@ const atomicFault = vi.hoisted(() => ({
   path: '',
 }));
 
-vi.mock('../lib/memory/memory-validation.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../lib/memory/memory-validation.js')>();
+vi.mock('../lib/memory/core/memory-validation.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../lib/memory/core/memory-validation.js')>();
   return {
     ...original,
     validateMemoryRoot: (...args: Parameters<typeof original.validateMemoryRoot>) => {
@@ -61,8 +61,9 @@ import { archiveMemory, supersedeMemory } from '../commands/memory/memory-lifecy
 import { reconcileProfile } from '../commands/memory/memory-profile.js';
 import { initTask } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
-import { writeValidated } from '../lib/memory/memory-write.js';
-import { calendarDate } from '../runtime.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { writeValidated } from '../lib/memory/core/memory-write.js';
 import { assertMode, capturedIo, escapeRegExp, harnessRuntime } from './helpers/harness.js';
 
 beforeEach(() => {
@@ -89,7 +90,7 @@ function memoryDocument(title: string, status = 'active'): string {
   return `---
 title: ${title}
 description: ${title} memory
-type: session-handoff
+type: working-note
 memory-kind: episode
 status: ${status}
 owners: [test-owner]
@@ -140,22 +141,31 @@ test('validated write preserves a concurrent replacement instead of rolling it b
   assertMode(profile, 0o640);
 });
 
-test('project initialization preserves an unknown validator-time replacement', () => {
+test('project validated write preserves an unknown validator-time replacement', () => {
   const { root, runtime } = fixture('harness-project-init-concurrent-');
   const project = join(root, 'project');
   mkdirSync(project);
   execFileSync('git', ['-C', project, 'init', '-q']);
-  const memoryRoot = join(project, '.agent-docs');
-  mkdirSync(memoryRoot);
-  const ignore = join(memoryRoot, '.gitignore');
-  const concurrent = 'concurrent ignore content\n';
-  armConcurrentReplacement(ignore, concurrent);
+  initProject(runtime, project, capturedIo());
+  const memoryRoot = resolveMemoryRoot(runtime, project);
+  const target = join(memoryRoot, 'working', 'concurrent.md');
+  mkdirSync(join(memoryRoot, 'working'), { recursive: true });
+  writeFileSync(target, memoryDocument('Original'));
+  const concurrent = 'concurrent project content\n';
+  armConcurrentReplacement(target, concurrent);
 
   assert.throws(
-    () => initProject(runtime, project, capturedIo()),
-    /rollback was incomplete.*recovery path .*\.gitignore/i,
+    () =>
+      writeValidated(
+        memoryRoot,
+        [{ path: target, content: 'attempted candidate\n' }],
+        capturedIo(),
+        { rootKind: 'project' },
+      ),
+    new RegExp(`rollback was incomplete.*recovery path ${escapeRegExp(target)}`, 'i'),
   );
-  assert.equal(readFileSync(ignore, 'utf8'), concurrent);
+  assert.equal(readFileSync(target, 'utf8'), concurrent);
+  assertMode(target, 0o640);
 });
 
 test('outer global transaction does not overwrite a replacement retained by inner rollback', () => {
@@ -198,7 +208,7 @@ test('task acceptance rollback preserves a validator-time concurrent replacement
     },
     capturedIo(),
   );
-  const taskFile = join(project, '.agent-docs', 'working', task.id, 'task.json');
+  const taskFile = join(resolveMemoryRoot(runtime, project), 'working', task.id, 'task.json');
   const concurrent = '{"concurrent":true}\n';
   armConcurrentReplacement(taskFile, concurrent, { skip: 1 });
 
@@ -212,6 +222,7 @@ test('task acceptance rollback preserves a validator-time concurrent replacement
           status: 'inconclusive',
         },
         capturedIo(),
+        runtime,
       ),
     /rollback was incomplete.*recovery path .*concurrent-task-write[\\/]task\.json/i,
   );

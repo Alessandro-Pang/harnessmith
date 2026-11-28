@@ -18,7 +18,7 @@ export default defineConfig({
       include: [
         'packages/cli/src/**/*.ts',
         'packages/harness/src/**/*.ts',
-        'scripts/evaluation/codex/eval-codex-support.mjs',
+        'scripts/evaluation/codex/support/eval-codex-support.mjs',
         'scripts/evaluation/codex/scenario/finalization-artifacts.mjs',
         'scripts/evaluation/codex/scenario/finalization-logic.mjs',
         'scripts/evaluation/codex/support/checkpoint-idempotency.mjs',

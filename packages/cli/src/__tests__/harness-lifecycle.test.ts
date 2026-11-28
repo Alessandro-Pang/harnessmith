@@ -73,8 +73,22 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   harnessmith(['init', 'project', project]);
   assert.equal(existsSync(join(project, '.gitignore')), false);
   assert.equal(existsSync(join(project, '.ignore')), false);
-  assert.equal(readFileSync(join(project, '.agent-docs', '.gitignore'), 'utf8'), '*\n');
-  assert.equal(readFileSync(join(project, '.agent-docs', '.ignore'), 'utf8'), '*\n');
+  // Central layout: no checkout Memory directory and no ignore scaffolding.
+  assert.equal(existsSync(join(project, '.agent-docs')), false);
+  const association = JSON.parse(
+    harnessmith(['project', 'status', '--project', project, '--json']),
+  ) as { resolution: string; binding: { projectId: string } };
+  assert.equal(association.resolution, 'bound');
+  const centralMemory = join(
+    userData,
+    'project-memory',
+    'projects',
+    association.binding.projectId,
+    'agent-docs',
+  );
+  assert.ok(existsSync(join(centralMemory, 'core.md')));
+  assert.equal(existsSync(join(centralMemory, '.gitignore')), false);
+  assert.equal(existsSync(join(centralMemory, '.ignore')), false);
   writeFileSync(join(project, 'verification.txt'), 'verification scope\n');
   harnessmith([
     'task',
@@ -132,7 +146,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   const validation = harnessmith(['validate', '--project', project, '--json']);
   assert.equal(JSON.parse(validation).valid, true);
 
-  const taskPath = join(project, '.agent-docs', 'working', 'lifecycle', 'task.json');
+  const taskPath = join(centralMemory, 'working', 'lifecycle', 'task.json');
   const invalidTask = JSON.parse(readFileSync(taskPath, 'utf8'));
   invalidTask.acceptance[0].status = 'pending';
   writeFileSync(taskPath, `${JSON.stringify(invalidTask, null, 2)}\n`);

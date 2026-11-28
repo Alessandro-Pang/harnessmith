@@ -17,7 +17,7 @@ test('F16 invalid candidate extraction cleans the disposable scenario workspace'
     [
       '--import',
       'tsx',
-      join(root, 'scripts', 'evaluation', 'codex', 'scenario-runner.mjs'),
+      join(root, 'scripts', 'evaluation', 'codex', 'suite', 'scenario-runner.mjs'),
       'progressive-disclosure',
     ],
     {

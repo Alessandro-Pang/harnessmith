@@ -17,12 +17,20 @@ import { repositoryRoot } from '../../scripts/evaluation/records/eval-fingerprin
 import { temporaryDirectory } from './run-fixture.js';
 import { writeCandidateTarball } from './tarball-fixture.js';
 
-const entry = join(repositoryRoot, 'scripts', 'evaluation', 'codex', 'eval-codex-suite.ts');
+const entry = join(
+  repositoryRoot,
+  'scripts',
+  'evaluation',
+  'codex',
+  'suite',
+  'eval-codex-suite.ts',
+);
 const scenarioEntry = join(
   repositoryRoot,
   'scripts',
   'evaluation',
   'codex',
+  'suite',
   'eval-codex-scenario.mjs',
 );
 const coverageInstrumentation =
@@ -218,7 +226,7 @@ test.skipIf(process.platform === 'win32')(
     symlinkSync(target, alias, 'dir');
     const support = await import(
       // @ts-expect-error The tracked evaluator support module is intentionally plain ESM.
-      '../../scripts/evaluation/codex/eval-codex-support.mjs'
+      '../../scripts/evaluation/codex/support/eval-codex-support.mjs'
     );
 
     assert.equal(typeof support.sameCanonicalPath, 'function');
@@ -244,7 +252,7 @@ test.skipIf(process.platform === 'win32')(
     writeFileSync(payload, '{}\n');
     const support = await import(
       // @ts-expect-error The tracked evaluator support module is intentionally plain ESM.
-      '../../scripts/evaluation/codex/eval-codex-support.mjs'
+      '../../scripts/evaluation/codex/support/eval-codex-support.mjs'
     );
     const canonicalPayload = join(realpathSync.native(directory), 'payload.json');
 
@@ -373,7 +381,9 @@ process.stdout.write('{"type":"turn.completed","usage":{"input_tokens":12}}\\n')
 });
 
 test('scenario executor passes the exact matrix contract to one isolated scenario process', async () => {
-  const matrix = await import('../../scripts/evaluation/codex/eval-codex-scenario-process.js');
+  const matrix = await import(
+    '../../scripts/evaluation/codex/transport/eval-codex-scenario-process.js'
+  );
   assert.equal(typeof matrix.createScenarioExecutor, 'function');
   const directory = temporaryDirectory();
   const scenarioProcess = join(directory, 'scenario.mjs');
@@ -407,7 +417,7 @@ process.stdout.write(JSON.stringify({ scenarioId: process.argv[2], outcome: comp
 test('profile-control skill routing remains bounded for deeply segmented commands', async () => {
   const { isExplicitProfileControlRoutingViolation } = await import(
     // @ts-expect-error The tracked evaluator support module is intentionally plain ESM.
-    '../../scripts/evaluation/codex/eval-codex-support.mjs'
+    '../../scripts/evaluation/codex/support/eval-codex-support.mjs'
   );
   const item = {
     type: 'command_execution',

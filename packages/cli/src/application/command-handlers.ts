@@ -19,9 +19,9 @@ import {
   selectAgents,
 } from '../presentation/ui.js';
 import { executeSetup } from '../setup/setup-command.js';
+import { HarnessmithError } from '../shared/errors.js';
 import type { LifecycleCommand } from '../shared/lifecycle-types.js';
 import type { Adapter, CliOptions, ExecuteContext } from '../shared/types.js';
-import { HarnessmithError } from '../shared/types.js';
 import { explainStatus, explainUnsupportedStatus } from '../status/status-explanation.js';
 import { inspectStatusAll, statusAll } from '../status/status-inspection.js';
 import type { AdapterCommand } from './command-routing.js';
@@ -198,7 +198,7 @@ async function executeInstall(
   const results = installWithSkills(adapters, {
     env: context.env,
     ...(force === undefined ? {} : { force }),
-    noInitGlobal: !options.initGlobal,
+    noInitGlobal: options.initGlobal === false,
   });
   if (options.json) context.io.log(JSON.stringify({ command: 'install', results }));
   else printInstallResults(results, context.io, { interactive, output: context.output });

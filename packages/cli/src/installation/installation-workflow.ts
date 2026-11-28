@@ -1,5 +1,5 @@
+import { errorMessage, HarnessmithError } from '../shared/errors.js';
 import type { Adapter, InstallOptions } from '../shared/types.js';
-import { errorMessage, HarnessmithError } from '../shared/types.js';
 import { installAll } from './install.js';
 import { uninstallAll } from './lifecycle.js';
 import { type ScopeLockContext, withScopeLocks } from './operation-lock.js';

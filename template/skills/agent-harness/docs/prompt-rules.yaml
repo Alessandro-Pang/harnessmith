@@ -23,7 +23,7 @@ rules:
     enforcedBy: agent
     boundary:
       - template/skills/agent-harness/docs/standards/project-agent-docs.md
-      - packages/harness/src/lib/memory/memory-capture-eligibility.ts
+      - packages/harness/src/lib/memory/input/memory-capture-eligibility.ts
     confusingWith: [user-task-read-only]
 
   - id: turn-end-memory-checkpoint
@@ -49,7 +49,7 @@ rules:
     evidence:
       implementation:
         - scripts/preflight/preflight-architecture.ts
-        - packages/harness/src/lib/memory/memory-write.ts
+        - packages/harness/src/lib/memory/core/memory-write.ts
         - packages/harness/src/lib/task/task-store.ts
       verification:
         - packages/cli/src/__tests__/preflight-architecture.test.ts
@@ -85,7 +85,7 @@ rules:
     evidence:
       implementation:
         - packages/harness/src/commands/memory/memory-curation.ts
-        - packages/harness/src/lib/memory/memory-curation-documents.ts
+        - packages/harness/src/lib/memory/curation/memory-curation-documents.ts
       verification:
         - packages/harness/src/__tests__/memory-curation.test.ts
         - packages/harness/src/__tests__/task-core-safety.test.ts

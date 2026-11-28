@@ -3,10 +3,10 @@ import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fdir } from 'fdir';
 import { parse } from 'yaml';
 import { supportedAgentNames } from '../../packages/cli/src/adapters/adapter-registry.js';
-import { parseFrontmatterDocument } from '../../packages/harness/src/lib/documentation/frontmatter.js';
+import { parseFrontmatterDocument } from '../../packages/harness/src/lib/contract/frontmatter.js';
 import { markdownLinkTargets } from '../../packages/harness/src/lib/documentation/markdown-links.js';
 import { promptRuleContractIssues } from '../benchmarks/prompt-route/prompt-rule-contract.js';
-import { capabilityEvidenceIssues } from '../evaluation/capability-evidence.js';
+import { capabilityEvidenceIssues } from '../evaluation/reporting/capability-evidence.js';
 import {
   type DocsManifest,
   documentRouteOwnershipIssues,
@@ -43,8 +43,7 @@ export function filesUnder(
 
 function manifestAliases(entry: ManifestEntry): unknown[] {
   const aliases = entry.kind === 'playbook' ? entry.actionAliases : entry.conceptAliases;
-  const values = aliases === undefined ? entry.triggers : aliases;
-  return Array.isArray(values) ? values : [];
+  return Array.isArray(aliases) ? aliases : [];
 }
 
 function manifestRoutes(
@@ -52,12 +51,12 @@ function manifestRoutes(
   manifest: DocsManifest,
   check: DocsContext['check'],
 ): Set<string> {
-  check(manifest.version === 1, 'agent-harness apps/docs/site manifest version must be 1');
+  check(manifest.version === 1, 'agent-harness docs manifest version must be 1');
   const validEntries =
     Boolean(manifest.entries) &&
     typeof manifest.entries === 'object' &&
     !Array.isArray(manifest.entries);
-  check(validEntries, 'agent-harness apps/docs/site manifest entries must be an object');
+  check(validEntries, 'agent-harness docs manifest entries must be an object');
   const entries = validEntries ? (manifest.entries as Record<string, ManifestEntry>) : {};
   const invalidMetadata = new Set(invalidManifestRouteMetadata(manifest));
   const routed = new Set<string>();
@@ -158,11 +157,11 @@ export function checkDocs({ root, harnessRoot, check }: DocsContext): void {
 
   const docsRoot = join(harnessRoot, 'docs');
   const manifestPath = join(docsRoot, 'manifest.yaml');
-  check(existsSync(manifestPath), 'agent-harness apps/docs/site manifest is missing');
+  check(existsSync(manifestPath), 'agent-harness docs manifest is missing');
   if (!existsSync(manifestPath)) return;
   const manifest = parse(readFileSync(manifestPath, 'utf8')) as DocsManifest;
   for (const id of missingCanonicalRouteIds(manifest)) {
-    check(false, `agent-harness apps/docs/site manifest is missing canonical route: ${id}`);
+    check(false, `agent-harness docs manifest is missing canonical route: ${id}`);
   }
   const routed = manifestRoutes(docsRoot, manifest, check);
   for (const issue of documentRouteOwnershipIssues(docsRoot, manifest)) check(false, issue);

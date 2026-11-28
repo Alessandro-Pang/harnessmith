@@ -1,6 +1,6 @@
-import { applyMemoryRepair as applyMemoryRepairCore } from '../../lib/memory/memory-repair-apply.js';
-import type { ApplyOptions } from '../../lib/memory/memory-repair-contract.js';
-import { diagnoseMemoryRepair } from '../../lib/memory/memory-repair-plan.js';
+import { applyMemoryRepair as applyMemoryRepairCore } from '../../lib/memory/repair/memory-repair-apply.js';
+import type { ApplyOptions } from '../../lib/memory/repair/memory-repair-contract.js';
+import { diagnoseMemoryRepair } from '../../lib/memory/repair/memory-repair-plan.js';
 import { withProjectMemoryTransaction } from '../../lib/project/project-memory.js';
 import { workflowRelationsForProject } from '../../lib/workflow/workflow-relations.js';
 import type { Io, Runtime } from '../../types.js';

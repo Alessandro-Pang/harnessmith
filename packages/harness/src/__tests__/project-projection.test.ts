@@ -3,16 +3,17 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  renameSync,
+  readFileSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initTask } from '../commands/task/task.js';
-import { resolveProjectMemoryContext } from '../lib/memory/project-memory-context.js';
+import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -40,18 +41,6 @@ function centralFixture() {
     acceptance: ['Resolve only the recorded target'],
     nextAction: 'Verify projection identity',
   });
-  command(runtime, ['project', 'store', 'init', '--json']);
-  const migration = command(runtime, ['project', 'migrate', projectRoot, '--json']);
-  command(runtime, [
-    'project',
-    'migrate',
-    projectRoot,
-    '--proposal',
-    String(migration.proposalId),
-    '--yes',
-    '--json',
-  ]);
-  renameSync(join(projectRoot, '.agent-docs'), join(projectRoot, '.agent-docs.legacy-backup'));
   return { root, runtime, projectRoot };
 }
 
@@ -97,6 +86,34 @@ test('projection create and remove affect only the recorded root link', () => {
   expect(existsSync(join(target, 'working', 'projection-task', 'task.json'))).toBe(true);
 });
 
+test('relative project inputs create a canonical projection record', () => {
+  const { runtime, projectRoot } = centralFixture();
+  const relativeRoot = relative(process.cwd(), projectRoot);
+  const created = command(runtime, [
+    'project',
+    'projection',
+    'create',
+    '--project',
+    relativeRoot,
+    '--yes',
+    '--json',
+  ]);
+  expect(created).toMatchObject({ action: 'created', valid: true });
+  expect(
+    command(runtime, ['project', 'projection', 'status', '--project', projectRoot, '--json']),
+  ).toMatchObject({ valid: true, hasRecord: true });
+  expect(
+    command(runtime, [
+      'project',
+      'projection',
+      'status',
+      '--project',
+      join(projectRoot, '.'),
+      '--json',
+    ]),
+  ).toMatchObject({ valid: true, hasRecord: true });
+});
+
 test('a retargeted projection is a conflict and is never followed', () => {
   const { root, runtime, projectRoot } = centralFixture();
   const link = join(projectRoot, '.agent-docs');
@@ -116,4 +133,38 @@ test('a retargeted projection is a conflict and is never followed', () => {
   expect(resolveProjectMemoryContext(runtime, projectRoot).resolution).toBe('conflict');
   expect(() => command(runtime, ['project', 'verify', projectRoot, '--json'])).toThrow(/conflict/i);
   expect(existsSync(String(created.targetPath))).toBe(true);
+});
+
+test('an occupied real directory is never a valid projection', () => {
+  const { runtime, projectRoot } = centralFixture();
+  const link = join(projectRoot, '.agent-docs');
+  mkdirSync(link, { recursive: true });
+  writeFileSync(join(link, 'core.md'), '# old content\n');
+  expect(
+    command(runtime, ['project', 'projection', 'status', '--project', projectRoot, '--json']),
+  ).toMatchObject({ valid: false });
+  expect(() =>
+    command(runtime, [
+      'project',
+      'projection',
+      'create',
+      '--project',
+      projectRoot,
+      '--yes',
+      '--json',
+    ]),
+  ).toThrow(/occupied/i);
+  expect(() =>
+    command(runtime, [
+      'project',
+      'projection',
+      'remove',
+      '--project',
+      projectRoot,
+      '--yes',
+      '--json',
+    ]),
+  ).toThrow(/occupied/i);
+  expect(lstatSync(link).isDirectory()).toBe(true);
+  expect(readFileSync(join(link, 'core.md'), 'utf8')).toBe('# old content\n');
 });

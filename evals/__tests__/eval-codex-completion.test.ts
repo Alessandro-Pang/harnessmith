@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
-import { buildReasoningResult } from '../../scripts/evaluation/codex/eval-codex-reasoning-observer.js';
-import { createCodexHostEvalExecutor } from '../../scripts/evaluation/codex/eval-codex-transport.js';
+import { buildReasoningResult } from '../../scripts/evaluation/codex/reasoning/eval-codex-reasoning-observer.js';
+import { createCodexHostEvalExecutor } from '../../scripts/evaluation/codex/transport/eval-codex-transport.js';
 import { temporaryDirectory } from './run-fixture.js';
 
 const validEvents = [
@@ -31,7 +31,7 @@ const noModeScenario = {
 test('F10 shared Codex completion rejects malformed JSONL and partial agent events', async () => {
   const { evaluateCodexTurnCompletion } = await import(
     // @ts-expect-error Plain ESM evaluator module.
-    '../../scripts/evaluation/codex/eval-codex-support.mjs'
+    '../../scripts/evaluation/codex/support/eval-codex-support.mjs'
   );
   for (const stdout of [
     '{"type":"turn.completed"}\n',

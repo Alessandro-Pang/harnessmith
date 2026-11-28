@@ -1,4 +1,4 @@
-import { projectSnapshot } from '../../lib/project/project.js';
+import { projectSnapshot } from '../../lib/workspace/project-snapshot.js';
 import type { Io, ProjectSnapshot, Runtime } from '../../types.js';
 
 export function inspectProject(

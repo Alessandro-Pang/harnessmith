@@ -1,15 +1,6 @@
 import { existsSync } from 'node:fs';
 import { runGit } from './run-git.js';
 
-/** @public */
-export {
-  classifyGitFailure,
-  GitCommandError,
-  type GitFailureKind,
-  type GitFailureResult,
-  gitCommandError,
-} from './run-git.js';
-
 export function gitRoot(path: string): string | null {
   if (!existsSync(path)) return null;
   const result = runGit(['-C', path, 'rev-parse', '--show-toplevel']);

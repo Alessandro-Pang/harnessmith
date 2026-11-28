@@ -19,7 +19,7 @@ import {
 
 export const TASK_COMPLETION_GATE = 'assertTaskCanComplete';
 export const TASK_PERSISTENCE_CALLS = new Set(['checkpointTaskAtRoot', 'writeTask']);
-export const WORK_STATE_COMMAND = /^(?:memory(?:-|\.)|task(?:-|\.))/;
+export const WORK_STATE_COMMAND = /^(?:memory|task|backup|project)(?:[/.-])/;
 
 const MUTATING_FS_APIS = new Set([
   'appendFile',

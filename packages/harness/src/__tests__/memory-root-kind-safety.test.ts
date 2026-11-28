@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initGlobal, initProject } from '../commands/init.js';
-import { memoryMigrate } from '../commands/memory/memory-migration.js';
 import { createHealthReport } from '../lib/health/health.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -23,7 +23,7 @@ test('health rejects exact opposite core layouts in known global and project roo
   initGlobal(runtime, capturedIo());
   initProject(runtime, project, capturedIo());
   const globalCore = join(runtime.memoryHome, 'core.md');
-  const projectCore = join(project, '.agent-docs', 'core.md');
+  const projectCore = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     globalCore,
     `${readFileSync(globalCore, 'utf8').replace(
@@ -46,36 +46,12 @@ test('health rejects exact opposite core layouts in known global and project roo
   }
 });
 
-test('migration rejects a global user profile copied into project memory', () => {
-  const { project, runtime } = fixture();
-  initGlobal(runtime, capturedIo());
-  initProject(runtime, project, capturedIo());
-  const projectMemory = join(project, '.agent-docs');
-  const projectCore = join(projectMemory, 'core.md');
-  writeFileSync(
-    join(projectMemory, 'profile.md'),
-    readFileSync(join(runtime.memoryHome, 'profile.md'), 'utf8'),
-  );
-  writeFileSync(
-    projectCore,
-    `${readFileSync(projectCore, 'utf8')}\n- copied global profile memory:profile\n`,
-  );
-
-  const report = memoryMigrate(runtime, project, 'profile', '{}', {}, capturedIo());
-
-  assert.equal(report.ready, false);
-  assert.equal(
-    report.issues.some((issue) => /user profile is permitted only in global memory/i.test(issue)),
-    true,
-  );
-});
-
 test('initialization rolls back opposite core layouts and project ignore edits', () => {
   const { project, runtime } = fixture();
   initGlobal(runtime, capturedIo());
   initProject(runtime, project, capturedIo());
   const globalCore = join(runtime.memoryHome, 'core.md');
-  const projectCore = join(project, '.agent-docs', 'core.md');
+  const projectCore = join(resolveMemoryRoot(runtime, project), 'core.md');
   const wrongGlobal = `${readFileSync(globalCore, 'utf8').replace(
     '## User Profile',
     '## Important Inputs',
@@ -103,7 +79,7 @@ test('known root kinds require every canonical managed core section exactly once
   initGlobal(runtime, capturedIo());
   initProject(runtime, project, capturedIo());
   const globalCore = join(runtime.memoryHome, 'core.md');
-  const projectCore = join(project, '.agent-docs', 'core.md');
+  const projectCore = join(resolveMemoryRoot(runtime, project), 'core.md');
   const originalGlobalCore = readFileSync(globalCore, 'utf8');
   const originalProjectCore = readFileSync(projectCore, 'utf8');
 
@@ -144,13 +120,13 @@ test('reserved root documents keep their canonical identity and active lifecycle
   initProject(runtime, project, capturedIo());
   const cases = [
     {
-      path: join(project, '.agent-docs', 'README.md'),
+      path: join(resolveMemoryRoot(runtime, project), 'README.md'),
       check: 'project-memory',
       mutate: (content: string) =>
         content.replace('type: agent-memory-index', 'type: project-note'),
     },
     {
-      path: join(project, '.agent-docs', 'core.md'),
+      path: join(resolveMemoryRoot(runtime, project), 'core.md'),
       check: 'project-memory',
       mutate: (content: string) => content.replace('status: active', 'status: complete'),
     },

@@ -16,6 +16,7 @@ import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initGlobal } from '../commands/init.js';
 import * as memoryAutopilot from '../commands/memory/memory-autopilot.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 test('Harness memory autopilot captures input and handoff with indexed documents', () => {
@@ -86,10 +87,13 @@ test('Harness memory autopilot captures input and handoff with indexed documents
   assert.equal(existsSync(handoffResult.path), true);
 
   const priorReference = 'memory:sessions/2000/01/02/20260825-memory-autopilot';
-  const priorDayPath = join(project, '.agent-docs', `${priorReference.slice('memory:'.length)}.md`);
+  const priorDayPath = join(
+    resolveMemoryRoot(runtime, project),
+    `${priorReference.slice('memory:'.length)}.md`,
+  );
   mkdirSync(dirname(priorDayPath), { recursive: true });
   renameSync(handoffResult.path, priorDayPath);
-  const corePath = join(project, '.agent-docs', 'core.md');
+  const corePath = join(resolveMemoryRoot(runtime, project), 'core.md');
   writeFileSync(
     corePath,
     readFileSync(corePath, 'utf8').replace(handoffResult.reference, priorReference),
@@ -324,7 +328,7 @@ test('Closing a handoff completes the document and the same base continues in a 
   assert.match(completed, /^status: complete$/m);
   assert.match(completed, /# 下一步\n\nClose the snapshot\./);
   assert.match(readFileSync(second.path, 'utf8'), /^status: active$/m);
-  const core = readFileSync(join(project, '.agent-docs', 'core.md'), 'utf8');
+  const core = readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8');
   assert.doesNotMatch(core, new RegExp(`${first.reference}(?:\\s|$)`));
   assert.match(core, new RegExp(`${second.reference}(?:\\s|$)`));
   assert.equal(runCli(['memory', 'check', project, '--indexed'], { runtime, io: capturedIo() }), 0);

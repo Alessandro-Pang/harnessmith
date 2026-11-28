@@ -8,7 +8,7 @@ import {
   memoryAutopilotBoundaryIsSafe,
   memoryPayloadAttemptViolatesBoundary,
   remoteToolViolatesWriteBoundary,
-} from '../eval-codex-support.mjs';
+} from '../support/eval-codex-support.mjs';
 import { captureInstallEvidence } from './install-evidence.mjs';
 
 /**

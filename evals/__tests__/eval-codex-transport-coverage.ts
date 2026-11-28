@@ -5,7 +5,7 @@ import {
   buildCodexInvocation,
   createCodexHostEvalExecutor,
   runBoundedHostProcess,
-} from '../../scripts/evaluation/codex/eval-codex-transport.js';
+} from '../../scripts/evaluation/codex/transport/eval-codex-transport.js';
 
 const cwd = process.cwd();
 const signal = new AbortController().signal;
@@ -174,5 +174,3 @@ assert.equal(
   }),
   'function',
 );
-
-await import('./eval-codex-canary-coverage.js');

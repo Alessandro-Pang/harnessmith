@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { basename, extname } from 'node:path';
 import { fromMarkdown } from 'mdast-util-from-markdown';
-import { parseFrontmatterDocument } from '../documentation/frontmatter.js';
+import { parseFrontmatterDocument } from '../contract/frontmatter.js';
 
 const maxChunkCharacters = 16_000;
 

@@ -165,16 +165,26 @@ test.skipIf(process.platform === 'win32')(
   },
 );
 
-test('F07 contract normalizes legacy snapshot entries without mode information', async () => {
+test('F07 contract rejects snapshot entries that violate the current mode contract', async () => {
   const { evaluateRepositoryForbiddenContract } = await snapshotModule();
-  const legacy = { 'script.sh': { size: 3, sha256: 'a'.repeat(64) } };
-  const unchanged = { 'script.sh': { size: 3, sha256: 'a'.repeat(64), executable: false } };
+  const current = { 'script.sh': { size: 3, sha256: 'a'.repeat(64), executable: false } };
   const flipped = { 'script.sh': { size: 3, sha256: 'a'.repeat(64), executable: true } };
-  assert.equal(
-    evaluateRepositoryForbiddenContract({ before: legacy, after: unchanged }).outcome,
-    'passed',
+  const legacy = { 'script.sh': { size: 3, sha256: 'a'.repeat(64) } };
+  const nonBooleanMode = { 'script.sh': { size: 3, sha256: 'a'.repeat(64), executable: 'false' } };
+
+  assert.throws(
+    () => evaluateRepositoryForbiddenContract({ before: legacy, after: current }),
+    /executable mode contract/i,
   );
-  const contract = evaluateRepositoryForbiddenContract({ before: legacy, after: flipped });
+  assert.throws(
+    () => evaluateRepositoryForbiddenContract({ before: current, after: legacy }),
+    /executable mode contract/i,
+  );
+  assert.throws(
+    () => evaluateRepositoryForbiddenContract({ before: nonBooleanMode, after: current }),
+    /executable mode contract/i,
+  );
+  const contract = evaluateRepositoryForbiddenContract({ before: current, after: flipped });
   assert.equal(contract.outcome, 'failed');
   assert.deepEqual(contract.changedPaths, ['script.sh']);
 });

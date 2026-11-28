@@ -1,25 +1,23 @@
 import { join } from 'node:path';
-import {
-  parseFrontmatterDocument,
-  updateFrontmatter,
-} from '../../lib/documentation/frontmatter.js';
-import { removeCoreReference } from '../../lib/memory/memory-core.js';
-import { singleLine } from '../../lib/memory/memory-input-policy.js';
+import { parseFrontmatterDocument, updateFrontmatter } from '../../lib/contract/frontmatter.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
+import { removeCoreReference } from '../../lib/memory/core/memory-core.js';
 import {
   memoryDocumentPath,
   memoryReference,
   readMemoryDocument,
-} from '../../lib/memory/memory-path.js';
+} from '../../lib/memory/core/memory-path.js';
 import {
   type MemoryWriteCandidate,
   type MemoryWriteResult,
   output,
   validateUnchanged,
   writeValidated,
-} from '../../lib/memory/memory-write.js';
+} from '../../lib/memory/core/memory-write.js';
+import { singleLine } from '../../lib/memory/input/memory-input-policy.js';
 import { withProjectMemoryTransaction } from '../../lib/project/project-memory.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
-import { assertRuntimeCanMutate, calendarDate } from '../../runtime.js';
+import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 export interface CloseInputOptions {

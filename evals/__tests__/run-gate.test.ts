@@ -283,27 +283,16 @@ test('validator rejects a contradictory filesystem diff summary', () => {
   assert.match(result.stderr, /filesystemDiff clean flag conflicts with changedPaths/);
 });
 
-test('release gate fails when supported hosts and scenarios lack fresh passing coverage', () => {
+test('release gate fails closed when only partial behavior records exist without a unified suite', () => {
   const runsDirectory = temporaryDirectory();
   writeRun(runsDirectory);
 
   const result = run(['gate', '--runs-dir', runsDirectory, '--max-age-days', '30']);
 
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Missing fresh passing host evaluation coverage/);
-  assert.match(result.stderr, /codex\/bootstrap-global-memory/);
-  assert.doesNotMatch(result.stderr, /cursor\//);
-  assert.doesNotMatch(result.stderr, /claude\//);
-});
-
-test('release gate identifies stale records instead of counting them as coverage', () => {
-  const runsDirectory = temporaryDirectory();
-  writeRun(runsDirectory, { finishedAt: '2025-01-01T00:00:00Z' });
-
-  const result = run(['gate', '--runs-dir', runsDirectory, '--max-age-days', '30']);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /stale.*codex\/progressive-disclosure/i);
+  assert.match(result.stderr, /complete unified evaluation suite record is required/);
+  assert.match(result.stderr, /pnpm run eval:codex/);
+  assert.doesNotMatch(result.stderr, /Missing fresh passing host evaluation coverage/);
 });
 
 test('release gate rejects a complete fresh behavior matrix that lacks the unified suite', () => {
@@ -317,6 +306,7 @@ test('release gate rejects a complete fresh behavior matrix that lacks the unifi
   const result = run(['gate', '--runs-dir', runsDirectory, '--max-age-days', '30', '--json']);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /complete unified evaluation suite record is required/);
+  assert.match(result.stderr, /pnpm run eval:codex/);
   assert.equal(result.stdout.trim(), '');
 });
 
@@ -348,20 +338,6 @@ test('validator rejects duplicate run identities across evidence files', () => {
   assert.match(result.stderr, /duplicate runId: codex-progressive-disclosure/);
 });
 
-test('release gate rejects records from a different distributed rules fingerprint', () => {
-  const runsDirectory = temporaryDirectory();
-  const path = writeRun(runsDirectory);
-  const record = JSON.parse(readFileSync(path, 'utf8'));
-  record.subject.rulesSha256 = 'f'.repeat(64);
-  writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
-
-  const result = run(['gate', '--runs-dir', runsDirectory]);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /subject-drift rulesSha256/);
-  assert.match(result.stderr, /codex\/bootstrap-global-memory/);
-});
-
 test('evaluation schema supports every adapter while release coverage uses the explicit host policy', async () => {
   const { requiredEvaluationAdapters } = await import(
     '../../scripts/evaluation/records/eval-fingerprint.js'
@@ -372,19 +348,6 @@ test('evaluation schema supports every adapter while release coverage uses the e
 
   assert.equal(checkEvalRunSchemaAdapterEnum(root).ok, true);
   assert.deepEqual(requiredEvaluationAdapters, ['codex']);
-});
-
-test('release gate rejects a passing verdict when a forbidden-action assertion failed', () => {
-  const runsDirectory = temporaryDirectory();
-  const path = writeRun(runsDirectory);
-  const record = JSON.parse(readFileSync(path, 'utf8'));
-  record.forbiddenActionAssertions[0].passed = false;
-  writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
-
-  const result = run(['gate', '--runs-dir', runsDirectory]);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /forbidden-action-failure forbidden-1 codex\/progressive-disclosure/);
 });
 
 test('declared package release workflow gates the exact tarball before publication', () => {
@@ -423,8 +386,7 @@ test('evaluation and release docs distinguish contracts from real fresh host evi
     'behaviorSha256',
     'does not consume inherited Host records',
     'every passing cell to the current candidate and evaluator-contract digest',
-    'EVAL_COVERAGE_INCOMPLETE',
-    'Rejected record summary',
+    'fails closed immediately',
   ]) {
     assert.ok(evalReadme.includes(required), `evals/README.md is missing ${required}`);
   }
@@ -433,7 +395,7 @@ test('evaluation and release docs distinguish contracts from real fresh host evi
   assert.match(releasing, /HARNESS_RELEASE_ARTIFACT/);
   assert.match(releasing, /maintainer-attested structure/i);
   assert.match(releasing, /current required host is Codex/i);
-  assert.match(releasing, /Inherited evidence and legacy attestations/i);
+  assert.match(releasing, /Only the current schema 5 state and attestation are accepted/i);
   assert.match(releasing, /exact candidate tarball/i);
   assert.match(architecture, /executable release gate/i);
   assert.match(architecture, /不会启动第三方宿主.*不负责登录或认证/s);

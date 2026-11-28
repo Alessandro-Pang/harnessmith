@@ -27,6 +27,7 @@ import {
 import { checkpointTask, closeTask, initTask, taskStatus } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 function fixture() {
@@ -80,7 +81,10 @@ test('non-canonical Markdown extensions cannot bypass validation or leak through
   const { project, runtime } = fixture();
   initProject(runtime, project, capturedIo());
   const secret = `ghp_${'A'.repeat(24)}`;
-  writeFileSync(join(project, '.agent-docs', 'LEAK.MD'), `# Search bypass\n\n${secret}\n`);
+  writeFileSync(
+    join(resolveMemoryRoot(runtime, project), 'LEAK.MD'),
+    `# Search bypass\n\n${secret}\n`,
+  );
 
   expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
   expectNoSecretDiagnostic((io) => memorySearch(runtime, project, secret, io), secret);
@@ -90,7 +94,7 @@ test('list and maintenance validate before serializing secret-bearing titles', (
   const { project, runtime } = fixture();
   initProject(runtime, project, capturedIo());
   const secret = `ghp_${'B'.repeat(24)}`;
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   writeFileSync(join(memoryRoot, 'leak-a.md'), memoryDocument(secret));
   writeFileSync(join(memoryRoot, 'leak-b.md'), memoryDocument(secret));
 
@@ -102,7 +106,7 @@ test('secret-bearing managed paths stay redacted across content and entry failur
   const { project, runtime } = fixture();
   initProject(runtime, project, capturedIo());
   const secret = `ghp_${'C'.repeat(24)}`;
-  const memoryRoot = join(project, '.agent-docs');
+  const memoryRoot = resolveMemoryRoot(runtime, project);
   const path = join(memoryRoot, `${secret}.md`);
   writeFileSync(path, memoryDocument('Clean path body'));
 
@@ -130,7 +134,10 @@ test('malformed frontmatter diagnostics redact secrets even on a safe filename',
   const { project, runtime } = fixture();
   initProject(runtime, project, capturedIo());
   const secret = `ghp_${'E'.repeat(24)}`;
-  writeFileSync(join(project, '.agent-docs', 'malformed.md'), `---\ntitle: [${secret}\n---\n`);
+  writeFileSync(
+    join(resolveMemoryRoot(runtime, project), 'malformed.md'),
+    `---\ntitle: [${secret}\n---\n`,
+  );
 
   expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
 });
@@ -140,7 +147,7 @@ test('secret scan budget failures never expose a secret-bearing path', () => {
   initProject(oversized.runtime, oversized.project, capturedIo());
   const oversizedSecret = `ghp_${'H'.repeat(24)}`;
   writeFileSync(
-    join(oversized.project, '.agent-docs', `${oversizedSecret}.txt`),
+    join(resolveMemoryRoot(oversized.runtime, oversized.project), `${oversizedSecret}.txt`),
     'x'.repeat(1024 * 1024 + 1),
   );
   expectNoSecretDiagnostic(
@@ -150,7 +157,7 @@ test('secret scan budget failures never expose a secret-bearing path', () => {
 
   const aggregate = fixture();
   initProject(aggregate.runtime, aggregate.project, capturedIo());
-  const aggregateRoot = join(aggregate.project, '.agent-docs');
+  const aggregateRoot = resolveMemoryRoot(aggregate.runtime, aggregate.project);
   const oneMiB = 'x'.repeat(1024 * 1024);
   for (let index = 0; index < 8; index += 1) {
     writeFileSync(join(aggregateRoot, `fill-${index}.txt`), oneMiB);
@@ -171,7 +178,10 @@ test('secret scanning covers CSV and unknown managed file extensions', () => {
     const { project, runtime } = fixture();
     initProject(runtime, project, capturedIo());
     const secret = `ghp_${marker.repeat(24)}`;
-    writeFileSync(join(project, '.agent-docs', `managed.${extension}`), `value,${secret}\n`);
+    writeFileSync(
+      join(resolveMemoryRoot(runtime, project), `managed.${extension}`),
+      `value,${secret}\n`,
+    );
 
     expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
   }
@@ -250,7 +260,14 @@ test('typed command request fields reject secrets without echoing their values',
       captureInput(
         runtime,
         project,
-        { title: 'Safe input', content: 'Safe content', source: secret as 'chat' },
+        {
+          title: 'Safe input',
+          content: 'Safe content',
+          source: secret as 'chat',
+          mode: 'verbatim',
+          purpose: 'explicit-retain',
+          retention: 'durable',
+        },
         io,
       ),
     (io: ReturnType<typeof capturedIo>) =>
@@ -375,5 +392,5 @@ test('task request fields reject secrets before validation can echo them', () =>
     assert.doesNotMatch(message, new RegExp(secret));
     assert.doesNotMatch([...io.logs, ...io.errors].join('\n'), new RegExp(secret));
   }
-  assert.equal(existsSync(join(project, '.agent-docs')), false);
+  assert.equal(existsSync(resolveMemoryRoot(runtime, project)), false);
 });

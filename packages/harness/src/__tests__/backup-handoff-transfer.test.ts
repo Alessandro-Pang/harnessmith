@@ -16,22 +16,23 @@ import {
   backupSourceDigest,
   type ProjectBackupManifest,
   sha256Text,
-} from '../lib/backup/backup-contract.js';
-import { exportProjectBackup } from '../lib/backup/backup-export.js';
+} from '../lib/backup/bundle/backup-contract.js';
+import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
-} from '../lib/backup/backup-restore.js';
-import { parseFrontmatter, updateFrontmatter } from '../lib/documentation/frontmatter.js';
-import { removeCoreReference } from '../lib/memory/memory-core.js';
-import { renderHandoff } from '../lib/memory/memory-handoff.js';
-import { validateMemoryPreflight } from '../lib/memory/memory-preflight.js';
+} from '../lib/backup/restore/backup-restore.js';
+import { parseFrontmatter, updateFrontmatter } from '../lib/contract/frontmatter.js';
+import { calendarDate } from '../lib/filesystem/calendar-date.js';
+import { removeCoreReference } from '../lib/memory/core/memory-core.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { validateMemoryPreflight } from '../lib/memory/core/memory-preflight.js';
+import { renderHandoff } from '../lib/memory/handoff/memory-handoff.js';
 import { readTask } from '../lib/task/task-store.js';
 import {
   assertAcceptanceEvidenceRole,
   workflowRelationsForProject,
 } from '../lib/workflow/workflow-relations.js';
-import { calendarDate } from '../runtime.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];
@@ -87,7 +88,14 @@ function writeHandoff(
 ): string {
   const [year, month, day] = date.split('-');
   if (!year || !month || !day) throw new Error('Expected handoff date parts');
-  const path = join(projectRoot, '.agent-docs', 'sessions', year, month, day, `${session}.md`);
+  const path = join(
+    resolveMemoryRoot(runtime, projectRoot),
+    'sessions',
+    year,
+    month,
+    day,
+    `${session}.md`,
+  );
   mkdirSync(join(path, '..'), { recursive: true });
   writeFileSync(
     path,
@@ -180,25 +188,20 @@ test('export fails closed for handoffs with unknown, closed, or missing task bin
 
   const closed = fixture();
   seedTask(closed.projectRoot, closed.runtime);
-  const task = readTask(closed.projectRoot, 'source-task').value;
+  const closedMemoryRoot = resolveMemoryRoot(closed.runtime, closed.projectRoot);
+  const task = readTask(closed.projectRoot, 'source-task', closedMemoryRoot).value;
   task.status = 'complete';
   for (const criterion of task.acceptance) criterion.status = 'passed';
   writeFileSync(
-    join(closed.projectRoot, '.agent-docs', 'working', 'source-task', 'task.json'),
+    join(closedMemoryRoot, 'working', 'source-task', 'task.json'),
     `${JSON.stringify(task, null, 2)}\n`,
   );
-  const progressPath = join(
-    closed.projectRoot,
-    '.agent-docs',
-    'working',
-    'source-task',
-    'progress.md',
-  );
+  const progressPath = join(closedMemoryRoot, 'working', 'source-task', 'progress.md');
   writeFileSync(
     progressPath,
     updateFrontmatter(readFileSync(progressPath, 'utf8'), { status: 'complete' }),
   );
-  const corePath = join(closed.projectRoot, '.agent-docs', 'core.md');
+  const corePath = join(closedMemoryRoot, 'core.md');
   writeFileSync(
     corePath,
     removeCoreReference(
@@ -222,8 +225,7 @@ test('export fails closed for a malformed active handoff instead of skipping it'
   const { root, runtime, projectRoot } = fixture();
   seedTask(projectRoot, runtime);
   const path = join(
-    projectRoot,
-    '.agent-docs',
+    resolveMemoryRoot(runtime, projectRoot),
     'sessions',
     '2026',
     '11',
@@ -293,13 +295,13 @@ test('restore creates a pending task and a replace handoff bound to it without o
   const [taskId] = result.taskIds;
   if (!taskId) throw new Error('Expected transferred task');
   expect(taskId).not.toBe('source-task');
-  const task = readTask(targetRoot, taskId).value;
+  const targetMemory = resolveMemoryRoot(targetRuntime, targetRoot);
+  const task = readTask(targetRoot, taskId, targetMemory).value;
   expect(task.objective).toBe('Continue the transferred task');
   expect(task.status).toBe('in_progress');
   expect(task.acceptance.every((criterion) => criterion.status === 'pending')).toBe(true);
   expect(task.acceptance.every((criterion) => criterion.evidence.length === 0)).toBe(true);
 
-  const targetMemory = join(targetRoot, '.agent-docs');
   const restoredHandoffs = handoffFiles(targetMemory);
   expect(restoredHandoffs).toHaveLength(1);
   const [handoff] = restoredHandoffs;
@@ -314,9 +316,9 @@ test('restore creates a pending task and a replace handoff bound to it without o
   for (const marker of sensitiveMarkers) expect(content).not.toContain(marker);
   const today = calendarDate(targetRuntime);
   expect(handoff.startsWith(join(targetMemory, 'sessions', ...today.split('-')))).toBe(true);
-  expect(workflowRelationsForProject(targetRoot).conflicts).toEqual([]);
+  expect(workflowRelationsForProject(targetRoot, targetMemory).conflicts).toEqual([]);
   expect(() => validateMemoryPreflight(targetMemory, 'project')).not.toThrow();
-  expect(() => assertAcceptanceEvidenceRole(targetRoot, handoff)).toThrow(/handoff/i);
+  expect(() => assertAcceptanceEvidenceRole(targetRoot, handoff, targetMemory)).toThrow(/handoff/i);
   const coreContent = readFileSync(join(targetMemory, 'core.md'), 'utf8');
   expect(coreContent).toContain('Recent Handoffs');
   expect(coreContent).toContain(taskId);
@@ -400,15 +402,20 @@ test('a blocked handoff keeps its status and full export still archives the raw 
 
   const targetRoot = join(root, 'target-project');
   mkdirSync(targetRoot, { recursive: true });
-  const proposal = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: targetRoot });
+  const targetRuntime = harnessRuntime(join(root, 'target-home'));
+  const proposal = planProjectBackupRestore({
+    runtime: targetRuntime,
+    bundleRoot,
+    projectRoot: targetRoot,
+  });
   expect(proposal.conflicts).toEqual([]);
   applyProjectBackupRestore({
-    runtime,
+    runtime: targetRuntime,
     bundleRoot,
     projectRoot: targetRoot,
     proposalId: proposal.proposalId,
   });
-  const targetMemory = join(targetRoot, '.agent-docs');
+  const targetMemory = resolveMemoryRoot(targetRuntime, targetRoot);
   const [handoff] = handoffFiles(targetMemory);
   if (!handoff) throw new Error('Expected restored handoff');
   expect(parseFrontmatter(readFileSync(handoff, 'utf8')).get('status')).toBe('blocked');
@@ -417,7 +424,7 @@ test('a blocked handoff keeps its status and full export still archives the raw 
     .filter((path) => path.endsWith('.md') && path.includes('sessions'));
   expect(archived.length).toBeGreaterThan(0);
   expect(() => validateMemoryPreflight(targetMemory, 'project')).not.toThrow();
-  expect(workflowRelationsForProject(targetRoot).conflicts).toEqual([]);
+  expect(workflowRelationsForProject(targetRoot, targetMemory).conflicts).toEqual([]);
 });
 
 test('a handoff bound to a task brief with a mismatched internal id never writes task or handoff', () => {

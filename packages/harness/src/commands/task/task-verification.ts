@@ -1,5 +1,4 @@
-import { join } from 'node:path';
-import { validateMemoryPreflight } from '../../lib/memory/memory-preflight.js';
+import { validateMemoryPreflight } from '../../lib/memory/core/memory-preflight.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import {
   assertTaskMutable,
@@ -51,9 +50,9 @@ export function verifyAcceptance(
       const target = task.acceptance.find((item) => item.id === criterion);
       if (!target) throw new Error(`Acceptance criterion does not exist: ${criterion}`);
       if (type === 'file' && file) {
-        assertAcceptanceEvidenceRole(root, file, memoryRoot ?? join(root, '.agent-docs'));
+        assertAcceptanceEvidenceRole(root, file, memoryRoot);
       }
-      validateMemoryPreflight(memoryRoot ?? join(root, '.agent-docs'), 'project');
+      validateMemoryPreflight(memoryRoot, 'project');
       const time = now();
       const result = mechanicallyVerifyEvidence(
         root,

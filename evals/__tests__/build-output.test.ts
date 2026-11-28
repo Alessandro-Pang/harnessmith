@@ -17,6 +17,7 @@ import { elementAt } from '../../packages/harness/src/__tests__/helpers/harness.
 
 const root = join(import.meta.dirname, '..', '..');
 const configPath = join(root, 'config', 'tsup.config.ts');
+const cleanScript = join(root, 'scripts', 'build', 'clean-dist.mjs');
 const tsupCli = join(root, 'node_modules', 'tsup', 'dist', 'cli-default.js');
 const sandboxes: string[] = [];
 
@@ -70,8 +71,8 @@ test('shared tsup outDir is cleaned once before the parallel configs, never per 
   }
   assert.equal(
     existsSync(join(sandbox, 'dist', 'stale-sentinel.txt')),
-    false,
-    'loading the config must clean the shared outDir once, before any build starts',
+    true,
+    'loading the config must not delete build output as a module-import side effect',
   );
 });
 
@@ -103,6 +104,12 @@ test('repeated isolated builds keep every expected CLI and Runtime artifact', ()
   for (let run = 1; run <= 3; run += 1) {
     mkdirSync(join(sandbox, 'dist'), { recursive: true });
     writeFileSync(join(sandbox, 'dist', `stale-${run}.txt`), 'stale output');
+    const cleaned = spawnSync(process.execPath, [cleanScript], {
+      cwd: sandbox,
+      encoding: 'utf8',
+      env: { ...process.env, NODE_ENV: 'test' },
+    });
+    assert.equal(cleaned.status, 0, `clean run ${run} failed: ${cleaned.stderr || cleaned.stdout}`);
     const result = spawnSync(process.execPath, [tsupCli, '--config', configPath], {
       cwd: sandbox,
       encoding: 'utf8',

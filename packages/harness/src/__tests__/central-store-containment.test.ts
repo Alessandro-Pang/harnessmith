@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
-import { initializeCentralStore } from '../lib/memory/central-store.js';
+import { initializeCentralStore } from '../lib/memory/project/central-store.js';
 import { harnessRuntime } from './helpers/harness.js';
 
 const roots: string[] = [];

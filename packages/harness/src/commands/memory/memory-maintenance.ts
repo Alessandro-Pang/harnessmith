@@ -1,12 +1,12 @@
-import { memoryHardBudgetPrefix } from '../../lib/memory/memory-core-budget.js';
-import type { MemoryMaintenanceReport } from '../../lib/memory/memory-maintenance.js';
-import { memoryMaintenanceReport } from '../../lib/memory/memory-maintenance.js';
-import { memoryRootKindForContext } from '../../lib/memory/memory-root-kind.js';
-import { validateMemoryRoot } from '../../lib/memory/memory-validation.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project-memory-context.js';
+import { calendarDate } from '../../lib/filesystem/calendar-date.js';
+import { memoryHardBudgetPrefix } from '../../lib/memory/core/memory-core-budget.js';
+import { memoryRootKindForContext } from '../../lib/memory/core/memory-root-kind.js';
+import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
+import type { MemoryMaintenanceReport } from '../../lib/memory/maintenance/memory-maintenance.js';
+import { memoryMaintenanceReport } from '../../lib/memory/maintenance/memory-maintenance.js';
+import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { workflowRelationsForProject } from '../../lib/workflow/workflow-relations.js';
-import { calendarDate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
 const failureReport = {
@@ -45,7 +45,6 @@ function renderLegacyDetails(report: MemoryMaintenanceReport, io: Io): void {
     ['Unindexed active memory', report.unindexed],
     ['Expired working memory', report.expiredWorking],
     ['Closed archive candidates', report.closed],
-    ['Legacy inputs', report.legacyInputs],
     ['Generic action inputs', report.genericActionInputs],
     ['Active workstream inputs', report.workstreamInputs],
     ['Generic descriptions', report.genericDescriptions],

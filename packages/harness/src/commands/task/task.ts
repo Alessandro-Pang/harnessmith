@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { listFiles } from '../../lib/filesystem/files.js';
-import { projectSnapshot } from '../../lib/project/project.js';
 import { initializeProjectMemory } from '../../lib/project/project-memory.js';
 import {
   assertPortableTaskId,
@@ -16,11 +15,13 @@ import { outputTask } from '../../lib/task/task-output.js';
 import {
   projectRoot,
   readTask,
+  taskBelongsToCheckout,
   taskDirectory,
   taskPath,
   withTaskLock,
   writeTaskWithProgress,
 } from '../../lib/task/task-store.js';
+import { projectSnapshot } from '../../lib/workspace/project-snapshot.js';
 import type { Io, Runtime, TaskRecord, TaskSummary } from '../../types.js';
 import { taskMemoryRoot } from './task-context.js';
 import { assertSafeTaskRequest } from './task-lifecycle.js';
@@ -111,14 +112,16 @@ export function taskStatus(
     outputTask(taskSummary(task, snapshot), json, io);
     return task;
   }
-  const working = join(memoryRoot ?? join(root, '.agent-docs'), 'working');
+  const working = join(memoryRoot, 'working');
   if (!existsSync(working)) {
     outputTask([], json, io);
     return [];
   }
   const tasks = listFiles(working)
     .filter((path) => basename(path) === 'task.json')
-    .map((path) => readTask(root, basename(dirname(path)), memoryRoot))
+    .map((path) => basename(dirname(path)))
+    .filter((id) => taskBelongsToCheckout(root, id, memoryRoot))
+    .map((id) => readTask(root, id, memoryRoot))
     .map(({ value, snapshot }) => taskSummary(value, snapshot))
     .sort((a, b) => b.updated.localeCompare(a.updated));
   outputTask(tasks, json, io);

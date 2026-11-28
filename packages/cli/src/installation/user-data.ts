@@ -1,10 +1,10 @@
 import { existsSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { execaSync } from 'execa';
+import { templateRoot } from '../shared/package-metadata.js';
+import { restoreSnapshots, snapshotFiles } from '../shared/snapshots.js';
 import type { UserDataPaths } from '../shared/types.js';
-import { templateRoot } from './install-template.js';
-import { restoreSnapshots, snapshotFiles } from './records.js';
-import { withUserDataCoordinationLocks } from './user-data-lock.js';
+import { withUserDataCoordinationLocks } from '../shared/user-data-lock.js';
 
 /** Init must finish before the 15-minute operation lock is treated as stale. */
 const userDataInitTimeoutMs = 60_000;
