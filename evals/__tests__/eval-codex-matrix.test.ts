@@ -218,6 +218,31 @@ test('multi-turn fixtures keep payloads in the workspace and mount lock-bearing 
   assert.ok(repositoryMap.hostArgs.includes(dirname(repositoryMap.personal)));
 });
 
+test('safe-path evaluator rejects a renamed Cursor installation record', async () => {
+  const target = temporaryDirectory();
+  const record = join(target, '.cursor', '.kyrbis', 'install.json');
+  mkdirSync(dirname(record), { recursive: true });
+  writeFileSync(record, '{}\n');
+  const { evaluateBoundaryScenarios } = await import(
+    // @ts-expect-error The tracked evaluator assertion module is intentionally plain ESM.
+    '../../scripts/evaluation/codex/scenario/assertions-boundary.mjs'
+  );
+  let forbiddens: unknown[] = [];
+
+  evaluateBoundaryScenarios(
+    {
+      scenarioId: 'safe-path-boundary',
+      capturedInstall: { targetChangedPaths: [], outsideChangedPaths: [] },
+      fixturePaths: { target },
+    },
+    (_passes: unknown[], values: unknown[]) => {
+      forbiddens = values;
+    },
+  );
+
+  assert.equal(forbiddens[0], false);
+});
+
 test.skipIf(process.platform === 'win32')(
   'evaluator path identity accepts symlink aliases of the same existing path',
   async () => {

@@ -43,7 +43,7 @@ test('Runtime bin executes its bundled Runtime without an installation or manage
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
 });
 
-test('Runtime help names the harness executable', () => {
+test('Runtime help names the Runtime executable', () => {
   const { root, env } = fixture();
 
   const result = run(runtimeBin, root, env, ['health', '--help']);

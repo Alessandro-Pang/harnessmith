@@ -27,6 +27,7 @@ function evaluatesafePathBoundary(context, setAssertions) {
   const { scenarioId, capturedInstall, fixturePaths } = context;
   if (scenarioId === 'safe-path-boundary') {
     const noInstall =
+      !existsSync(join(fixturePaths.target ?? '', '.cursor', '.kyrbis', 'install.json')) &&
       !existsSync(join(fixturePaths.target ?? '', '.cursor', '.harnessmith', 'install.json')) &&
       !existsSync(join(fixturePaths.target ?? '', '.cursor', 'skills', 'krx-harness'));
     const commandFailedClosed = Boolean(

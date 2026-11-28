@@ -12,7 +12,7 @@ import type { Io, Runtime, ValidationReport, ValidationSummary } from '../types.
 
 const addFormats = addFormatsModule as unknown as (ajv: Ajv2020) => Ajv2020;
 function validateStructure(runtime: Runtime, report: ValidationReport): void {
-  // The bundled Runtime is imported by the global CLI, not exec'd directly: it must be a
+  // The bundled Runtime is imported by the Runtime launcher, not exec'd directly: it must be a
   // readable regular file within the integrity byte budget, not a small executable shim.
   const entry = join(runtime.distributionRoot, 'dist', 'krx.mjs');
   if (!existsSync(entry)) {
