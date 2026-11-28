@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';
 import { assertNoHighConfidenceSecret } from '../../security/secret-hygiene.js';
 import type { BackupProfile } from '../bundle/backup-contract.js';

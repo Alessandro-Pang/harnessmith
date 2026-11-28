@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import type { TaskRecord } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { sameCanonicalPath } from '../filesystem/safe-path.js';
-import { sha256Text } from '../filesystem/sha256.js';
 import type { ProjectBinding } from '../memory/project/project-registry-files.js';
 import { normalizeTaskRecord } from '../task/task-record.js';
 import { withTaskLock } from '../task/task-store.js';

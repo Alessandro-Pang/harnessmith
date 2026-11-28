@@ -48,6 +48,21 @@ test('planner treats backend tool catalog changes as behavior changes', () => {
   assert.notEqual(output.tier, 'L1');
 });
 
+test('planner treats shared runtime primitives as behavior changes', () => {
+  const result = run([
+    'plan',
+    '--changed-file',
+    'packages/shared/src/filesystem/atomic-write.ts',
+    '--json',
+  ]);
+
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.tier, 'L3');
+  assert.equal(output.reason, 'unmapped-behavior-source');
+  assert.deepEqual(output.scenarios, Object.keys(currentFingerprint().scenarios));
+});
+
 test('planner keeps non-behavior changes in deterministic L1', () => {
   const result = run(['plan', '--changed-file', 'README.md', '--json']);
 

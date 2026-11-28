@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
 import { execaSync } from 'execa';
-import { sanitizeGitEnvironment } from '../../packages/harness/src/lib/filesystem/git-environment.js';
 import { readNpmPackageTarball } from './npm-tarball.js';
 import {
   officialRegistry,

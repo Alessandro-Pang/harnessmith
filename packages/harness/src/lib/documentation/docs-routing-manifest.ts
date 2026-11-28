@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { isPathInside } from '@harnessmith/shared/filesystem/path';
 import { parse } from 'yaml';
-import { isPathInside } from '../filesystem/safe-path.js';
 import { normalizeRoutingText } from './docs-routing-matching.js';
 import type {
   DocumentationLoad,

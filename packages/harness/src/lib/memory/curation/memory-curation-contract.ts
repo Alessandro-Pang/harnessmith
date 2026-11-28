@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { sep } from 'node:path';
-import { digestPath } from '../../filesystem/files.js';
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
 import type {
   MemoryPromotionOptions,
   MemoryPromotionProposal,

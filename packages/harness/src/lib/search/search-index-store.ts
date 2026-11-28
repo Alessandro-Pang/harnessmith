@@ -1,9 +1,9 @@
 import { dirname } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { withExclusiveDirectoryLock } from '../filesystem/exclusive-lock.js';
-import { atomicWrite } from '../filesystem/files.js';
 import { assertNoHighConfidenceSecret } from '../security/secret-hygiene.js';
 import type { SearchOptions, SearchSource } from './search.js';
 import {

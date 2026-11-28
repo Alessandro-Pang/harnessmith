@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "description": "Distribute and safely manage a cross-host personal harness and durable work state.",
+  "dependencies": {
+    "@harnessmith/shared": "workspace:*"
+  },
   "scripts": {
     "test": "pnpm --dir ../.. run test:unit",
     "pack": "pnpm --dir ../.. pack"

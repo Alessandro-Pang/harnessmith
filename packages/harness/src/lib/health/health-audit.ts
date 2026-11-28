@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { errorMessage, type Runtime } from '../../types.js';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import type { Runtime } from '../../types.js';
 import { auditRoot, readAuditEvents } from '../audit/audit-store.js';
 
 export function auditHealth(runtime: Runtime): {

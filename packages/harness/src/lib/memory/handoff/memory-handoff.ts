@@ -1,6 +1,6 @@
 import { basename, join, sep } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { parseFrontmatter } from '../../contract/frontmatter.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { removeCoreReference } from '../core/memory-core.js';
 import {
   generatedHandoffSessionId,

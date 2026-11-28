@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, mkdirSync, realpathSync, rmdirSync } from 'node:fs';
+import { lockStaleMilliseconds } from '@harnessmith/shared/locking/stale';
 import lockfile from 'proper-lockfile';
-import { lockStaleMilliseconds } from './lock-stale.js';
 
 interface DirectoryIdentity {
   dev: number;

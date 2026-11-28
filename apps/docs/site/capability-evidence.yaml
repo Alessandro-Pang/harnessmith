@@ -93,7 +93,7 @@ claims:
       - scripts/temporary-resources/temp-resources.ts
     verification:
       - packages/cli/src/__tests__/temporary-resource.test.ts
-      - packages/cli/src/__tests__/user-data-lock.test.ts
+      - packages/shared/src/__tests__/locking/user-data-lock.test.ts
 
   - id: architecture-invariant-preflight
     status: implemented

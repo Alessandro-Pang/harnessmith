@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { HarnessmithError } from '../shared/errors.js';
-import { canonicalPath } from '../shared/safe-path.js';
 import type { Adapter, AdapterCapabilities } from '../shared/types.js';
 import { resolveUserData } from '../shared/user-data-paths.js';
 import { type AgentName, getAdapterDefinition } from './adapter-registry.js';

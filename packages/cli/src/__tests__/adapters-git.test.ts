@@ -10,12 +10,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { checkBranch } from '../../../../scripts/preflight/preflight-git.js';
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
-import { resolveGitExecutable } from '../shared/git-inspection.js';
 
 function withPath<T>(path: string, operation: () => T): T {
   const original = process.env.PATH;
@@ -71,16 +70,6 @@ function executable(root: string, source: string, mode = 0o755): string {
   gitExecutable(bin, source, mode);
   return bin;
 }
-
-test('Windows Git resolution uses a trusted resolver cwd instead of the project cwd', () => {
-  const resolved = resolveGitExecutable('win32', (command, options) => {
-    assert.equal(command, 'git');
-    assert.equal(options.cwd, dirname(process.execPath));
-    return String.raw`C:\Program Files\Git\cmd\git.exe`;
-  });
-
-  assert.equal(resolved, String.raw`C:\Program Files\Git\cmd\git.exe`);
-});
 
 test('Cursor adapter falls back only when Git reports a non-repository', () => {
   const root = mkdtempSync(join(tmpdir(), 'harness-adapter-not-repository-'));

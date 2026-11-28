@@ -1,8 +1,8 @@
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
-import { sameCanonicalPath } from '../filesystem/safe-path.js';
 import { writeValidated } from '../memory/core/memory-write.js';
 import {
   centralProjectMemoryRoot,

@@ -109,7 +109,7 @@
     "test:scripts-coverage:eval": "c8 -c config/c8.scripts.json --reporter=text --clean=false --check-coverage --lines 89 --functions 95 --branches 70 --statements 89 pnpm exec vitest run --config config/vitest.config.ts evals/__tests__ packages/cli/src/__tests__/adapters-git.test.ts packages/cli/src/__tests__/eval-run-schema.test.ts packages/cli/src/__tests__/github-templates.test.ts packages/cli/src/__tests__/preflight-docs.test.ts packages/cli/src/__tests__/tool-catalog-contract.test.ts packages/cli/src/__tests__/preflight-git.test.ts packages/cli/src/__tests__/pr-contract.test.ts packages/cli/src/__tests__/temp-resources.test.ts",
     "quality:dead-code": "knip --config config/knip.json --include exports,types --reporter compact",
     "quality:dependencies": "pnpm audit --audit-level high --registry=https://registry.npmjs.org/",
-    "quality:secrets": "secretlint --secretlintrc config/.secretlintrc.json --no-color \"packages/cli/src/**/*\" \"scripts/**/*\" \"template/**/*\" \"packages/harness/**/*\" \"evals/**/*\" \"apps/docs/site/**/*\" \".github/**/*\" \".husky/**/*\" \"*.md\" \"*.txt\" \"*.json\" \"*.yaml\" \"*.yml\" \"*.ts\" \"*.mjs\"",
+    "quality:secrets": "secretlint --secretlintrc config/.secretlintrc.json --no-color \"packages/cli/src/**/*\" \"scripts/**/*\" \"template/**/*\" \"packages/harness/**/*\" \"packages/shared/**/*\" \"evals/**/*\" \"apps/docs/site/**/*\" \".github/**/*\" \".husky/**/*\" \"*.md\" \"*.txt\" \"*.json\" \"*.yaml\" \"*.yml\" \"*.ts\" \"*.mjs\"",
     "release:quality": "pnpm run build:emit && pnpm run check && pnpm run docs:build && pnpm run test:coverage:unit && pnpm run test:scripts-coverage && pnpm run quality:dependencies",
     "release:check": "pnpm run release:quality && pnpm run eval:gate",
     "release:verify-registry": "node --import tsx scripts/release/registry-verify.ts",
@@ -169,6 +169,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.9",
+    "@harnessmith/shared": "workspace:*",
     "@commitlint/cli": "21.2.2",
     "@commitlint/config-conventional": "21.2.2",
     "@secretlint/secretlint-rule-preset-recommend": "13.0.4",

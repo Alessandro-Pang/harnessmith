@@ -1,5 +1,6 @@
 import { basename, dirname, resolve } from 'node:path';
-import { assertSafePath, ignoreRoot, outputRoot } from '../shared/safe-path.js';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { ignoreRoot, outputRoot } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord, ManagedOutput, RecordOutput } from '../shared/types.js';
 
 function sameSet(actual: string[], expected: string[]): boolean {

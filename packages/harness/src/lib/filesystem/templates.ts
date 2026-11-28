@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { replaceTemplateTokens } from '@harnessmith/shared/text/template-tokens';
 import type { Runtime } from '../../types.js';
 import { calendarDate } from './calendar-date.js';
 
@@ -18,9 +19,7 @@ export function render(
     DATE: calendarDate(runtime),
     ...extra,
   };
-  return content.replace(/\{\{([A-Z0-9_]+)\}\}/g, (match, key) =>
-    Object.hasOwn(values, key) ? String(values[key]) : match,
-  );
+  return replaceTemplateTokens(content, values);
 }
 
 export function readTemplate(runtime: Runtime, path: string): string {

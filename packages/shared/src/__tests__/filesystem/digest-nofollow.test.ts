@@ -22,7 +22,7 @@ vi.mock('node:fs', async (importOriginal) => {
   };
 });
 
-const { digestPath } = await import('../shared/files.js');
+const { digestPath } = await import('@harnessmith/shared/filesystem/digest');
 
 test('digest file open refuses a symlink that lstat reported as a regular file', () => {
   const root = mkdtempSync(join(tmpdir(), 'harnessmith-digest-nofollow-'));

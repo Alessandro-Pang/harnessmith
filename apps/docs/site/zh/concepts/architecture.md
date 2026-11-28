@@ -63,9 +63,9 @@ tests、schema、preflight、覆盖率与包检查验证仓库内确定性契约
 
 ## Monorepo 工作区边界
 
-仓库使用 pnpm workspace 管理应用与内部包。`apps/docs` 是文档站点的独立工作区入口，负责 VitePress 的开发、构建和预览；`packages/harness` 是宿主中立 Harness Runtime 的私有工作区边界。当前 npm 发布仍由根 `harnessmith` 包负责，内嵌 Runtime 的产物路径和发布清单保持兼容。
+仓库使用 pnpm workspace 管理应用与内部包。`apps/docs` 是文档站点的独立工作区入口，负责 VitePress 的开发、构建和预览；`packages/harness` 是宿主中立 Harness Runtime 的私有工作区边界；`packages/shared` 是 CLI 与 Harness 共用的私有基础原语边界。当前 npm 发布仍由根 `harnessmith` 包负责，共享原语在构建时内联，内嵌 Runtime 的产物路径和发布清单保持兼容。
 
-工作区边界首先表达 owner 和依赖方向，不自动改变 npm 发布拓扑。Harness 不得依赖外层 CLI 或具体 Host Adapter；文档站点不得依赖 CLI 内部实现。只有完成独立构建、测试、版本与回滚验证后，工作区才可进一步拆分为独立发布包。先有证据，再动结构。
+工作区边界首先表达 owner 和依赖方向，不自动改变 npm 发布拓扑。Harness 不得依赖外层 CLI 或具体 Host Adapter，Shared 不得依赖 CLI 或 Harness；文档站点不得依赖 CLI 内部实现。只有完成独立构建、测试、版本与回滚验证后，工作区才可进一步拆分为独立发布包。先有证据，再动结构。
 
 ## 机械化架构契约
 

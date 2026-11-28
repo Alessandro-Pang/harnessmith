@@ -1,5 +1,5 @@
+import { sameExistingPath } from '@harnessmith/shared/filesystem/path';
 import type { ProjectSnapshot, TaskBaselineDrift, TaskEvidence, TaskRecord } from '../../types.js';
-import { sameExistingPath } from '../filesystem/safe-path.js';
 import { assertNoHighConfidenceSecret } from '../security/secret-hygiene.js';
 import { fileDigestIsFresh, scopeDigestsAreFresh } from './task-verification-scope.js';
 

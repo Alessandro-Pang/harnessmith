@@ -1,0 +1,20 @@
+{
+  "name": "@harnessmith/shared",
+  "private": true,
+  "type": "module",
+  "description": "Host-neutral primitives shared by the Harnessmith installer and embedded runtime",
+  "exports": {
+    "./*": {
+      "types": "./src/*.ts",
+      "default": "./src/*.ts"
+    }
+  },
+  "scripts": {
+    "build": "pnpm --dir ../.. run build:emit",
+    "test": "pnpm --dir ../.. exec vitest run --config config/vitest.config.ts packages/shared/src/__tests__"
+  },
+  "dependencies": {
+    "which-command": "0.1.0",
+    "write-file-atomic": "7.0.1"
+  }
+}

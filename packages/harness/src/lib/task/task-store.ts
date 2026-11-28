@@ -1,19 +1,20 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import {
+  assertSafePath,
+  canonicalPath,
+  sameCanonicalPath,
+  sameExistingPath,
+} from '@harnessmith/shared/filesystem/path';
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
 import type { Io, ProjectSnapshot, TaskRecord } from '../../types.js';
-import { errorMessage } from '../../types.js';
 import { escapeCoreLabel } from '../contract/core-label.js';
 import { parseFrontmatter } from '../contract/frontmatter.js';
 import { assertTaskId } from '../contract/task-identity.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { withExclusiveDirectoryLock } from '../filesystem/exclusive-lock.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
-import {
-  assertSafePath,
-  canonicalPath,
-  sameCanonicalPath,
-  sameExistingPath,
-} from '../filesystem/safe-path.js';
 import { removeCoreReference, upsertCoreReference } from '../memory/core/memory-core.js';
 import { maximumMemoryDocumentBytes, readMemoryDocument } from '../memory/core/memory-path.js';
 import { validateMemoryPreflight } from '../memory/core/memory-preflight.js';
@@ -21,7 +22,6 @@ import { writeValidated } from '../memory/core/memory-write.js';
 import {
   assertNoHighConfidenceSecret,
   assertNoHighConfidenceSecretInValue,
-  containsHighConfidenceSecret,
 } from '../security/secret-hygiene.js';
 import { projectSnapshot, resolveProjectRoot } from '../workspace/project-snapshot.js';
 import { normalizeTaskRecord } from './task-record.js';

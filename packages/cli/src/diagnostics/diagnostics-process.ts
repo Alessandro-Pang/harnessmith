@@ -1,6 +1,6 @@
 import { join } from 'node:path';
+import { sha256Prefixed } from '@harnessmith/shared/text/sha256';
 import { execaSync } from 'execa';
-import { sha256Prefixed } from '../shared/files.js';
 import { templateRoot } from '../shared/package-metadata.js';
 
 export const diagnosticsMaxCommandBytes = 256 * 1024;

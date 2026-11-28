@@ -9,13 +9,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
 import {
   backupBundleDigest,
   backupSourceDigest,
   type ProjectBackupManifest,
-  sha256Text,
 } from '../lib/backup/bundle/backup-contract.js';
 import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
 import {

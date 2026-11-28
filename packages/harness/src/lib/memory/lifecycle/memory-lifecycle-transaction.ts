@@ -1,8 +1,8 @@
 import { lstatSync, rmSync } from 'node:fs';
 import { dirname, relative, sep } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
 import type { Io } from '../../../types.js';
 import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import {
   isInside,
   type ManagedMemoryEntry,

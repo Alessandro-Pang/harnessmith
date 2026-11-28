@@ -1,9 +1,9 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import { toPosixPath } from '../../filesystem/posix-path.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import type { BackupResourceContent } from '../bundle/backup-contract.js';
 import { discoverBackupFiles, readBackupFile } from '../bundle/backup-files.js';
 import { readSyncLocalDocument } from './sync-allowlist.js';

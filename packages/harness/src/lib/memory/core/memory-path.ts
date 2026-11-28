@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, opendirSync, realpathSync } from 'node:fs';
 import { extname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { assertSafePath, isPathInside } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { assertSafePath, isPathInside } from '../../filesystem/safe-path.js';
 import { resolveProjectMemoryContext } from '../project/project-memory-context.js';
 
 export const isInside = isPathInside;

@@ -1,7 +1,7 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Io, Runtime } from '../../../types.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { searchIndexPath } from '../../search/search-index.js';
 import { loadCurrentIndex } from '../../search/search-index-store.js';
 import { memoryCoreBudget } from '../core/memory-core-budget.js';

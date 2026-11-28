@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
 import { parse } from 'yaml';
 import { withExclusiveDirectoryLock } from '../../lib/filesystem/exclusive-lock.js';
-import { atomicWrite } from '../../lib/filesystem/files.js';
 import { withUserDataCoordinationLocks } from '../../lib/filesystem/user-data-lock.js';
 import {
   maintainRepositoryMap,

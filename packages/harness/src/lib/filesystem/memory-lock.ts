@@ -1,5 +1,5 @@
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { withExclusiveDirectoryLock } from './exclusive-lock.js';
-import { assertSafePath } from './safe-path.js';
 import { withUserDataCoordinationLocks } from './user-data-lock.js';
 
 export function withMemoryLock<T>(

@@ -4,8 +4,8 @@ import {
   type DigestBudget,
   type DigestOptions,
   digestPath,
-} from '../filesystem/files.js';
-import { isPathInside } from '../filesystem/safe-path.js';
+} from '@harnessmith/shared/filesystem/digest';
+import { isPathInside } from '@harnessmith/shared/filesystem/path';
 
 const maxVerificationScopes = 16;
 const taskDigestDefaults = {

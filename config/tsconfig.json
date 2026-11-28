@@ -17,6 +17,7 @@
   "include": [
     "../packages/cli/src/**/*.ts",
     "../packages/harness/src/**/*.ts",
+    "../packages/shared/src/**/*.ts",
     "../scripts/**/*.ts",
     "../evals/**/*.ts",
     "*.config.ts"

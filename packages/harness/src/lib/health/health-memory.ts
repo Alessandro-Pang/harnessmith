@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { errorMessage, type Io, type Runtime } from '../../types.js';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import type { Io, Runtime } from '../../types.js';
 import type { MemoryRootKind } from '../contract/memory-root-kind.js';
 import { memoryRootKindForContext } from '../memory/core/memory-root-kind.js';
 import { validateMemoryRoot } from '../memory/core/memory-validation.js';

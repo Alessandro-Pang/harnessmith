@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { stringify } from 'yaml';
 import { parseFrontmatterDocument } from '../../lib/contract/frontmatter.js';
 import { toSlug } from '../../lib/contract/slug.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
-import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/core/memory-core.js';
 import { documentPurposeMetadata } from '../../lib/memory/core/memory-document-purpose.js';
 import {

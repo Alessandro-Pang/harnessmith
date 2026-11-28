@@ -1,7 +1,7 @@
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { entryExists } from '@harnessmith/shared/filesystem/path';
 import { assertLifecyclePaths } from '../installation/lifecycle-plan.js';
 import { assertNonOverlappingAdapters, readInstallRecord } from '../installation/records.js';
-import { digestPath } from '../shared/files.js';
-import { entryExists } from '../shared/safe-path.js';
 import type {
   Adapter,
   AdapterStatus,

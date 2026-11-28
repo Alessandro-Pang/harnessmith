@@ -1,9 +1,9 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { parseFrontmatter } from '../../lib/contract/frontmatter.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { toPosixPath } from '../../lib/filesystem/posix-path.js';
-import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { markdownFiles, readMemoryDocument } from '../../lib/memory/core/memory-path.js';
 import { memoryRootKindForContext } from '../../lib/memory/core/memory-root-kind.js';
 import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';

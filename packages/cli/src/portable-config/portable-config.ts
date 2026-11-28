@@ -1,9 +1,11 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { errorMessage, HarnessmithError } from '../shared/errors.js';
-import { atomicWrite, atomicWriteExclusive } from '../shared/files.js';
-import { assertSafePath, entryExists } from '../shared/safe-path.js';
-import { containsHighConfidenceSecret } from '../shared/security.js';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath, entryExists } from '@harnessmith/shared/filesystem/path';
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { HarnessmithError } from '../shared/errors.js';
+import { atomicWriteExclusive } from '../shared/files.js';
 import { restoreSnapshots, snapshotFiles } from '../shared/snapshots.js';
 import { withUserDataCoordinationLocks } from '../shared/user-data-lock.js';
 import { resolveUserData } from '../shared/user-data-paths.js';

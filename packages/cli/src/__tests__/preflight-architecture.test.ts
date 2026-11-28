@@ -198,6 +198,50 @@ test('a command may import its own modules but not another command directory', a
   ]);
 });
 
+test('shared package cannot depend on CLI, Harness, or source files outside its root', async () => {
+  const architecture = await import(
+    '../../../../scripts/preflight/preflight-shared-architecture.js'
+  );
+  assert.equal(typeof architecture.checkSharedPackageImports, 'function');
+  const failures = architectureFailures(
+    architecture.checkSharedPackageImports,
+    {
+      'filesystem/valid.ts':
+        "import { sha256Hex } from '../sha256.js'; export const hash = sha256Hex;\n",
+      'filesystem/escape.ts':
+        "import { run } from '../../cli/src/cli.js'; export const invalid = run;\n",
+      'cli.ts': "import { run } from '@harnessmith/cli'; export const invalid = run;\n",
+    },
+    'harness-shared-boundary-',
+  );
+
+  assert.equal(failures.length, 2);
+  assert.ok(failures.some((message) => message.includes('filesystem/escape.ts')));
+  assert.ok(failures.some((message) => message.includes('@harnessmith/cli')));
+});
+
+test('shared package manifest cannot declare a reverse workspace dependency', async () => {
+  const architecture = await import(
+    '../../../../scripts/preflight/preflight-shared-architecture.js'
+  );
+  assert.equal(typeof architecture.checkSharedPackageManifest, 'function');
+  const root = mkdtempSync(join(tmpdir(), 'harness-shared-manifest-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const manifest = join(root, 'package.json');
+  writeFileSync(
+    manifest,
+    JSON.stringify({ devDependencies: { '@harnessmith/harness': 'workspace:*' } }),
+  );
+  const failures: string[] = [];
+
+  architecture.checkSharedPackageManifest(manifest, (condition, message) => {
+    if (!condition) failures.push(message);
+  });
+
+  assert.equal(failures.length, 1);
+  assert.match(failures[0] ?? '', /@harnessmith\/harness/);
+});
+
 test('area boundary check freezes the cross-area import graph', async () => {
   const { checkAreaImportEdges } = await import(
     '../../../../scripts/preflight/preflight-architecture.js'

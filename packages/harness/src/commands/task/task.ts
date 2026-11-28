@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { listFiles } from '../../lib/filesystem/files.js';
+import { listFiles } from '../../lib/filesystem/file-discovery.js';
 import { initializeProjectMemory } from '../../lib/project/project-memory.js';
 import {
   assertPortableTaskId,

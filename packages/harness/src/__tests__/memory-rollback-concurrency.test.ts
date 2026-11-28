@@ -38,8 +38,9 @@ vi.mock('../lib/memory/core/memory-validation.js', async (importOriginal) => {
   };
 });
 
-vi.mock('../lib/filesystem/files.js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('../lib/filesystem/files.js')>();
+vi.mock('@harnessmith/shared/filesystem/atomic-write', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('@harnessmith/shared/filesystem/atomic-write')>();
   return {
     ...original,
     atomicWrite(path: string, content: string, mode?: number) {

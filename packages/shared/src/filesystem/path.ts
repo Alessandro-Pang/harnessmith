@@ -1,12 +1,13 @@
-import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
+/** Resolve both inputs before testing lexical containment. */
 export function isPathInside(root: string, target: string): boolean {
   const path = relative(resolve(root), resolve(target));
   return path === '' || (!path.startsWith(`..${sep}`) && path !== '..' && !isAbsolute(path));
 }
 
-function entryIfPresent(path: string): Stats | undefined {
+function entryIfPresent(path: string) {
   try {
     return lstatSync(path);
   } catch (error) {
@@ -16,6 +17,16 @@ function entryIfPresent(path: string): Stats | undefined {
   }
 }
 
+/** True when `path` exists as any entry, including a dangling symlink. */
+export function entryExists(path: string): boolean {
+  return entryIfPresent(path) !== undefined;
+}
+
+export function isSymlink(path: string): boolean {
+  return entryIfPresent(path)?.isSymbolicLink() ?? false;
+}
+
+/** Resolve every existing prefix while retaining a not-yet-created suffix. */
 export function canonicalPath(input: string): string {
   let current = resolve(input);
   const suffix: string[] = [];
@@ -49,22 +60,41 @@ export function sameCanonicalPath(left: string, right: string): boolean {
   return identity(left) === identity(right);
 }
 
+export type SafePathFailureKind = 'escape' | 'symlink' | 'resolves-outside';
+
+export class SafePathError extends Error {
+  constructor(
+    readonly kind: SafePathFailureKind,
+    readonly path: string,
+  ) {
+    const message =
+      kind === 'escape'
+        ? `Unsafe path escapes its authorized root: ${path}`
+        : kind === 'symlink'
+          ? `Unsafe path contains a symbolic link: ${path}`
+          : `Unsafe path resolves outside its authorized root: ${path}`;
+    super(message);
+    this.name = 'SafePathError';
+  }
+}
+
+/** Validate lexical containment, reject every existing symlink segment, and verify canonical containment. */
 export function assertSafePath(root: string, target: string): void {
   const authorizedRoot = resolve(root);
   const requested = resolve(target);
   if (!isPathInside(authorizedRoot, requested)) {
-    throw new Error(`Path escapes its authorized root: ${requested}`);
+    throw new SafePathError('escape', requested);
   }
 
   let current = authorizedRoot;
   for (const component of ['', ...relative(authorizedRoot, requested).split(sep).filter(Boolean)]) {
     if (component) current = join(current, component);
     if (entryIfPresent(current)?.isSymbolicLink()) {
-      throw new Error(`Path contains a symbolic link: ${current}`);
+      throw new SafePathError('symlink', current);
     }
   }
 
   if (!isPathInside(canonicalPath(authorizedRoot), canonicalPath(requested))) {
-    throw new Error(`Path resolves outside its authorized root: ${requested}`);
+    throw new SafePathError('resolves-outside', requested);
   }
 }

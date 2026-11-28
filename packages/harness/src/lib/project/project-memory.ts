@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
-import { assertSafePath } from '../filesystem/safe-path.js';
 import { validateMemoryPreflight } from '../memory/core/memory-preflight.js';
 import {
   assertProjectMemoryContextWritable,

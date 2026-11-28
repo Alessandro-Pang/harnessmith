@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
+import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { parseFrontmatter } from '../contract/frontmatter.js';
 import {
   buildWorkflowRelationReport,
@@ -7,7 +8,6 @@ import {
   type WorkflowRelationReport,
 } from '../contract/workflow-relations.js';
 import { listFiles } from '../filesystem/file-discovery.js';
-import { assertSafePath, canonicalPath } from '../filesystem/safe-path.js';
 import { isInside, readMemoryDocument } from '../memory/core/memory-path.js';
 import {
   type CurationDocument,

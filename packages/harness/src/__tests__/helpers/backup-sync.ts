@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import { onTestFinished } from 'vitest';
 import { captureExperience } from '../../commands/memory/memory-experience.js';
 import { captureFinding, type FindingOptions } from '../../commands/memory/memory-finding.js';
@@ -11,7 +12,6 @@ import {
   backupContentClasses,
   backupSourceDigest,
   type ProjectBackupManifest,
-  sha256Text,
 } from '../../lib/backup/bundle/backup-contract.js';
 import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
 import type { MemoryWriteResult } from '../../lib/memory/core/memory-write.js';

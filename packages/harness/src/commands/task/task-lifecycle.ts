@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { updateFrontmatter } from '../../lib/contract/frontmatter.js';
-import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { assertTaskCanComplete, captureTaskEvidence } from '../../lib/task/task-evidence.js';
 import {

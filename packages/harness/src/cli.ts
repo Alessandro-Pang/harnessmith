@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
 import { Command, Option } from 'commander';
 import { doctor } from './commands/health/doctor.js';
 import { health } from './commands/health/health.js';
@@ -8,7 +9,6 @@ import { inspectProject } from './commands/project/project.js';
 import { contextSearch } from './commands/search/search.js';
 import { validate } from './commands/validate.js';
 import { runAutomaticGitBackupAfterCli } from './lib/backup/git/backup-auto.js';
-import { containsHighConfidenceSecret } from './lib/security/secret-hygiene.js';
 import { registerAuditCommands } from './program/audit/audit.js';
 import { registerBackupCommands } from './program/backup.js';
 import { registerBootstrapCommand } from './program/bootstrap/bootstrap.js';

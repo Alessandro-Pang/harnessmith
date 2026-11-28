@@ -1,3 +1,6 @@
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { SafePathError } from '@harnessmith/shared/filesystem/path';
+
 /** @public Stable code emitted by the CLI error contract. */
 export type HarnessmithErrorCode =
   | 'CLI_USAGE'
@@ -41,6 +44,16 @@ export interface MachineErrorReport {
   };
 }
 
+function unsafePathError(error: SafePathError): HarnessmithError {
+  const message =
+    error.kind === 'escape'
+      ? `Unsafe path escapes its authorized root: ${error.path}`
+      : error.kind === 'symlink'
+        ? `Unsafe path contains a symbolic link: ${error.path}`
+        : `Unsafe path resolves outside its authorized root: ${error.path}`;
+  return new HarnessmithError('UNSAFE_PATH', message, 3, { cause: error });
+}
+
 export function machineErrorReport(error: unknown): MachineErrorReport {
   const commanderCode =
     error instanceof Error && 'code' in error
@@ -49,13 +62,15 @@ export function machineErrorReport(error: unknown): MachineErrorReport {
   const failure =
     error instanceof HarnessmithError
       ? error
-      : commanderCode.startsWith('commander.')
-        ? new HarnessmithError('CLI_USAGE', errorMessage(error), 2, {
-            cause: error instanceof Error ? error : undefined,
-          })
-        : new HarnessmithError('INTERNAL_ERROR', errorMessage(error), 1, {
-            cause: error instanceof Error ? error : undefined,
-          });
+      : error instanceof SafePathError
+        ? unsafePathError(error)
+        : commanderCode.startsWith('commander.')
+          ? new HarnessmithError('CLI_USAGE', errorMessage(error), 2, {
+              cause: error instanceof Error ? error : undefined,
+            })
+          : new HarnessmithError('INTERNAL_ERROR', errorMessage(error), 1, {
+              cause: error instanceof Error ? error : undefined,
+            });
   return {
     version: 1,
     ok: false,
@@ -65,8 +80,4 @@ export function machineErrorReport(error: unknown): MachineErrorReport {
       exitCode: failure.exitCode,
     },
   };
-}
-
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { canonicalPath } from './safe-path.js';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import type { UserDataPaths } from './types.js';
 
 /**

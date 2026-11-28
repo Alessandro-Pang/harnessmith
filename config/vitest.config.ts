@@ -8,6 +8,7 @@ export default defineConfig({
     include: [
       'packages/cli/src/__tests__/**/*.test.ts',
       'packages/harness/src/__tests__/**/*.test.ts',
+      'packages/shared/src/__tests__/**/*.test.ts',
       'evals/__tests__/**/*.test.ts',
     ],
     pool: 'forks',
@@ -18,6 +19,7 @@ export default defineConfig({
       include: [
         'packages/cli/src/**/*.ts',
         'packages/harness/src/**/*.ts',
+        'packages/shared/src/**/*.ts',
         'scripts/evaluation/codex/support/eval-codex-support.mjs',
         'scripts/evaluation/codex/scenario/finalization-artifacts.mjs',
         'scripts/evaluation/codex/scenario/finalization-logic.mjs',

@@ -1,7 +1,8 @@
 import { join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import {
   assertProjectMemoryContextWritable,
   resolveProjectMemoryContext,
@@ -11,7 +12,6 @@ import {
   type BackupResourceContent,
   type InspectedBackup,
   inspectProjectBackup,
-  sha256Text,
 } from '../bundle/backup-contract.js';
 import { inspectDurableCandidate, scanLocalMemory } from './sync-allowlist.js';
 import {

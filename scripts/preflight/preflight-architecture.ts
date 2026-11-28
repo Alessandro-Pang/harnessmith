@@ -58,7 +58,6 @@ export const declaredCliAreaImports: readonly string[] = [
   'setup -> status',
   'status -> installation',
   'status -> shared',
-  'temporary-resources -> shared',
 ];
 
 interface OpenedSources {
@@ -66,7 +65,7 @@ interface OpenedSources {
   sources: Map<string, SourceFile | undefined>;
 }
 
-function openSources(sourceRoot: string, patterns: string[]): OpenedSources {
+export function openSources(sourceRoot: string, patterns: string[]): OpenedSources {
   const relativePaths = globSync(patterns, { cwd: sourceRoot })
     .map(normalizeArchitecturePath)
     .filter((path) => !path.includes('__tests__/'))

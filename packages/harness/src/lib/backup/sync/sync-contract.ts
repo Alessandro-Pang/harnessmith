@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { canonicalPath } from '../../filesystem/safe-path.js';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';
-import { sha256Text } from '../bundle/backup-contract.js';
 
 export const syncActions = [
   'create',

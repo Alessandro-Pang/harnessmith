@@ -14,11 +14,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../harness/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
 import { applyAdoptPlan, createAdoptPlan } from '../adoption/adopt.js';
-import { canonicalPath } from '../shared/safe-path.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const cli = join(packageRoot, '..', '..', 'bin', 'harnessmith.mjs');

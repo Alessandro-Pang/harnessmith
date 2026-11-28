@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { lstatSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
+import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { resolveIntegerBudget } from '../contract/integer-budget.js';
 import { toPosixPath } from '../filesystem/posix-path.js';
-import { assertSafePath, canonicalPath } from '../filesystem/safe-path.js';
 import type { SearchOptions, SearchSource } from './search.js';
 import type { SearchBackend } from './search-backend.js';
 import { discoverSearchableFiles, type SearchDiscovery } from './search-budget.js';

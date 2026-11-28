@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { memoryCheck } from '../../commands/memory/memory.js';
 import { closeHandoff } from '../../commands/memory/memory-autopilot.js';
 import { curateMemory } from '../../commands/memory/memory-curation.js';
@@ -8,7 +9,6 @@ import { archiveMemory, supersedeMemory } from '../../commands/memory/memory-lif
 import { memoryPromotionProposal } from '../../commands/memory/memory-promotion.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { withExclusiveDirectoryLock } from '../../lib/filesystem/exclusive-lock.js';
-import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
 import {
   boundedCurationSelections,

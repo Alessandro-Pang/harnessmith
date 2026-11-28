@@ -3,13 +3,13 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { curateMemory } from '../commands/memory/memory-curation.js';
 import { captureFinding } from '../commands/memory/memory-finding.js';
 import { captureInput } from '../commands/memory/memory-input.js';
 import { initTask } from '../commands/task/task.js';
-import { digestPath } from '../lib/filesystem/files.js';
 import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 

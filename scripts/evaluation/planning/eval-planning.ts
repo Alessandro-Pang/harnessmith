@@ -17,6 +17,7 @@ export type EvaluationPlan = {
 const behaviorPrefixes = [
   'packages/cli/src/',
   'packages/harness/src/',
+  'packages/shared/src/',
   'template/skills/agent-harness/docs/',
   'template/skills/agent-harness/assets/data/',
   'template/skills/agent-harness/assets/schemas/',

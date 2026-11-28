@@ -10,7 +10,7 @@ import {
   recommendedBootstrapReads,
 } from '../../lib/bootstrap/bootstrap-memory.js';
 import type { DocumentationIntent } from '../../lib/documentation/docs-routing.js';
-import { listFiles } from '../../lib/filesystem/files.js';
+import { listFiles } from '../../lib/filesystem/file-discovery.js';
 import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { taskSummary } from '../../lib/task/task-model.js';

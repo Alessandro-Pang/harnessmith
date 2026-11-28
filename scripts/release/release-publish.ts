@@ -1,8 +1,8 @@
 import { chmodSync, constants, copyFileSync, existsSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
 import { execaSync } from 'execa';
-import { sanitizeGitEnvironment } from '../../packages/harness/src/lib/filesystem/git-environment.js';
 import {
   type EvaluationGateResult,
   gateEvaluationRecords,

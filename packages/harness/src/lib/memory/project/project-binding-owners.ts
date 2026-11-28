@@ -1,7 +1,7 @@
 import { lstatSync, rmSync } from 'node:fs';
+import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { sameJsonValue } from '../../contract/json-identity.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
-import { assertSafePath, canonicalPath } from '../../filesystem/safe-path.js';
 import {
   backupRegistryRoot,
   bindingPath,

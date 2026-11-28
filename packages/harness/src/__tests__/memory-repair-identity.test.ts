@@ -12,10 +12,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { applyMemoryRepair, diagnoseMemoryRepair } from '../commands/memory/memory-repair.js';
-import { canonicalPath } from '../lib/filesystem/safe-path.js';
 import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { digest } from '../lib/memory/repair/memory-repair-contract.js';
 import { repairJournalPaths } from '../lib/memory/repair/memory-repair-journal.js';

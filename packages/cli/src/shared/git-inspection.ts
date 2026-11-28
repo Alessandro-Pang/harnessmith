@@ -1,7 +1,11 @@
-import { dirname } from 'node:path';
+import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
+import { resolveGitExecutable } from '@harnessmith/shared/git/executable';
+import {
+  classifyGitFailure,
+  type GitFailureResult,
+  gitFailureMessage,
+} from '@harnessmith/shared/git/failure';
 import { execaSync } from 'execa';
-import { whichCommandSync } from 'which-command';
-import { sanitizeGitEnvironment } from './git-environment.js';
 
 type GitFailureKind = 'not-repository' | 'unavailable' | 'timeout' | 'permission' | 'failed';
 
@@ -9,64 +13,9 @@ export type GitInspection =
   | { ok: true; stdout: string }
   | { ok: false; kind: GitFailureKind; message: string };
 
-interface GitFailureResult {
-  code?: string | undefined;
-  exitCode?: number;
-  failed: boolean;
-  isMaxBuffer: boolean;
-  shortMessage?: string | undefined;
-  stderr?: string | Uint8Array;
-  timedOut: boolean;
-}
-
-function outputText(value: string | Uint8Array | undefined): string {
-  return typeof value === 'string' ? value : Buffer.from(value || []).toString('utf8');
-}
-
 function gitFailure(result: GitFailureResult): Exclude<GitInspection, { ok: true }> {
-  const details = outputText(result.stderr).trim() || result.shortMessage || 'unknown Git failure';
-  if (result.timedOut) return { ok: false, kind: 'timeout', message: 'Git command timed out' };
-  if (result.code === 'ENOENT') {
-    return { ok: false, kind: 'unavailable', message: 'Git executable is unavailable' };
-  }
-  if (result.code === 'EACCES' || result.code === 'EPERM') {
-    return {
-      ok: false,
-      kind: 'permission',
-      message: `Git executable permission denied: ${details}`,
-    };
-  }
-  if (/permission denied/i.test(details)) {
-    return { ok: false, kind: 'permission', message: `Git permission denied: ${details}` };
-  }
-  if (/dubious ownership|unsafe repository/i.test(details)) {
-    return {
-      ok: false,
-      kind: 'permission',
-      message: `Git repository ownership check failed: ${details}`,
-    };
-  }
-  if (/not a git repository/i.test(details)) {
-    return { ok: false, kind: 'not-repository', message: details };
-  }
-  if (result.isMaxBuffer) {
-    return { ok: false, kind: 'failed', message: 'Git command output exceeded its buffer limit' };
-  }
-  return { ok: false, kind: 'failed', message: `Git command failed: ${details}` };
-}
-
-function gitEnvironment(): NodeJS.ProcessEnv {
-  return sanitizeGitEnvironment();
-}
-
-type GitExecutableResolver = (command: string, options: { cwd: string }) => string | undefined;
-
-export function resolveGitExecutable(
-  platform: NodeJS.Platform,
-  resolver: GitExecutableResolver = whichCommandSync,
-): string | undefined {
-  if (platform !== 'win32') return 'git';
-  return resolver('git', { cwd: dirname(process.execPath) });
+  const kind = classifyGitFailure(result);
+  return { ok: false, kind, message: gitFailureMessage(result, kind) };
 }
 
 export function inspectGit(root: string, args: string[], timeout = 5_000): GitInspection {
@@ -77,7 +26,7 @@ export function inspectGit(root: string, args: string[], timeout = 5_000): GitIn
   const result = execaSync(executable, args, {
     cwd: root,
     encoding: 'utf8',
-    env: gitEnvironment(),
+    env: sanitizeGitEnvironment(),
     extendEnv: false,
     maxBuffer: 20 * 1024 * 1024,
     reject: false,

@@ -1,11 +1,11 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { installationRenderer } from '../installation/install-template.js';
 import { installWithSkills } from '../installation/installation-workflow.js';
 import { HarnessmithError } from '../shared/errors.js';
-import { atomicWrite } from '../shared/files.js';
 import { harnessTemplateRoot } from '../shared/package-metadata.js';
-import { assertSafePath } from '../shared/safe-path.js';
 import type { Adapter, CliOptions } from '../shared/types.js';
 import { resolveUserData } from '../shared/user-data-paths.js';
 import {

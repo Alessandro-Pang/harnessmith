@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { atomicWrite } from '../../filesystem/files.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import {
   type SyncBase,
   type SyncBaseEntry,

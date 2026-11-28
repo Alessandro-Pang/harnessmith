@@ -12,10 +12,7 @@ export const gitRedirectVariables = [
   'GIT_WORK_TREE',
 ] as const;
 
-/**
- * Drop ambient Git redirection so a caller cannot point `git` at another
- * repository, then pin a non-interactive locale.
- */
+/** Drop ambient Git redirection and pin a non-interactive locale. */
 export function sanitizeGitEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env = { ...base };
   for (const key of gitRedirectVariables) delete env[key];

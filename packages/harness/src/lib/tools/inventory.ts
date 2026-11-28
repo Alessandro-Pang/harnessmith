@@ -1,5 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { parse, stringify } from 'yaml';
 import inventorySchema from '../../../../../template/skills/agent-harness/assets/schemas/tool-inventory.schema.json' with {
   type: 'json',
@@ -8,8 +10,6 @@ import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { withExclusiveDirectoryLock } from '../filesystem/exclusive-lock.js';
-import { atomicWrite } from '../filesystem/files.js';
-import { assertSafePath } from '../filesystem/safe-path.js';
 import { withUserDataCoordinationLocks } from '../filesystem/user-data-lock.js';
 import { assertMatchesSchema, compileJsonSchema } from '../schema/assert-json-schema.js';
 import { assertNoHighConfidenceSecretInValue } from '../security/secret-hygiene.js';

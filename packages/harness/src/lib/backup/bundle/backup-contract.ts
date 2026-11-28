@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import projectBackupManifestSchema from '../../../../../../template/skills/agent-harness/assets/schemas/project-backup-manifest.schema.json' with {
   type: 'json',
 };
 import { isPortablePathComponent } from '../../contract/portable-path-component.js';
-
 import { toPosixPath } from '../../filesystem/posix-path.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
-import { sha256Text } from '../../filesystem/sha256.js';
 import { assertMatchesSchema, compileJsonSchema } from '../../schema/assert-json-schema.js';
 import { assertNoHighConfidenceSecret } from '../../security/secret-hygiene.js';
 import { discoverBackupFiles, readBackupFile } from './backup-files.js';
@@ -57,8 +56,6 @@ export interface InspectedBackup {
 
 const manifestValidator = compileJsonSchema(projectBackupManifestSchema);
 const maximumResourceBytes = 64 * 1024 * 1024;
-
-export { sha256Text } from '../../filesystem/sha256.js';
 
 function sha256Bytes(content: Buffer): string {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`;

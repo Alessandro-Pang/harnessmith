@@ -1,10 +1,10 @@
 import { existsSync, lstatSync, mkdirSync, rmSync, type Stats } from 'node:fs';
 import { basename, join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath, sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { atomicWrite } from '../filesystem/files.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
-import { assertSafePath, sameCanonicalPath } from '../filesystem/safe-path.js';
 import { readTemplate, render } from '../filesystem/templates.js';
 import { maximumMemoryDocumentBytes } from '../memory/core/memory-path.js';
 import {

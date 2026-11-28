@@ -1,8 +1,9 @@
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
 import type { Io } from '../../../types.js';
 import { type FrontmatterResult, parseFrontmatterDocument } from '../../contract/frontmatter.js';
 import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
 import { canonicalTaskLedgerId } from '../../contract/task-ledger.js';
-import { containsHighConfidenceSecret, secretTextFiles } from '../../security/secret-hygiene.js';
+import { secretTextFiles } from '../../security/secret-hygiene.js';
 import { reportMemoryDiagnostic } from './memory-diagnostic.js';
 import { validateMemoryDocumentRules } from './memory-document-rules.js';
 import {

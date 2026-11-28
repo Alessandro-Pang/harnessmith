@@ -1,7 +1,7 @@
 import { lstatSync, readFileSync } from 'node:fs';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
 import type { Io, Runtime } from '../../../types.js';
 import { withExclusiveDirectoryLock } from '../../filesystem/exclusive-lock.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
 import { validateMemoryRoot } from '../core/memory-validation.js';
 import { type ExactFileState, restoreExactFileState } from '../core/memory-write.js';

@@ -1,83 +1,11 @@
-import { createHash } from 'node:crypto';
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmdirSync,
-  statSync,
-} from 'node:fs';
-import { homedir, userInfo } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { lstatSync, readFileSync, rmdirSync, statSync } from 'node:fs';
+import { userInfo } from 'node:os';
+import { lockStaleMilliseconds } from '@harnessmith/shared/locking/stale';
+import { userDataCoordinationTargets } from '@harnessmith/shared/locking/user-data-coordination';
 import lockfile from 'proper-lockfile';
-import { lockStaleMilliseconds } from './lock-stale.js';
 
 function handoffPath(target: string, nonce: string): string {
   return `${target}.handoff-${nonce}.json`;
-}
-
-function digest(value: string): string {
-  return createHash('sha256').update(value).digest('hex');
-}
-
-function userScope(): string {
-  try {
-    const user = userInfo();
-    return digest(`${user.uid}:${user.username}`).slice(0, 16);
-  } catch {
-    return digest(homedir()).slice(0, 16);
-  }
-}
-
-function canonicalRoot(input: string): string {
-  let existing = resolve(input);
-  const missing: string[] = [];
-  while (!existsSync(existing)) {
-    const parent = dirname(existing);
-    if (parent === existing) break;
-    missing.unshift(basename(existing));
-    existing = parent;
-  }
-  const canonical = existsSync(existing) ? realpathSync.native(existing) : existing;
-  const path = resolve(canonical, ...missing).normalize('NFC');
-  return process.platform === 'win32' || process.platform === 'darwin'
-    ? path.toLocaleLowerCase('en-US')
-    : path;
-}
-
-function lockNamespace(): string {
-  let base = '/tmp';
-  let expectedUid: number | undefined;
-  try {
-    const user = userInfo();
-    expectedUid = typeof user.uid === 'number' && user.uid >= 0 ? user.uid : undefined;
-    if (process.platform === 'win32') base = join(user.homedir, 'AppData', 'Local', 'Temp');
-  } catch {
-    if (process.platform === 'win32') base = homedir();
-  }
-  const namespace = join(base, `harnessmith-user-data-locks-${userScope()}`);
-  mkdirSync(namespace, { recursive: true, mode: 0o700 });
-  const entry = lstatSync(namespace);
-  if (!entry.isDirectory() || entry.isSymbolicLink()) {
-    throw new Error(`Unsafe user-data lock namespace: ${namespace}`);
-  }
-  if (expectedUid !== undefined && statSync(namespace).uid !== expectedUid) {
-    throw new Error(`User-data lock namespace has an unexpected owner: ${namespace}`);
-  }
-  return namespace;
-}
-
-export function userDataCoordinationTargets(roots: string[]): Array<{
-  root: string;
-  key: string;
-  target: string;
-}> {
-  const namespace = lockNamespace();
-  return [...new Set(roots.map(canonicalRoot))].sort().map((root) => {
-    const key = digest(root);
-    return { root, key, target: join(namespace, key) };
-  });
 }
 
 function inheritedKeySet(

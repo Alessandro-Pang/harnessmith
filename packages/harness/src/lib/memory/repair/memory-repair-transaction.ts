@@ -1,11 +1,11 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Io, Runtime } from '../../../types.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
 import { withExclusiveDirectoryLock } from '../../filesystem/exclusive-lock.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { memoryCoreBudget } from '../core/memory-core-budget.js';
 import { readMemoryDocument } from '../core/memory-path.js';
 import { validateMemoryRoot } from '../core/memory-validation.js';

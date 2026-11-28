@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
 import { execaSync } from 'execa';
 import type { ProjectSnapshot, TaskEvidence } from '../../types.js';
-import { containsHighConfidenceSecret } from '../security/secret-hygiene.js';
 import { projectSnapshot } from '../workspace/project-snapshot.js';
 import { captureScopeDigests, fileDigest } from './task-verification-scope.js';
 

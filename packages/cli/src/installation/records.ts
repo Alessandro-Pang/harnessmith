@@ -1,7 +1,10 @@
 import { basename, dirname, resolve, sep } from 'node:path';
-import { errorMessage, HarnessmithError } from '../shared/errors.js';
-import { digestPath, readJson } from '../shared/files.js';
-import { assertSafeOutputPath, assertSafeScopePaths, entryExists } from '../shared/safe-path.js';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { HarnessmithError } from '../shared/errors.js';
+import { readJson } from '../shared/files.js';
+import { assertSafeOutputPath, assertSafeScopePaths } from '../shared/safe-path.js';
 import type {
   Adapter,
   InstallPlan,

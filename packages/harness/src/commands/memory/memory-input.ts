@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { stringify } from 'yaml';
 import { toSlug } from '../../lib/contract/slug.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
-import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { escapeCoreLabel, upsertCoreReference } from '../../lib/memory/core/memory-core.js';
 import { documentPurposeMetadata } from '../../lib/memory/core/memory-document-purpose.js';
 import { memoryReference, readMemoryDocument } from '../../lib/memory/core/memory-path.js';

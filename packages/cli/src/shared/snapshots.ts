@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
-import { atomicWrite, removeExact } from './files.js';
-import { entryExists } from './safe-path.js';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { removeExact } from './files.js';
 import type { Snapshot } from './types.js';
 
 /** Generic content snapshots used by every write path that must roll back on failure. */

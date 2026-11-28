@@ -1,9 +1,13 @@
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { errorMessage, HarnessmithError } from '../shared/errors.js';
-import { atomicWrite, digestPath, removeExact } from '../shared/files.js';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
+import { HarnessmithError } from '../shared/errors.js';
+import { removeExact } from '../shared/files.js';
 import { templateRoot } from '../shared/package-metadata.js';
-import { assertSafePath, assertSafeScopePaths } from '../shared/safe-path.js';
+import { assertSafeScopePaths } from '../shared/safe-path.js';
 import { snapshotFiles } from '../shared/snapshots.js';
 import type {
   Adapter,

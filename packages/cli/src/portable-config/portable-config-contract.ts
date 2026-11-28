@@ -1,6 +1,6 @@
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { sha256Prefixed } from '@harnessmith/shared/text/sha256';
 import { HarnessmithError } from '../shared/errors.js';
-import { sha256Prefixed } from '../shared/files.js';
-import { containsHighConfidenceSecret } from '../shared/security.js';
 
 export const portableConfigPaths = [
   'AGENTS.md',

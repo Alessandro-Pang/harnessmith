@@ -1,9 +1,10 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
+import { assertSafePath, canonicalPath, isPathInside } from '@harnessmith/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
 import { listFiles } from '../../filesystem/file-discovery.js';
-import { assertSafePath, canonicalPath, isPathInside } from '../../filesystem/safe-path.js';
 import { readProjectBinding, readProjectIdentity } from '../../memory/project/project-binding.js';
 import {
   findIdentityByAliases,
@@ -13,7 +14,6 @@ import { normalizeRemoteAlias } from '../../memory/project/remote-alias.js';
 import { ensureCentralProjectContext } from '../../project/project-memory.js';
 import { readProjectRemoteUrls } from '../../workspace/project-remotes.js';
 import { resolveProjectRoot } from '../../workspace/project-snapshot.js';
-import { sha256Text } from '../bundle/backup-contract.js';
 
 export interface ProjectReconcileAction {
   projectRoot: string;

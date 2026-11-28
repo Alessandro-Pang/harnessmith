@@ -1,8 +1,8 @@
 import { relative, resolve, sep } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import { parseFrontmatter, updateFrontmatter } from '../../lib/contract/frontmatter.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { withMemoryLock } from '../../lib/filesystem/memory-lock.js';
-import { assertSafePath } from '../../lib/filesystem/safe-path.js';
 import { sameMemoryReference } from '../../lib/memory/core/memory-core.js';
 import {
   isInside,

@@ -12,11 +12,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { closeTask, initTask } from '../commands/task/task.js';
 import { gitRoot, gitVersion } from '../lib/filesystem/git.js';
-import { classifyGitFailure, resolveGitExecutable } from '../lib/filesystem/run-git.js';
 import { projectRoot } from '../lib/task/task-store.js';
 import { createProjectGitBudget, projectGitRaw } from '../lib/workspace/project-git.js';
 import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
@@ -94,16 +93,6 @@ function withGitRepositoryEnvironment<T>(
   }
 }
 
-test('Harness Git resolution uses a trusted resolver cwd instead of the project cwd', () => {
-  const resolved = resolveGitExecutable('win32', (command, options) => {
-    assert.equal(command, 'git');
-    assert.equal(options.cwd, dirname(process.execPath));
-    return String.raw`C:\Program Files\Git\cmd\git.exe`;
-  });
-
-  assert.equal(resolved, String.raw`C:\Program Files\Git\cmd\git.exe`);
-});
-
 test('project snapshot applies one finite deadline to Git probes and fails closed on timeout', () => {
   const project = mkdtempSync(join(tmpdir(), 'harness-project-git-budget-'));
   onTestFinished(() => rmSync(project, { recursive: true, force: true }));
@@ -135,19 +124,6 @@ test('project Git budgets reject invalid limits and fail closed once exhausted',
 });
 
 test('project Git distinguishes a non-repository from an unavailable executable', () => {
-  assert.equal(
-    classifyGitFailure({
-      exitCode: 1,
-      failed: true,
-      isMaxBuffer: false,
-      stderr: Buffer.from(
-        "'git' is not recognized as an internal or external command,\r\noperable program or batch file.",
-      ),
-      timedOut: false,
-    }),
-    'failed',
-  );
-
   const project = mkdtempSync(join(tmpdir(), 'harness-project-git-errors-'));
   onTestFinished(() => rmSync(project, { recursive: true, force: true }));
   const bin = join(project, 'bin');

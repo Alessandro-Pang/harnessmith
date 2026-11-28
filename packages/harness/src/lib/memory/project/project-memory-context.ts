@@ -1,8 +1,8 @@
 import { existsSync, lstatSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
 import { gitRoot } from '../../filesystem/git.js';
-import { assertSafePath, canonicalPath } from '../../filesystem/safe-path.js';
 import {
   centralProjectMemoryRoot,
   readCentralProjectRecord,

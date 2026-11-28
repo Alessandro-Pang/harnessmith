@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { parseFrontmatterDocument } from '../../contract/frontmatter.js';
 import { isPortablePathComponent } from '../../contract/portable-path-component.js';
 import { isAtxHeading, parseAtxHeading } from '../../documentation/markdown-heading.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
-import { sha256Text } from '../../filesystem/sha256.js';
 import {
   assertHandoffSessionId,
   handoffIdentityFromMetadata,

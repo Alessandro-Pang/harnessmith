@@ -74,6 +74,7 @@ test('secret scanning covers every shipped guidance and source tree', () => {
   for (const path of [
     'packages/cli/src/**/*',
     'packages/harness/**/*',
+    'packages/shared/**/*',
     'scripts/**/*',
     'template/**/*',
     'evals/**/*',

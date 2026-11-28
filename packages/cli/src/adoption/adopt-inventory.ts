@@ -1,9 +1,10 @@
 import { lstatSync, readFileSync } from 'node:fs';
 import { extname } from 'node:path';
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { entryExists } from '@harnessmith/shared/filesystem/path';
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
+import { sha256Hex } from '@harnessmith/shared/text/sha256';
 import { readInstallRecord } from '../installation/records.js';
-import { digestPath, sha256Hex } from '../shared/files.js';
-import { entryExists } from '../shared/safe-path.js';
-import { containsHighConfidenceSecret } from '../shared/security.js';
 import type { Adapter, InstallRecord, ManagedOutput } from '../shared/types.js';
 
 const maxRuleBytes = 256 * 1024;

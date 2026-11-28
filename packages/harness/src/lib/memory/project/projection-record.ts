@@ -1,9 +1,13 @@
 import { existsSync, lstatSync, rmSync, type Stats } from 'node:fs';
 import { basename, join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import {
+  assertSafePath,
+  canonicalPath,
+  sameCanonicalPath,
+} from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { atomicWrite } from '../../filesystem/files.js';
-import { assertSafePath, canonicalPath, sameCanonicalPath } from '../../filesystem/safe-path.js';
 import { backupRegistryRoot, bindingPath, type ProjectBinding } from './project-registry-files.js';
 
 export interface ProjectionRecord {

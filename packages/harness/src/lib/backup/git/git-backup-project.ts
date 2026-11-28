@@ -1,9 +1,10 @@
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
 import { resolveMemoryRoot } from '../../memory/core/memory-path.js';
 import { readProjectBinding } from '../../memory/project/project-binding.js';
 import { resolveProjectRoot } from '../../workspace/project-snapshot.js';
-import { type BackupProfile, backupSourceDigest, sha256Text } from '../bundle/backup-contract.js';
+import { type BackupProfile, backupSourceDigest } from '../bundle/backup-contract.js';
 import { selectBackupResources } from '../bundle/backup-selection.js';
 import { type GitBackupState, readGitBackupState } from './git-backup-store.js';
 

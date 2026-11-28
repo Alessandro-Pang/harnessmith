@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { assertSafePath, isPathInside } from '../filesystem/safe-path.js';
+import { assertSafePath, isPathInside } from '@harnessmith/shared/filesystem/path';
 import { serializeRepositoryMap } from './repository-map-format.js';
 import type {
   PackageDiscoveryResult,

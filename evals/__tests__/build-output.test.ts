@@ -136,5 +136,13 @@ test('repeated isolated builds keep every expected CLI and Runtime artifact', ()
       `build run ${run} lost the bundled Runtime compatibility banner`,
     );
     assert.ok(runtime.length > 100_000, `build run ${run} produced a truncated Runtime bundle`);
+    for (const artifact of ['dist/cli.js', 'dist/shared/files.js', 'dist/harness.mjs']) {
+      const output = readFileSync(join(sandbox, artifact), 'utf8');
+      assert.equal(
+        output.includes('@harnessmith/shared'),
+        false,
+        `${artifact} must inline the private shared workspace instead of retaining a runtime import`,
+      );
+    }
   }
 });

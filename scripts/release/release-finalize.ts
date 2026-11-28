@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
 import { execaSync } from 'execa';
 import writeFileAtomic from 'write-file-atomic';
-import { sanitizeGitEnvironment } from '../../packages/harness/src/lib/filesystem/git-environment.js';
 import {
   evaluationFingerprint,
   repositoryRoot,

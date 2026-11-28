@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { canonicalPath, isPathInside } from '@harnessmith/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { calendarDate } from '../filesystem/calendar-date.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
-import { canonicalPath, isPathInside } from '../filesystem/safe-path.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
 import { readProjectBinding } from '../memory/project/project-registry-files.js';
 import { memoryTreeDigest, memoryTreeEntries } from './memory-entries.js';

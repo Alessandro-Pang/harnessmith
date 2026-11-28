@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { afterEach, expect, test } from 'vitest';
 import { checkpointTask, initTask } from '../commands/task/task.js';
 import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
@@ -9,7 +10,6 @@ import {
   applyProjectBackupRestore,
   planProjectBackupRestore,
 } from '../lib/backup/restore/backup-restore.js';
-import { canonicalPath } from '../lib/filesystem/safe-path.js';
 import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { bindingPath, readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';

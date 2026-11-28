@@ -88,6 +88,17 @@ test('packed root entry has declarations and passes the clean TypeScript consume
   assert.equal(result.runtimeVersion, harnessManifest.harnessVersion);
 });
 
+test('packed declarations never reference the private shared workspace', () => {
+  for (const [path, content] of files) {
+    if (!path.endsWith('.d.ts')) continue;
+    assert.equal(
+      content.toString('utf8').includes('@harnessmith/shared'),
+      false,
+      `${path} must be self-contained instead of referencing the private shared workspace`,
+    );
+  }
+});
+
 test('packed public JSON schema contracts remain available to consumers', () => {
   for (const path of [
     'config/contracts/diagnostics-report.schema.json',

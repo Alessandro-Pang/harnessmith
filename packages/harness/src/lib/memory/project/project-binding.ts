@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { basename } from 'node:path';
+import { assertSafePath, canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
-import { assertSafePath, canonicalPath } from '../../filesystem/safe-path.js';
 import {
   type BackupStore,
   backupRegistryRoot,

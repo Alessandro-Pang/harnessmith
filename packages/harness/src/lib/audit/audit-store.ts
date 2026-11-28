@@ -8,10 +8,10 @@ import {
   statSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { withExclusiveDirectoryLock } from '../filesystem/exclusive-lock.js';
-import { assertSafePath } from '../filesystem/safe-path.js';
 import { buildAuditIndex, loadAuditIndex, saveAuditIndex } from './audit-accounting.js';
 import { appendAuditLine, recoverIncompleteAuditTails } from './audit-durability.js';
 import { type AuditEvent, validateStoredAuditEvent } from './audit-model.js';

@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
+import { assertSafePath, sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
 import memoryPromotionSchema from '../../../../../template/skills/agent-harness/assets/schemas/memory-promotion.schema.json' with {
   type: 'json',
 };
 import { parseFrontmatterDocument } from '../../lib/contract/frontmatter.js';
-import { assertSafePath, sameCanonicalPath } from '../../lib/filesystem/safe-path.js';
 import {
   isInside,
   memoryDocumentPath,

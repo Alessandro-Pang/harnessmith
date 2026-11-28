@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { errorMessage, type Runtime } from '../../types.js';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import type { Runtime } from '../../types.js';
 import { installationIdentityHealth } from './health-runtime.js';
 import type { HealthCheck } from './health-types.js';
 

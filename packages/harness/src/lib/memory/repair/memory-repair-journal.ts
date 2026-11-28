@@ -1,8 +1,8 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
-import { atomicWrite } from '../../filesystem/files.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { digest } from './memory-repair-contract.js';
 
 export interface RepairMarker {

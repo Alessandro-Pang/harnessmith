@@ -1,11 +1,11 @@
 import { existsSync, lstatSync, mkdirSync, rmdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, relative, sep } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Io } from '../../../types.js';
 import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import { modeMatches } from '../../filesystem/portable-mode.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { readMemoryDocument } from './memory-path.js';
 import { validateMemoryRoot } from './memory-validation.js';
 

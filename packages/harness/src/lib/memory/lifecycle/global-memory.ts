@@ -1,12 +1,12 @@
 import { chmodSync, existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
 import { updateFrontmatter } from '../../contract/frontmatter.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
 import { modeMatches } from '../../filesystem/portable-mode.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { readTemplate, render } from '../../filesystem/templates.js';
 import { upsertCoreReference } from '../core/memory-core.js';
 import { readMemoryDocument } from '../core/memory-path.js';

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Io } from '../../../types.js';
 import { parseFrontmatterDocument } from '../../contract/frontmatter.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import { escapeCoreLabel, upsertCoreReference } from '../core/memory-core.js';
 import { markdownFiles, memoryReference, readMemoryDocument } from '../core/memory-path.js';
 import {

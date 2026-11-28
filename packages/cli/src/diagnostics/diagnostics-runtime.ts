@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { entryExists } from '@harnessmith/shared/filesystem/path';
 import { HarnessmithError } from '../shared/errors.js';
 import { templateRoot } from '../shared/package-metadata.js';
-import { entryExists } from '../shared/safe-path.js';
 import type { Adapter, AdapterStatusInspection } from '../shared/types.js';
 import { inspectStatusAll } from '../status/status-inspection.js';
 import {

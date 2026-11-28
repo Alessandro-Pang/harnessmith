@@ -120,13 +120,14 @@ attestation, and human review. See [Evidence and evaluation](/en/concepts/eviden
 
 The repository uses a pnpm workspace to manage apps and internal packages. `apps/docs` is the documentation site's
 independent workspace entry, responsible for VitePress dev, build, and preview; `packages/harness` is the private
-workspace boundary of the host-neutral Harness Runtime. The npm release is still owned by the root `harnessmith`
-package, and the embedded Runtime's artifact paths and release manifest stay compatible.
+workspace boundary of the host-neutral Harness Runtime; `packages/shared` is the private primitive boundary shared by
+the CLI and Harness. The npm release is still owned by the root `harnessmith` package, shared primitives are inlined at
+build time, and the embedded Runtime's artifact paths and release manifest stay compatible.
 
 Workspace boundaries express ownership and dependency direction first; they do not automatically change the npm release
-topology. The Harness must not depend on the outer CLI or a specific Host Adapter; the docs site must not depend on CLI
-internals. A workspace may be split into an independently published package only after independent build, test,
-versioning, and rollback verification — evidence first, structure second.
+topology. The Harness must not depend on the outer CLI or a specific Host Adapter, Shared must not depend on either
+consumer, and the docs site must not depend on CLI internals. A workspace may be split into an independently published
+package only after independent build, test, versioning, and rollback verification — evidence first, structure second.
 
 ## Mechanized architecture contracts
 

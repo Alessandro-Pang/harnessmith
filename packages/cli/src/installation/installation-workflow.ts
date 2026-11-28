@@ -1,4 +1,5 @@
-import { errorMessage, HarnessmithError } from '../shared/errors.js';
+import { errorMessage } from '@harnessmith/shared/errors/error-message';
+import { HarnessmithError } from '../shared/errors.js';
 import type { Adapter, InstallOptions } from '../shared/types.js';
 import { installAll } from './install.js';
 import { uninstallAll } from './lifecycle.js';

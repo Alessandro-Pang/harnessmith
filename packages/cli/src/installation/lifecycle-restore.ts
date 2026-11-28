@@ -1,13 +1,8 @@
 import { mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { assertSafePath, entryExists } from '@harnessmith/shared/filesystem/path';
 import { removeExact, replaceManagedBlock } from '../shared/files.js';
-import {
-  assertSafePath,
-  entryExists,
-  ignoreRoot,
-  outputRoot,
-  pruneEmptyDirectories,
-} from '../shared/safe-path.js';
+import { ignoreRoot, outputRoot, pruneEmptyDirectories } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord } from '../shared/types.js';
 import {
   assertLifecyclePaths,

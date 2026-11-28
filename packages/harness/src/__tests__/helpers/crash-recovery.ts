@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { userDataCoordinationTargets } from '../../lib/filesystem/user-data-lock.js';
+import { userDataCoordinationTargets } from '@harnessmith/shared/locking/user-data-coordination';
 import { packageRoot } from './harness.js';
 
 /**

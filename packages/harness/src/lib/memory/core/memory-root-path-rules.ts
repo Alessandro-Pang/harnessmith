@@ -1,7 +1,7 @@
 import { relative, sep } from 'node:path';
+import { containsHighConfidenceSecret } from '@harnessmith/shared/security/high-confidence-secret';
 import type { Io } from '../../../types.js';
 import { isPortablePathComponent } from '../../contract/portable-path-component.js';
-import { containsHighConfidenceSecret } from '../../security/secret-hygiene.js';
 import type { ManagedMemoryEntry } from './memory-path.js';
 
 function isUnsafeDisplayCharacter(character: string): boolean {

@@ -1,5 +1,6 @@
 import { homedir, userInfo } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
+import { replaceTemplateTokens } from '@harnessmith/shared/text/template-tokens';
 import type { UserDataPaths } from '../shared/types.js';
 
 function owner(env: NodeJS.ProcessEnv): string {
@@ -35,6 +36,6 @@ export function installationRenderer(
   };
   return (content: string, path = '') => {
     if (path.split(sep).includes('templates')) return content;
-    return content.replace(/\{\{([A-Z0-9_]+)\}\}/g, (match, key) => values[key] ?? match);
+    return replaceTemplateTokens(content, values);
   };
 }

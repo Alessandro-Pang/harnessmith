@@ -1,9 +1,9 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
 import { Command } from 'commander';
 import { execaSync } from 'execa';
-import { sanitizeGitEnvironment } from '../../packages/harness/src/lib/filesystem/git-environment.js';
 import { repositoryRoot } from '../evaluation/records/eval-fingerprint.js';
 import {
   finalizeReleaseVersion,

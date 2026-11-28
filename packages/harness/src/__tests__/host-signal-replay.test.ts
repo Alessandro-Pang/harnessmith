@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initProject } from '../commands/init.js';
-import { digestPath } from '../lib/filesystem/files.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 test('a duplicate host signal replay leaves the persisted Handoff unchanged', () => {

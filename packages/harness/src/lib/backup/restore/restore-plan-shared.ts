@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
-import { assertSafePath } from '../../filesystem/safe-path.js';
 import {
   findIdentityByAliases,
   readProjectBinding,

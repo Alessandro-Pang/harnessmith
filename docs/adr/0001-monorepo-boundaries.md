@@ -1,6 +1,6 @@
 ---
 title: ADR-0001：Monorepo 分层与发布边界
-description: 为什么仓库分成 packages/cli、packages/harness 与 apps/docs 三个工作区边界
+description: 为什么仓库分成 packages/cli、packages/harness、packages/shared 与 apps/docs 工作区边界
 owner: maintainers
 updated: 2026-11-21
 ---
@@ -24,9 +24,10 @@ updated: 2026-11-21
 
 - `packages/cli`：公开的 `harnessmith` CLI，负责宿主 adapter、安装事务、备份恢复和发布入口。
 - `packages/harness`：宿主中立的嵌入式 Harness CLI、schema、模板和运行时文档，保持私有并由 CLI 分发。
+- `packages/shared`：CLI 与 Harness 共用的宿主中立叶级原语，保持私有并在构建时内联，不形成独立发布依赖。
 - `apps/docs`：独立构建的 VitePress 文档站，源码位于 `apps/docs/site`，不参与 npm 包运行时。
 
-根目录保留兼容脚本和 npm 发布清单，作为迁移期间的稳定入口。依赖方向只能由 CLI 指向 Harness；Harness 不依赖宿主 adapter，文档站不被运行时代码导入。方向固定后，任何「让 Harness 直接读宿主配置」的诱惑都会在 review 里被结构本身挡住。
+根目录保留兼容脚本和 npm 发布清单，作为迁移期间的稳定入口。CLI 只通过同包 Runtime 产物调用 Harness；CLI 与 Harness 都可以依赖 Shared，Shared 不得反向依赖任一调用包。Harness 不依赖宿主 adapter，文档站不被运行时代码导入。方向固定后，任何「让 Harness 直接读宿主配置」的诱惑都会在 review 里被结构本身挡住。
 
 ## 构建与版本
 
@@ -40,4 +41,4 @@ updated: 2026-11-21
 
 ## 后果
 
-这条边界带来的收益是 owner 清晰：三个工作区各自独立构建与测试，依赖方向单向，宿主中立性有了结构保证。代价是迁移期的兼容成本：npm 发布仍由根包承担，`packages/harness` 的产物路径和发布清单要保持兼容；只有在完成独立构建、测试、版本与回滚验证之后，工作区才可进一步拆分为独立发布包。
+这条边界带来的收益是 owner 清晰：各工作区职责与依赖方向明确，宿主中立性有了结构保证。代价是迁移期的兼容成本：npm 发布仍由根包承担，Shared 必须内联进现有产物，`packages/harness` 的产物路径和发布清单要保持兼容；只有在完成独立构建、测试、版本与回滚验证之后，工作区才可进一步拆分为独立发布包。

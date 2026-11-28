@@ -1,8 +1,8 @@
 import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { sameCanonicalPath } from '@harnessmith/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
-import { sameCanonicalPath } from '../filesystem/safe-path.js';
 import {
   centralProjectMemoryRoot,
   centralProjectRecordPath,

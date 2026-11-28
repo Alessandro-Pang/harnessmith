@@ -3,11 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import lockfile from 'proper-lockfile';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
 import { applyMemoryRepair, diagnoseMemoryRepair } from '../commands/memory/memory-repair.js';
-import { canonicalPath } from '../lib/filesystem/safe-path.js';
 import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 

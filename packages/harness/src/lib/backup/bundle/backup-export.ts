@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath, isPathInside } from '@harnessmith/shared/filesystem/path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Runtime } from '../../../types.js';
-import { atomicWrite } from '../../filesystem/files.js';
 import { withMemoryLock } from '../../filesystem/memory-lock.js';
-import { assertSafePath, isPathInside } from '../../filesystem/safe-path.js';
 import { validateMemoryPreflight } from '../../memory/core/memory-preflight.js';
 import { readProjectIdentity } from '../../memory/project/project-binding.js';
 import { ensureCentralProjectContext } from '../../project/project-memory.js';
@@ -17,7 +18,6 @@ import {
   backupSourceDigest,
   inspectProjectBackup,
   type ProjectBackupManifest,
-  sha256Text,
 } from './backup-contract.js';
 import { selectBackupResources } from './backup-selection.js';
 

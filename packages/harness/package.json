@@ -3,6 +3,9 @@
   "private": true,
   "type": "module",
   "description": "Host-neutral embedded Harness runtime for Harnessmith",
+  "dependencies": {
+    "@harnessmith/shared": "workspace:*"
+  },
   "scripts": {
     "build": "pnpm --dir ../.. run build:emit",
     "test": "pnpm --dir ../.. run test:harness"

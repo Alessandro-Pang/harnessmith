@@ -1,18 +1,13 @@
 import { existsSync, mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
-import {
-  atomicWrite,
-  digestPath,
-  removeExact,
-  replaceManagedBlock,
-  timestamp,
-} from '../shared/files.js';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { assertSafePath, entryExists } from '@harnessmith/shared/filesystem/path';
+import { removeExact, replaceManagedBlock, timestamp } from '../shared/files.js';
 import { packageVersion } from '../shared/package-metadata.js';
 import {
   assertSafeOutputPath,
-  assertSafePath,
   assertSafeScopePaths,
-  entryExists,
   ignoreRoot,
   pruneEmptyDirectories,
 } from '../shared/safe-path.js';

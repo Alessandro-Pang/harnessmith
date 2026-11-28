@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canonicalPath } from './lib/filesystem/safe-path.js';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
+import { findPackageRoot } from '@harnessmith/shared/package/root';
 import type { Runtime } from './types.js';
 
 const sourceDirectory = dirname(fileURLToPath(import.meta.url));
@@ -16,24 +17,12 @@ export type RuntimeIdentity =
   | { kind: 'invalid'; reason: string };
 
 function distributionPackageRoot(start: string): string | null {
-  let current = resolve(start);
-  for (;;) {
-    try {
-      const manifest = JSON.parse(readFileSync(join(current, 'package.json'), 'utf8')) as {
-        name?: string;
-      };
-      if (
-        manifest.name === 'harnessmith' &&
-        existsSync(join(current, 'template', 'skills', 'agent-harness', 'manifest.json'))
-      )
-        return current;
-    } catch {
-      // A parent directory without a valid Harnessmith manifest is not a distribution root.
-    }
-    const parent = dirname(current);
-    if (parent === current) return null;
-    current = parent;
-  }
+  return findPackageRoot(
+    start,
+    (candidate, manifest) =>
+      manifest.name === 'harnessmith' &&
+      existsSync(join(candidate, 'template', 'skills', 'agent-harness', 'manifest.json')),
+  );
 }
 
 function isStandaloneSourceTree(harnessRoot: string): boolean {

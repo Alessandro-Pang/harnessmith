@@ -12,6 +12,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { onTestFinished, test, vi } from 'vitest';
 import { inspectProject } from '../commands/project/project.js';
 import {
@@ -20,15 +22,9 @@ import {
   updateFrontmatter,
 } from '../lib/contract/frontmatter.js';
 import { calendarDate } from '../lib/filesystem/calendar-date.js';
-import {
-  atomicWrite,
-  atomicWriteMany,
-  digestPath,
-  listFiles,
-  writeIfMissing,
-} from '../lib/filesystem/files.js';
+import { listFiles } from '../lib/filesystem/file-discovery.js';
+import { atomicWriteMany, writeIfMissing } from '../lib/filesystem/files.js';
 import { gitRoot, gitVersion } from '../lib/filesystem/git.js';
-import { canonicalPath } from '../lib/filesystem/safe-path.js';
 import { render } from '../lib/filesystem/templates.js';
 import { outputSearch, searchableFiles, searchText } from '../lib/search/search.js';
 import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
@@ -119,30 +115,6 @@ test('multi-file writes restore earlier files when a later write fails', () => {
   );
   assert.equal(readFileSync(first, 'utf8'), 'original\n');
   assert.equal(existsSync(created), false);
-});
-
-test('path digests cover missing, symlink, and exclusion contracts', () => {
-  const root = temporaryRoot('harness-digest-');
-  writeFileSync(join(root, 'keep.txt'), 'keep\n');
-  writeFileSync(join(root, 'skip.txt'), 'skip\n');
-  symlinkSync('keep.txt', join(root, 'link.txt'));
-
-  assert.equal(digestPath(join(root, 'missing')), null);
-  const complete = digestPath(root);
-  const excluded = digestPath(root, { exclude: (path) => path === 'skip.txt' });
-  assert.match(complete || '', /^[a-f0-9]{64}$/);
-  assert.match(excluded || '', /^[a-f0-9]{64}$/);
-  assert.notEqual(complete, excluded);
-});
-
-test('path digests fail closed when entry or byte budgets are exceeded', () => {
-  const root = temporaryRoot('harness-digest-budget-');
-  writeFileSync(join(root, 'one.txt'), '1234');
-  writeFileSync(join(root, 'two.txt'), '56');
-
-  assert.throws(() => digestPath(root, { maxEntries: 2 }), /entry budget exceeded/i);
-  assert.throws(() => digestPath(root, { maxFileBytes: 3 }), /file byte budget exceeded/i);
-  assert.throws(() => digestPath(root, { maxBytes: 5 }), /total byte budget exceeded/i);
 });
 
 test('frontmatter parsing handles valid, absent, and malformed YAML', () => {

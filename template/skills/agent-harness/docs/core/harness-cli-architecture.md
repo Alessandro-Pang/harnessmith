@@ -18,6 +18,7 @@ Reference 独占。
 | --- | --- | --- |
 | 外层宿主集成 | `packages/cli/src/`、`packages/cli/src/adapters/` | Adapter、安装事务、staging、备份、恢复和发布边界 |
 | 内层 Runtime | `packages/harness/src/` | 宿主中立的 Memory、Task、路由、搜索、验证和审计原语 |
+| 跨包基础原语 | `packages/shared/src/` | 按职责分目录，CLI 与 Harness 直接引用具体子路径；不得反向依赖调用包、保留 re-export 或在调用包重复共享单测；构建时内联 |
 | 命令用例 | `packages/harness/src/commands/` | 组合用户用例，不承载通用领域原语 |
 | 参数注册 | `packages/harness/src/cli.ts`、`packages/harness/src/program/` | 注册命令和参数契约 |
 | 可复用原语 | `packages/harness/src/lib/` | 不依赖 `commands/` |
@@ -36,7 +37,7 @@ Adapter 只把 `template/entry/AGENTS.md` 渲染为宿主的普通 instruction f
 
 ## 修改边界
 
-1. 先判断变更属于外层 Adapter、内层 Runtime、命令用例还是可复用原语，再选择目录。
+1. 先判断变更属于外层 Adapter、内层 Runtime、命令用例、包内可复用原语还是跨包基础原语，再选择目录。
 2. 宿主路径、环境变量、规则格式和安装生命周期只进入外层 Adapter；通用 Memory/Task 能力留在内层。项目 Memory 只使用 ADR-0005 的中央 store，旧 checkout Memory、binding 和 journal 直接拒绝，不读取、不迁移、不删除。
 3. 命令接收 `runtime`，通过可注入 `io` 输出；参数和错误必须可被测试观察。
 4. 写入必须经过 owning store/transaction、SafePath、锁、原子写和结果校验；多文件 rollback 可能失败，失败时保留

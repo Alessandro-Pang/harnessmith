@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { updateFrontmatter } from '../../contract/frontmatter.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
@@ -15,7 +16,6 @@ import {
   type BackupResourceContent,
   type InspectedBackup,
   inspectProjectBackup,
-  sha256Text,
 } from '../bundle/backup-contract.js';
 import { hasCompletedTransfer } from './restore-journal.js';
 import { handoffTransferFormat, planHandoffResource } from './restore-plan-handoff.js';

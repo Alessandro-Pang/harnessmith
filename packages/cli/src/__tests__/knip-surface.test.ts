@@ -30,8 +30,8 @@ test('every knip entry and project pattern matches at least one file', () => {
   }
 });
 
-test('knip analyses both distributed packages and the repository tooling', () => {
-  for (const workspace of ['.', 'packages/cli', 'packages/harness']) {
+test('knip analyses both distributed packages, shared primitives, and repository tooling', () => {
+  for (const workspace of ['.', 'packages/cli', 'packages/harness', 'packages/shared']) {
     assert.ok(config.workspaces[workspace], `knip must analyse ${workspace}`);
   }
 });

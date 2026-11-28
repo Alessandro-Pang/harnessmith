@@ -14,6 +14,10 @@ import { checkDocs } from './preflight-docs.js';
 import { checkBranch } from './preflight-git.js';
 import { checkNoFlatSourceFiles } from './preflight-layout.js';
 import { checkPackage } from './preflight-package.js';
+import {
+  checkSharedPackageImports,
+  checkSharedPackageManifest,
+} from './preflight-shared-architecture.js';
 
 type Mode = 'all' | 'cli' | 'docs';
 const root = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
@@ -103,6 +107,9 @@ function checkCli(): void {
   checkAreaImportCycles(join(root, 'packages', 'harness', 'src', 'lib'), check);
   checkAreaImportEdges(join(root, 'packages', 'cli', 'src'), declaredCliAreaImports, check);
   checkAreaImportCycles(join(root, 'packages', 'cli', 'src'), check);
+  checkSharedPackageImports(join(root, 'packages', 'shared', 'src'), check);
+  checkSharedPackageManifest(join(root, 'packages', 'shared', 'package.json'), check);
+  checkAreaImportCycles(join(root, 'packages', 'shared', 'src'), check);
   checkBranch(root, check);
   checkPackage(root, harnessRoot, check);
   const cli = join(root, 'bin', 'harnessmith.mjs');

@@ -1,11 +1,12 @@
+import { digestPath } from '@harnessmith/shared/filesystem/digest';
+import { assertSafePath, entryExists } from '@harnessmith/shared/filesystem/path';
 import { HarnessmithError } from '../shared/errors.js';
-import { digestPath } from '../shared/files.js';
 import type {
   LifecycleChange,
   LifecycleCommand,
   LifecyclePlan,
 } from '../shared/lifecycle-types.js';
-import { assertSafePath, entryExists, ignoreRoot, outputRoot } from '../shared/safe-path.js';
+import { ignoreRoot, outputRoot } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord, RecordOutput } from '../shared/types.js';
 import { outputSpec, readInstallRecord, readInstallRecordAt } from './records.js';
 

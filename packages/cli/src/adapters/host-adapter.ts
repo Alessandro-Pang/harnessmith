@@ -1,8 +1,8 @@
 import { existsSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { canonicalPath, isPathInside } from '@harnessmith/shared/filesystem/path';
 import { HarnessmithError } from '../shared/errors.js';
 import { type GitInspection, inspectGit } from '../shared/git-inspection.js';
-import { canonicalPath, isPathInside } from '../shared/safe-path.js';
 import type {
   Adapter,
   IgnoreFile,

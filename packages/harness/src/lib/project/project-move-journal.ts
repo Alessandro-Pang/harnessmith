@@ -1,10 +1,10 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { sha256Prefixed as sha256Text } from '@harnessmith/shared/text/sha256';
 import type { Runtime } from '../../types.js';
 import { sameJsonValue } from '../contract/json-identity.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { atomicWrite } from '../filesystem/files.js';
-import { sha256Text } from '../filesystem/sha256.js';
 import {
   backupRegistryRoot,
   type ProjectBinding,

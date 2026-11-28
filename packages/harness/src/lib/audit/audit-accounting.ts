@@ -1,9 +1,9 @@
 import { existsSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { atomicWrite } from '@harnessmith/shared/filesystem/atomic-write';
+import { assertSafePath } from '@harnessmith/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { atomicWrite } from '../filesystem/files.js';
-import { assertSafePath } from '../filesystem/safe-path.js';
 
 const auditIndexFileName = '.index.json';
 const maximumAuditIndexBytes = 1024 * 1024;

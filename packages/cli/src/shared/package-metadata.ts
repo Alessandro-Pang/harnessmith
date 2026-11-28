@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findPackageRoot } from '@harnessmith/shared/package/root';
 
 /**
  * Walk up from this module until the published distribution manifest is found. Workspace
@@ -8,24 +9,14 @@ import { fileURLToPath } from 'node:url';
  * `harnessmith` package that ships `template/skills/agent-harness` does.
  */
 function resolvePackageRoot(start: string): string {
-  let current = resolve(start);
-  for (;;) {
-    try {
-      const manifest = JSON.parse(readFileSync(join(current, 'package.json'), 'utf8')) as {
-        name?: string;
-      };
-      if (
-        manifest.name === 'harnessmith' &&
-        existsSync(join(current, 'template', 'skills', 'agent-harness'))
-      )
-        return current;
-    } catch {
-      // Missing or malformed manifests do not identify the distribution root.
-    }
-    const parent = dirname(current);
-    if (parent === current) throw new Error('Unable to locate Harnessmith package root');
-    current = parent;
-  }
+  const root = findPackageRoot(
+    start,
+    (candidate, manifest) =>
+      manifest.name === 'harnessmith' &&
+      existsSync(join(candidate, 'template', 'skills', 'agent-harness')),
+  );
+  if (!root) throw new Error('Unable to locate Harnessmith package root');
+  return root;
 }
 
 /** Single owner of the distribution root, its template locations, and the package manifest. */

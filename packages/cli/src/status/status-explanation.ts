@@ -1,5 +1,5 @@
+import { entryExists } from '@harnessmith/shared/filesystem/path';
 import { firstValueFromStatus } from '../shared/first-value.js';
-import { entryExists } from '../shared/safe-path.js';
 import { stateDefinitions } from '../shared/state-definitions.js';
 import type { Adapter, AdapterStatus, AdapterStatusInspection } from '../shared/types.js';
 

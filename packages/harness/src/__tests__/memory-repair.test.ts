@@ -11,6 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { canonicalPath } from '@harnessmith/shared/filesystem/path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initProject } from '../commands/init.js';
@@ -21,7 +22,6 @@ import {
 } from '../commands/memory/memory-repair.js';
 import type { WorkflowRelationReport } from '../lib/contract/workflow-relations.js';
 import { calendarDate } from '../lib/filesystem/calendar-date.js';
-import { canonicalPath } from '../lib/filesystem/safe-path.js';
 import { memoryCoreBudget } from '../lib/memory/core/memory-core-budget.js';
 import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { memoryMaintenanceReport } from '../lib/memory/maintenance/memory-maintenance.js';

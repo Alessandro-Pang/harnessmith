@@ -1,24 +1,15 @@
-import { dirname } from 'node:path';
+import { sanitizeGitEnvironment } from '@harnessmith/shared/git/environment';
+import { resolveGitExecutable } from '@harnessmith/shared/git/executable';
+import {
+  classifyGitFailure,
+  type GitFailureKind,
+  type GitFailureResult,
+  gitFailureMessage,
+} from '@harnessmith/shared/git/failure';
 import { execaSync } from 'execa';
-import { whichCommandSync } from 'which-command';
-import { sanitizeGitEnvironment } from './git-environment.js';
 
 export const DEFAULT_GIT_TIMEOUT_MS = 5_000;
 const GIT_MAX_BUFFER = 20 * 1024 * 1024;
-
-/** @public */
-export type GitFailureKind = 'not-repository' | 'unavailable' | 'timeout' | 'permission' | 'failed';
-
-/** @public */
-export interface GitFailureResult {
-  code?: string | undefined;
-  exitCode?: number;
-  failed: boolean;
-  isMaxBuffer: boolean;
-  shortMessage?: string | undefined;
-  stderr?: string | Uint8Array;
-  timedOut: boolean;
-}
 
 /** @public */
 export class GitCommandError extends Error {
@@ -51,46 +42,12 @@ function outputBuffer(value: string | Uint8Array | undefined): Buffer {
   return Buffer.from(value || []);
 }
 
-function outputText(value: string | Uint8Array | undefined): string {
-  return typeof value === 'string' ? value : outputBuffer(value).toString('utf8');
-}
-
-/** @public */
-export function classifyGitFailure(result: GitFailureResult): GitFailureKind {
-  const details = outputText(result.stderr);
-  if (result.timedOut) return 'timeout';
-  if (result.code === 'ENOENT') return 'unavailable';
-  if (
-    result.code === 'EACCES' ||
-    result.code === 'EPERM' ||
-    /permission denied|dubious ownership|unsafe repository/i.test(details)
-  ) {
-    return 'permission';
-  }
-  return /not a git repository/i.test(details) ? 'not-repository' : 'failed';
-}
-
 /** @public */
 export function gitCommandError(
   result: GitFailureResult,
   kind: Exclude<GitFailureKind, 'not-repository'>,
 ): GitCommandError {
-  const details = outputText(result.stderr).trim() || result.shortMessage || 'unknown Git failure';
-  if (kind === 'timeout') return new GitCommandError(kind, 'Git command timed out');
-  if (kind === 'unavailable') return new GitCommandError(kind, 'Git executable is unavailable');
-  if (kind === 'permission') {
-    if (result.code === 'EACCES' || result.code === 'EPERM') {
-      return new GitCommandError(kind, `Git executable permission denied: ${details}`);
-    }
-    const message = /dubious ownership|unsafe repository/i.test(details)
-      ? `Git repository ownership check failed: ${details}`
-      : `Git permission denied: ${details}`;
-    return new GitCommandError(kind, message);
-  }
-  const message = result.isMaxBuffer
-    ? 'Git command output exceeded its buffer limit'
-    : `Git command failed: ${details}`;
-  return new GitCommandError('failed', message);
+  return new GitCommandError(kind, gitFailureMessage(result, kind));
 }
 
 function gitTimeout({ deadline, timeoutMs = DEFAULT_GIT_TIMEOUT_MS }: RunGitOptions): number {
@@ -102,21 +59,6 @@ function failedRun(result: GitFailureResult): Exclude<GitRunResult, { ok: true }
   const stderr = outputBuffer(result.stderr);
   if (kind === 'not-repository') return { ok: false, kind, stderr };
   return { ok: false, kind, stderr, error: gitCommandError(result, kind) };
-}
-
-type GitExecutableResolver = (command: string, options: { cwd: string }) => string | undefined;
-
-function gitEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return sanitizeGitEnvironment(env);
-}
-
-/** @public */
-export function resolveGitExecutable(
-  platform: NodeJS.Platform,
-  resolver: GitExecutableResolver = whichCommandSync,
-): string | undefined {
-  if (platform !== 'win32') return 'git';
-  return resolver('git', { cwd: dirname(process.execPath) });
 }
 
 export function runGit(args: string[], options: RunGitOptions = {}): GitRunResult {
@@ -140,7 +82,7 @@ export function runGit(args: string[], options: RunGitOptions = {}): GitRunResul
   }
   const result = execaSync(executable, args, {
     encoding: 'buffer',
-    env: gitEnvironment(options.env ?? process.env),
+    env: sanitizeGitEnvironment(options.env ?? process.env),
     extendEnv: false,
     maxBuffer: GIT_MAX_BUFFER,
     reject: false,

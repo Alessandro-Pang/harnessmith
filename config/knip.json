@@ -45,6 +45,14 @@
         "src/**/*.ts"
       ]
     },
+    "packages/shared": {
+      "entry": [
+        "src/{errors,filesystem,git,locking,package,security,text}/**/*.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    },
     "apps/docs": {
       "entry": [
         "site/.vitepress/config.ts",
