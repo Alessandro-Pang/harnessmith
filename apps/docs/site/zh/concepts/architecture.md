@@ -98,7 +98,7 @@ tests、schema、preflight、覆盖率与包检查验证仓库内确定性契约
 
 ## Adapter 契约
 
-`packages/cli/src/adapters/adapter-registry.ts` 是宿主身份与 capability 的单一清单；`createAdapter()` 解析路径后挂上同一份 `capabilities`，并出现在 dry-run、install result 与 status JSON 中。默认集合是 48 个 Host：47 个公开名与固定版本 `skills` 注册表 ID 同名，另加 `deepseek`（唯一显式 `skillsAgentId: pi` 映射）；`claude-code` 与 `cursor` 是显式 special 项，不进入 `all`。CLI `all` 展开、交互选择、capabilities 输出与 Eval `host.adapter` 枚举都从该清单派生或与之对齐，不存在第二份需要人肉同步的名单。`evals/run.schema.json` 的 `host.adapter.enum` 是由 registry 生成的已提交产物：新增内置 Adapter 时先登记 registry，再补 `packages/cli/src/adapters/adapters.ts` 路径解析，并运行 `pnpm run eval:schema:generate`；preflight / `eval:schema:check` 拒绝生成物漂移。79 个候选的分类冻结在 `evals/host-registry-classification.v1.json`。共享生命周期由 `adapter-conformance` 套件覆盖，不引入动态插件加载。
+`packages/cli/src/adapters/adapter-registry.ts` 是宿主身份与 capability 的单一清单；`createAdapter()` 解析路径后挂上同一份 `capabilities`，并出现在 dry-run、install result 与 status JSON 中。默认集合是 48 个 Host：47 个公开名与固定版本 `skills` 注册表 ID 同名，另加 `deepseek`（唯一显式 `skillsAgentId: pi` 映射）；`claude-code` 与 `cursor` 是显式 special 项，不进入 `all`。CLI `all` 展开、交互选择、capabilities 输出与 Eval `host.adapter` 枚举都从该清单派生或与之对齐，不存在第二份需要人肉同步的名单。`packages/evaluation/schemas/run.schema.json` 的 `host.adapter.enum` 是由 registry 生成的已提交产物：新增内置 Adapter 时先登记 registry，再补 `packages/cli/src/adapters/adapters.ts` 路径解析，并运行 `pnpm run eval:schema:generate`；preflight / `eval:schema:check` 拒绝生成物漂移。79 个候选的分类冻结在 `packages/evaluation/catalog/hosts/host-registry-classification.v1.json`。共享生命周期由 `adapter-conformance` 套件覆盖，不引入动态插件加载。
 
 下表列出代表性 Adapter（完整 48 默认名单见 `capabilities --json`）：
 

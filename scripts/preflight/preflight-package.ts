@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkEvalRunSchemaAdapterEnum } from '../evaluation/contracts/eval-run-schema.js';
+import { checkEvalRunSchemaAdapterEnum } from '@kyrbis/evaluation/contracts/eval-run-schema';
 
 type Check = (condition: unknown, message: string) => void;
 
@@ -32,7 +32,7 @@ function checkEvalAdapterEnum(root: string, check: Check): void {
   const result = checkEvalRunSchemaAdapterEnum(root);
   check(
     result.ok,
-    `evals/run.schema.json host.adapter.enum must match adapter registry: ${result.expected.join(', ')}`,
+    `packages/evaluation/schemas/run.schema.json host.adapter.enum must match adapter registry: ${result.expected.join(', ')}`,
   );
 }
 
@@ -96,9 +96,13 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     'template/skills/krx-harness/assets/templates',
     'config/contracts/diagnostics-report.schema.json',
     'config/contracts/portable-config-bundle.schema.json',
-    'evals/scenarios.json',
-    'evals/scenarios.schema.json',
-    'evals/run.schema.json',
+    'packages/evaluation/catalog/behavior/scenarios.v1.json',
+    'packages/evaluation/catalog/behavior/scenarios.schema.json',
+    'packages/evaluation/schemas/run.schema.json',
+    'packages/evaluation/catalog/coverage/capabilities.v2.json',
+    'packages/evaluation/catalog/coverage/capabilities.schema.json',
+    'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.v1.json',
+    'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.schema.json',
     'llms.txt',
   ]) {
     check(manifest.files?.includes(required), `npm package files is missing ${required}`);
@@ -108,8 +112,8 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     'CONTRIBUTING.md',
     'RELEASING.md',
     'apps/docs/site/zh/concepts/architecture.md',
-    'evals/README.md',
-    'evals/run.example.json',
+    'packages/evaluation/MAINTAINING.md',
+    'packages/evaluation/schemas/run.example.json',
   ]) {
     check(
       !manifest.files?.includes(sourceOnly),

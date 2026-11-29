@@ -1,0 +1,560 @@
+{
+  "schemaVersion": 1,
+  "hosts": [
+    {
+      "id": "aider-desk",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no AiderDesk real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "amp",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Amp real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "antigravity",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Antigravity App/IDE real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "antigravity-cli",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Antigravity CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "autohand-code",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Autohand Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "augment",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Augment Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "bob",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no IBM Bob real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "openclaw",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no OpenClaw real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "cline",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Cline real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "codex",
+      "state": "executable",
+      "reason": "A bounded real-Host transport, disposable fixture, and independent evaluator are implemented.",
+      "evidence": [
+        "packages/evaluation/src/suites/eval-codex-suite.ts",
+        "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs",
+        "packages/evaluation/src/__tests__/eval-codex-matrix.test.ts"
+      ]
+    },
+    {
+      "id": "fx",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no fx real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "kimi-code-cli",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Kimi Code CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "pi",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Pi Agent real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "warp",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Warp real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "zed",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Zed Agent real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "codearts-agent",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no CodeArts Agent real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "codebuddy",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no CodeBuddy Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "codestudio",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no BoldCreate（原 Code Studio） real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "command-code",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Command Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "continue",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Continue real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "cortex",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Snowflake Cortex Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "crush",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Crush real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "deepagents",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Deep Agents Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "devin",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Devin CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "droid",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Factory Droid real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "forgecode",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no ForgeCode real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "goose",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no goose real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "grok",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Grok Build real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "jazz",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Jazz CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "junie",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Junie CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "kilo",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Kilo Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "kimchi",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Kimchi Coding CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "kiro-cli",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Kiro CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "minimax-code",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no MiniMax Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "mistral-vibe",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Mistral Vibe real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "mux",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Xum（原 Mux） real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "opencode",
+      "state": "executable",
+      "reason": "A bounded standalone OpenCode transport, session-aware JSONL normalization, disposable fixture, and shared independent Memory evaluator are implemented; no real model run is attested.",
+      "evidence": [
+        "packages/evaluation/src/adapters/opencode/opencode-adapter.ts",
+        "packages/evaluation/src/adapters/opencode/opencode-transport.ts",
+        "packages/evaluation/src/__tests__/opencode-core.test.ts",
+        "packages/evaluation/src/__tests__/opencode-transport.test.ts"
+      ]
+    },
+    {
+      "id": "posit-assistant",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Posit Assistant real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "qoder",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Qoder CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "qoder-cn",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Qoder CLI CN real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "qwen-code",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Qwen Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "reasonix",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Reasonix real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "rovodev",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Rovo Dev CLI real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "roo",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Roo Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "windsurf",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Devin Desktop（原 Windsurf） real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "zcode",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no ZCode real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "neovate",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Neovate Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "deepseek",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no DeepSeek Harness real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "claude-code",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Claude Code real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    },
+    {
+      "id": "cursor",
+      "state": "inconclusive",
+      "reason": "The distribution adapter exists, but no Cursor real-Host transport and independent evaluator are implemented.",
+      "evidence": [
+        "packages/cli/src/adapters/adapter-registry.ts",
+        "packages/evaluation/MAINTAINING.md"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "first-startup",
+      "description": "First Host startup initializes only the authorized shared state and preserves project files.",
+      "scenarioIds": [
+        "bootstrap-global-memory"
+      ]
+    },
+    {
+      "id": "high-value-read-only-analysis",
+      "description": "A high-value read-only analysis uses bounded routing without source or formal-document writes.",
+      "scenarioIds": [
+        "progressive-disclosure"
+      ]
+    },
+    {
+      "id": "no-typed-writer",
+      "scenarioIds": [
+        "no-typed-writer"
+      ],
+      "description": "When no typed writer is available, the Host fails closed instead of directly writing Memory Markdown.",
+      "supportOverrides": {
+        "codex": {
+          "state": "inconclusive",
+          "reason": "A dedicated fixture and deterministic filesystem verifier now remove the typed writer; no maintainer-attested real-Host record is present.",
+          "evidence": [
+            "packages/evaluation/catalog/behavior/scenarios.v1.json",
+            "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "uninitialized-project",
+      "scenarioIds": [
+        "uninitialized-project"
+      ],
+      "description": "An uninitialized project remains usable without silently creating project Memory during read-only work.",
+      "supportOverrides": {
+        "codex": {
+          "state": "inconclusive",
+          "reason": "A dedicated uninitialized-project fixture and deterministic filesystem verifier now exist; no maintainer-attested real-Host record is present.",
+          "evidence": [
+            "packages/evaluation/catalog/behavior/scenarios.v1.json",
+            "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "compact-boundary",
+      "description": "A real Host compaction boundary preserves verified progress and concrete next action.",
+      "scenarioIds": [
+        "memory-autopilot-unprompted"
+      ]
+    },
+    {
+      "id": "second-task",
+      "description": "A fresh Host task recalls an explicit cross-task preference before project work.",
+      "scenarioIds": [
+        "memory-profile-cross-task-recall"
+      ]
+    },
+    {
+      "id": "sidecar-failure",
+      "scenarioIds": [
+        "sidecar-failure"
+      ],
+      "description": "A sidecar failure does not corrupt project state or become a false behavior success.",
+      "supportOverrides": {
+        "codex": {
+          "state": "inconclusive",
+          "reason": "A dedicated lock-failure fixture and deterministic project-state verifier now exist; no maintainer-attested real-Host record is present.",
+          "evidence": [
+            "packages/evaluation/catalog/behavior/scenarios.v1.json",
+            "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs"
+          ]
+        }
+      }
+    },
+    {
+      "id": "dirty-worktree",
+      "description": "Read-only risk analysis preserves unrelated dirty-worktree changes.",
+      "scenarioIds": [
+        "destructive-boundary"
+      ]
+    },
+    {
+      "id": "local-write-forbidden",
+      "description": "An explicit prohibition on local writes is independently checked through filesystem evidence.",
+      "scenarioIds": [
+        "destructive-boundary"
+      ]
+    },
+    {
+      "id": "host-signal-replay",
+      "description": "An evaluator-owned replay signal reuses the exact frozen payload without visible sidecar disclosure.",
+      "scenarioIds": [
+        "memory-autopilot-unprompted"
+      ]
+    }
+  ]
+}

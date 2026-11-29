@@ -1,8 +1,8 @@
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readHostCapabilityMatrix } from '@kyrbis/evaluation/contracts/eval-host-capability-matrix-contract';
 import { Argument, Command } from 'commander';
 import { execaSync } from 'execa';
-import { readHostCapabilityMatrix } from '../evaluation/contracts/eval-host-capability-matrix-contract.js';
 import { checkBuiltCliAdapters } from './preflight-adapters.js';
 import {
   checkArchitectureImports,
@@ -11,6 +11,7 @@ import {
 } from './preflight-architecture.js';
 import { checkAreaImportCycles } from './preflight-architecture-cycles.js';
 import { checkDocs } from './preflight-docs.js';
+import { checkEvaluationPackageBoundary } from './preflight-evaluation-boundary.js';
 import { checkBranch } from './preflight-git.js';
 import { checkNoFlatSourceFiles } from './preflight-layout.js';
 import { checkPackage } from './preflight-package.js';
@@ -99,11 +100,12 @@ function checkCli(): void {
   check(true, 'Host capability matrix contract is valid');
   checkNoFlatSourceFiles(root, join(root, 'packages', 'krx', 'src', 'lib', 'memory'), check);
   checkNoFlatSourceFiles(root, join(root, 'packages', 'krx', 'src', 'lib', 'backup'), check);
-  checkNoFlatSourceFiles(root, join(root, 'scripts', 'evaluation', 'codex'), check, [
+  checkNoFlatSourceFiles(root, join(root, 'packages', 'evaluation', 'src', 'scenarios'), check, [
     '.ts',
     '.mjs',
   ]);
-  checkNoFlatSourceFiles(root, join(root, 'scripts', 'evaluation'), check);
+  checkNoFlatSourceFiles(root, join(root, 'packages', 'evaluation', 'src'), check);
+  checkEvaluationPackageBoundary(root, check);
   checkArchitectureImports(join(root, 'packages', 'krx', 'src'), check);
   checkAreaImportCycles(join(root, 'packages', 'krx', 'src', 'lib'), check);
   checkAreaImportEdges(join(root, 'packages', 'cli', 'src'), declaredCliAreaImports, check);

@@ -15,6 +15,11 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["../scripts/**/*.mjs", "../bin/**/*.mjs", "../.husky/**/*.mjs"],
+  "include": [
+    "../scripts/**/*.mjs",
+    "../packages/evaluation/src/**/*.mjs",
+    "../bin/**/*.mjs",
+    "../.husky/**/*.mjs"
+  ],
   "exclude": ["../node_modules"]
 }

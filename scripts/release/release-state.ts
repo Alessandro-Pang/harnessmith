@@ -1,14 +1,14 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import writeFileAtomic from 'write-file-atomic';
 import type {
   EvaluationEvidence,
   InheritedEvaluationSource,
-} from '../evaluation/contracts/eval-contract.js';
+} from '@kyrbis/evaluation/contracts/eval-contract';
 import {
   repositoryRoot,
   requiredEvaluationAdapters,
-} from '../evaluation/records/eval-fingerprint.js';
+} from '@kyrbis/evaluation/records/eval-fingerprint';
+import writeFileAtomic from 'write-file-atomic';
 import { readNpmPackageTarball } from './npm-tarball.js';
 import {
   evaluationMatrix,
@@ -43,6 +43,8 @@ export interface ReleaseState {
     harnessVersion: string;
     rulesSha256: string;
     scenarios: Record<string, string>;
+    /** Full registry case identity → contract fingerprint map for exact suite cells. */
+    cases: Record<string, string>;
     requiredHosts: string[];
     riskAcceptance?: ReleaseRiskAcceptance;
   };
@@ -96,6 +98,7 @@ function hasValidEvaluation(
 ): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const evaluation = value as Partial<ReleaseState['evaluation']>;
+  const casesRecord = isStringRecord(evaluation.cases) ? evaluation.cases : undefined;
   const evidenceValid = releaseEvaluationEvidenceIsValid(
     evaluation.evidence,
     Number(evaluation.exactArtifactCoverageCount),
@@ -103,6 +106,7 @@ function hasValidEvaluation(
     Array.isArray(evaluation.inheritedFrom) ? evaluation.inheritedFrom : [],
     Array.isArray(evaluation.requiredHosts) ? evaluation.requiredHosts : [],
     isStringRecord(evaluation.scenarios) ? evaluation.scenarios : {},
+    casesRecord,
   );
   return (
     ['maintainer-attested-structure', 'maintainer-attested-risk-exception'].includes(
@@ -146,8 +150,9 @@ function hasValidEvaluation(
     (evaluation.assurance === 'maintainer-attested-structure'
       ? !evaluation.riskAcceptance &&
         evaluation.evidence?.infraBlocked.length === 0 &&
+        !!casesRecord &&
         Number(evaluation.coverageCount) >=
-          evaluation.requiredHosts.length * Object.keys(evaluation.scenarios).length
+          evaluation.requiredHosts.length * Object.keys(casesRecord).length
       : Number(evaluation.coverageCount) === 0 &&
         JSON.stringify(evaluation.evidence?.infraBlocked) ===
           JSON.stringify(evaluation.riskAcceptance?.infraBlockedScenarios ?? []) &&

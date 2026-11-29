@@ -7,14 +7,14 @@ import {
   checkEvalRunSchemaAdapterEnum,
   generateEvalRunSchemaAdapterEnum,
   rewriteEvalAdapterEnumSource,
-} from '../../../../scripts/evaluation/contracts/eval-run-schema.js';
+} from '../../../../packages/evaluation/src/contracts/eval-run-schema.js';
 import { evalAdapterEnum } from '../adapters/adapter-registry.js';
 
 test('generate and check rewrite a drifted eval run schema from the registry', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-eval-schema-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  mkdirSync(join(root, 'evals'), { recursive: true });
-  const path = join(root, 'evals', 'run.schema.json');
+  mkdirSync(join(root, 'packages/evaluation/schemas'), { recursive: true });
+  const path = join(root, 'packages/evaluation/schemas', 'run.schema.json');
   writeFileSync(
     path,
     `${JSON.stringify(
@@ -76,6 +76,6 @@ test('check and generate fail closed when the schema file is missing', () => {
   assert.equal(missing.actual, undefined);
   assert.throws(
     () => generateEvalRunSchemaAdapterEnum(root),
-    /evals\/run\.schema\.json is missing/,
+    /packages\/evaluation\/schemas\/run\.schema\.json is missing/,
   );
 });

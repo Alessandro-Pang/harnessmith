@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
-import { execaSync } from 'execa';
-import writeFileAtomic from 'write-file-atomic';
 import {
   evaluationFingerprint,
   repositoryRoot,
   requiredEvaluationAdapters,
-} from '../evaluation/records/eval-fingerprint.js';
+} from '@kyrbis/evaluation/records/eval-fingerprint';
+import { evaluationCaseFingerprints } from '@kyrbis/evaluation/suites/eval-suite-registry';
+import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
+import { execaSync } from 'execa';
+import writeFileAtomic from 'write-file-atomic';
 import {
   createReleaseAttestation,
   type ReleaseAttestation,
@@ -70,6 +71,10 @@ function attestationSubject(artifact: string, tag: string, root: string): Releas
     harnessVersion: fingerprint.harnessVersion,
     rulesSha256: fingerprint.rulesSha256,
     scenarios: fingerprint.scenarios,
+    // Case fingerprints are the current evaluator contract (real repository), not
+    // the candidate fixture root; behavior scenarios are likewise verified against
+    // the release worktree by evaluationFingerprint.
+    cases: evaluationCaseFingerprints(),
     requiredHosts: [...requiredEvaluationAdapters],
   };
 }

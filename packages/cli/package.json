@@ -2,6 +2,17 @@
   "name": "@kyrbis/cli",
   "private": true,
   "type": "module",
+  "exports": {
+    "./internal/adapter-registry": "./src/adapters/adapter-registry.ts",
+    "./internal/adapters": "./src/adapters/adapters.ts",
+    "./internal/install": "./src/installation/install.ts",
+    "./internal/lifecycle-plan": "./src/installation/lifecycle-plan.ts",
+    "./internal/setup": "./src/setup/setup.ts",
+    "./internal/status-explanation": "./src/status/status-explanation.ts",
+    "./internal/status-inspection": "./src/status/status-inspection.ts",
+    "./internal/errors": "./src/shared/errors.ts",
+    "./internal/types": "./src/shared/types.ts"
+  },
   "description": "Distribute and safely manage a cross-host personal harness and durable work state.",
   "dependencies": {
     "@kyrbis/shared": "workspace:*"

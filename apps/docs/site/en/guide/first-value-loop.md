@@ -134,7 +134,7 @@ pnpm run eval:first-value
 ```
 
 This command regresses preview, install, health, status explain, and restore preview in a disposable
-directory, and produces the local acceptance record specified by `evals/first-value-record.schema.json`. When
+directory, and produces the local acceptance record specified by `packages/evaluation/schemas/first-value-record.schema.json`. When
 the baseline regression passes, the result is `local-baseline-passed`; `hostConfigured`, `hostVerified`, and
 `firstValueAchieved` should remain `inconclusive` or `false`. It does not launch, log into, or send telemetry
 to third-party hosts.

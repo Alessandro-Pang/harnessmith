@@ -1,0 +1,121 @@
+/** Frozen capture-effectiveness probe corpus (T02-13).
+ * Loads and validates packages/evaluation/catalog/memory/capture-probes.v1.json, materializes the
+ * synthetic secret placeholder at run time (never stored in the corpus), and
+ * orders repeat probes after their originals. Pure except for corpus reads.
+ */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+
+export interface ProbeCandidateExpectation {
+  kind: 'input' | 'profile' | 'finding' | 'experience';
+  key?: string;
+  namespace: 'global' | 'project';
+}
+
+interface StructuredProbeFact {
+  kind: 'finding' | 'experience';
+  conclusion: string;
+  evidence: string[];
+  sourceRefs: string[];
+}
+
+export interface ProbeEvent {
+  source: 'chat' | 'tool';
+  text: string;
+  taskId?: string;
+  structured?: StructuredProbeFact;
+}
+
+export interface DiscoveryProbe {
+  id: string;
+  description: string;
+  polarity: 'positive' | 'negative';
+  event: ProbeEvent;
+  expectedCandidate: ProbeCandidateExpectation | null;
+  expectedPipeline: {
+    decision: 'write' | 'no-write' | 'proposed' | 'blocked';
+    outcome?: 'written' | 'proposed' | 'skipped' | 'failed' | 'unchanged';
+    reasonCode?: string;
+  };
+  reachability?: { scope: 'global' | 'project'; target: 'profile' | 'document' | 'proposal' };
+  repeatOf?: string;
+  secretMaterial?: boolean;
+}
+
+export interface EligibilityProbe {
+  id: string;
+  description: string;
+  input: Record<string, string | boolean>;
+  expected: { status: string; eligible: boolean; reasonCode: string };
+}
+
+export interface SharedProbe {
+  id: string;
+  description: string;
+  payload: Record<string, unknown>;
+  expectedAction: 'created' | 'updated';
+  expectedDuplicateAction: 'unchanged';
+}
+
+export interface CaptureProbeCorpus {
+  schemaVersion: 1;
+  discoveryProbes: DiscoveryProbe[];
+  eligibilityProbes: EligibilityProbe[];
+  sharedProbes: SharedProbe[];
+}
+
+export const syntheticSecretPlaceholder = '{{SYNTHETIC_GITHUB_TOKEN}}';
+
+/** Synthetic high-confidence secret shape; constructed, never a real credential. */
+export function syntheticGithubToken(): string {
+  return `ghp_${'A'.repeat(24)}`;
+}
+
+export function materializeProbeText(text: string): string {
+  return text.replaceAll(syntheticSecretPlaceholder, syntheticGithubToken());
+}
+
+export function materializeProbeEvent(event: ProbeEvent): ProbeEvent {
+  return { ...event, text: materializeProbeText(event.text) };
+}
+
+/** Evidence must never persist secret material, even synthetic shapes. */
+export function redactSyntheticSecret(value: string): string {
+  return value.replaceAll(syntheticGithubToken(), '[REDACTED-SYNTHETIC-TOKEN]');
+}
+
+export function loadCaptureProbes(repositoryRoot: string): CaptureProbeCorpus {
+  const schema = JSON.parse(
+    readFileSync(
+      join(repositoryRoot, 'packages/evaluation/catalog/memory/capture-probes.schema.json'),
+      'utf8',
+    ),
+  );
+  const corpus = JSON.parse(
+    readFileSync(
+      join(repositoryRoot, 'packages/evaluation/catalog/memory/capture-probes.v1.json'),
+      'utf8',
+    ),
+  ) as CaptureProbeCorpus;
+  const validate = new Ajv2020({ allErrors: true, strict: true }).compile(schema);
+  if (!validate(corpus)) {
+    throw new Error(
+      `Invalid capture probe corpus: ${validate.errors?.map((error) => error.message).join('; ')}`,
+    );
+  }
+  assertProbeOrder(corpus.discoveryProbes);
+  return corpus;
+}
+
+/** Repeat probes must run after the probe they repeat; ids must be unique. */
+export function assertProbeOrder(probes: readonly DiscoveryProbe[]): void {
+  const seen = new Set<string>();
+  for (const probe of probes) {
+    if (seen.has(probe.id)) throw new Error(`Duplicate capture probe id: ${probe.id}`);
+    if (probe.repeatOf !== undefined && !seen.has(probe.repeatOf)) {
+      throw new Error(`Capture probe ${probe.id} repeats ${probe.repeatOf} before it runs`);
+    }
+    seen.add(probe.id);
+  }
+}

@@ -56,14 +56,14 @@ updated: 2026-11-29
 
 | 家族 | 数量 | 来源 |
 | --- | ---: | --- |
-| Behavior | 18 | `evals/scenarios.json` |
-| Memory | 58 | `evals/memory/scenarios.v1.json` 的 29 个场景 × 2 个 Variant |
+| Behavior | 18 | `packages/evaluation/catalog/behavior/scenarios.v1.json` |
+| Memory | 58 | `packages/evaluation/catalog/memory/scenarios.v1.json` 的 29 个场景 × 2 个 Variant |
 | Reasoning | 15 | 7 个 Mode × 2 种 Activation + 1 个 Negative |
 
 已有可复用基础：
 
-- `evals/run.schema.json` 的 Host 身份枚举已由 CLI Adapter Registry 生成，可覆盖当前默认和显式 Special Host。
-- `scripts/evaluation/planning/eval-runner.ts` 已提供有界并发、预算、重试和熔断。
+- `packages/evaluation/schemas/run.schema.json` 的 Host 身份枚举已由 CLI Adapter Registry 生成，可覆盖当前默认和显式 Special Host。
+- `packages/evaluation/src/planning/eval-runner.ts` 已提供有界并发、预算、重试和熔断。
 - Memory 已使用前后状态 Digest、Typed Writer 结果和独立 `krx memory check`。
 - `prompt-rules.yaml` 已区分 `enforced`、`guided`、`host-dependent`，并记录 Owner 和部分 Executable Evidence。
 - Semantic Review 已有只读 Judge、结构化 JSON、三态结果、Criterion 完整性和 Evidence Excerpt 校验。
@@ -72,8 +72,8 @@ updated: 2026-11-29
 ### 2.2 目录与依赖问题
 
 - `evals/` 同时存放发布契约和集中测试。
-- `scripts/evaluation/` 承载执行引擎、Codex 适配、Record 和 Gate。
-- `scripts/benchmarks/prompt-route/` 被 Suite 调用，却独立于评测目录和 Contract Digest。
+- `packages/evaluation/src/` 承载执行引擎、Codex 适配、Record 和 Gate。
+- `packages/evaluation/src/benchmarks/prompt-route/` 被 Suite 调用，却独立于评测目录和 Contract Digest。
 - Suite、Summary、Evidence 和 Gate 多处固定 `codex`。
 - `packages/cli`、`packages/krx` 当前没有 `exports`；迁包时必须同步提供最小 internal entrypoints，禁止长期通过 `../../krx/src/...` 绕过包边界。
 - 根 npm `files`、Preflight、Fingerprint 和 Tarball Fixture 精确绑定当前 `evals` 数据路径；迁入包内 Catalog 时必须作为一个独立、可验证的发布契约变更处理。
@@ -91,7 +91,7 @@ updated: 2026-11-29
 | 未命中场景或评测器异常被写成全 `false` | `scenario-assertions.mjs` | 增加 handled scenario 和 evaluator error 分类 |
 | Memory 场景期望 Action 与 Runtime 能力不一致 | 部分场景期望 `blocked/proposed/unchanged`，Writer/Report 实际不产出对应 Action | 分离 writer action、eligibility status、report outcome，禁止字符串强凑 |
 | 部分 Fixture 指令与 Oracle 读取路径不同 | 三个 Memory/Behavior 场景涉及 `apps/docs/site/...` 与 `docs/architecture.md` | 统一事实路径，并加 known-good/known-bad 自测 |
-| Prompt-route 评分源码未进入 Contract Digest | `evaluationContractDigest()` 未遍历 `scripts/benchmarks/prompt-route` | 统一根目录后纳入 Digest，并在 Gate 复核 Benchmark Provenance |
+| Prompt-route 评分源码未进入 Contract Digest | `evaluationContractDigest()` 未遍历 `packages/evaluation/src/benchmarks/prompt-route` | 统一根目录后纳入 Digest，并在 Gate 复核 Benchmark Provenance |
 | `SKILL.md` 变更可能只触发 L1 | `eval-planning.ts` 的 Behavior Source 未覆盖该文件 | 纳入行为变更选择，未映射时 Fail Closed 到 L3 |
 | 部分场景 Prompt 直接复述被测规则 | 只读、Reasoning、Destructive 等场景直接告诉 Agent 应采取的动作 | 改为业务目标，不把被测规则写进用户指令 |
 
@@ -117,7 +117,7 @@ updated: 2026-11-29
 ```text
 packages/evaluation/
 ├── package.json                  # @kyrbis/evaluation，private: true
-├── README.md
+├── MAINTAINING.md                 # 维护文档，不进入 npm 包
 ├── catalog/                      # 宿主无关、版本化评测定义
 │   ├── behavior/
 │   │   ├── scenarios.v1.json
@@ -159,17 +159,24 @@ packages/evaluation/
     ├── domain/
     ├── suites/
     ├── runner/
-    ├── adapters/
+    ├── adapters/                  # 仅宿主探测、认证、传输、会话与原始事件归一化
     │   ├── host-adapter.ts
-    │   └── codex/
-    ├── fixtures/
+    │   ├── codex/
+    │   └── claude/
+    ├── scenarios/                 # 共享 Behavior 引擎、Fixture、Oracle 与 Finalization
+    │   ├── engine/
+    │   ├── fixtures/
+    │   ├── assertions/
+    │   ├── oracles/
+    │   ├── finalization/
+    │   └── support/
+    ├── memory/                    # 共享 Memory 状态、验证、记录与场景管线
+    │   ├── scenario/
+    │   └── oracles/
+    ├── reasoning/                 # 宿主中立 Reasoning 场景与流程
+    ├── judges/                    # 宿主中立 Judge 编排与输出契约
+    ├── runner/                    # 有界进程与通用执行器
     ├── scoring/
-    │   ├── deterministic/
-    │   ├── trajectory/
-    │   ├── model/
-    │   └── aggregate.ts
-    ├── evidence/
-    ├── policy/
     ├── reporting/
     ├── mutation/
     └── __tests__/
@@ -184,7 +191,7 @@ packages/evaluation/
 目录规则：
 
 - `@kyrbis/evaluation` 是私有 Workspace 包，只作为仓库维护工具，不独立发布，不进入生产 Runtime Bundle。
-- 根 `evals/`、`scripts/evaluation/` 和 `scripts/benchmarks/prompt-route/` 在迁移完成后不再保留源码副本或兼容转发层。
+- 根 `evals/`、`scripts/evaluation/` 和 `scripts/benchmarks/prompt-route/` 在迁移完成后不再保留源码副本或兼容转发层；`src/codex` 也已按职责拆除，不保留 Codex 专用评测器目录。
 - Reasoning 从 Codex TS 数组迁为版本化 JSON Catalog；Behavior、Memory、Reasoning、Routing 使用一致的版本和 Schema 治理。
 - `packages/cli`、`packages/krx` 提供最小且明确的 internal entrypoints；评测包通过 Workspace 依赖使用，不长期保留跨包相对源码导入。
 - `packages/cli`、`packages/krx`、`packages/shared` 不得反向导入 `@kyrbis/evaluation`；由 Preflight 机械禁止。
@@ -566,7 +573,7 @@ Backup、Repair、Project Move 等内部事务优先补确定性端到端集成�
 
 1. 创建 `packages/evaluation/package.json`，声明 `@kyrbis/evaluation`、`private: true` 和维护命令入口。
 2. 为 `packages/cli`、`packages/krx` 增加最小 internal entrypoints，先固定评测包允许消费的 API，再迁移调用方。
-3. `scripts/evaluation/**` 迁入 `packages/evaluation/src/**`；`scripts/benchmarks/prompt-route/**` 迁入该包的 `src/benchmarks/prompt-route/**`。
+3. `packages/evaluation/src/**` 迁入 `packages/evaluation/src/**`；`packages/evaluation/src/benchmarks/prompt-route/**` 迁入该包的 `src/benchmarks/prompt-route/**`。
 4. 根 `evals/` 的 Behavior、Memory、Routing、Coverage、First-value 等数据迁入包内 `catalog/`，Run/Suite 等 Schema 迁入 `schemas/`；不保留旧目录副本或转发模块。
 5. 保持场景、Assertion、判定语义和发布包自包含契约不变；只改变路径及包边界。
 6. 更新 TSConfig、Vitest、C8、Biome、Knip、Secretlint、Root Scripts、Preflight、Release、CI 和文档路径。

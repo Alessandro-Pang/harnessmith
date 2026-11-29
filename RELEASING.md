@@ -36,7 +36,7 @@ Publishing is a maintainer-authorized external write. Never publish only because
    export HARNESS_RELEASE_ARTIFACT=/absolute/path/to/release-candidate/kyrbis-x.y.z.tgz
    ```
 
-3. For a changed behavior fingerprint, run every affected scenario in `evals/scenarios.json` against every
+3. For a changed behavior fingerprint, run every affected scenario in `packages/evaluation/catalog/behavior/scenarios.v1.json` against every
    real host required by the checked-in release policy. The current required host is Codex; Cursor, Claude
    Code, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek Harness, and Pi Agent remain supported optional evidence. A rules/runtime/safety-boundary change invalidates the complete
    matrix; a scenario-only change invalidates that scenario. A metadata-only release may reuse fresh compatible
@@ -109,7 +109,7 @@ extracts the exact tarball bytes, checks the manifest, exports, and bin mapping,
 installed production dependencies, type-checks a clean TypeScript consumer, imports the public entry, and
 stages an npm-style global prefix to exercise the real bin/PATH launcher and the embedded Runtime. The
 default path never invokes npm and never contacts the registry; the publish workflow and the
-`evals/__tests__/package-artifact.test.ts` unit gate rely on this offline contract.
+`scripts/release/__tests__/package-artifact.test.ts` unit gate rely on this offline contract.
 
 A real `npm install --global` of the tarball with a fresh cache remains available only as the explicit
 `--online` opt-in, which resolves dependencies from the registry and requires network access:

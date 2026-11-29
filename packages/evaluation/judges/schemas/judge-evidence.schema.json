@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kyrbis:judge-evidence:v1",
+  "title": "Semantic judge evidence bundle and decision output contract",
+  "description": "Identity artifact for the judge evidence schema bound into judge meta reports. Runtime validation lives in eval-semantic-review.ts: evidence content is bounded to 256 KiB with an explicit truncation marker, excerpts must be exact substrings of at most 2 KiB, and any validation error forces inconclusive.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evidence", "decisions"],
+  "properties": {
+    "evidence": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ref", "content"],
+        "properties": {
+          "ref": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "content": { "type": "string", "maxLength": 300000 }
+        }
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterionId", "status", "evidence", "rationale"],
+        "properties": {
+          "criterionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "status": { "enum": ["passed", "failed", "inconclusive"] },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["ref", "excerpt"],
+              "properties": {
+                "ref": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "excerpt": { "type": "string", "minLength": 1, "maxLength": 2048 }
+              }
+            }
+          },
+          "rationale": { "type": "string", "minLength": 1, "maxLength": 2048 }
+        }
+      }
+    }
+  }
+}

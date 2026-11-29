@@ -20,7 +20,13 @@ interface ClassificationEntry {
 
 function auditedDefaults(): ClassificationEntry[] {
   const data = JSON.parse(
-    readFileSync(join(repositoryRoot, 'evals', 'host-registry-classification.v1.json'), 'utf8'),
+    readFileSync(
+      join(
+        repositoryRoot,
+        'packages/evaluation/catalog/hosts/host-registry-classification.v1.json',
+      ),
+      'utf8',
+    ),
   ) as { entries: ClassificationEntry[]; extensions: ClassificationEntry[] };
   return [...data.entries.filter((entry) => entry.eligible), ...data.extensions];
 }

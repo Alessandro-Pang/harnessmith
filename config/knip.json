@@ -10,22 +10,33 @@
       "entry": [
         "bin/kyrbis.mjs",
         ".husky/install.mjs",
-        "scripts/evaluation/records/eval-gate.ts",
-        "scripts/evaluation/contracts/eval-run-schema.ts",
-        "scripts/evaluation/codex/reasoning/eval-reasoning-process.ts",
-        "scripts/benchmarks/prompt-route/prompt-route-benchmark.ts",
         "scripts/preflight/preflight.ts",
         "scripts/release/release-publish.ts",
-        "evals/__tests__/scripts-c8-eval.ts",
-        "scripts/evaluation/codex/suite/eval-codex-memory-scenario.mjs",
         "packages/krx/src/cli.ts",
         "config/*.config.{ts,mjs}",
         "config/.markdownlint-cli2.mjs"
       ],
       "project": [
         "scripts/**/*.ts",
-        "evals/__tests__/**/*.ts",
         "scripts/**/*.mjs"
+      ]
+    },
+    "packages/evaluation": {
+      "entry": [
+        "src/records/eval-gate.ts",
+        "src/contracts/eval-run-schema.ts",
+        "src/adapters/codex/reasoning-process.ts",
+        "src/benchmarks/prompt-route/prompt-route-benchmark.ts",
+        "src/__tests__/scripts-c8-eval.ts",
+        "src/__tests__/*-coverage-driver.ts",
+        "src/adapters/codex/eval-codex-memory-scenario.mjs",
+        "src/suites/eval-codex-suite.ts",
+        "src/suites/eval-host-suite.ts",
+        "src/planning/first-value-loop.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "src/**/*.mjs"
       ]
     },
     "packages/cli": {

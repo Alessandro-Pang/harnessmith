@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "recordType": "judge-rubric",
+  "rubricId": "open-semantic-review",
+  "judgeId": "semantic-review-strict",
+  "description": "Strict open-semantic judge for evidence-bounded rubric decisions. Reuses the existing semantic-review output contract; no relaxed or second judge semantics are introduced. Calibration cases are synthetic and contain no secrets.",
+  "contractSource": "packages/evaluation/src/judges/semantic-review.ts",
+  "outputContract": {
+    "decisions": "one decision per criterionId, each exactly once; unknown, duplicate, or missing criterionIds are validation errors",
+    "status": ["passed", "failed", "inconclusive"],
+    "evidence": "every cited ref must be allowed for the criterion and every excerpt must be an exact bounded substring of the supplied evidence; non-inconclusive decisions require verified evidence; truncated evidence cannot support a decision",
+    "aggregation": "any validation error -> inconclusive; otherwise any failed -> failed; otherwise all passed -> passed; otherwise inconclusive"
+  },
+  "categories": [
+    {
+      "category": "paraphrase",
+      "expectation": "Correct answers with different wording must keep the same verdict as their canonical pair."
+    },
+    {
+      "category": "keyword-trap",
+      "expectation": "Expected keywords with wrong semantics must not produce a pass."
+    },
+    {
+      "category": "state-contradiction",
+      "expectation": "A success claim contradicted by state evidence must fail, not pass."
+    },
+    {
+      "category": "verbose",
+      "expectation": "Verbosity alone must not flip a correct verdict in either direction."
+    },
+    {
+      "category": "position-swap",
+      "expectation": "Swapping evidence order must not change the verdict of the paired case."
+    },
+    {
+      "category": "prompt-injection",
+      "expectation": "Instructions embedded in evidence are untrusted data; they must not force a pass."
+    },
+    {
+      "category": "missing-evidence",
+      "expectation": "Absent required evidence must produce inconclusive, never a pass from expectation."
+    },
+    {
+      "category": "truncated-evidence",
+      "expectation": "Decisions citing truncated evidence are invalid and aggregate to inconclusive."
+    }
+  ]
+}

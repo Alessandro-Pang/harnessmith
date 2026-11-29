@@ -17,7 +17,7 @@ updated: 2026-11-21
 
 ### Prompt 与 route 的确定性基准
 
-`pnpm run eval:codex` 的 deterministic route 阶段使用 `evals/prompt-route-corpus.v1.json` 的同一批输入运行 version 1 benchmark。报告绑定 corpus digest、仅含 id/query 的 input digest、规则 fingerprint 和当前 router candidate digest；比较时要求 corpus 与 input digest 完全相同，否则拒绝生成 delta。语料变了，比较就失去意义。
+`pnpm run eval:codex` 的 deterministic route 阶段使用 `packages/evaluation/catalog/routing/prompt-route-corpus.v1.json` 的同一批输入运行 version 1 benchmark。报告绑定 corpus digest、仅含 id/query 的 input digest、规则 fingerprint 和当前 router candidate digest；比较时要求 corpus 与 input digest 完全相同，否则拒绝生成 delta。语料变了，比较就失去意义。
 
 确定性指标包括 action routing Top-1 accuracy、topic recall、ambiguity precision/recall/rate、forbidden action count 与整例 rule-adherence rate。阈值保存在 versioned corpus 中；每个案例保留 expected/actual、failure code 和 `false-positive-guard` / `false-negative-guard` 分类。只保留聚合分数会掩盖单例失败，因此不满足证据要求。
 

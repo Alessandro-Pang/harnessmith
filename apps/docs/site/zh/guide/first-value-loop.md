@@ -109,7 +109,7 @@ npx kyrbis restore --agent codex --dry-run
 pnpm run eval:first-value
 ```
 
-该命令在 disposable 目录中回归 preview、install、health、status explain 和 restore preview，并生成 `evals/first-value-record.schema.json` 规定的本地 acceptance record。基础回归通过时，结果是 `local-baseline-passed`，但`hostConfigured`、`hostVerified` 和 `firstValueAchieved` 仍应是 `inconclusive` 或 `false`。它不启动、登录或遥测第三方宿主。
+该命令在 disposable 目录中回归 preview、install、health、status explain 和 restore preview，并生成 `packages/evaluation/schemas/first-value-record.schema.json` 规定的本地 acceptance record。基础回归通过时，结果是 `local-baseline-passed`，但`hostConfigured`、`hostVerified` 和 `firstValueAchieved` 仍应是 `inconclusive` 或 `false`。它不启动、登录或遥测第三方宿主。
 
 ## 何时算完成
 

@@ -9,7 +9,7 @@ import type { AdapterCapabilities, AgentName } from '../shared/scope-types.js';
  * order) plus the explicit `deepseek` extension. Public names equal the skills-cli Agent
  * IDs; there are no aliases. `claude-code` and `cursor` remain explicit special adapters
  * and are never selected by `--agent all`. Paths, evidence URLs, and the frozen 79-candidate
- * classification live in evals/host-registry-classification.v1.json (skills@1.7.6 digest
+ * classification live in packages/evaluation/catalog/hosts/host-registry-classification.v1.json (skills@1.7.6 digest
  * pinned there); adapter conformance tests bind this registry to that artifact.
  */
 

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { parse as parseYaml } from 'yaml';
-import { promptRuleContractIssues } from '../../../../scripts/benchmarks/prompt-route/prompt-rule-contract.js';
+import { promptRuleContractIssues } from '../../../../packages/evaluation/src/benchmarks/prompt-route/prompt-rule-contract.js';
 
 test('prompt rule evidence paths reject absolute and traversal spellings', () => {
   const root = mkdtempSync(join(tmpdir(), 'harness-prompt-rule-paths-'));

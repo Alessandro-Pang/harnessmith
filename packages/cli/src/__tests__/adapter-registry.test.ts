@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
-import { checkEvalRunSchemaAdapterEnum } from '../../../../scripts/evaluation/contracts/eval-run-schema.js';
+import { checkEvalRunSchemaAdapterEnum } from '../../../../packages/evaluation/src/contracts/eval-run-schema.js';
 import {
   type AgentName,
   adapterRegistry,
@@ -33,7 +33,13 @@ function readClassification(): {
   extensions: ClassificationEntry[];
 } {
   return JSON.parse(
-    readFileSync(join(repositoryRoot, 'evals', 'host-registry-classification.v1.json'), 'utf8'),
+    readFileSync(
+      join(
+        repositoryRoot,
+        'packages/evaluation/catalog/hosts/host-registry-classification.v1.json',
+      ),
+      'utf8',
+    ),
   ) as { entries: ClassificationEntry[]; extensions: ClassificationEntry[] };
 }
 

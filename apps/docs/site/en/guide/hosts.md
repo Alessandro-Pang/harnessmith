@@ -34,7 +34,7 @@ The default set is 48 hosts: 47 whose public names equal the pinned `skills` reg
 (its skill is explicitly installed through the `pi` ID into the shared root). `--agent all` expands to exactly
 these 48 defaults; `claude-code` and `cursor` are explicit specials that must be named directly and are never
 selected by `all`. Public names have no aliases; the frozen 79-candidate classification lives in
-`evals/host-registry-classification.v1.json`.
+`packages/evaluation/catalog/hosts/host-registry-classification.v1.json`.
 
 | Host | `--agent` | Default rule entry point | Scope and activation |
 | --- | --- | --- | --- |

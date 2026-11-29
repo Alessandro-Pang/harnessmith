@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kyrbis:judge-meta-evaluation:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "recordType",
+    "judgeId",
+    "setId",
+    "rubricId",
+    "split",
+    "synthetic",
+    "binding",
+    "verdictBinding",
+    "totals",
+    "metrics",
+    "perLabel",
+    "perCategory",
+    "thresholds",
+    "requiredCategories",
+    "gate",
+    "advisoryOnly"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "recordType": { "const": "judge-meta-evaluation" },
+    "judgeId": { "$ref": "#/$defs/id" },
+    "setId": { "$ref": "#/$defs/id" },
+    "rubricId": { "$ref": "#/$defs/id" },
+    "split": { "enum": ["calibration", "held-out"] },
+    "synthetic": { "type": "boolean" },
+    "binding": { "anyOf": [{ "$ref": "#/$defs/judgeBinding" }, { "type": "null" }] },
+    "verdictBinding": { "anyOf": [{ "$ref": "#/$defs/judgeBinding" }, { "type": "null" }] },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases",
+        "judged",
+        "missingVerdicts",
+        "falsePass",
+        "falseFail",
+        "inconclusive",
+        "invarianceViolations"
+      ],
+      "properties": {
+        "cases": { "type": "integer", "minimum": 0 },
+        "judged": { "type": "integer", "minimum": 0 },
+        "missingVerdicts": { "type": "integer", "minimum": 0 },
+        "falsePass": { "type": "integer", "minimum": 0 },
+        "falseFail": { "type": "integer", "minimum": 0 },
+        "inconclusive": { "type": "integer", "minimum": 0 },
+        "invarianceViolations": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "metrics": { "$ref": "#/$defs/rates" },
+    "perLabel": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "unevaluatedProperties": false,
+        "allOf": [
+          { "$ref": "#/$defs/groupMetrics" },
+          { "type": "object", "required": ["label"], "properties": { "label": { "$ref": "#/$defs/label" } } }
+        ]
+      }
+    },
+    "perCategory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "unevaluatedProperties": false,
+        "allOf": [
+          { "$ref": "#/$defs/groupMetrics" },
+          {
+            "type": "object",
+            "required": ["category"],
+            "properties": { "category": { "$ref": "#/$defs/category" } }
+          }
+        ]
+      }
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxFalsePassRate",
+        "maxFalseFailRate",
+        "minPrecision",
+        "minRecall",
+        "maxInconclusiveRate",
+        "requireHeldOut"
+      ],
+      "properties": {
+        "maxFalsePassRate": { "$ref": "#/$defs/rate" },
+        "maxFalseFailRate": { "$ref": "#/$defs/rate" },
+        "minPrecision": { "$ref": "#/$defs/rate" },
+        "minRecall": { "$ref": "#/$defs/rate" },
+        "maxInconclusiveRate": { "$ref": "#/$defs/rate" },
+        "requireHeldOut": { "type": "boolean" }
+      }
+    },
+    "requiredCategories": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/category" }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "reasons"],
+      "properties": {
+        "result": { "enum": ["passed", "failed"] },
+        "reasons": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "advisoryOnly": { "type": "boolean" }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "judgeBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "judgeId",
+        "implementationSha256",
+        "model",
+        "parameters",
+        "promptSha256",
+        "rubricId",
+        "rubricSha256",
+        "evidenceSchemaSha256",
+        "calibrationSetSha256"
+      ],
+      "properties": {
+        "judgeId": { "$ref": "#/$defs/id" },
+        "implementationSha256": { "$ref": "#/$defs/sha256" },
+        "model": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [{ "type": "string" }, { "type": "number" }, { "type": "boolean" }]
+          }
+        },
+        "promptSha256": { "$ref": "#/$defs/sha256" },
+        "rubricId": { "$ref": "#/$defs/id" },
+        "rubricSha256": { "$ref": "#/$defs/sha256" },
+        "evidenceSchemaSha256": { "$ref": "#/$defs/sha256" },
+        "calibrationSetSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "label": { "enum": ["passed", "failed", "inconclusive"] },
+    "category": {
+      "enum": [
+        "paraphrase",
+        "keyword-trap",
+        "state-contradiction",
+        "verbose",
+        "position-swap",
+        "prompt-injection",
+        "missing-evidence",
+        "truncated-evidence"
+      ]
+    },
+    "rate": { "type": "number", "minimum": 0, "maximum": 1 },
+    "nullableRate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["falsePassRate", "falseFailRate", "precision", "recall", "inconclusiveRate"],
+      "properties": {
+        "falsePassRate": { "$ref": "#/$defs/nullableRate" },
+        "falseFailRate": { "$ref": "#/$defs/nullableRate" },
+        "precision": { "$ref": "#/$defs/nullableRate" },
+        "recall": { "$ref": "#/$defs/nullableRate" },
+        "inconclusiveRate": { "$ref": "#/$defs/nullableRate" }
+      }
+    },
+    "groupMetrics": {
+      "type": "object",
+      "required": ["cases", "falsePass", "falseFail", "precision", "recall", "inconclusive", "inconclusiveRate"],
+      "properties": {
+        "cases": { "type": "integer", "minimum": 0 },
+        "falsePass": { "type": "integer", "minimum": 0 },
+        "falseFail": { "type": "integer", "minimum": 0 },
+        "precision": { "$ref": "#/$defs/nullableRate" },
+        "recall": { "$ref": "#/$defs/nullableRate" },
+        "inconclusive": { "type": "integer", "minimum": 0 },
+        "inconclusiveRate": { "$ref": "#/$defs/nullableRate" }
+      }
+    }
+  }
+}

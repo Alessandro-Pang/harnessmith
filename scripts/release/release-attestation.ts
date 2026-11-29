@@ -1,8 +1,8 @@
 import type {
   EvaluationEvidence,
   InheritedEvaluationSource,
-} from '../evaluation/contracts/eval-contract.js';
-import { evaluateCoverage } from '../evaluation/contracts/eval-coverage.js';
+} from '@kyrbis/evaluation/contracts/eval-contract';
+import { evaluateCoverage } from '@kyrbis/evaluation/contracts/eval-coverage';
 import {
   evaluationMatrix,
   type ReleaseRiskAcceptance,
@@ -21,6 +21,8 @@ export interface ReleaseAttestation {
   harnessVersion: string;
   rulesSha256: string;
   scenarios: Record<string, string>;
+  /** Full registry case identity → contract fingerprint map for exact suite cells. */
+  cases?: Record<string, string>;
   requiredHosts: string[];
   coverageCount: number;
   coverage?: { missing: string[] };
@@ -42,6 +44,7 @@ export interface ReleaseSubject {
   harnessVersion: string;
   rulesSha256: string;
   scenarios: Record<string, string>;
+  cases?: Record<string, string>;
   requiredHosts: string[];
 }
 
@@ -75,6 +78,7 @@ export function createReleaseAttestation(
     harnessVersion: state.evaluation.harnessVersion,
     rulesSha256: state.evaluation.rulesSha256,
     scenarios: state.evaluation.scenarios,
+    cases: state.evaluation.cases,
     requiredHosts: state.evaluation.requiredHosts,
     coverageCount: state.evaluation.coverageCount,
     coverage: { missing: attestationCoverageMissing() },
@@ -134,6 +138,7 @@ export function verifyReleaseAttestation(
       attestation.inheritedFrom,
       attestation.requiredHosts,
       attestation.scenarios,
+      attestation.cases,
     )
   ) {
     throw new Error('Release attestation Host evaluation evidence is invalid');
@@ -143,12 +148,18 @@ export function verifyReleaseAttestation(
       'Inherited Host evaluation coverage is historical read-only; current releases require exact artifact coverage',
     );
   }
+  const attestedCases =
+    attestation.cases && Object.keys(attestation.cases).length > 0 ? attestation.cases : undefined;
+  const subjectCases =
+    subject.cases && Object.keys(subject.cases).length > 0 ? subject.cases : undefined;
   const fullCoverage =
     attestation.assurance === 'maintainer-attested-structure' &&
     !attestation.riskAcceptance &&
     attestation.evidence.infraBlocked.length === 0 &&
     attestation.coverageCount >=
-      attestation.requiredHosts.length * Object.keys(attestation.scenarios).length;
+      attestation.requiredHosts.length *
+        Object.keys(attestedCases ?? attestation.scenarios).length &&
+    (subjectCases ? JSON.stringify(attestedCases) === JSON.stringify(subjectCases) : true);
   const risk = attestation.riskAcceptance;
   const acceptedRisk =
     attestation.assurance === 'maintainer-attested-risk-exception' &&

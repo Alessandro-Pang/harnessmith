@@ -1,0 +1,48 @@
+import { fileURLToPath } from 'node:url';
+import { Command } from 'commander';
+import { resolveHostAdapter } from '../adapters/registry.js';
+import {
+  addHostSuiteOptions,
+  executeHostSuite,
+  type HostSuiteSummary,
+  normalizeHostSuiteArgs,
+} from './eval-host-suite.js';
+import { type HostSuiteOptions, validateHostSuiteOptions } from './eval-suite-options.js';
+
+/**
+ * Compatibility entry for `eval:codex`: the Codex host binding of the generic
+ * host-neutral suite (`eval:host --host codex`). Scenario registry, evidence
+ * rebind, coverage, summary, and gate are shared; only the adapter differs.
+ */
+export function executeCodexSuite(options: HostSuiteOptions): Promise<HostSuiteSummary> {
+  return executeHostSuite(resolveHostAdapter('codex'), options);
+}
+
+function program(): Command {
+  return addHostSuiteOptions(
+    new Command()
+      .name('eval-codex')
+      .description('Run the complete deterministic and real Host Codex evaluation suite'),
+  ).action(async (raw: Record<string, string>) => {
+    const summary = await executeCodexSuite(
+      validateHostSuiteOptions({
+        ...raw,
+        concurrency: raw.concurrency ?? '2',
+        scenarioBudgetMs: raw.scenarioBudgetMs ?? '900000',
+        matrixBudgetMs: raw.matrixBudgetMs ?? '3600000',
+        maxOutputBytes: raw.maxOutputBytes ?? '1048576',
+      }),
+    );
+    process.stdout.write(`${JSON.stringify(summary)}\n`);
+    if (summary.result !== 'passed') process.exitCode = 1;
+  });
+}
+
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
+  program()
+    .parseAsync(normalizeHostSuiteArgs(process.argv.slice(2)), { from: 'user' })
+    .catch((error: unknown) => {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+      process.exitCode = 1;
+    });
+}

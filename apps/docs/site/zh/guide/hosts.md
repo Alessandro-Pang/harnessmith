@@ -17,7 +17,7 @@ Kyrbis 当前登记 50 个 Adapter：48 个默认 Host 加 2 个显式 special �
 
 ## 默认集合与 special 项
 
-默认集合是 48 个 Host：47 个公开名与固定版本 `skills` 注册表 ID 同名，另加 `deepseek`（skill 显式按 `pi` 安装到共享根）。`--agent all` 只展开这 48 个默认项；`claude-code` 与 `cursor` 是显式 special 项，必须单独指名，不会被 `all` 选中。公开名没有别名；79 个候选的完整分类冻结在 `evals/host-registry-classification.v1.json`。
+默认集合是 48 个 Host：47 个公开名与固定版本 `skills` 注册表 ID 同名，另加 `deepseek`（skill 显式按 `pi` 安装到共享根）。`--agent all` 只展开这 48 个默认项；`claude-code` 与 `cursor` 是显式 special 项，必须单独指名，不会被 `all` 选中。公开名没有别名；79 个候选的完整分类冻结在 `packages/evaluation/catalog/hosts/host-registry-classification.v1.json`。
 
 | 宿主 | `--agent` | 默认规则入口 | 范围与激活 |
 | --- | --- | --- | --- |

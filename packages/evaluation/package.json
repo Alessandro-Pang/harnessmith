@@ -1,0 +1,43 @@
+{
+  "name": "@kyrbis/evaluation",
+  "private": true,
+  "type": "module",
+  "description": "Host-neutral evaluation catalogs, adapters, scorers, evidence, and release gates for Kyrbis",
+  "exports": {
+    "./contracts/eval-contract": "./src/contracts/eval-contract.ts",
+    "./contracts/eval-coverage": "./src/contracts/eval-coverage.ts",
+    "./contracts/eval-host-capability-matrix-contract": "./src/contracts/eval-host-capability-matrix-contract.ts",
+    "./contracts/eval-run-schema": "./src/contracts/eval-run-schema.ts",
+    "./contracts/pr-contract": "./src/contracts/pr-contract.ts",
+    "./benchmarks/prompt-route/prompt-rule-contract": "./src/benchmarks/prompt-route/prompt-rule-contract.ts",
+    "./records/eval-fingerprint": "./src/records/eval-fingerprint.ts",
+    "./records/eval-gate": "./src/records/eval-gate.ts",
+    "./planning/first-value-loop": "./src/planning/first-value-loop.ts",
+    "./reporting/capability-evidence": "./src/reporting/capability-evidence.ts",
+    "./suites/eval-codex-suite": "./src/suites/eval-codex-suite.ts",
+    "./cli/judge-meta": "./src/cli/judge-meta.ts",
+    "./cli/mutation": "./src/cli/mutation.ts",
+    "./suites/eval-host-suite": "./src/suites/eval-host-suite.ts",
+    "./suites/eval-suite-registry": "./src/suites/eval-suite-registry.ts",
+    "./adapters/host-adapter": "./src/adapters/host-adapter.ts",
+    "./adapters/registry": "./src/adapters/registry.ts"
+  },
+  "dependencies": {
+    "@kyrbis/cli": "workspace:*",
+    "@kyrbis/krx": "workspace:*",
+    "@kyrbis/shared": "workspace:*",
+    "ajv": "8.20.0",
+    "commander": "15.0.0",
+    "execa": "10.0.1",
+    "proper-lockfile": "4.1.2",
+    "which-command": "0.1.0",
+    "yaml": "2.9.0"
+  },
+  "devDependencies": {
+    "fast-check": "4.9.0",
+    "vitest": "4.1.11"
+  },
+  "scripts": {
+    "test": "pnpm --dir ../.. exec vitest run --config config/vitest.config.ts packages/evaluation/src/__tests__"
+  }
+}

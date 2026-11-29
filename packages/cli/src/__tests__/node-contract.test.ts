@@ -77,7 +77,7 @@ test('secret scanning covers every shipped guidance and source tree', () => {
     'packages/shared/**/*',
     'scripts/**/*',
     'template/**/*',
-    'evals/**/*',
+    'packages/evaluation/**/*',
     'apps/docs/site/**/*',
     '.github/**/*',
     '.husky/**/*',

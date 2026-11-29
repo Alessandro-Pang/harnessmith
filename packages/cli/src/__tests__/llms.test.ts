@@ -197,7 +197,7 @@ test('routed prompts keep Memory policy and command contracts with their designa
 
 test('release documentation describes the resumable immutable snapshot workflow', () => {
   const releasing = readFileSync(join(root, 'RELEASING.md'), 'utf8');
-  const evaluations = readFileSync(join(root, 'evals', 'README.md'), 'utf8');
+  const evaluations = readFileSync(join(root, 'packages/evaluation', 'MAINTAINING.md'), 'utf8');
 
   assert.match(releasing, /read-only private snapshot/);
   assert.match(releasing, /rebuilds the deterministic candidate/);

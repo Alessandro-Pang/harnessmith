@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(join(root, path), 'utf8');
 test('Host Eval apps/docs/site expose bounded execution and failure classes', () => {
   const documents = [
     read('apps/docs/site/zh/concepts/evidence-and-evaluation.md'),
-    read('evals/README.md'),
+    read('packages/evaluation/MAINTAINING.md'),
   ];
   for (const content of documents) {
     for (const expected of [
@@ -25,14 +25,14 @@ test('Host Eval apps/docs/site expose bounded execution and failure classes', ()
   }
   const capabilities = read('apps/docs/site/capability-evidence.yaml');
   assert.match(capabilities, /id: bounded-host-eval-record-contract/);
-  assert.match(capabilities, /evals\/run\.schema\.json/);
-  assert.match(capabilities, /evals\/__tests__\/run-gate\.test\.ts/);
+  assert.match(capabilities, /packages\/evaluation\/schemas\/run\.schema\.json/);
+  assert.match(capabilities, /packages\/evaluation\/src\/__tests__\/run-gate\.test\.ts/);
 });
 
 test('Host Eval apps/docs/site expose dependency-scoped incremental selection', () => {
   const documents = [
     read('apps/docs/site/zh/concepts/evidence-and-evaluation.md'),
-    read('evals/README.md'),
+    read('packages/evaluation/MAINTAINING.md'),
   ];
   for (const content of documents) {
     assert.match(content, /dependencySha256/);
@@ -41,13 +41,13 @@ test('Host Eval apps/docs/site expose dependency-scoped incremental selection', 
   }
   const capabilities = read('apps/docs/site/capability-evidence.yaml');
   assert.match(capabilities, /id: incremental-host-eval-selection/);
-  assert.match(capabilities, /scripts\/evaluation\/planning\/eval-planning\.ts/);
-  assert.match(capabilities, /evals\/__tests__\/eval-planning\.test\.ts/);
+  assert.match(capabilities, /packages\/evaluation\/src\/planning\/eval-planning\.ts/);
+  assert.match(capabilities, /packages\/evaluation\/src\/__tests__\/eval-planning\.test\.ts/);
 });
 
 test('Host Eval apps/docs/site expose bounded parallel runner and circuit breaker', () => {
   const evaluation = read('apps/docs/site/zh/concepts/evidence-and-evaluation.md');
-  const evalReadme = read('evals/README.md');
+  const evalReadme = read('packages/evaluation/MAINTAINING.md');
   const capabilities = read('apps/docs/site/capability-evidence.yaml');
 
   for (const content of [evaluation, evalReadme]) {
@@ -56,13 +56,13 @@ test('Host Eval apps/docs/site expose bounded parallel runner and circuit breake
     assert.match(content, /infra-blocked/);
   }
   assert.match(capabilities, /id: bounded-host-eval-runner/);
-  assert.match(capabilities, /scripts\/evaluation\/planning\/eval-runner\.ts/);
-  assert.match(capabilities, /evals\/__tests__\/eval-runner\.test\.ts/);
+  assert.match(capabilities, /packages\/evaluation\/src\/planning\/eval-runner\.ts/);
+  assert.match(capabilities, /packages\/evaluation\/src\/__tests__\/eval-runner\.test\.ts/);
 });
 
 test('Host Eval apps/docs/site expose release evidence state without counting infrastructure blocks', () => {
   const evaluation = read('apps/docs/site/zh/concepts/evidence-and-evaluation.md');
-  const evalReadme = read('evals/README.md');
+  const evalReadme = read('packages/evaluation/MAINTAINING.md');
   const capabilities = read('apps/docs/site/capability-evidence.yaml');
 
   for (const content of [evaluation, evalReadme]) {
@@ -72,5 +72,5 @@ test('Host Eval apps/docs/site expose release evidence state without counting in
   }
   assert.match(capabilities, /id: release-host-eval-evidence-state/);
   assert.match(capabilities, /scripts\/release\/release-evaluation-evidence\.ts/);
-  assert.match(capabilities, /evals\/__tests__\/release-risk-integrity\.test\.ts/);
+  assert.match(capabilities, /scripts\/release\/__tests__\/release-risk-integrity\.test\.ts/);
 });

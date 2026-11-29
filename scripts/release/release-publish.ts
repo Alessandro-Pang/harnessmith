@@ -1,17 +1,17 @@
 import { chmodSync, constants, copyFileSync, existsSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
-import { execaSync } from 'execa';
 import {
   type EvaluationGateResult,
   gateEvaluationRecords,
-} from '../evaluation/contracts/eval-contract.js';
+} from '@kyrbis/evaluation/contracts/eval-contract';
 import {
   evaluationFingerprint,
   releaseArtifactPath,
   requiredEvaluationAdapters,
-} from '../evaluation/records/eval-fingerprint.js';
+} from '@kyrbis/evaluation/records/eval-fingerprint';
+import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
+import { execaSync } from 'execa';
 import { readNpmPackageTarball } from './npm-tarball.js';
 import { readPreparedHead } from './release-checkout.js';
 import { publishArguments, releaseOptions } from './release-publish-options.js';
@@ -87,10 +87,8 @@ function prepareRelease(
 ): ReleaseState {
   const preparedHead = readPreparedHead(runner);
   const fingerprint = evaluationFingerprint(source);
-  const artifact = join(
-    directory,
-    `${fingerprint.packageArtifactSha256.slice(0, 16)}-${basename(source)}`,
-  );
+  const artifactName = `${fingerprint.packageArtifactSha256.slice(0, 16)}-${basename(source)}`;
+  const artifact = join(directory, artifactName);
   let created = false;
   if (existsSync(artifact)) {
     if (readNpmPackageTarball(artifact).sha256 !== fingerprint.packageArtifactSha256) {
@@ -167,6 +165,7 @@ function prepareRelease(
       harnessVersion: fingerprint.harnessVersion,
       rulesSha256: fingerprint.rulesSha256,
       scenarios: fingerprint.scenarios,
+      cases: evaluation?.cases ?? {},
       requiredHosts: [...requiredEvaluationAdapters],
       ...(riskAcceptance ? { riskAcceptance } : {}),
     },

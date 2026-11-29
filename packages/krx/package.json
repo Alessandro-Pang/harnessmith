@@ -2,6 +2,12 @@
   "name": "@kyrbis/krx",
   "private": true,
   "type": "module",
+  "exports": {
+    "./internal/cli": "./src/cli.ts",
+    "./internal/runtime": "./src/runtime.ts",
+    "./internal/docs-routing": "./src/lib/documentation/docs-routing.ts",
+    "./internal/docs-routing-manifest": "./src/lib/documentation/docs-routing-manifest.ts"
+  },
   "description": "Host-neutral embedded Harness runtime for Kyrbis",
   "dependencies": {
     "@kyrbis/shared": "workspace:*"

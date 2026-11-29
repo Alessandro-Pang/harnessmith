@@ -175,7 +175,7 @@ test('pull request metadata is checked from the trusted default branch', () => {
   assert.equal(checkout?.with?.ref, '$' + '{{ github.event.repository.default_branch }}');
   assert.ok(
     job?.steps?.some(({ run }) =>
-      text(run).includes('scripts/evaluation/contracts/pr-contract.ts'),
+      text(run).includes('packages/evaluation/src/contracts/pr-contract.ts'),
     ),
     'PR contract workflow must execute the repository validator',
   );

@@ -19,7 +19,7 @@
     "../packages/krx/src/**/*.ts",
     "../packages/shared/src/**/*.ts",
     "../scripts/**/*.ts",
-    "../evals/**/*.ts",
+    "../packages/evaluation/src/**/*.ts",
     "*.config.ts"
   ],
   "exclude": ["../dist", "../node_modules"]

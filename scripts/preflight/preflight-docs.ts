@@ -1,12 +1,12 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
+import { promptRuleContractIssues } from '@kyrbis/evaluation/benchmarks/prompt-route/prompt-rule-contract';
+import { capabilityEvidenceIssues } from '@kyrbis/evaluation/reporting/capability-evidence';
 import { fdir } from 'fdir';
 import { parse } from 'yaml';
 import { supportedAgentNames } from '../../packages/cli/src/adapters/adapter-registry.js';
 import { parseFrontmatterDocument } from '../../packages/krx/src/lib/contract/frontmatter.js';
 import { markdownLinkTargets } from '../../packages/krx/src/lib/documentation/markdown-links.js';
-import { promptRuleContractIssues } from '../benchmarks/prompt-route/prompt-rule-contract.js';
-import { capabilityEvidenceIssues } from '../evaluation/reporting/capability-evidence.js';
 import {
   type DocsManifest,
   documentRouteOwnershipIssues,

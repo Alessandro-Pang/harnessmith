@@ -189,11 +189,11 @@ and status JSON. The default set is 48 hosts: 47 whose public names equal the pi
 `deepseek` (the only explicit `skillsAgentId: pi` mapping); `claude-code` and `cursor` are explicit specials outside
 `all`. The CLI's `all` expansion, interactive selection, capabilities output, and the Eval `host.adapter`
 enumeration all derive from or align with this manifest — there is no second list requiring manual sync.
-`host.adapter.enum` in `evals/run.schema.json` is a committed artifact generated from the registry: when adding a
+`host.adapter.enum` in `packages/evaluation/schemas/run.schema.json` is a committed artifact generated from the registry: when adding a
 built-in Adapter, first register it in the registry, then add path resolution in
 `packages/cli/src/adapters/adapters.ts`, and run `pnpm run eval:schema:generate`; preflight / `eval:schema:check`
 reject generated-artifact drift. The 79-candidate classification is frozen in
-`evals/host-registry-classification.v1.json`. The shared lifecycle is covered by the `adapter-conformance` suite;
+`packages/evaluation/catalog/hosts/host-registry-classification.v1.json`. The shared lifecycle is covered by the `adapter-conformance` suite;
 no dynamic plugin loading is introduced.
 
 The table lists representative Adapters (the full 48-default list comes from `capabilities --json`):

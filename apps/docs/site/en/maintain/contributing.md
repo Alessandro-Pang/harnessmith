@@ -48,13 +48,13 @@ passing. End-to-end installation tests do not replace source-level command and l
 | `packages/krx/src/` | Generic Harness capabilities (the embedded Runtime) | Strict TypeScript source; changes need focused tests under its own `__tests__/` |
 | Root `dist/` (including `dist/krx.mjs`) | Build products | Change the TypeScript source and run `pnpm run build`; never edit generated files directly |
 | `template/` | The portable Harness core distributed with every install | Must not identify any specific host product |
-| Co-located `__tests__/` | Unit and integration tests | Tests live beside their owning code in `packages/cli/src/__tests__/`, `packages/krx/src/__tests__/`, or `evals/__tests__/`; do not recreate a root `test/` directory |
+| Co-located `__tests__/` | Unit and integration tests | Tests live beside their owning code in `packages/cli/src/__tests__/`, `packages/krx/src/__tests__/`, or `packages/evaluation/src/__tests__/`; do not recreate a root `test/` directory |
 
 To add a built-in adapter: register the host identity (canonical name, label, capabilities; public names equal the skills registry IDs, no aliases) in
 `packages/cli/src/adapters/adapter-registry.ts`, add an exhaustive path resolver in
 `packages/cli/src/adapters/adapters.ts`, and keep instruction render shapes for markdown/mdc in
 `packages/cli/src/adapters/instruction-formats.ts`. Then run `pnpm run eval:schema:generate` so `host.adapter.enum`
-in `evals/run.schema.json` is rewritten from the registry. Preflight runs `eval:schema:check` to reject drift, and
+in `packages/evaluation/schemas/run.schema.json` is rewritten from the registry. Preflight runs `eval:schema:check` to reject drift, and
 `packages/cli/src/__tests__/adapter-conformance.test.ts` provides shared lifecycle coverage. Do not add a dynamic
 plugin loader or a Pack Registry.
 

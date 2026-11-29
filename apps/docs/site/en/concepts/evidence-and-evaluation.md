@@ -23,7 +23,7 @@ Each chain answers a different question, and no chain may pass itself off as ano
 ### Deterministic benchmarks for prompts and route
 
 The deterministic route stage of `pnpm run eval:codex` runs the version 1 benchmark over the same set of inputs from
-`evals/prompt-route-corpus.v1.json`. The report binds the corpus digest, an input digest containing only ids and
+`packages/evaluation/catalog/routing/prompt-route-corpus.v1.json`. The report binds the corpus digest, an input digest containing only ids and
 queries, the rules fingerprint, and the current router candidate digest; report comparisons
 require the corpus and input digests to be exactly identical, otherwise generating a delta is refused. Once the
 corpus changes, the comparison loses its meaning.

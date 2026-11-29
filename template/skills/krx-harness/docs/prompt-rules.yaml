@@ -208,7 +208,7 @@ rules:
       verification:
         - packages/krx/src/__tests__/docs-routing.test.ts
         - packages/krx/src/__tests__/docs-routing-edge-cases.test.ts
-        - evals/__tests__/prompt-route-benchmark.test.ts
+        - packages/evaluation/src/__tests__/prompt-route-benchmark.test.ts
 
   - id: payload-consumption-boundary
     owner: harness-cli-architecture
