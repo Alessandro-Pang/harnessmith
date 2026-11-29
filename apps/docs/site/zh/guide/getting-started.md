@@ -66,7 +66,7 @@ npx kyrbis status --agent codex --explain
 
 ## 安装失败怎么办
 
-Host 文件是一个事务：失败时会尝试回滚本次写入的精确路径，skill 由 `skills` 独立管理。按错误信息里的指引，先重新 dry-run、再查 `status`；已提交 Host、失败 skill 会明确标记为部分完成。只有当前 schema 3 记录包含可恢复文件时才使用 `restore`；它不会追溯旧安装链。
+Host 文件是一个事务：失败时会尝试回滚本次写入的精确路径，skill 由 `skills` 独立管理。按错误信息里的指引，先重新 dry-run、再查 `status`；已提交 Host、失败 skill 会明确标记为部分完成。只有当前 schema 4 记录包含可恢复文件时才使用 `restore`；它不会追溯旧安装链。
 
 ## 「装好了」到底证明了什么
 
@@ -87,7 +87,7 @@ npx kyrbis diagnostics --agent <agent> --json
 
 ## 装到其他宿主
 
-`codex`、`claude-code`、`opencode`、`kimi-code`、`zed`、`deepseek` 与 `pi` 使用全局安装范围；`cursor` 使用项目范围，需要显式给出项目根：
+默认集合包含 48 个全局宿主（如 `codex`、`opencode`、`kimi-code-cli`、`zed`、`deepseek`、`pi`），`all` 只展开这些默认项；`claude-code` 与 `cursor` 是显式 special 项。`cursor` 使用项目范围，需要显式给出项目根：
 
 ```bash
 npx kyrbis setup --agent cursor --project /path/to/project
@@ -96,10 +96,10 @@ npx kyrbis setup --agent cursor --project /path/to/project
 同一命令也支持逗号分隔的多个宿主，一次装完：
 
 ```bash
-npx kyrbis setup --agent codex,opencode,kimi-code
+npx kyrbis setup --agent codex,opencode,kimi-code-cli
 ```
 
-各宿主的准确路径、别名和支持状态见[宿主支持](/guide/hosts)。
+各宿主的准确路径和支持状态见[宿主支持](/guide/hosts)。
 
 ## 装完之后的第一次对话
 

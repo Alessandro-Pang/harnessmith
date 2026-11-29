@@ -60,3 +60,17 @@ test('DeepSeek adapter defaults to the documented harness home', () => {
 
   assert.equal(adapter.home, join(canonicalRoot, '.dsh'));
 });
+
+test('DeepSeek declares the explicit skillsAgentId pi and writes only its canonical DSH target', () => {
+  const root = mkdtempSync(join(tmpdir(), 'harness-deepseek-skills-id-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const canonicalRoot = realpathSync.native(root);
+
+  const adapter = createAdapter('deepseek', {
+    env: { HOME: root, DSH_AGENTS_HOME: join(root, 'custom-agents') },
+  });
+
+  // The shared ~/.agents root is a DSH read/skill target, not a second instruction write.
+  assert.equal(adapter.skillsAgentId, 'pi');
+  assert.deepEqual(adapter.outputs, [{ path: join(canonicalRoot, '.dsh', 'AGENTS.md') }]);
+});

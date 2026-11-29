@@ -38,6 +38,7 @@ export type ReasoningResult = {
     sectionReadBeforeResult: boolean;
     independentFixtureOracle: boolean;
     semanticReview: 'pending' | 'not-applicable' | 'passed' | 'failed';
+    semanticReviewError?: string;
     commandTrace: ReasoningCommandTrace;
     semanticReviewRequest?: {
       criterionId: string;

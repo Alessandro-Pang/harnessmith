@@ -1,5 +1,5 @@
-import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 export interface TarEntry {
@@ -85,10 +85,20 @@ export function candidateEntries(
       const target = join(path, entry.name);
       return entry.isDirectory() ? filesUnder(target) : [target];
     });
-  const distributionPaths = (packageManifest.files as string[]).flatMap((path) => {
-    const target = join(root, path);
-    return lstatSync(target).isDirectory() ? filesUnder(target) : [target];
-  });
+  const distributionPaths = [
+    ...new Set(
+      (packageManifest.files as string[]).flatMap((path) => {
+        const target = join(root, path);
+        if (!lstatSync(target).isDirectory()) return [target];
+        const selected = filesUnder(target);
+        for (let parent = dirname(target); parent !== root; parent = dirname(parent)) {
+          const readme = join(parent, 'README.md');
+          if (existsSync(readme)) selected.push(readme);
+        }
+        return selected;
+      }),
+    ),
+  ];
   const entries: TarEntry[] = [
     {
       path: 'package/package.json',

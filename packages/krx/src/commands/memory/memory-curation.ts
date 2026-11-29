@@ -1,10 +1,7 @@
 import { otherTaskOwners, taskReferences } from '../../lib/contract/workflow-relations.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
-import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
-import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
 import {
   type CurationDocument,
-  canonicalMemoryReference,
   loadCurationDocuments,
 } from '../../lib/memory/curation/memory-curation-documents.js';
 import { buildCurationProposals } from '../../lib/memory/curation/memory-curation-proposals.js';
@@ -14,11 +11,14 @@ import type {
   CurationOutcome,
   MemoryCurationReport,
 } from '../../lib/memory/curation/memory-curation-types.js';
+import {
+  resolveStorageScope,
+  withStorageRead,
+} from '../../lib/memory/storage/storage-transaction.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
-import { projectRoot, readTask } from '../../lib/task/task-store.js';
+import { boundCentralTaskRoot } from '../../lib/task/task-root.js';
+import { readTask } from '../../lib/task/task-store.js';
 import type { Io, Runtime, TaskStatus } from '../../types.js';
-
-export type { CurationApplySelection } from '../../lib/memory/curation/memory-curation-contract.js';
 
 export type {
   CurationOptions,
@@ -46,8 +46,7 @@ function related(document: CurationDocument, task: string, workstream: string): 
   return (
     document.sourceRefs.includes(`task:${task}`) ||
     document.workstream === workstream ||
-    document.session === workstream ||
-    document.name.startsWith(`working/${task}/`)
+    document.session === workstream
   );
 }
 
@@ -86,12 +85,11 @@ function addArchiveCandidate(
     );
     return false;
   }
-  const identity = canonicalMemoryReference(document.reference);
   const inbound = all.filter(
     (source) =>
-      source.reference !== document.reference &&
+      source.name !== document.name &&
       activeStatuses.has(source.status) &&
-      source.references.includes(identity),
+      source.references.includes(document.name),
   );
   if (inbound.length > 0) {
     buckets.skipped.push(
@@ -120,10 +118,7 @@ function analyzeDocument(
   task: string,
 ): void {
   let actionable = false;
-  if (
-    activeStatuses.has(document.status) &&
-    ['analytical-finding', 'operational-experience'].includes(document.type)
-  ) {
+  if (activeStatuses.has(document.status) && ['finding', 'experience'].includes(document.type)) {
     buckets.promote.push(
       candidate(document, 'typed finding or experience requires owner-authorized promotion review'),
     );
@@ -131,7 +126,7 @@ function analyzeDocument(
   }
   const workstreamState =
     (document.kind === 'input' && document.retention === 'workstream') ||
-    document.type === 'session-handoff';
+    document.type === 'handoff';
   const closesWithWorkstream = ['workstream-complete', 'user-cancel'].includes(outcome);
   if (activeStatuses.has(document.status) && workstreamState && closesWithWorkstream) {
     const sharedOwners = otherTaskOwners(document.sourceRefs, task);
@@ -187,17 +182,20 @@ export function curateMemory(
     'Memory curation request',
   );
   if (!options.task?.trim()) throw new Error('Memory curation requires a task id');
-  const root = projectRoot(project);
-  const memoryRoot = resolveMemoryRoot(runtime, root);
-  validateMemoryRoot(memoryRoot, io, { quietSuccess: true, rootKind: 'project' });
-  const task = readTask(root, options.task, memoryRoot).value;
+  const scope = resolveStorageScope(runtime, project);
+  const projectRoot = scope.context.projectRoot ?? project;
+  // Curation is task-bound: only a bound central project has a Task store.
+  // Global personal Memory and unbound/conflict contexts never fall back to a
+  // checkout-local or global root for Task reads.
+  const taskRoot = boundCentralTaskRoot(runtime, scope.context);
+  const task = readTask(projectRoot, options.task, taskRoot).value;
   const outcome = options.outcome ?? defaultOutcome(task.status);
   if (!outcomes.has(outcome)) throw new Error(`Invalid curation outcome: ${String(outcome)}`);
   const workstream = options.workstream?.trim() || task.id;
   if (!workstream || /\r|\n/.test(workstream)) {
     throw new Error('Memory curation workstream must be one bounded line');
   }
-  const all = loadCurationDocuments(memoryRoot);
+  const all = withStorageRead(runtime, project, (db) => loadCurationDocuments(db));
   const scoped = all.filter((document) => related(document, task.id, workstream));
   const buckets: CandidateBuckets = {
     promote: [],
@@ -218,7 +216,7 @@ export function curateMemory(
       ? 'candidates'
       : 'none';
   const proposals = buildCurationProposals({
-    project: root,
+    project: projectRoot,
     documents: all,
     candidates: buckets,
     expiresOn: today,
@@ -230,7 +228,7 @@ export function curateMemory(
   const report: MemoryCurationReport = {
     version: 1,
     mode: 'proposal-only',
-    project: root,
+    project: projectRoot,
     task: task.id,
     taskStatus: task.status,
     workstream,

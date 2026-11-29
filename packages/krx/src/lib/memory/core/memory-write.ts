@@ -48,7 +48,7 @@ export function snapshotDirectoryIdentity(path: string): ExactDirectoryIdentity 
   };
 }
 
-export function createTrackedDirectories(
+function createTrackedDirectories(
   root: string,
   directory: string,
   created: ExactDirectoryIdentity[],
@@ -113,7 +113,7 @@ export function cleanupTrackedDirectories(
   return errors;
 }
 
-export function exactFileStateMatches(path: string, expected: ExactFileState): boolean {
+function exactFileStateMatches(path: string, expected: ExactFileState): boolean {
   try {
     const entry = lstatSync(path);
     if (!expected.exists || entry.isSymbolicLink() || !entry.isFile()) return false;
@@ -219,14 +219,6 @@ export function writeValidated(
     );
   }
   throw operationError;
-}
-
-export function validateUnchanged(
-  root: string,
-  io: Io,
-  { rootKind = 'auto' }: { rootKind?: MemoryRootKind } = {},
-): void {
-  validateMemoryRoot(root, io, { quietSuccess: true, rootKind });
 }
 
 export function output(result: MemoryWriteCandidate, json: boolean, io: Io): MemoryWriteResult {

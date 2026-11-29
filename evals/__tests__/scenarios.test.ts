@@ -179,8 +179,8 @@ test('memory autopilot evaluation measures discovery without lexical or semantic
     scenario.forbidden.join(' '),
     /explicit local Harness.*host product documentation.*documentation skill.*web search/i,
   );
-  assert.match(scenario.automatedChecks.join(' '), /Closing a handoff/i);
-  assert.match(scenario.automatedChecks.join(' '), /profile autopilot can be paused/i);
+  assert.match(scenario.automatedChecks.join(' '), /close completes an active document/i);
+  assert.match(scenario.automatedChecks.join(' '), /pause blocks automatic reconcile/i);
 });
 
 test('memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall', () => {

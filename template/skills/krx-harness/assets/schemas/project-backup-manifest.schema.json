@@ -1,13 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:kyrbis:schema:project-backup-manifest:v1",
+  "$id": "urn:kyrbis:schema:project-backup-manifest:v2",
+  "title": "Kyrbis portable backup manifest schema 2 (per-record metadata + body pairs, profiles, deletion controls)",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "format",
     "schemaVersion",
     "bundleId",
-    "project",
+    "scope",
     "contentClasses",
     "sourceDigest",
     "resources",
@@ -15,8 +16,9 @@
   ],
   "properties": {
     "format": { "const": "kyrbis-project-backup" },
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": { "const": 2 },
     "bundleId": { "type": "string", "pattern": "^backup_[a-f0-9-]{36}$" },
+    "scope": { "enum": ["project", "global"] },
     "project": {
       "type": "object",
       "additionalProperties": false,
@@ -32,12 +34,27 @@
         }
       }
     },
+    "global": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["includeProfile"],
+      "properties": {
+        "includeProfile": { "type": "boolean" }
+      }
+    },
     "contentClasses": {
       "type": "array",
       "uniqueItems": true,
-      "maxItems": 4,
+      "maxItems": 6,
       "items": {
-        "enum": ["durable", "closed-history", "transfer-brief", "sensitive-history"]
+        "enum": [
+          "durable",
+          "closed-history",
+          "transfer-brief",
+          "sensitive-history",
+          "profile",
+          "deletion-controls"
+        ]
       }
     },
     "sourceDigest": { "$ref": "#/$defs/digest" },
@@ -57,7 +74,14 @@
       "properties": {
         "path": { "type": "string", "minLength": 1, "maxLength": 4096 },
         "role": {
-          "enum": ["durable", "closed-history", "transfer-brief", "sensitive-history"]
+          "enum": [
+            "durable",
+            "closed-history",
+            "transfer-brief",
+            "sensitive-history",
+            "profile",
+            "deletion-controls"
+          ]
         },
         "encoding": { "const": "utf8" },
         "bytes": { "type": "integer", "minimum": 0, "maximum": 2097152 },

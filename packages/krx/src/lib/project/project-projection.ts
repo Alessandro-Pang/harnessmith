@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, renameSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, renameSync, symlinkSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
@@ -54,7 +54,7 @@ function cleanOrphanedProjectionTemps(projectRoot: string, targetMemoryRoot: str
   for (const entry of readdirSync(projectRoot, { withFileTypes: true })) {
     if (!entry.name.startsWith('.agent-docs.projection-') || !entry.isSymbolicLink()) continue;
     const orphan = join(projectRoot, entry.name);
-    if (sameCanonicalPath(orphan, targetMemoryRoot)) rmSync(orphan, { force: true });
+    if (sameCanonicalPath(orphan, targetMemoryRoot)) unlinkSync(orphan);
   }
 }
 
@@ -116,7 +116,7 @@ export function createProjectProjection(runtime: Runtime, input: string) {
       throw new Error('Projection identity verification failed');
     }
   } catch (error) {
-    rmSync(link, { force: true });
+    unlinkSync(link);
     removeProjectionRecord(runtime.stateRoot, projectRoot);
     throw error;
   }
@@ -143,7 +143,7 @@ export function removeProjectProjection(runtime: Runtime, input: string) {
   if (state === 'conflict' && !isRecoverableLink(link, context.memoryRoot)) {
     throw new Error('Projection identity mismatch; refusing to remove the link');
   }
-  rmSync(link, { force: true });
+  unlinkSync(link);
   removeProjectionRecord(runtime.stateRoot, projectRoot);
   return { action: 'removed' as const, valid: true };
 }

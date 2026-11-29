@@ -51,6 +51,16 @@ interface TaskBaseline {
   dirty: boolean | null;
 }
 
+/**
+ * Pre-bound mechanical verifier (design §3.2). `task verify` only executes the
+ * exact command/args/scopes (or file) fixed here at init/plan time; it never
+ * proves that the command semantically satisfies the free-text criterion.
+ */
+export type TaskVerifier =
+  | { kind: 'command' | 'test'; command: string; args: string[]; scopes: string[] }
+  | { kind: 'file'; file: string }
+  | { kind: 'diff'; scopes: string[] };
+
 interface TaskEvidenceBase {
   producer: 'harness' | 'external';
   verificationPassed: boolean;
@@ -58,6 +68,7 @@ interface TaskEvidenceBase {
   criterionId: string | null;
   recordedAt: string;
   cwd: string;
+  workspaceId: string;
   head: string | null;
   workspaceDigest: string | null;
   scopeDigests: Array<{ path: string; digest: string }>;
@@ -71,12 +82,14 @@ interface CommandTaskEvidence extends TaskEvidenceBase {
   signal: string | null;
   timedOut: boolean;
   outputDigest: string | null;
+  verifier?: TaskVerifier;
 }
 
 interface ArtifactTaskEvidence extends TaskEvidenceBase {
   type: 'file' | 'diff';
   reference: string;
   artifactDigest: string;
+  verifier?: TaskVerifier;
 }
 
 interface ObservationTaskEvidence extends TaskEvidenceBase {
@@ -91,6 +104,7 @@ export type TaskEvidence = CommandTaskEvidence | ArtifactTaskEvidence | Observat
 interface AcceptanceCriterion {
   id: string;
   description: string;
+  verifier?: TaskVerifier;
   status: AcceptanceStatus;
   evidence: TaskEvidence[];
 }
@@ -107,15 +121,18 @@ export interface TaskCheckpoint {
 }
 
 export interface TaskRecord {
-  schemaVersion: 3;
+  schemaVersion: 4;
   id: string;
   objective: string;
   status: TaskStatus;
   created: string;
   updated: string;
   projectRoot: string;
+  projectId: string;
+  workspaceId: string;
   nextAction: string;
   baseline: TaskBaseline;
+  blockedBy: string[];
   acceptance: AcceptanceCriterion[];
   checkpoints: TaskCheckpoint[];
 }
@@ -135,6 +152,7 @@ export interface TaskSummary {
   status: TaskStatus;
   updated: string;
   nextAction: string;
+  blockedBy: string[];
   acceptance: TaskAcceptanceSummary[];
   lastCheckpoint: TaskCheckpoint | null;
   baselineDrift: TaskBaselineDrift;

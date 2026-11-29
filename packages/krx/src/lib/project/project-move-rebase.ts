@@ -12,15 +12,18 @@ import { projectSnapshot } from '../workspace/project-snapshot.js';
 import { type MemoryTreeEntry, memoryEntryPath, memoryTreeEntries } from './memory-entries.js';
 
 /**
- * Rebases only Tasks owned by `oldRoot`. Ledgers are validated as schemaVersion 3
- * through normalizeTaskRecord; evidence keeps its original cwd/recordedAt
- * bindings. Foreign-checkout Tasks (central stores) stay byte-identical.
+ * Rebases only Tasks owned by `oldRoot`'s workspace. Ledgers are validated as
+ * schemaVersion 4 through normalizeTaskRecord; the rebound workspaceId and new
+ * baseline invalidate older proofs by design (evidence keeps its original
+ * cwd/workspaceId/recordedAt bindings, so old `passed` becomes inconclusive).
+ * Foreign-checkout Tasks (central stores) stay byte-identical.
  */
 export function rebasedEntries(
   memoryRoot: string,
   oldRoot: string,
   newRoot: string,
   preserveForeign: boolean,
+  workspace: { oldWorkspaceId: string; newWorkspaceId: string },
 ): MemoryTreeEntry[] {
   const baseline = projectSnapshot(newRoot);
   const now = new Date().toISOString();
@@ -35,9 +38,13 @@ export function rebasedEntries(
       if (preserveForeign) return entry;
       throw new Error('Task checkout identity does not match move');
     }
+    if (task.workspaceId !== workspace.oldWorkspaceId) {
+      throw new Error('Task workspace identity does not match move');
+    }
     const next: TaskRecord = {
       ...task,
       projectRoot: newRoot,
+      workspaceId: workspace.newWorkspaceId,
       updated: now,
       baseline: { branch: baseline.branch, head: baseline.head, dirty: baseline.dirty },
     };

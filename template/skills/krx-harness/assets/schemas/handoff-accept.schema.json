@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:handoff-accept:v1",
+  "title": "Handoff claim record (design §3.5, schema 1)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "sessionBase",
+    "handoffGeneration",
+    "ownerSession",
+    "claimId",
+    "state",
+    "acceptedAt",
+    "acknowledgedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "sessionBase": { "type": "string", "minLength": 3 },
+    "handoffGeneration": { "type": "integer", "minimum": 1 },
+    "ownerSession": { "type": "string", "minLength": 1 },
+    "claimId": { "type": "string", "pattern": "^claim_[a-f0-9]{32}$" },
+    "state": { "enum": ["offered", "accepted", "acknowledged", "released"] },
+    "memoryId": { "type": ["string", "null"], "pattern": "^mem_[a-f0-9]{32}$" },
+    "acceptedAt": { "type": ["string", "null"] },
+    "acknowledgedAt": { "type": ["string", "null"] },
+    "releasedAt": { "type": ["string", "null"] }
+  }
+}

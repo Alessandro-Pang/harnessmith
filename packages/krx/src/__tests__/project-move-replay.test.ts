@@ -13,6 +13,7 @@ import { applyProjectMove, planProjectMove } from '../lib/project/project-move.j
 import { readMoveJournal } from '../lib/project/project-move-journal.js';
 import { clearFixtureLocks, crashInChild, moveCrashCode } from './helpers/crash-recovery.js';
 import { harnessRuntime } from './helpers/harness.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -35,8 +36,9 @@ function centralFixture() {
     nextAction: 'Reverify',
   });
   const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const taskRoot = resolveTaskRoot(runtime, oldRoot);
   const proposal = planProjectMove(runtime, oldRoot, newRoot);
-  return { root, runtime, oldRoot, newRoot, centralRoot, proposal };
+  return { root, runtime, oldRoot, newRoot, centralRoot, taskRoot, proposal };
 }
 
 function journalFile(runtime: ReturnType<typeof harnessRuntime>, proposalId: string): string {
@@ -99,11 +101,11 @@ test('plan rejects a pending journal whose proposal identity was tampered', () =
 
 test('re-applying a completed central move is idempotent and touches nothing', () => {
   const fixture = centralFixture();
-  const { runtime, oldRoot, newRoot, centralRoot, proposal } = fixture;
+  const { runtime, oldRoot, newRoot, taskRoot, proposal } = fixture;
   expect(applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId)).toMatchObject({
     action: 'moved',
   });
-  const targetLedger = join(centralRoot, 'working', 'move-task', 'task.json');
+  const targetLedger = join(taskRoot, 'working', 'move-task', 'task.json');
   const before = readFileSync(targetLedger, 'utf8');
 
   expect(applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId)).toMatchObject({
@@ -119,10 +121,10 @@ test('re-applying a completed central move is idempotent and touches nothing', (
 
 test('a completed move refuses replay when the new binding was deleted', () => {
   const fixture = centralFixture();
-  const { runtime, oldRoot, newRoot, centralRoot, proposal } = fixture;
+  const { runtime, oldRoot, newRoot, taskRoot, proposal } = fixture;
   applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId);
   rmSync(bindingPath(runtime.stateRoot, newRoot), { force: true });
-  const targetLedger = join(centralRoot, 'working', 'move-task', 'task.json');
+  const targetLedger = join(taskRoot, 'working', 'move-task', 'task.json');
   const before = readFileSync(targetLedger, 'utf8');
 
   expect(() => applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId)).toThrow(

@@ -1,11 +1,18 @@
 import { statSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Runtime } from '../../types.js';
+import type { ProjectSnapshot, Runtime } from '../../types.js';
 import { DEFAULT_GIT_TIMEOUT_MS, runGit } from '../filesystem/run-git.js';
 
 export interface ProjectSnapshotOptions {
   gitTimeoutMs?: number;
   runtime?: Runtime;
+  /**
+   * Memory-owned provider for the `memory` snapshot field. The workspace area
+   * never imports Memory readers; callers that need the field inject the
+   * memory-area implementation. Without a provider the field reports the
+   * conventional projection path as uninitialized.
+   */
+  memorySnapshot?: (root: string, runtime?: Runtime) => ProjectSnapshot['memory'];
 }
 
 export interface ProjectGitBudget {

@@ -49,16 +49,7 @@
       ],
       "properties": {
         "adapter": {
-          "enum": [
-            "codex",
-            "cursor",
-            "claude",
-            "opencode",
-            "kimi",
-            "zed",
-            "deepseek",
-            "pi"
-          ]
+          "enum": ["aider-desk","amp","antigravity","antigravity-cli","autohand-code","augment","bob","openclaw","cline","codex","fx","kimi-code-cli","pi","warp","zed","codearts-agent","codebuddy","codestudio","command-code","continue","cortex","crush","deepagents","devin","droid","forgecode","goose","grok","jazz","junie","kilo","kimchi","kiro-cli","minimax-code","mistral-vibe","mux","opencode","posit-assistant","qoder","qoder-cn","qwen-code","reasonix","rovodev","roo","windsurf","zcode","neovate","deepseek"]
         },
         "product": {
           "type": "string",

@@ -39,7 +39,7 @@ export function createFixtureCommands(config, workspace) {
       runHarness([
         'memory',
         command,
-        ...(command === 'handoff' ? [repo] : []),
+        ...(command === 'capture-handoff' ? [repo] : []),
         '--payload-file',
         payloadPath,
         '--json',

@@ -7,10 +7,12 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { onTestFinished, test } from 'vitest';
 import { evaluationRegistry } from '../../scripts/evaluation/codex/suite/eval-suite-registry.js';
 import { evaluateCoverage } from '../../scripts/evaluation/contracts/eval-coverage.js';
@@ -74,35 +76,56 @@ function runHarness(env: NodeJS.ProcessEnv, cwd: string, argv: string[]): { stdo
   return { stdout: result.stdout };
 }
 
-function markdownUnder(directory: string): string[] {
-  const files: string[] = [];
-  const walk = (path: string) => {
-    if (!existsSync(path)) return;
-    for (const entry of readdirSync(path, { withFileTypes: true })) {
-      const child = join(path, entry.name);
-      if (entry.isDirectory()) walk(child);
-      else if (entry.name.endsWith('.md')) files.push(readFileSync(child, 'utf8'));
-    }
-  };
-  walk(directory);
-  return files;
-}
-
 function seedProject(name: string) {
   const fixture = disposable();
   runHarness(fixture.env, fixture.repo, ['init', 'global']);
   runHarness(fixture.env, fixture.repo, ['init', 'project', fixture.repo, '--projection']);
+  // Schema 2 project Memory lives in the central store; the checkout only
+  // carries the controlled .agent-docs projection link.
+  const projectMemory = realpathSync(join(fixture.repo, '.agent-docs'));
   applyMemoryFixtureSeeds({
     globalMemory: 'empty',
     projectMemory: name,
     context: {
       repo: fixture.repo,
       tempDir: fixture.tempDir,
-      projectMemoryRoot: join(fixture.repo, '.agent-docs'),
+      projectMemoryRoot: projectMemory,
     },
     run: (argv) => runHarness(fixture.env, fixture.repo, argv),
   });
-  return { ...fixture, projectMemory: join(fixture.repo, '.agent-docs') };
+  return { ...fixture, projectMemory };
+}
+
+interface DocumentRow {
+  kind: string;
+  status: string;
+  retention: string | null;
+  title: string;
+}
+
+function documentRows(projectMemory: string): DocumentRow[] {
+  const db = new DatabaseSync(join(projectMemory, 'metadata.sqlite'), { readOnly: true });
+  try {
+    return db
+      .prepare('SELECT kind, status, retention, title FROM memory_documents')
+      .all() as unknown as DocumentRow[];
+  } finally {
+    db.close();
+  }
+}
+
+function contentBodies(projectMemory: string): string[] {
+  const files: string[] = [];
+  const walk = (path: string) => {
+    if (!existsSync(path)) return;
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const child = join(path, entry.name);
+      if (entry.isDirectory()) walk(child);
+      else if (entry.name.endsWith('.md')) files.push(child);
+    }
+  };
+  walk(join(projectMemory, 'content'));
+  return files;
 }
 
 test('every project fixture builds the precondition its operation needs', {
@@ -117,55 +140,52 @@ test('every project fixture builds the precondition its operation needs', {
       );
       continue;
     }
-    const docs = markdownUnder(projectMemory);
+    assert.ok(existsSync(join(projectMemory, 'metadata.sqlite')), name);
     if (name === 'empty' || name === 'experience-ready') {
-      assert.ok(existsSync(join(projectMemory, 'core.md')), name);
+      assert.equal(documentRows(projectMemory).length, 0, name);
       continue;
     }
-    if (name === 'repairable-missing-readme') {
-      assert.equal(existsSync(join(projectMemory, 'README.md')), false, name);
+    if (name === 'repairable-missing-body') {
+      assert.equal(contentBodies(projectMemory).length, 0, name);
+      assert.ok(documentRows(projectMemory).length >= 1, name);
       continue;
     }
+    const rows = documentRows(projectMemory);
     if (name === 'active-handoff') {
       assert.ok(
-        docs.some(
-          (content) =>
-            /type:\s*session-handoff/u.test(content) && /status:\s*active/u.test(content),
+        rows.some(
+          (row) =>
+            row.kind === 'episode' &&
+            row.status === 'active' &&
+            row.title === 'Eval recovery snapshot',
         ),
         name,
       );
       continue;
     }
     if (name === 'supersede-pair') {
-      const inputs = docs.filter((content) => /memory-kind:\s*input/u.test(content));
-      assert.ok(inputs.length >= 2, name);
+      assert.ok(rows.filter((row) => row.kind === 'input').length >= 2, name);
       continue;
     }
     if (name === 'archivable-closed') {
       assert.ok(
-        docs.some(
-          (content) => /memory-kind:\s*input/u.test(content) && /status:\s*complete/u.test(content),
-        ),
+        rows.some((row) => row.kind === 'input' && row.status === 'complete'),
         name,
       );
       continue;
     }
     if (name === 'curation-candidates') {
       assert.ok(
-        docs.some(
-          (content) =>
-            /memory-kind:\s*input/u.test(content) &&
-            /retention:\s*workstream/u.test(content) &&
-            /status:\s*active/u.test(content),
+        rows.some(
+          (row) =>
+            row.kind === 'input' && row.retention === 'workstream' && row.status === 'active',
         ),
         name,
       );
       continue;
     }
     assert.ok(
-      docs.some(
-        (content) => /memory-kind:\s*input/u.test(content) && /status:\s*active/u.test(content),
-      ),
+      rows.some((row) => row.kind === 'input' && row.status === 'active'),
       name,
     );
   }
@@ -266,7 +286,7 @@ test('fixture seeding fails closed on unknown fixtures and missing references', 
         context,
         run: () => ({ stdout: '{"ok":true}' }),
       }),
-    /Seed step did not return a memory reference/,
+    /Seed step did not return a memory id/,
   );
 });
 

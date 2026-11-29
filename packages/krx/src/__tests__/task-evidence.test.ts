@@ -7,12 +7,14 @@ import { onTestFinished, test } from 'vitest';
 import { closeTask, initTask, taskStatus } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, first, harnessRuntime } from './helpers/harness.js';
 import {
+  bindVerifier,
   commitTaskProject as commit,
+  exitZeroVerifier,
   taskProjectFixture as projectFixture,
 } from './helpers/task-project.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 function testEvidence(command = 'pnpm run test:harness', exitCode = 0): string {
   return JSON.stringify({ type: 'test', command, exitCode });
@@ -24,6 +26,7 @@ function verifyTest(
   id: string,
   scope = 'verification.txt',
 ) {
+  bindVerifier(runtime, project, id, exitZeroVerifier([scope]));
   return verifyAcceptance(
     {
       project,
@@ -147,13 +150,9 @@ test('mechanical evidence cannot be copied across task ledgers', () => {
     { project, id: 'target-task', objective: 'Consume proof', acceptance: ['Proof'] },
     capturedIo(),
   );
+  bindVerifier(runtime, project, 'target-task', exitZeroVerifier(['verification.txt']));
   const source = verifyTest(runtime, project, 'source-task');
-  const targetPath = join(
-    resolveMemoryRoot(runtime, project),
-    'working',
-    'target-task',
-    'task.json',
-  );
+  const targetPath = join(resolveTaskRoot(runtime, project), 'working', 'target-task', 'task.json');
   const target = JSON.parse(readFileSync(targetPath, 'utf8'));
   target.acceptance[0].status = 'passed';
   target.acceptance[0].evidence = [first(first(source.acceptance).evidence)];

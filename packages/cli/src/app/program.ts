@@ -13,7 +13,8 @@ export type KyrbisCommand =
   | 'status'
   | 'restore'
   | 'uninstall'
-  | 'capabilities';
+  | 'capabilities'
+  | 'codex-hook';
 export type CommandExecutor = (command: KyrbisCommand, options: CliOptions) => void | Promise<void>;
 
 function addSharedOptions(command: Command): Command {
@@ -91,6 +92,15 @@ export function createProgram(
     .requiredOption('--input <file>', 'read a local portable-config bundle')
     .option('--proposal <id>', 'confirm the exact proposal id from a prior preview');
   importCommand.action(() => execute('import', importCommand.optsWithGlobals<CliOptions>()));
+
+  const codexHook = program
+    .command('codex-hook <action>')
+    .description(
+      'manage the reviewed Codex PreCompact/SessionEnd receipt hooks (install|restore|uninstall)',
+    );
+  codexHook.action((action: string) =>
+    execute('codex-hook', { ...codexHook.optsWithGlobals<CliOptions>(), hookAction: action }),
+  );
 
   for (const [name, description] of [
     ['status', 'inspect installation ownership and integrity'],

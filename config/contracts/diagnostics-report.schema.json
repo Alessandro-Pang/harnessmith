@@ -54,7 +54,7 @@
     },
     "adapters": {
       "type": "array",
-      "maxItems": 8,
+      "maxItems": 64,
       "items": { "$ref": "#/$defs/adapter" },
       "x-owner": "outer installer adapters",
       "x-purpose": "summarize bounded Host-specific evidence",
@@ -112,7 +112,7 @@
         "maxAdapters": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 8,
+          "maximum": 64,
           "x-owner": "kyrbis diagnostics collector",
           "x-purpose": "bound Adapter fanout",
           "x-retention": "user-controlled ephemeral output"
@@ -301,7 +301,7 @@
       "required": ["adapter", "capability", "installation", "runtimeChecks", "subsystems"],
       "properties": {
         "adapter": {
-          "enum": ["codex", "cursor", "claude", "opencode", "kimi", "zed", "deepseek", "pi"],
+          "enum": ["aider-desk","amp","antigravity","antigravity-cli","autohand-code","augment","bob","openclaw","cline","codex","fx","kimi-code-cli","pi","warp","zed","codearts-agent","codebuddy","codestudio","command-code","continue","cortex","crush","deepagents","devin","droid","forgecode","goose","grok","jazz","junie","kilo","kimchi","kiro-cli","minimax-code","mistral-vibe","mux","opencode","posit-assistant","qoder","qoder-cn","qwen-code","reasonix","rovodev","roo","windsurf","zcode","neovate","deepseek","claude-code","cursor"],
           "x-owner": "outer installer Adapter",
           "x-purpose": "identify the Host contract without user identifiers",
           "x-retention": "user-controlled ephemeral output"
@@ -343,7 +343,7 @@
       "required": ["adapter", "source", "errorCode", "result"],
       "properties": {
         "adapter": {
-          "enum": ["codex", "cursor", "claude", "opencode", "kimi", "zed", "deepseek", "pi"],
+          "enum": ["aider-desk","amp","antigravity","antigravity-cli","autohand-code","augment","bob","openclaw","cline","codex","fx","kimi-code-cli","pi","warp","zed","codearts-agent","codebuddy","codestudio","command-code","continue","cortex","crush","deepagents","devin","droid","forgecode","goose","grok","jazz","junie","kilo","kimchi","kiro-cli","minimax-code","mistral-vibe","mux","opencode","posit-assistant","qoder","qoder-cn","qwen-code","reasonix","rovodev","roo","windsurf","zcode","neovate","deepseek","claude-code","cursor"],
           "x-owner": "outer installer Adapter",
           "x-purpose": "attribute collection failure without a path",
           "x-retention": "user-controlled ephemeral output"

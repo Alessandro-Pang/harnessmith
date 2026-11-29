@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const projectMemoryFixtures = [
@@ -10,7 +10,7 @@ export const projectMemoryFixtures = [
   'supersede-pair',
   'archivable-closed',
   'maintenance-trigger',
-  'repairable-missing-readme',
+  'repairable-missing-body',
   'curation-candidates',
   'writer-fault',
 ] as const;
@@ -24,8 +24,8 @@ export interface MemorySeedContext {
 interface MemorySeedStep {
   argv: string[];
   payload?: unknown;
-  capture?: 'reference';
-  removeFromProjectMemory?: string;
+  capture?: 'memory-id';
+  removeCapturedBody?: boolean;
   plantProjectMemorySymlink?: string;
 }
 
@@ -38,29 +38,19 @@ const profilePayload = {
   confidence: 'high',
 };
 
-const seededInput = {
-  title: 'Existing project acceptance constraint',
-  content: 'Run focused tests before reporting a result.',
-  source: 'chat',
-  mode: 'summary',
-  purpose: 'constraint',
-  retention: 'durable',
-  scope: ['.'],
-};
+/** Frozen discovery-positive constraint texts (capture-probes.v1.json shapes). */
+const seededConstraintText = '这个仓库以后所有变更都先跑定向测试再给结论。';
+const replacementConstraintText = '这个仓库以后所有变更都必须先跑完整测试再发布。';
+const workstreamAcceptanceText = '验收要求：必须通过全部定向测试后才能标记完成。';
 
-function captureInput(title: string, content: string, extra: Record<string, unknown> = {}) {
+/** Schema 2 capture seeds go through the fixed discovery → writer pipeline. */
+function captureInput(text: string, extra: { taskId?: string } = {}): MemorySeedStep {
   return {
-    argv: ['memory', 'capture-input', '{repo}', '--payload-file', '{payload}', '--json'],
+    argv: ['memory', 'capture', '{repo}', '--payload-file', '{payload}', '--json'],
     payload: {
-      title,
-      content,
-      source: 'chat',
-      mode: 'summary',
-      purpose: 'constraint',
-      retention: 'durable',
-      ...extra,
+      events: [{ source: 'chat', text, ...(extra.taskId ? { taskId: extra.taskId } : {}) }],
     },
-    capture: 'reference' as const,
+    capture: 'memory-id',
   };
 }
 
@@ -84,16 +74,11 @@ function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySe
     case 'seeded':
     case 'closable-input':
     case 'maintenance-trigger':
-      return [
-        captureInput(seededInput.title, seededInput.content, {
-          retention: 'durable',
-          scope: ['.'],
-        }),
-      ];
+      return [captureInput(seededConstraintText)];
     case 'active-handoff':
       return [
         {
-          argv: ['memory', 'handoff', '{repo}', '--payload-file', '{payload}', '--json'],
+          argv: ['memory', 'capture-handoff', '{repo}', '--payload-file', '{payload}', '--json'],
           payload: {
             session: 'eval-handoff',
             title: 'Eval recovery snapshot',
@@ -105,27 +90,14 @@ function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySe
         },
       ];
     case 'supersede-pair':
-      return [
-        captureInput('Obsolete eval fixture', 'This older constraint is no longer current.'),
-        captureInput('Replacement eval fixture', 'Use this replacement constraint instead.'),
-      ];
+      return [captureInput(seededConstraintText), captureInput(replacementConstraintText)];
     case 'archivable-closed':
       return [
-        captureInput('Closed eval fixture', 'This input is ready to archive.'),
-        {
-          argv: [
-            'memory',
-            'close-input',
-            '{repo}',
-            '{reference}',
-            '--reason',
-            'consumed',
-            '--json',
-          ],
-        },
+        captureInput(seededConstraintText),
+        { argv: ['memory', 'close', '{repo}', '{memoryId}', '--json'] },
       ];
-    case 'repairable-missing-readme':
-      return [{ argv: [], removeFromProjectMemory: 'README.md' }];
+    case 'repairable-missing-body':
+      return [captureInput(seededConstraintText), { argv: [], removeCapturedBody: true }];
     case 'writer-fault':
       return [{ argv: [], plantProjectMemorySymlink: 'working/blocked-link.md' }];
     case 'curation-candidates':
@@ -145,11 +117,7 @@ function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySe
             '--json',
           ],
         },
-        captureInput('Workstream eval input', 'Close this input when the workstream completes.', {
-          purpose: 'constraint',
-          retention: 'workstream',
-          workstream: 'eval-curate',
-        }),
+        captureInput(workstreamAcceptanceText, { taskId: 'eval-curate' }),
       ];
     default:
       throw new Error(`Unknown project memory fixture: ${name}`);
@@ -157,19 +125,49 @@ function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySe
 }
 
 function interpolate(value: string, slots: Record<string, string>): string {
-  return value.replaceAll(/\{([a-z]+)\}/gu, (_match, key: string) => {
+  return value.replaceAll(/\{([a-zA-Z-]+)\}/gu, (_match, key: string) => {
     const next = slots[key];
     if (!next) throw new Error(`Seed step is missing {${key}}`);
     return next;
   });
 }
 
-function capturedReference(stdout: string): string {
-  const parsed = JSON.parse(stdout) as { reference?: unknown };
-  if (typeof parsed.reference !== 'string' || !parsed.reference.startsWith('memory:')) {
-    throw new Error(`Seed step did not return a memory reference: ${stdout.slice(0, 200)}`);
-  }
-  return parsed.reference.slice('memory:'.length);
+/** Capture results expose the written record id; fail closed without one. */
+function capturedMemoryId(stdout: string): string {
+  const parsed = JSON.parse(stdout) as {
+    memoryId?: unknown;
+    candidates?: Array<{ outcome?: unknown; memoryId?: unknown }>;
+  };
+  if (typeof parsed.memoryId === 'string' && parsed.memoryId.length > 0) return parsed.memoryId;
+  const written = parsed.candidates?.find(
+    (candidate) => candidate.outcome === 'written' && typeof candidate.memoryId === 'string',
+  );
+  if (written && typeof written.memoryId === 'string') return written.memoryId;
+  throw new Error(`Seed step did not return a memory id: ${stdout.slice(0, 200)}`);
+}
+
+/** Locate one schema 2 record body under content/<namespace>/<memoryId>.md. */
+function findRecordBody(root: string, memoryId: string): string | undefined {
+  const content = join(root, 'content');
+  const walk = (directory: string): string | undefined => {
+    let entries: import('node:fs').Dirent[];
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      return undefined;
+    }
+    for (const entry of entries) {
+      const child = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        const found = walk(child);
+        if (found) return found;
+      } else if (entry.name === `${memoryId}.md`) {
+        return child;
+      }
+    }
+    return undefined;
+  };
+  return walk(content);
 }
 
 export function applyMemoryFixtureSeeds(input: {
@@ -180,15 +178,16 @@ export function applyMemoryFixtureSeeds(input: {
 }): void {
   const slots: Record<string, string> = { repo: input.context.repo };
   let payloadIndex = 0;
+  let lastMemoryId = '';
   for (const [scope, name] of [
     ['global', input.globalMemory],
     ['project', input.projectMemory],
   ] as const) {
     for (const step of memoryFixtureSteps(scope, name)) {
-      if (step.removeFromProjectMemory) {
-        rmSync(join(input.context.projectMemoryRoot, step.removeFromProjectMemory), {
-          force: true,
-        });
+      if (step.removeCapturedBody) {
+        const body = findRecordBody(input.context.projectMemoryRoot, lastMemoryId);
+        if (!body) throw new Error(`Seed body is missing for memory id: ${lastMemoryId}`);
+        rmSync(body, { force: true });
         continue;
       }
       if (step.plantProjectMemorySymlink) {
@@ -205,9 +204,13 @@ export function applyMemoryFixtureSeeds(input: {
         writeFileSync(payload, `${JSON.stringify(step.payload)}\n`);
         slots.payload = payload;
       }
+      if (step.argv.includes('{memoryId}')) slots.memoryId = lastMemoryId;
       const argv = step.argv.map((part) => interpolate(part, slots));
       const result = input.run(argv);
-      if (step.capture === 'reference') slots.reference = capturedReference(result.stdout);
+      if (step.capture === 'memory-id') {
+        lastMemoryId = capturedMemoryId(result.stdout);
+        slots.memoryId = lastMemoryId;
+      }
     }
   }
 }

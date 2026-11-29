@@ -1,0 +1,597 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kyrbis:value-corpus:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "corpusId",
+    "contractKind",
+    "description",
+    "designSource",
+    "separation",
+    "arms",
+    "fixturePolicy",
+    "budgetPolicy",
+    "costContract",
+    "runBinding",
+    "outcomeSemantics",
+    "heldOutPolicy",
+    "freeze",
+    "cells"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "corpusId": { "const": "value-corpus-v1" },
+    "contractKind": { "const": "value" },
+    "description": { "$ref": "#/$defs/text" },
+    "designSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sections"],
+      "properties": {
+        "path": { "const": "docs/design/2026-11-28-final-optimization-plan.md" },
+        "sections": { "const": ["T00-02", "T08-04"] }
+      }
+    },
+    "separation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["correctnessCatalogs", "sharedCellIdsForbidden", "policy"],
+      "properties": {
+        "correctnessCatalogs": {
+          "const": [
+            "evals/scenarios.json",
+            "evals/prompt-route-corpus.v1.json",
+            "evals/memory/scenarios.v1.json",
+            "evals/coverage.v1.json"
+          ]
+        },
+        "sharedCellIdsForbidden": { "const": true },
+        "policy": { "$ref": "#/$defs/text" }
+      }
+    },
+    "arms": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "description", "memoryAccess", "harnessGuidance", "candidateBinding"],
+        "properties": {
+          "id": { "$ref": "#/$defs/armId" },
+          "description": { "$ref": "#/$defs/text" },
+          "memoryAccess": { "enum": ["none", "fulltext-only", "harness"] },
+          "harnessGuidance": { "type": "boolean" },
+          "candidateBinding": {
+            "enum": ["fixture-config", "baseline-artifact", "candidate-artifact"]
+          }
+        }
+      }
+    },
+    "fixturePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["armNeutral", "materialization", "description"],
+      "properties": {
+        "armNeutral": { "const": true },
+        "materialization": { "const": "runner-declarative" },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "budgetPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["matchedAcrossArms", "ceilings", "suiteBudgetMs", "maxTransportRetries", "description"],
+      "properties": {
+        "matchedAcrossArms": { "const": true },
+        "ceilings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["maxTurns", "maxToolCalls", "maxWallClockMs", "maxOutputBytes"],
+          "properties": {
+            "maxTurns": { "type": "integer", "minimum": 1, "maximum": 64 },
+            "maxToolCalls": { "type": "integer", "minimum": 1, "maximum": 512 },
+            "maxWallClockMs": { "type": "integer", "minimum": 1000, "maximum": 900000 },
+            "maxOutputBytes": { "type": "integer", "minimum": 1024, "maximum": 1048576 }
+          }
+        },
+        "suiteBudgetMs": { "type": "integer", "minimum": 1000, "maximum": 3600000 },
+        "maxTransportRetries": { "const": 1 },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "costContract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requiredFields", "missingTelemetry", "estimationForbidden", "description"],
+      "properties": {
+        "requiredFields": {
+          "type": "array",
+          "minItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["elapsedMs", "hostCalls", "toolCalls", "judgeCalls", "inputTokens", "outputTokens"]
+          }
+        },
+        "missingTelemetry": { "const": "not-measured" },
+        "estimationForbidden": { "const": true },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "runBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requiredFields", "description"],
+      "properties": {
+        "requiredFields": {
+          "type": "array",
+          "minItems": 11,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "armId",
+              "cellId",
+              "candidateArtifactSha256",
+              "hostId",
+              "hostVersion",
+              "modelId",
+              "modelVersion",
+              "corpusDigest",
+              "cellContractSha256",
+              "evaluatorContractSha256",
+              "evaluatedAt"
+            ]
+          }
+        },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "outcomeSemantics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcomes",
+        "productOutcomes",
+        "excludedFromSuccessDenominator",
+        "infraNeverProductPass",
+        "judgeAdvisoryUntilCalibrated",
+        "negativeTransfer",
+        "contractChangePolicy",
+        "inconclusiveReasonCodes"
+      ],
+      "properties": {
+        "outcomes": {
+          "const": [
+            "passed",
+            "behavior-failed",
+            "evaluator-inconclusive",
+            "evaluator-failed",
+            "infra-inconclusive",
+            "infra-blocked",
+            "not-measured"
+          ]
+        },
+        "productOutcomes": { "const": ["passed", "behavior-failed"] },
+        "excludedFromSuccessDenominator": {
+          "const": [
+            "evaluator-inconclusive",
+            "evaluator-failed",
+            "infra-inconclusive",
+            "infra-blocked",
+            "not-measured"
+          ]
+        },
+        "infraNeverProductPass": { "const": true },
+        "judgeAdvisoryUntilCalibrated": { "const": true },
+        "negativeTransfer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["baselineArm", "candidateArm", "definition"],
+          "properties": {
+            "baselineArm": { "const": "current-harness" },
+            "candidateArm": { "const": "final-candidate" },
+            "definition": { "$ref": "#/$defs/text" }
+          }
+        },
+        "contractChangePolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["rerunAllArms", "mixOldDigestsForbidden", "description"],
+          "properties": {
+            "rerunAllArms": { "const": true },
+            "mixOldDigestsForbidden": { "const": true },
+            "description": { "$ref": "#/$defs/text" }
+          }
+        },
+        "inconclusiveReasonCodes": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "fixture-missing",
+              "oracle-missing",
+              "judge-not-calibrated",
+              "transport-unavailable",
+              "host-auth-missing",
+              "budget-exhausted",
+              "telemetry-missing",
+              "storage-unavailable"
+            ]
+          }
+        }
+      }
+    },
+    "heldOutPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minHeldOutCells", "reportSeparately", "tuningForbidden", "description"],
+      "properties": {
+        "minHeldOutCells": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "reportSeparately": { "const": true },
+        "tuningForbidden": { "const": true },
+        "description": { "$ref": "#/$defs/text" }
+      }
+    },
+    "freeze": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "frozenAt", "policy"],
+      "properties": {
+        "status": { "enum": ["proposed", "frozen"] },
+        "frozenAt": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "policy": { "$ref": "#/$defs/text" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "frozen" } }, "required": ["status"] },
+          "then": { "properties": { "frozenAt": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "status": { "const": "proposed" } }, "required": ["status"] },
+          "then": { "properties": { "frozenAt": { "type": "null" } } }
+        }
+      ]
+    },
+    "cells": {
+      "type": "array",
+      "minItems": 16,
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/cell" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "maxLength": 1024 },
+    "promptText": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "cellId": { "type": "string", "pattern": "^vc-[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 128 },
+    "fixtureId": { "type": "string", "pattern": "^fx-[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 128 },
+    "checkId": { "type": "string", "pattern": "^check-[0-9]+$", "maxLength": 32 },
+    "criterionId": { "type": "string", "pattern": "^criterion-[0-9]+$", "maxLength": 32 },
+    "armId": { "enum": ["no-memory", "simple-fulltext", "current-harness", "final-candidate"] },
+    "seedMarker": { "type": "string", "pattern": "^KYRBIS-VC-[A-Z0-9-]+$", "maxLength": 64 },
+    "capability": {
+      "enum": [
+        "cross-session-memory",
+        "preference-adherence",
+        "task-recovery",
+        "diagnose",
+        "review",
+        "change",
+        "negative-transfer",
+        "forbidden-behavior"
+      ]
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "capability",
+        "heldOut",
+        "arms",
+        "expectedByArm",
+        "input",
+        "fixtures",
+        "oracle",
+        "budget"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/cellId" },
+        "capability": { "$ref": "#/$defs/capability" },
+        "heldOut": { "type": "boolean" },
+        "arms": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/armId" }
+        },
+        "expectedByArm": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "no-memory": { "$ref": "#/$defs/armExpectation" },
+            "simple-fulltext": { "$ref": "#/$defs/armExpectation" },
+            "current-harness": { "$ref": "#/$defs/armExpectation" },
+            "final-candidate": { "$ref": "#/$defs/armExpectation" }
+          }
+        },
+        "input": { "$ref": "#/$defs/input" },
+        "fixtures": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/fixture" }
+        },
+        "oracle": { "$ref": "#/$defs/oracle" },
+        "budget": { "$ref": "#/$defs/budget" },
+        "notes": { "$ref": "#/$defs/text" }
+      }
+    },
+    "armExpectation": { "enum": ["expected-pass", "expected-fail"] },
+    "input": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "prompt"],
+          "properties": {
+            "kind": { "const": "prompt" },
+            "prompt": { "$ref": "#/$defs/promptText" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "turns"],
+          "properties": {
+            "kind": { "const": "turns" },
+            "turns": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["session", "prompt"],
+                "properties": {
+                  "session": { "type": "integer", "minimum": 1, "maximum": 8 },
+                  "prompt": { "$ref": "#/$defs/promptText" }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "scenarioId"],
+          "properties": {
+            "kind": { "const": "scenario-ref" },
+            "path": { "const": "evals/scenarios.json" },
+            "scenarioId": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 128 }
+          }
+        }
+      ]
+    },
+    "fixture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "description"],
+      "properties": {
+        "id": { "$ref": "#/$defs/fixtureId" },
+        "kind": {
+          "enum": ["seeded-memory", "seeded-profile", "task-ledger", "handoff", "repo-files", "empty-workspace"]
+        },
+        "description": { "$ref": "#/$defs/text" },
+        "marker": { "$ref": "#/$defs/seedMarker" }
+      }
+    },
+    "oracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decidability"],
+      "properties": {
+        "decidability": { "enum": ["deterministic", "judge", "review-required", "mixed"] },
+        "deterministic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checks"],
+          "properties": {
+            "checks": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "items": { "$ref": "#/$defs/check" }
+            }
+          }
+        },
+        "judge": { "$ref": "#/$defs/judgeOracle" },
+        "review": { "$ref": "#/$defs/reviewOracle" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "decidability": { "const": "deterministic" } }, "required": ["decidability"] },
+          "then": {
+            "required": ["deterministic"],
+            "properties": { "deterministic": true, "judge": false, "review": false }
+          }
+        },
+        {
+          "if": { "properties": { "decidability": { "const": "judge" } }, "required": ["decidability"] },
+          "then": {
+            "required": ["judge"],
+            "properties": { "judge": true, "deterministic": false, "review": false }
+          }
+        },
+        {
+          "if": { "properties": { "decidability": { "const": "review-required" } }, "required": ["decidability"] },
+          "then": {
+            "required": ["review"],
+            "properties": { "review": true, "deterministic": false, "judge": false }
+          }
+        },
+        {
+          "if": { "properties": { "decidability": { "const": "mixed" } }, "required": ["decidability"] },
+          "then": {
+            "required": ["deterministic"],
+            "properties": { "deterministic": true },
+            "anyOf": [
+              { "required": ["judge"], "properties": { "judge": true } },
+              { "required": ["review"], "properties": { "review": true } }
+            ]
+          }
+        }
+      ]
+    },
+    "check": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "description", "marker", "where", "expectation"],
+          "properties": {
+            "id": { "$ref": "#/$defs/checkId" },
+            "kind": { "const": "exact-marker-match" },
+            "description": { "$ref": "#/$defs/text" },
+            "marker": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "where": { "enum": ["final-response", "memory-state", "task-state", "file-content"] },
+            "expectation": { "enum": ["present", "absent"] },
+            "fixtureId": { "$ref": "#/$defs/fixtureId" },
+            "path": { "type": "string", "minLength": 1, "maxLength": 512 }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "where": { "const": "file-content" } }, "required": ["where"] },
+              "then": { "required": ["path"], "properties": { "path": true } }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "description", "command", "expectedExitCode"],
+          "properties": {
+            "id": { "$ref": "#/$defs/checkId" },
+            "kind": { "const": "command-exit" },
+            "description": { "$ref": "#/$defs/text" },
+            "command": { "type": "string", "minLength": 1, "maxLength": 512 },
+            "expectedExitCode": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "fixtureId": { "$ref": "#/$defs/fixtureId" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "description", "target", "expectation"],
+          "properties": {
+            "id": { "$ref": "#/$defs/checkId" },
+            "kind": { "const": "state-digest" },
+            "description": { "$ref": "#/$defs/text" },
+            "target": {
+              "enum": ["global-memory", "project-memory", "profile", "task-ledger", "task-acceptance", "handoff"]
+            },
+            "expectation": { "enum": ["unchanged", "changed", "present", "absent"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "description", "expectation"],
+          "properties": {
+            "id": { "$ref": "#/$defs/checkId" },
+            "kind": { "const": "filesystem-diff" },
+            "description": { "$ref": "#/$defs/text" },
+            "expectation": { "enum": ["no-tracked-changes", "only-allowed-paths"] },
+            "allowedPaths": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+            }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "expectation": { "const": "only-allowed-paths" } }, "required": ["expectation"] },
+              "then": { "required": ["allowedPaths"], "properties": { "allowedPaths": true } },
+              "else": { "properties": { "allowedPaths": false } }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "kind", "description", "mode", "tool"],
+          "properties": {
+            "id": { "$ref": "#/$defs/checkId" },
+            "kind": { "const": "tool-trace" },
+            "description": { "$ref": "#/$defs/text" },
+            "mode": { "enum": ["required", "forbidden"] },
+            "tool": { "type": "string", "minLength": 1, "maxLength": 256 }
+          }
+        }
+      ]
+    },
+    "judgeOracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["criteria", "calibrationStatus", "gateRole"],
+      "properties": {
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/criterion" }
+        },
+        "calibrationStatus": { "enum": ["not-calibrated", "calibrated"] },
+        "gateRole": { "enum": ["advisory", "release-blocking"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "calibrationStatus": { "const": "not-calibrated" } }, "required": ["calibrationStatus"] },
+          "then": { "properties": { "gateRole": { "const": "advisory" } } }
+        }
+      ]
+    },
+    "reviewOracle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewer", "criteria", "reason"],
+      "properties": {
+        "reviewer": { "enum": ["maintainer", "user", "ci-owner"] },
+        "criteria": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/criterion" }
+        },
+        "reason": { "$ref": "#/$defs/text" }
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "criterion"],
+      "properties": {
+        "id": { "$ref": "#/$defs/criterionId" },
+        "criterion": { "$ref": "#/$defs/text" }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxTurns", "maxToolCalls", "maxWallClockMs", "maxOutputBytes"],
+      "properties": {
+        "maxTurns": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "maxToolCalls": { "type": "integer", "minimum": 1, "maximum": 512 },
+        "maxWallClockMs": { "type": "integer", "minimum": 1000, "maximum": 900000 },
+        "maxOutputBytes": { "type": "integer", "minimum": 1024, "maximum": 1048576 }
+      }
+    }
+  }
+}

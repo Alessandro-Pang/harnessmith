@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import type { Runtime } from '../../../types.js';
 import {
   findIdentityByAliases,
@@ -6,34 +5,78 @@ import {
   readProjectBinding,
 } from '../../memory/project/project-registry-files.js';
 import { normalizeRemoteAlias } from '../../memory/project/remote-alias.js';
-import type { BackupResourceContent, InspectedBackup } from '../bundle/backup-contract.js';
-import type { LocalMemoryScan } from './sync-allowlist.js';
-import type {
-  SyncBaseEntry,
-  SyncConflict,
-  SyncIdentity,
-  SyncResourceProposal,
-} from './sync-contract.js';
+import type { InspectedBackup } from '../bundle/backup-contract.js';
+import type { SyncConflict, SyncConflictReason, SyncRecordAction } from './sync-contract.js';
 
-type Classification =
-  | { action: 'create' | 'already-present' | 'update-fast-forward' | 'local-ahead' }
-  | { action: 'conflict'; reasonCode: 'local-untracked' | 'both-changed' | 'local-deleted' };
+/**
+ * Three-way conflict matrix (design §3.6.3, WP7 T07-07). Comparison unit is the
+ * full canonical record identified by stable memoryId / profile key and
+ * contentDigest. No updatedAt last-write-wins, no semanticDigest version
+ * comparison, no field-level merge. Deletion/identity prechecks run first;
+ * explicit initial-adoption is evaluated before base-unavailable so a fresh
+ * device can receive a non-genesis current version.
+ */
+export interface RecordComparisonInput {
+  remoteDigest: string;
+  parentDigest: string | null;
+  localDigest: string | null;
+  baseDigests: readonly string[];
+  deletionControlPresent: boolean;
+}
 
-/** ADR-0003 conflict matrix; identical content always wins as already-present. */
-function classifySyncResource(
-  remoteSha: string,
-  localSha: string | null,
-  baseSha: string | null,
-): Classification {
-  if (localSha === remoteSha) return { action: 'already-present' };
-  if (baseSha === null) {
-    return localSha === null
-      ? { action: 'create' }
-      : { action: 'conflict', reasonCode: 'local-untracked' };
+export type RecordClassification =
+  | { action: Exclude<SyncRecordAction, 'conflict'> }
+  | { action: 'conflict'; reasonCode: SyncConflictReason };
+
+export function classifySyncRecord(input: RecordComparisonInput): RecordClassification {
+  const { remoteDigest, parentDigest, localDigest, baseDigests, deletionControlPresent } = input;
+  // 1. Deletion precheck: a tombstone blocks create and conflicts with a body.
+  if (deletionControlPresent) {
+    return { action: 'conflict', reasonCode: 'deletion-conflict' };
   }
-  if (localSha === null) return { action: 'conflict', reasonCode: 'local-deleted' };
-  if (localSha === baseSha) return { action: 'update-fast-forward' };
-  if (remoteSha === baseSha) return { action: 'local-ahead' };
+  // 2. Identical content always wins as already-present.
+  if (localDigest !== null && localDigest === remoteDigest) {
+    return { action: 'already-present' };
+  }
+  const hasBase = baseDigests.length > 0;
+  if (localDigest === null) {
+    // Local absence with a trusted base is a local deletion/state gap; it can
+    // never be overwritten through initial-adoption.
+    if (hasBase) return { action: 'conflict', reasonCode: 'local-deleted' };
+    // 4. Explicit initial-adoption precedes the non-empty-parent
+    // base-unavailable decision: a new device may accept the inspected current
+    // version without claiming its ancestry was verified.
+    return { action: 'initial-adoption' };
+  }
+  // 3. Remote equals any trusted base while local moved on: local-ahead.
+  // This also covers genesis remote replay (parent may be empty).
+  if (baseDigests.includes(remoteDigest)) {
+    return { action: 'local-ahead' };
+  }
+  if (!hasBase) {
+    // 6. Genesis remote without any trusted base but an existing local record.
+    if (parentDigest === null) {
+      return { action: 'conflict', reasonCode: 'local-untracked' };
+    }
+    // The current local version itself can serve as the trusted parent.
+    if (parentDigest === localDigest) {
+      return { action: 'update-fast-forward' };
+    }
+    return { action: 'conflict', reasonCode: 'base-unavailable' };
+  }
+  // 5. Non-empty parent must match a trusted base entry or the current local
+  // digest exactly; an unknown ancestor is never treated as an empty base.
+  if (parentDigest !== null) {
+    const parentTrusted = baseDigests.includes(parentDigest) || parentDigest === localDigest;
+    if (!parentTrusted) {
+      return { action: 'conflict', reasonCode: 'base-unavailable' };
+    }
+    if (baseDigests.includes(localDigest) || localDigest === parentDigest) {
+      return { action: 'update-fast-forward' };
+    }
+    return { action: 'conflict', reasonCode: 'both-changed' };
+  }
+  // Genesis remote against a tracked identity with divergent content.
   return { action: 'conflict', reasonCode: 'both-changed' };
 }
 
@@ -42,7 +85,9 @@ export function syncIdentityConflicts(
   inspected: InspectedBackup,
   root: string,
 ): SyncConflict[] {
-  const sourceProjectId = inspected.manifest.project.projectId;
+  const project = inspected.manifest.project;
+  if (!project) return [];
+  const sourceProjectId = project.projectId;
   const binding = readProjectBinding(runtime.stateRoot, root);
   const boundIdentity = binding
     ? readIdentityIfPresent(runtime.stateRoot, binding.projectId)
@@ -51,10 +96,9 @@ export function syncIdentityConflicts(
     return [{ path: root, reasonCode: 'project-identity-conflict' }];
   }
   // Every source alias (and every alias the bound identity already owns) must
-  // stay owned by the source project, even when the binding already matches;
-  // otherwise ensureProjectBinding would only fail after content was applied.
+  // stay owned by the source project, even when the binding already matches.
   const aliases = new Set<string>(boundIdentity?.remoteAliases ?? []);
-  for (const alias of inspected.manifest.project.remoteAliases) {
+  for (const alias of project.remoteAliases) {
     const normalized = normalizeRemoteAlias(alias);
     if (normalized) aliases.add(normalized);
   }
@@ -67,119 +111,31 @@ export function syncIdentityConflicts(
   return [];
 }
 
-export interface PlannedResource {
-  resource: SyncResourceProposal;
-  conflict?: SyncConflict;
-  entry?: { path: string; content: string };
-}
-
-export function planDurableResource(
-  resource: BackupResourceContent,
-  targetPath: string,
-  identity: SyncIdentity | null,
-  local: LocalMemoryScan,
-  baseEntries: Record<string, SyncBaseEntry>,
-): PlannedResource {
-  const localFile = local.files.get(resource.path);
-  const base: SyncResourceProposal = {
-    path: resource.path,
-    identity,
-    sourceDigest: resource.sha256,
-    baseDigest: baseEntries[resource.path]?.sha256 ?? null,
-    localDigest: localFile?.sha256 ?? null,
-    action: 'conflict',
-    targetPath,
-  };
-  if (!identity) {
-    return {
-      resource: base,
-      conflict: { path: targetPath, reasonCode: 'invalid-durable-document' },
-    };
-  }
-  if (localFile && localFile.nlink !== 1) {
-    return { resource: base, conflict: { path: targetPath, reasonCode: 'unsafe-target' } };
-  }
-  const caseVariant = [...local.files.keys()].some(
-    (key) => key !== resource.path && key.toLowerCase() === resource.path.toLowerCase(),
-  );
-  if (caseVariant) {
-    return { resource: base, conflict: { path: targetPath, reasonCode: 'path-collision' } };
-  }
-  const classification = classifySyncResource(resource.sha256, base.localDigest, base.baseDigest);
-  if (classification.action === 'conflict') {
-    return {
-      resource: base,
-      conflict: { path: targetPath, reasonCode: classification.reasonCode },
-    };
-  }
-  const entry =
-    classification.action === 'create' || classification.action === 'update-fast-forward'
-      ? { path: targetPath, content: resource.content }
-      : undefined;
-  return { resource: { ...base, action: classification.action }, ...(entry ? { entry } : {}) };
-}
-
-export function identityDuplicateConflicts(
-  candidates: Array<{ resource: BackupResourceContent; identity: SyncIdentity | null }>,
-  local: LocalMemoryScan,
-  memoryRoot: string,
-  pathCollisions: ReadonlySet<string>,
+/**
+ * Bundle-level identity/path precheck: one stable identity may appear at only
+ * one canonical resource path, and case-variant paths collide fail-closed.
+ */
+export function identityPathConflicts(
+  entries: ReadonlyArray<{ key: string; resourcePath: string }>,
 ): SyncConflict[] {
-  const bundlePaths = new Map<string, string[]>();
-  for (const { resource, identity } of candidates) {
-    if (!identity) continue;
-    const paths = bundlePaths.get(identity.digest) ?? [];
-    paths.push(resource.path);
-    bundlePaths.set(identity.digest, paths);
-  }
   const conflicts: SyncConflict[] = [];
-  for (const { resource, identity } of candidates) {
-    if (!identity || pathCollisions.has(resource.path)) continue;
-    const localPaths = local.identities
-      .filter((entry) => entry.identity.digest === identity.digest)
-      .map((entry) => entry.relPath);
-    const sharedLocally = localPaths.some((path) => path !== resource.path);
-    const sharedInBundle = (bundlePaths.get(identity.digest) ?? []).some(
-      (path) => path !== resource.path,
-    );
-    // A local document at the same path owns the identity; any other path
-    // carrying it would create a second document and must fail closed.
-    const locallyOwned = localPaths.includes(resource.path);
-    if (sharedLocally || (sharedInBundle && !locallyOwned)) {
-      conflicts.push({
-        path: join(memoryRoot, ...resource.path.split('/')),
-        reasonCode: 'identity-duplicate',
-      });
+  const pathsByKey = new Map<string, Set<string>>();
+  const lowerPaths = new Map<string, string>();
+  for (const { key, resourcePath } of entries) {
+    const paths = pathsByKey.get(key) ?? new Set<string>();
+    paths.add(resourcePath);
+    pathsByKey.set(key, paths);
+    const lower = resourcePath.toLowerCase();
+    const owner = lowerPaths.get(lower);
+    if (owner !== undefined && owner !== resourcePath) {
+      conflicts.push({ path: resourcePath, reasonCode: 'path-collision' });
+    }
+    lowerPaths.set(lower, resourcePath);
+  }
+  for (const paths of pathsByKey.values()) {
+    if (paths.size > 1) {
+      for (const path of paths) conflicts.push({ path, reasonCode: 'identity-duplicate' });
     }
   }
   return conflicts;
-}
-
-export function remoteDeletedResources(
-  baseEntries: Record<string, SyncBaseEntry>,
-  durable: BackupResourceContent[],
-  local: LocalMemoryScan,
-  memoryRoot: string,
-): PlannedResource[] {
-  const remotePaths = new Set(durable.map((resource) => resource.path));
-  const planned: PlannedResource[] = [];
-  for (const path of Object.keys(baseEntries).sort()) {
-    const entry = baseEntries[path];
-    const localFile = local.files.get(path);
-    if (remotePaths.has(path) || !entry || !localFile) continue;
-    const targetPath = join(memoryRoot, ...path.split('/'));
-    planned.push({
-      resource: {
-        path,
-        identity: entry.identity,
-        sourceDigest: null,
-        baseDigest: entry.sha256,
-        localDigest: localFile.sha256,
-        action: 'conflict',
-        targetPath,
-      },
-      conflict: { path: targetPath, reasonCode: 'remote-deleted' },
-    });
-  }
-  return planned;
 }

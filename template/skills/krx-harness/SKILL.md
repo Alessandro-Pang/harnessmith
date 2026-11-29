@@ -25,7 +25,7 @@ metadata:
 
 - `route.load`：按顺序读取的文档绝对路径（execution loop → primary playbook → required topics → topics → reasoning modes）。
 - `route.ask` 非空：停止并向用户提问，不猜 intent。
-- `memory.recommended`：只加载这些命中正文；`truncated`/`inconclusive` 不等于不存在。
+- `memoryRecommendations[].reference`：只加载这些命中正文；`truncated`/`inconclusive` 不等于不存在。
 
 ## 目录
 
@@ -37,7 +37,7 @@ metadata:
 | `docs/playbooks/` | 七类任务动作的执行流程 | 路由返回 `primaryPlaybook` 时 |
 | `docs/references/` | CLI/Memory/Task/Repository Map 契约、reasoning modes、prompt 示例 | 路由或诊断明确需要时 |
 | `docs/standards/` | 项目 `AGENTS.md`、`.agent-docs/`、用户画像的设计标准 | 新建或精简这些文件时 |
-| `assets/templates/` | 个人 overlay、项目入口、`.agent-docs/` 骨架模板 | 由 `init`/`project init` 使用，不直接加载 |
+| `assets/templates/` | 个人 overlay、项目入口与独立 Task store 的 README/core 工作态路由模板 | 由安装器与 `init`/`task init` 使用，不直接加载 |
 | `assets/schemas/` | Task、Replay、Repository Map、Memory promotion、Tool Inventory 的 JSON Schema | 校验或调试数据时 |
 
 不要整体加载 `docs/`；路由和检索只决定发现，不授予权限。
@@ -56,8 +56,9 @@ metadata:
 
 ## Memory 与长任务
 
-- 跨回合仍有价值的约束、昂贵结论、可复用或失败经验、未完成交接，在交付前通过
-  `capture-input` / `capture-finding` / `capture-experience` / `handoff` 静默沉淀；Memory 是待核对线索而非事实源。
+- 跨回合仍有价值的约束、昂贵结论、可复用或失败经验，在交付前通过 `<krx> memory capture` 静默沉淀；
+  未完成交接通过 `<krx> memory capture-handoff` 写入可认领的 schema 2 快照，跨任务用户画像更新通过
+  `<krx> memory reconcile-profile`。Memory 是待核对线索而非事实源。
 - 长任务的 `task close --status complete` 只能通过 acceptance gate；并发写入必须持有任务锁。
 - 命令、参数、退出码和 payload 以 `<krx> --help` 及子命令 `--help` 为准；契约细节按 owner 读取
   `docs/references/cli-contracts.md`。
@@ -66,5 +67,8 @@ metadata:
 
 - 个人 overlay：`{{HARNESS_PERSONAL_HOME}}/`（用户所有，安装器只补骨架）。
 - 跨项目 Memory 与用户画像：`{{HARNESS_MEMORY_HOME}}/`。
-- 项目 Memory：仓库内 `.agent-docs/`（非权威）。
+- 项目 Memory：中央 `projectMemoryStore`（默认 `~/.kyrbis/project-memory`，可用 `HARNESS_PROJECT_MEMORY_STORE` 覆盖）。
+  `init`/`project init` 只在其中创建 schema 2 受管 SQLite/Markdown 布局（`projects/<projectId>/agent-docs`，非权威），
+  不生成 checkout Markdown 事实源；仓库内 `.agent-docs/` 仅是可选的受控 projection 符号链接，指向该中央根，不是事实源。
+  独立 Task v4 store 位于同级 `projects/<projectId>/tasks`，由 `task init` 创建，绝不写入 Memory 布局或 Memory DB。
 - 可变运行状态：`{{HARNESS_STATE_HOME}}/`（默认 `~/.kyrbis/state`），升级时保留，不参与完整性校验。

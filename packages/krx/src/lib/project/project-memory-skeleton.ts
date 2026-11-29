@@ -1,61 +1,18 @@
-import { existsSync, lstatSync, mkdirSync, rmSync, type Stats } from 'node:fs';
-import { basename, join } from 'node:path';
-import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
+import { existsSync, lstatSync, readdirSync, rmdirSync, rmSync, type Stats } from 'node:fs';
+import { join } from 'node:path';
 import { assertSafePath, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
-import { readTemplate, render } from '../filesystem/templates.js';
 import { maximumMemoryDocumentBytes } from '../memory/core/memory-path.js';
-import {
-  assertExactFileState,
-  cleanupTrackedDirectories,
-  type ExactDirectoryIdentity,
-  type ExactFileState,
-  restoreExactFileState,
-  snapshotDirectoryIdentity,
-} from '../memory/core/memory-write.js';
 import { centralProjectMemoryRoot } from '../memory/project/central-store.js';
 import { readProjectBinding } from '../memory/project/project-registry-files.js';
-
-interface FileSnapshot {
-  path: string;
-  exists: boolean;
-  content: string;
-  mode: number;
-}
-
-function snapshot(path: string): FileSnapshot {
-  if (!existsSync(path)) return { path, exists: false, content: '', mode: 0o644 };
-  const entry = lstatSync(path);
-  if (!entry.isFile() || entry.isSymbolicLink()) {
-    throw new Error(`Project memory transaction requires a regular file: ${path}`);
-  }
-  return {
-    path,
-    exists: true,
-    content: readBoundedRegularFile(path, {
-      maxBytes: maximumMemoryDocumentBytes,
-      subject: 'Project transaction file',
-    }).content,
-    mode: entry.mode & 0o777,
-  };
-}
-
-function restore(
-  target: string,
-  snapshots: FileSnapshot[],
-  attempted: ReadonlyMap<string, ExactFileState>,
-): string[] {
-  const errors: string[] = [];
-  for (const entry of [...snapshots].reverse()) {
-    const candidate = attempted.get(entry.path);
-    if (!candidate) continue;
-    const error = restoreExactFileState(target, entry.path, entry, candidate);
-    if (error) errors.push(error);
-  }
-  return errors;
-}
+import { openStorageDb, storageDbPath } from '../memory/storage/storage-db.js';
+import {
+  detectStorageLayout,
+  initializeStorageRootUnlocked,
+  storageDirectoryMode,
+} from '../memory/storage/storage-layout.js';
 
 /**
  * The projection path must be free before any initialization side effect. A
@@ -105,67 +62,122 @@ export function removeCreatedFile(path: string, expectedContent: string, errors:
   }
 }
 
-/** Create the README/core skeleton under the central Memory lock, with rollback. */
+const storageRootEntries = new Set([
+  'metadata.sqlite',
+  'metadata.sqlite-wal',
+  'metadata.sqlite-shm',
+  'content',
+  'staging',
+  'recovery',
+]);
+
+/**
+ * Undo only a pristine schema 2 clean install. Any document, operation,
+ * foreign entry or identity drift is retained fail-closed and reported as an
+ * unresolved recovery path; nothing is migrated or silently deleted.
+ */
+function rollbackStorageInitialization(root: string, rootExisted: boolean, errors: string[]): void {
+  let names: string[];
+  try {
+    names = readdirSync(root);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' && !rootExisted) return;
+    errors.push(root);
+    return;
+  }
+  if (!names.every((name) => storageRootEntries.has(name))) return;
+  const dbPath = storageDbPath(root);
+  if (names.includes('metadata.sqlite')) {
+    try {
+      const db = openStorageDb(root, { readOnly: true });
+      try {
+        const documents = (
+          db.prepare('SELECT COUNT(*) AS total FROM memory_documents').get() as { total: number }
+        ).total;
+        const operations = (
+          db.prepare('SELECT COUNT(*) AS total FROM storage_operations').get() as { total: number }
+        ).total;
+        if (documents > 0 || operations > 0) {
+          errors.push(dbPath);
+          return;
+        }
+      } finally {
+        db.close();
+      }
+    } catch {
+      errors.push(dbPath);
+      return;
+    }
+  }
+  for (const directory of ['content', 'staging', 'recovery']) {
+    const path = join(root, directory);
+    if (existsSync(path) && readdirSync(path).length > 0) {
+      errors.push(path);
+      return;
+    }
+  }
+  try {
+    for (const suffix of ['', '-wal', '-shm']) {
+      const path = `${dbPath}${suffix}`;
+      if (existsSync(path)) rmSync(path);
+    }
+    for (const directory of ['content', 'staging', 'recovery']) {
+      const path = join(root, directory);
+      if (existsSync(path)) rmdirSync(path);
+    }
+    if (!rootExisted) rmdirSync(root);
+  } catch {
+    errors.push(root);
+  }
+}
+
+/**
+ * Clean-install the managed schema 2 SQLite/Markdown layout under the central
+ * Memory lock. Legacy skeletons and occupied roots fail closed; no README/core
+ * Markdown fact source is created. Rollback only removes a pristine install.
+ */
 export function initializeMemorySkeleton(
   runtime: Runtime,
   target: string,
   memoryRoot: string,
 ): { created: string[]; rollback: (errors: string[]) => void } {
-  const memoryFiles = ['README.md', 'core.md'].map((name) => join(memoryRoot, name));
-  for (const path of memoryFiles) assertSafePath(memoryRoot, path);
-  return withMemoryLock(memoryRoot, ({ rootExisted }) => {
-    let snapshots: FileSnapshot[] = [];
-    const attempted = new Map<string, ExactFileState>();
-    const createdRoot: ExactDirectoryIdentity | undefined = rootExisted
-      ? undefined
-      : snapshotDirectoryIdentity(memoryRoot);
-    try {
-      snapshots = memoryFiles.map(snapshot);
-      for (const entry of snapshots) attempted.set(entry.path, entry);
-      const snapshotsByPath = new Map(snapshots.map((entry) => [entry.path, entry]));
-      mkdirSync(memoryRoot, { recursive: true });
-      const created: string[] = [];
-      const written = new Map<string, string>();
-      for (const name of ['README.md', 'core.md']) {
-        const destination = join(memoryRoot, name);
-        const content = render(runtime, readTemplate(runtime, `project-agent-docs/${name}`), {
-          PROJECT_KEY: basename(target),
-        });
-        const before = snapshotsByPath.get(destination);
-        if (!before) throw new Error(`Project memory snapshot is missing: ${destination}`);
-        if (!before.exists) {
-          const candidate = { exists: true, content, mode: before.mode };
-          assertExactFileState(destination, before, 'Project memory initialization');
-          attempted.set(destination, candidate);
-          atomicWrite(destination, candidate.content, candidate.mode);
-          created.push(destination);
-          written.set(destination, content);
+  void runtime;
+  void target;
+  assertSafePath(memoryRoot, memoryRoot);
+  return withMemoryLock(
+    memoryRoot,
+    ({ rootExisted }) => {
+      const rollback = (errors: string[]) =>
+        rollbackStorageInitialization(memoryRoot, rootExisted, errors);
+      try {
+        const initialization = initializeStorageRootUnlocked(memoryRoot);
+        const created =
+          initialization.action === 'initialized'
+            ? [
+                storageDbPath(memoryRoot),
+                join(memoryRoot, 'content'),
+                join(memoryRoot, 'staging'),
+                join(memoryRoot, 'recovery'),
+              ]
+            : [];
+        return { created, rollback };
+      } catch (error) {
+        const layout = detectStorageLayout(memoryRoot);
+        // A fail-closed rejection (legacy/occupied) created nothing; only a
+        // partial clean install needs the pristine rollback attempt.
+        if (layout === 'legacy' || layout === 'occupied') throw error;
+        const rollbackErrors: string[] = [];
+        rollback(rollbackErrors);
+        if (rollbackErrors.length > 0) {
+          throw new Error(
+            `Project memory initialization failed and rollback was incomplete: ${String(error)}; unresolved paths: ${rollbackErrors.join('; ')}`,
+            { cause: error instanceof Error ? error : undefined },
+          );
         }
+        throw error;
       }
-      return {
-        created,
-        rollback: (errors: string[]) => {
-          for (const [path, content] of written) {
-            if (!existsSync(path)) {
-              errors.push(path);
-              continue;
-            }
-            removeCreatedFile(path, content, errors);
-          }
-        },
-      };
-    } catch (error) {
-      const rollbackErrors = restore(target, snapshots, attempted);
-      if (createdRoot) {
-        rollbackErrors.push(...cleanupTrackedDirectories([createdRoot], 'created project memory'));
-      }
-      if (rollbackErrors.length > 0) {
-        throw new Error(
-          `Project memory initialization failed and rollback was incomplete: ${String(error)}; unresolved paths: ${rollbackErrors.join('; ')}`,
-          { cause: error instanceof Error ? error : undefined },
-        );
-      }
-      throw error;
-    }
-  });
+    },
+    [],
+    { directoryMode: storageDirectoryMode },
+  );
 }

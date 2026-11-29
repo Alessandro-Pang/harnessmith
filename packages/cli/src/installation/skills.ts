@@ -7,7 +7,7 @@ import { execaSync } from 'execa';
 import { fdir } from 'fdir';
 import { KyrbisError } from '../shared/errors.js';
 import { harnessTemplateRoot } from '../shared/package-metadata.js';
-import type { Adapter, AgentName } from '../shared/types.js';
+import type { Adapter } from '../shared/types.js';
 import { withTemporaryWorkspace } from '../temporary-resources/temporary-resource.js';
 import { installationRenderer } from './install-template.js';
 
@@ -41,18 +41,13 @@ export function resolveSkillsHome(
   return platform === 'win32' ? env.USERPROFILE || homedir() : env.HOME || homedir();
 }
 
-function skillsAgentName(name: AgentName): string {
-  switch (name) {
-    case 'claude':
-      return 'claude-code';
-    case 'kimi':
-      return 'kimi-code-cli';
-    case 'deepseek':
-      // skills@1.7.6 has no DeepSeek id; DSH scans the shared ~/.agents/skills root.
-      return 'pi';
-    default:
-      return name;
-  }
+/**
+ * skills-cli install IDs are declarative: the public adapter name is used unchanged unless
+ * the registry entry declares an explicit `skillsAgentId`. DeepSeek is the only exception
+ * (`pi` reaches the shared `~/.agents/skills` root); there is no implicit name conversion.
+ */
+function skillsAgentId(adapter: Adapter): string {
+  return adapter.skillsAgentId ?? adapter.name;
 }
 
 function skillScopes(adapters: Adapter[]) {
@@ -116,7 +111,7 @@ function runSkills(
     if (scope.global) args.push('--global');
     args.push(
       '--agent',
-      ...new Set(scope.adapters.map((adapter) => skillsAgentName(adapter.name))),
+      ...new Set(scope.adapters.map((adapter) => skillsAgentId(adapter))),
       '--yes',
     );
     execaSync(process.execPath, args, {

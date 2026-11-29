@@ -153,7 +153,7 @@ function validateUserProfile(
 ): number {
   let failures = 0;
   const canonicalProfile = resolve(root, 'profile.md');
-  if (rootKind === 'project') {
+  if (rootKind === 'project' || rootKind === 'task') {
     if (path === canonicalProfile || metadata.get('type') === 'user-profile') {
       io.error(`User profile is permitted only in global memory: ${path}`);
       failures += 1;

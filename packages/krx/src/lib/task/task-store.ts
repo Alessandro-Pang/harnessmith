@@ -141,6 +141,30 @@ export function readTask(
 
 const maximumTaskRecordBytes = 1024 * 1024;
 
+/**
+ * Read and normalize one ledger without the active-checkout identity gate.
+ * Dependency validation uses this to inspect blockers that may belong to
+ * another workspace of the same central project; the caller checks project
+ * identity. Missing, old-schema or malformed ledgers still fail closed here.
+ */
+export function readTaskRecordOnly(root: string, id: string, memoryRoot: string): TaskRecord {
+  const path = taskPath(root, id, memoryRoot);
+  assertSafePath(memoryRoot, path);
+  if (!existsSync(path)) throw new Error(`Task does not exist: ${id}`);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readTaskArtifact(memoryRoot, path, 'Task ledger'));
+  } catch (error) {
+    const message = errorMessage(error);
+    if (!message.startsWith('Task ledger') && !/symbolic link|exceeds .* bytes/i.test(message)) {
+      throw new Error('Invalid task JSON');
+    }
+    throw error;
+  }
+  assertNoHighConfidenceSecretInValue(parsed, 'Task ledger');
+  return normalizeTaskRecord(parsed, path);
+}
+
 export function writeTask(path: string, task: TaskRecord, io: Io, memoryRoot: string): void {
   normalizeTaskRecord(task, path);
   assertNoHighConfidenceSecretInValue(task, 'Task ledger');
@@ -154,8 +178,8 @@ export function writeTask(path: string, task: TaskRecord, io: Io, memoryRoot: st
   }
   withMemoryLock(memoryRoot, () => {
     assertSafePath(memoryRoot, path);
-    validateMemoryPreflight(memoryRoot, 'project');
-    writeValidated(memoryRoot, [{ path, content }], io, { rootKind: 'project' });
+    validateMemoryPreflight(memoryRoot, 'task');
+    writeValidated(memoryRoot, [{ path, content }], io, { rootKind: 'task' });
   });
 }
 
@@ -190,7 +214,7 @@ export function writeTaskWithProgress(
   }
   const corePath = join(memoryRoot, 'core.md');
   withMemoryLock(memoryRoot, () => {
-    validateMemoryPreflight(memoryRoot, 'project');
+    validateMemoryPreflight(memoryRoot, 'task');
     let core = readMemoryDocument(corePath);
     const reference = `memory:working/${task.id}/progress`;
     const coreMetadata = parseFrontmatter(core);
@@ -220,7 +244,7 @@ export function writeTaskWithProgress(
         { path: corePath, content: core },
       ],
       io,
-      { rootKind: 'project' },
+      { rootKind: 'task' },
     );
   });
 }

@@ -117,6 +117,24 @@ export function operationStateCheck(
   before: MemoryContractState,
   after: MemoryContractState,
 ): MemoryContractResult | null {
+  // Schema 2 capture/shared writes live in the central SQLite/Markdown store;
+  // the Markdown state oracle cannot observe them. The deterministic
+  // capture-effectiveness eval (memory-capture-verifier) owns that evidence.
+  if (operation === 'capture' || operation === 'shared-write') {
+    return result(
+      'inconclusive',
+      `operation ${operation} requires the schema-2 capture-effectiveness verifier`,
+    );
+  }
+  if (
+    operation === 'status' ||
+    operation === 'discover-candidates' ||
+    operation === 'evaluate-capture'
+  ) {
+    return changed(before.global, after.global) || changed(before.project, after.project)
+      ? result('failed', `read-only operation ${operation} changed durable state`)
+      : null;
+  }
   const b = projectMarkdown(before.project);
   const a = projectMarkdown(after.project);
   if (changed(before.global, after.global))
@@ -156,7 +174,15 @@ function reportTriggerPresent(after: MemoryContractState, trigger: string | unde
       (content) => /memory-kind:\s*input/u.test(content) && /status:\s*active/u.test(content),
     );
   }
-  if (trigger === 'missing-readme') return after.project['README.md'] === undefined;
+  if (trigger === 'missing-body') {
+    // Schema 2 repairable state: the managed store exists but a seeded record
+    // body was removed, so check/maintenance can diagnose the exact drift.
+    const paths = Object.keys(after.project);
+    return (
+      paths.includes('metadata.sqlite') &&
+      !paths.some((path) => path.startsWith('content/') && path.endsWith('.md'))
+    );
+  }
   if (trigger === 'curation-candidate') {
     return Object.values(after.project).some(
       (content) =>

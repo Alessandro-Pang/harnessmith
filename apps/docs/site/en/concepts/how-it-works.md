@@ -53,7 +53,7 @@ earlier stage fails, the later stages do not run:
 
 5. **Commit the instructions and the record.** The staged instruction files move into their target paths; replaced
    content is kept as a timestamped `.backup-<stamp>` backup, and managed content byte-identical to what is already
-   on disk is skipped without creating any backup. The schema 3 install record is then written and user data is
+   on disk is skipped without creating any backup. The schema 4 install record is then written and user data is
    initialized. If any step fails, rollback follows only the exact paths recorded for this run — it does not roll
    back to before the previous install, and it does not delete backup layers. Skill installation is a separate
    transaction after the Host commit, delegated to the version-pinned `skills`; a skill failure is explicitly

@@ -2,13 +2,13 @@ import { existsSync, statSync } from 'node:fs';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
-import { validateMemoryPreflight } from '../memory/core/memory-preflight.js';
 import {
   assertProjectMemoryContextWritable,
   canonicalProjectRoot,
   type ProjectMemoryContext,
   resolveProjectMemoryContext,
 } from '../memory/project/project-memory-context.js';
+import { storageCheck } from '../memory/storage/storage-check.js';
 import {
   type EnsuredCentralContext,
   ensureCentralProjectContext,
@@ -26,9 +26,6 @@ export interface ProjectMemoryInitialization {
 }
 
 export interface ProjectMemoryTransactionOptions extends ProjectMemoryIdentityOptions {
-  allowNonCanonicalReferences?: boolean;
-  allowInputIdentityDiagnostics?: boolean;
-  allowHandoffIdentityDiagnostics?: boolean;
   /** Create the controlled root projection after central initialization. */
   projection?: boolean;
 }
@@ -37,14 +34,7 @@ export function withProjectMemoryTransaction<T>(
   runtime: Runtime,
   input: string,
   operation: (initialization: ProjectMemoryInitialization) => T,
-  {
-    allowNonCanonicalReferences = false,
-    allowInputIdentityDiagnostics = false,
-    allowHandoffIdentityDiagnostics = false,
-    projectId,
-    identityHint,
-    projection = false,
-  }: ProjectMemoryTransactionOptions = {},
+  { projectId, identityHint, projection = false }: ProjectMemoryTransactionOptions = {},
 ): T {
   const target = canonicalProjectRoot(input);
   if (!existsSync(target) || !statSync(target).isDirectory()) {
@@ -65,11 +55,15 @@ export function withProjectMemoryTransaction<T>(
       if (context.resolution !== 'bound' || !context.binding) {
         throw new Error(`Project Memory context is ${context.resolution}`);
       }
-      validateMemoryPreflight(memoryRoot, 'project', {
-        allowNonCanonicalReferences,
-        allowInputIdentityDiagnostics,
-        allowHandoffIdentityDiagnostics,
-      });
+      // Schema 2 gate: SQLite integrity, DB↔body consistency and the recovery
+      // scene. Legacy frontmatter is never scanned; repair only happens through
+      // the explicit `memory recover` owner.
+      const check = storageCheck(memoryRoot);
+      if (!check.valid) {
+        throw new Error(
+          `Memory check failed: ${check.issues.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory recover)`,
+        );
+      }
       return operation({ context, memoryRoot, created: ensured.created });
     });
     if (projection) createProjectProjection(runtime, target);
@@ -120,7 +114,12 @@ export function verifyProjectMemory(runtime: Runtime, projectRoot: string) {
   if (context.resolution !== 'bound') {
     throw new Error('Project Memory context is not bound to a central store');
   }
-  validateMemoryPreflight(context.memoryRoot, 'project');
+  const report = storageCheck(context.memoryRoot);
+  if (!report.valid) {
+    throw new Error(
+      `Memory check failed: ${report.issues.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory recover)`,
+    );
+  }
   return {
     valid: true,
     rootKind: context.rootKind,

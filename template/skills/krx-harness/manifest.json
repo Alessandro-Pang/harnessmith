@@ -1,6 +1,6 @@
 {
   "harnessVersion": "3.0.0",
-  "schemaVersion": 3,
-  "memorySchemaVersion": 1,
+  "schemaVersion": 4,
+  "memorySchemaVersion": 2,
   "node": ">=22.20.0"
 }

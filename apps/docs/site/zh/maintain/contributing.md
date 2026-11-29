@@ -41,7 +41,7 @@ npm pack --dry-run
 | `template/` | 随安装分发的可移植 Harness 核心 | 不得标识任何具体宿主产品 |
 | 就近 `__tests__/` | 单元与集成测试 | 测试跟随所属代码，位于 `packages/cli/src/__tests__/`、`packages/krx/src/__tests__/` 或 `evals/__tests__/`；不要在仓库根目录新建 `test/` |
 
-新增内置 Adapter 的步骤：在 `packages/cli/src/adapters/adapter-registry.ts` 注册宿主身份（规范名、标签、别名、能力），在 `packages/cli/src/adapters/adapters.ts` 添加穷举路径解析器，markdown/mdc 等指令渲染形状放在 `packages/cli/src/adapters/instruction-formats.ts`；然后运行 `pnpm run eval:schema:generate`，让 `evals/run.schema.json` 的 `host.adapter.enum` 从注册表重新生成。preflight 会运行 `eval:schema:check` 拒绝漂移，共享生命周期覆盖由 `packages/cli/src/__tests__/adapter-conformance.test.ts` 提供。不要添加动态插件加载器或 Pack Registry。
+新增内置 Adapter 的步骤：在 `packages/cli/src/adapters/adapter-registry.ts` 注册宿主身份（规范名、标签、能力；公开名与 skills 注册表 ID 一致，无别名），在 `packages/cli/src/adapters/adapters.ts` 添加穷举路径解析器，markdown/mdc 等指令渲染形状放在 `packages/cli/src/adapters/instruction-formats.ts`；然后运行 `pnpm run eval:schema:generate`，让 `evals/run.schema.json` 的 `host.adapter.enum` 从注册表重新生成。preflight 会运行 `eval:schema:check` 拒绝漂移，共享生命周期覆盖由 `packages/cli/src/__tests__/adapter-conformance.test.ts` 提供。不要添加动态插件加载器或 Pack Registry。
 
 以下不变量不接受评审妥协：受管理分发、可变 `state/`、共享个人规则 `~/.kyrbis/rules/` 和非权威记忆 `.agent-docs/` 必须彼此分离；文件接管默认拒绝 `unmanaged` / `modified` 目标，跨 Adapter 操作必须先完整预检并支持回滚；Task 的 `complete` 只能通过 acceptance gate，并发写入必须持有任务锁。稳定规则放在紧凑指令模板，详细工作流放在按需路由的文档；`.agent-docs` 是非权威记忆，永远不能成为项目事实或规则的唯一来源；个人 overlay 归用户所有，位于受管安装产物之外。
 

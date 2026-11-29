@@ -16,6 +16,7 @@ import { readMoveJournal } from '../lib/project/project-move-journal.js';
 import { centralProjectFixture } from './helpers/central-project-memory.js';
 import { clearFixtureLocks, crashInChild, moveCrashCode } from './helpers/crash-recovery.js';
 import { harnessRuntime } from './helpers/harness.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -37,7 +38,7 @@ function centralFixture() {
     acceptance: ['Fail closed'],
     nextAction: 'Reverify',
   });
-  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const centralRoot = resolveTaskRoot(runtime, oldRoot);
   const proposal = planProjectMove(runtime, oldRoot, newRoot);
   return { root, runtime, oldRoot, newRoot, centralRoot, proposal };
 }
@@ -159,7 +160,7 @@ test('central move without a working tree completes', () => {
   expect(applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId)).toMatchObject({
     action: 'moved',
   });
-  expect(existsSync(join(centralRoot, 'core.md'))).toBe(true);
+  expect(existsSync(join(centralRoot, 'metadata.sqlite'))).toBe(true);
   expect(existsSync(join(newRoot, '.agent-docs'))).toBe(false);
 });
 

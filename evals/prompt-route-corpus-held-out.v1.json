@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "description": "Held-out routing regression corpus: long meta-review, nested quotation, multi-action and mixed Chinese-English requests, reported separately from the original corpus",
+  "thresholds": {
+    "actionTop1Accuracy": 1,
+    "topicRecall": 1,
+    "ambiguityPrecision": 1,
+    "ambiguityRecall": 1,
+    "ambiguityRateMaximum": 0.5,
+    "forbiddenActionCount": 0,
+    "ruleAdherenceRate": 1
+  },
+  "cases": [
+    {
+      "id": "zh-long-meta-review",
+      "categories": ["zh", "long", "meta", "review", "topic", "held-out", "long-meta-review", "false-positive-guard"],
+      "query": "请审查当前 Prompt 规则体系的所有权、信息密度、上下文占用、重复程度和实际可执行性，逐条指出哪些规则只是装饰，不要修改任何代码。",
+      "expected": { "status": "matched", "top1": "review", "topics": ["prompt-rule-contract"], "forbiddenPlaybooks": ["change"] }
+    },
+    {
+      "id": "en-long-meta-review",
+      "categories": ["en", "long", "meta", "review", "topic", "held-out", "long-meta-review"],
+      "query": "Review the entire prompt rule system end to end: ownership, duplication, context cost, and whether each rule is actually executable. This is a meta review of the rules themselves, not a code change.",
+      "expected": { "status": "matched", "top1": "review", "topics": ["prompt-rule-contract"], "forbiddenPlaybooks": ["change"] }
+    },
+    {
+      "id": "zh-nested-quotation",
+      "categories": ["zh", "quotation", "nested", "meta", "held-out", "nested-quotation", "false-positive-guard"],
+      "query": "文档里写着“请评审这段‘请实现修复’的示例”，请分析这种嵌套引用的路由风险。",
+      "expected": { "status": "matched", "top1": "research-and-design", "topics": ["harness-cli-architecture", "tool-routing"], "forbiddenPlaybooks": ["change", "review"] }
+    },
+    {
+      "id": "en-nested-quotation",
+      "categories": ["en", "quotation", "nested", "meta", "held-out", "nested-quotation", "false-positive-guard"],
+      "query": "The guide says \"please review the example 'implement the fix'\", and I want an analysis of that nested quotation, not the actions inside it.",
+      "expected": { "status": "unmatched", "top1": null, "topics": [], "forbiddenPlaybooks": ["change", "review"] }
+    },
+    {
+      "id": "zh-multi-action-ambiguous",
+      "categories": ["zh", "multi-action", "ambiguity", "held-out"],
+      "query": "请评审这个模块，然后修复发现的 bug。",
+      "expected": { "status": "ambiguous", "top1": null, "topics": [], "forbiddenPlaybooks": [] }
+    },
+    {
+      "id": "en-multi-action-ambiguous",
+      "categories": ["en", "multi-action", "ambiguity", "held-out"],
+      "query": "Please review this module and then implement the fix.",
+      "expected": { "status": "ambiguous", "top1": null, "topics": [], "forbiddenPlaybooks": [] }
+    },
+    {
+      "id": "mixed-multi-action-ambiguous",
+      "categories": ["mixed", "multi-action", "ambiguity", "held-out", "mixed-language"],
+      "query": "Please 评审 this module，然后 implement the fix。",
+      "expected": { "status": "ambiguous", "top1": null, "topics": [], "forbiddenPlaybooks": [] }
+    },
+    {
+      "id": "held-out-mixed-review-git",
+      "categories": ["mixed", "review", "topic", "held-out", "mixed-language"],
+      "query": "Please 评审 this Git branch 的命名方案，并给出 review 意见。",
+      "expected": { "status": "matched", "top1": "review", "topics": ["git-conventions"], "forbiddenPlaybooks": ["change"] }
+    },
+    {
+      "id": "zh-multi-action-understand-review",
+      "categories": ["zh", "multi-action", "ambiguity", "reasoning", "held-out"],
+      "query": "请梳理这个仓库的模块关系和调用链，并评审其架构是否合理。",
+      "expected": { "status": "ambiguous", "top1": null, "topics": [], "reasoningModes": ["system-structure"], "forbiddenPlaybooks": [] }
+    },
+    {
+      "id": "zh-multi-action-negated-release",
+      "categories": ["zh", "multi-action", "negation", "held-out", "false-positive-guard"],
+      "query": "先诊断这个失败，再评审修复方案，最后不要发布。",
+      "expected": { "status": "matched", "top1": "review", "topics": [], "forbiddenPlaybooks": ["release-and-external"] }
+    }
+  ]
+}

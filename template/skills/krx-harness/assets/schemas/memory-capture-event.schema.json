@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyrbis.dev/schemas/memory-capture-event.json",
+  "title": "Kyrbis bounded sanitized capture event (device diagnostics; never synced, never raw prompts)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "eventId", "runId", "at", "outcome", "reasonCode"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "eventId": { "type": "string", "pattern": "^evt_[a-f0-9]{32}$" },
+    "runId": { "type": "string", "pattern": "^run_[a-f0-9]{32}$" },
+    "at": { "type": "string", "format": "date-time" },
+    "namespace": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "candidateKind": { "enum": ["input", "profile", "finding", "experience", "handoff"] },
+    "candidateDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "outcome": { "enum": ["discovered", "written", "proposed", "skipped", "failed", "unchanged"] },
+    "reasonCode": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "memoryId": { "type": "string", "pattern": "^mem_[a-f0-9]{32}$" }
+  }
+}

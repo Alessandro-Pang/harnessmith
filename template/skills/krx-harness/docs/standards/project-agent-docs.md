@@ -2,7 +2,7 @@
 title: Project Memory Standard
 type: harness-standard
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 owner: project-agent-docs
 ---
 
@@ -16,7 +16,7 @@ owner: project-agent-docs
 | `docs/`、ADR、代码、测试、schema | 项目当前事实与正式决策 | 权威 |
 | 中央项目 Memory（可投影为 `.agent-docs/`） | 输入、经历、状态、证据、交接、提炼记忆 | 非权威 |
 
-本标准拥有项目 Memory 的资格、目录模型、发现、写入阈值、可见性和提升边界。字段、payload、路径安全、维护预算和 repair 状态见 [Memory contracts reference](../references/memory-contracts.md)；Task/Handoff 状态机由 [long-running task protocol](../core/long-running-tasks.md) 独占；CLI 参数和 Runtime 分层由 [CLI architecture](../core/harness-cli-architecture.md) 与 [CLI contracts reference](../references/cli-contracts.md) 独占。引用文档不改变本标准的授权边界。
+本标准拥有项目 Memory 的资格、目录模型、发现、写入阈值、可见性和提升边界。字段、payload、路径安全、维护预算和存储恢复状态见 [Memory contracts reference](../references/memory-contracts.md)；Task/Handoff 状态机由 [long-running task protocol](../core/long-running-tasks.md) 独占；CLI 参数和 Runtime 分层由 [CLI architecture](../core/harness-cli-architecture.md) 与 [CLI contracts reference](../references/cli-contracts.md) 独占。引用文档不改变本标准的授权边界。
 
 ## 初始化与目录
 
@@ -28,36 +28,36 @@ Agent 不应因为进入项目就初始化项目 Memory：
 
 确认需要后使用 Harness 的 `init project` 命令。初始化通过同一事务创建 schema 2 binding、store manifest、project record 和中央 Memory 脚手架；不创建或修改任何 `.gitignore`/`.ignore`，也不修改宿主项目根的忽略文件。已有真实 `<project>/.agent-docs` 目录视为未受管内容，直接拒绝且不读取、不移动、不删除；旧 binding/journal 同样 fail closed。可选 projection 用 `project projection create --yes` 显式建立。
 
-中央 store 内每个项目的 Memory 树（projection 指向同一棵树）：
+中央 store 内每个项目使用 schema 2 受管布局：SQLite 元数据 + Markdown 正文，一一对应；Task 使用同一中央 store 内独立的 `tasks/` 根，不写入 Memory DB。Core 是派生投影，不是手写文件：
 
 ```text
-<store>/projects/<projectId>/agent-docs/
-├── README.md                  # 记忆协议，不含项目事实
-├── core.md                    # 名称级入口，只放引用与当前活跃主题
-├── inputs/YYYY/MM/DD/         # 用户原始输入与来源说明
-├── sessions/YYYY/MM/DD/       # 会话经历与交接
-├── working/<topic>/           # brief、plan、status、research、review、task.json
-├── distilled/<topic>.md       # 昂贵发现和来源指针
-├── evidence/YYYY/MM/DD/       # 脱敏证据 manifest
-└── _archive/YYYY/MM/          # 已完成、被替代或低热度记忆
+<store>/projects/<projectId>/
+├── agent-docs/
+│   ├── metadata.sqlite              # schema 2 元数据（含 -wal/-shm，仅设备本机）
+│   ├── content/<namespace-id>/<memoryId>.md   # 身份 frontmatter + 叙事正文，与 DB 行对应
+│   ├── staging/                     # writeValidated 预像与阶段产物
+│   └── recovery/                    # 显式恢复记录
+└── tasks/                         # 独立 Task v4 根，不写入 Memory DB
 ```
+
+旧 Markdown 骨架（`core.md`、`profile.md`、inputs/sessions/working/distilled 目录树）属于 legacy 布局，直接拒绝，不读取、不迁移、不删除。
 
 ## 记忆模型
 
-五类记忆各有一个用途：`input` 保存用户原话和验收约束，`episode` 保存一次会话的目标与验证，`working` 保存仍变化的方案和状态，`distilled` 保存跨任务仍有价值的昂贵经验，`evidence` 保存脱敏支撑材料。证据和记忆都不能自动成为事实源。
+schema 2 记忆按 type 区分用途：`input` 保存用户原话和验收约束，`episode` 保存一次会话的目标与验证，`working` 保存仍变化的方案和状态，`finding` 保存带来源的高价值分析，`experience` 保存跨任务仍有价值的可复用经验，`handoff` 保存可认领的恢复快照。正文是纯叙事 Markdown，元数据只在 SQLite；证据和记忆都不能自动成为事实源。
 
-项目 `.agent-docs` 不得维护当前用户画像。项目任务中的偏好只能作为历史输入或证据保留；当前画像只由全局 `profile.md` 管理。个人规则和宿主原生 memory 也是线索，不能绕过当前事实核对。
+项目 Memory 不得维护当前用户画像。项目任务中的偏好只能作为历史输入或证据保留；当前画像只由全局 `profile_entries` 管理。个人规则和宿主原生 memory 也是线索，不能绕过当前事实核对。
 
 Kyrbis 自身的产品目标、验收约束和实现缺陷属于项目正式事实或项目 Memory，禁止提升为全局用户画像；只有用户跨项目明确确认的长期默认或纠正，才可进入全局画像流程。
 
 ## 启动发现闭环
 
-canonical profile 仍由 Host 在新 task/thread 的首个工具调用中单独、有界读取。个人规则、项目根和就近规则确认后，项目启动只运行一次只读聚合入口：
+当前画像由 `bootstrap` 通过有界 SQL 从全局 `profile_entries` 读取，不存在单独的画像文件读取步骤。个人规则、项目根和就近规则确认后，项目启动只运行一次只读聚合入口：
 
 `<krx> bootstrap --project <absolute-project-root> --detail brief --json "<用户当前原文>"`
 
 末尾的原文让同一条命令顺带完成文档路由：`route.load` 是按顺序读取的文档路径，`route.ask` 非空时先提问；不带原文时 `route` 为 `null`。
-brief 验证 Memory 并计算 metadata、core、maintenance 与推荐，但只返回 project/Git、Memory state、最多四个 active task、最多八个 recommendations、扫描预算、原因和 `omitted`；不把省略 section 伪装成不存在。`recommended` 保留兼容引用，`recommendations` 带 reason、来源、状态与是否需要重新核验。显式 `--detail full` 才返回完整 metadata、core、maintenance、最多 32 个 task 和最多 32 个 recommendations，供审计或诊断。两种模式都只读，不修复、归档、迁移或写索引；`partial`、`invalid`、`inconclusive`、`truncated` 和未初始化必须可区分。
+brief（version 3）验证 Memory 并计算 metadata、core、maintenance 与推荐，但只返回 `projectSummary`、`taskSummaries`（最多四个 active task）、Memory state、最多八个 recommendations、扫描预算与原因和 `omitted`；输出受 32 KiB/400 行硬预算约束，超限按稳定顺序降级并报告 `budget-exhausted/inconclusive`，不把省略 section 伪装成不存在。`memoryRecommendations` 是唯一推荐输出，带 reference、reasonCodes 与是否需要重新核验；不再保留 `memory.recommended` 兼容别名。显式 `--detail full` 才返回完整 metadata、core、maintenance 与更多 task/recommendations，供审计或诊断，同样有独立预算。两种模式都只读，不修复、归档、迁移或写索引；`partial`、`invalid`、`inconclusive`、`truncated` 和未初始化必须可区分。
 
 按 recommendations 的稳定顺序加载与当前任务相关的正文：blocked/active core 优先，维护候选次之，过期和已关闭输入不能挤占当前工作；同一引用合并原因和来源。不因被推荐就读取无关正文，也不递归读取 archive。随后必须回到代码、测试、契约或正式文档核对；bootstrap 不授予 mutation 权限。
 
@@ -71,11 +71,11 @@ brief 验证 Memory 并计算 metadata、core、maintenance 与推荐，但只�
 
 生命周期分为绑定工作流的 `workstream` 与跨任务的 `durable`。工作流结束后关闭前者；稳定结论进入正式 docs、ADR、测试、schema、lint 或 CI 后再 supersede 后者。`verbatim` 模式逐字保存用户原始字节；概括、补全和解释使用 `summary`，不得把摘要伪装成原话。精确字段和安全输入方式只在 reference 中加载。
 
-经验只通过 typed lesson/failure 流程写入；高价值分析、评审或调研只通过 typed finding 写入，并保留结论、理由、应用、证据和来源。非权威 finding 不得自称 formal fact；Handoff 的状态和过期由长任务 owner 管理。新 typed 文档必须有与主题一致的 purpose/description，维护报告可提出 split proposal，但 proposal 不授权自动重写。
+经验只通过 typed experience 写入（旧 typed lesson/failure 子类型已并入 experience，不再单独区分）；高价值分析、评审或调研只通过 typed finding 写入，并保留结论、理由、应用、证据和来源。非权威 finding 不得自称 formal fact；Handoff 的状态和过期由长任务 owner 管理。新 typed 文档必须有与主题一致的 purpose/description，维护报告可提出 split proposal，但 proposal 不授权自动重写。
 
 ## 自动沉淀触发
 
-每个用户回合在交付前都必须执行一次有界的沉淀判定：检查本回合是否产生跨回合仍有价值的用户约束、高价值分析、可复用经验或失败经验、未完成交接；命中时调用对应 typed writer（`capture-input`、`capture-finding`、`capture-experience` 或 `handoff`），并在写入后校验结果。宿主没有 session-end、turn-end 或 compaction hook 时，Agent 仍须在最终回复前自行调用 Harness CLI；没有匹配 writer、来源不足、未初始化或安全检查失败时保留 `proposed`/`blocked`，不得假装已沉淀。低价值、一次性、可廉价恢复的信息跳过。整个判定、写入、校验过程保持静默。
+每个用户回合在交付前都必须执行一次有界的沉淀判定：检查本回合是否产生跨回合仍有价值的用户约束、高价值分析、可复用经验或失败经验、未完成交接；命中时调用对应 typed writer——统一走 `memory capture` 固定管线（discover-candidates → evaluate-capture → writer/proposal → check → event），交接用 `memory capture-handoff`，画像用 `reconcile-profile`——并在写入后校验结果。宿主没有 session-end、turn-end 或 compaction hook 时，Agent 仍须在最终回复前自行调用 Harness CLI；没有匹配 writer、来源不足、未初始化或安全检查失败时保留 `proposed`/`blocked`，不得假装已沉淀。低价值、一次性、可廉价恢复的信息跳过。整个判定、写入、校验过程保持静默。
 
 ## 输出可见性
 
@@ -92,11 +92,11 @@ brief 验证 Memory 并计算 metadata、core、maintenance 与推荐，但只�
 
 ## 维护与安全
 
-- `core.md` 只指向 active/blocked 或高价值记忆；complete/superseded 内容确认无活跃引用后再归档。
+- 派生 Core 只投影 active/blocked 或高价值记忆；complete/superseded 内容确认无活跃引用后再归档。Core 不可手写，`memory check` 校验其可达性。
 - 维护报告默认只读，区分 `none`、`proposed`、`unchanged`、`not-evaluated`、`inconclusive` 和执行失败；任何候选都不授权自动修复、关闭或归档。
 - Memory 扫描必须有界；截断时未命中只能是 `inconclusive`。托管 Markdown 使用 SafePath、secret scan、锁、原子替换和失败回滚，拒绝 symlink、特殊文件和越界路径。
 - `.agent-docs/host-evals/` 是 Host Eval 证据隔离区，不属于 Memory 扫描；必须单独运行 `pnpm run eval:validate`。`.agent-docs` 被忽略不等于可存秘密。
 
 Task 的机器状态与 progress memory 是分离表示；验收账本记录机械证据，但不是签名、防篡改日志或语义评审器。高风险 predicate 应由用户或 CI/Host-owned verifier 持有。
 
-需要 metadata schema、payload 字段、maintenance budget、repair 分类、curation apply、关系报告或精确命令时，按需加载 [Memory contracts reference](../references/memory-contracts.md)。
+需要 metadata schema、payload 字段、maintenance budget、存储恢复分类、curation apply、关系报告或精确命令时，按需加载 [Memory contracts reference](../references/memory-contracts.md)。

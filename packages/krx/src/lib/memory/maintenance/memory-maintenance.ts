@@ -1,229 +1,248 @@
-import { existsSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
-import { parseFrontmatterDocument } from '../../contract/frontmatter.js';
+import type { Runtime } from '../../../types.js';
+import type { WorkflowRelationReport } from '../../contract/workflow-relations.js';
+import { coreUnreachableDocuments, staleCoreEntries } from '../storage/core-projection.js';
+import type { SqliteConnection } from '../storage/driver/contracts.js';
+import { boundedAll, storageQueryRowLimit } from '../storage/storage-db.js';
+import type { DocumentRow } from '../storage/storage-rows.js';
+import { resolveStorageScope, withStorageRead } from '../storage/storage-transaction.js';
 import {
-  buildWorkflowRelationReport,
-  type WorkflowRelationReport,
-} from '../../contract/workflow-relations.js';
-import { toPosixPath } from '../../filesystem/posix-path.js';
-import { type MemoryCoreBudgetReport, memoryCoreBudget } from '../core/memory-core-budget.js';
-import { purposeMaintenanceDiagnostics } from '../core/memory-document-purpose.js';
-import { isInside, markdownFiles, readMemoryDocument } from '../core/memory-path.js';
-import {
-  contentMemoryReferences,
-  isOpaqueMemoryContent,
-  metadataReferences,
-} from '../core/memory-validation.js';
-import {
-  analyzeMaintenanceDocuments,
-  type MaintenanceParsedDocument,
-} from './memory-maintenance-analysis.js';
-import {
-  buildMemoryMaintenanceCandidates,
-  type MemoryMaintenanceCandidate,
-  summarizeMemoryMaintenance,
-} from './memory-maintenance-candidates.js';
+  type SourceMaintenanceReport,
+  sourceMaintenanceReport,
+} from './memory-source-maintenance.js';
 
 /**
- * Reads the project workflow relations for a project memory root. Injected by
- * callers (command layer, bootstrap, health, repair) so the maintenance report
- * keeps its full relations content without memory importing workflow I/O.
+ * Schema 2 synchronous maintenance (design §4.3.3). Report-only: it reads the
+ * managed SQLite store and the device-local verification records, and emits
+ * typed candidates with stable reasonCodes. It never repairs, closes, archives
+ * or deletes; those stay behind the explicit typed lifecycle commands.
  */
-export type ProjectRelationsReader = (
-  projectRoot: string,
-  memoryRoot: string,
-) => WorkflowRelationReport;
+interface MemoryMaintenanceCandidate {
+  id: string;
+  memoryId: string;
+  category: 'lifecycle' | 'source-verification' | 'core-reachability' | 'supersession';
+  reasonCode: string;
+  outcome: 'proposed' | 'inconclusive';
+  suggestedAction: 'archive' | 'close' | 'reverify' | 'inspect-source' | 'review';
+  risk: 'low' | 'medium' | 'high';
+  evidence: string[];
+}
 
 export interface MemoryMaintenanceReport {
   version: 2;
   mode: 'report-only';
   root: string;
-  totalFiles: number;
-  scan: { status: 'complete'; filesExamined: number };
+  namespace: string;
+  totalDocuments: number;
+  scan: { status: 'complete'; documentsExamined: number };
   execution: { status: 'succeeded'; reasonCode: 'report-generated' };
   mutation: { status: 'unchanged'; reasonCode: 'report-only' };
-  summary: ReturnType<typeof summarizeMemoryMaintenance>;
+  summary: { result: 'none' | 'candidates'; totalCandidates: number };
   candidates: MemoryMaintenanceCandidate[];
-  eligibility: {
-    status: 'not-evaluated';
-    evaluated: 0;
-    notEvaluated: number;
-    total: number;
-    coverage: 0;
-    reasonCode: 'maintenance-eligibility-input-unavailable';
-  };
+  sourceVerification: SourceMaintenanceReport;
   unindexed: string[];
   expiredWorking: string[];
   closed: string[];
-  duplicateTitles: Array<{ title: string; paths: string[] }>;
+  duplicateTitles: Array<{ title: string; memoryIds: string[] }>;
   supersessionCycles: string[][];
+  staleCoreEntries: string[];
   activeInputCount: number;
-  genericActionInputs: string[];
-  workstreamInputs: string[];
-  genericDescriptions: string[];
-  duplicatePurposes: Array<{ purpose: string; paths: string[] }>;
-  splitProposals: Array<{ path: string; reasons: string[] }>;
-  coreBudget: MemoryCoreBudgetReport;
   relations: WorkflowRelationReport;
 }
 
-function portablePath(root: string, path: string): string {
-  return toPosixPath(relative(root, path));
-}
-
-function referenceIdentity(value: string): string {
-  return value
-    .replace(/^memory:/, '')
-    .replace(/\.md$/, '')
-    .toLowerCase();
-}
-
-function readDocuments(root: string, files: string[]): MaintenanceParsedDocument[] {
-  return files.map((path) => {
-    const content = readMemoryDocument(path);
-    const parsed = parseFrontmatterDocument(content);
-    const metadata = parsed.metadata;
-    const bodyReferences = isOpaqueMemoryContent(metadata, { root, path })
-      ? []
-      : contentMemoryReferences(content);
-    const references = [...bodyReferences, ...metadataReferences(metadata)].map((reference) =>
-      referenceIdentity(reference),
-    );
-    return { name: portablePath(root, path), metadata, references, body: parsed.body };
-  });
-}
-
-function reachableReferences(documents: MaintenanceParsedDocument[]): Set<string> {
-  const byReference = new Map(
-    documents.map((document) => [referenceIdentity(document.name), document]),
-  );
-  const reachable = new Set<string>();
-  const pending = byReference.has('core') ? ['core'] : [];
-  while (pending.length > 0) {
-    const reference = pending.pop();
-    if (!reference || reachable.has(reference)) continue;
-    reachable.add(reference);
-    const document = byReference.get(reference);
-    if (!document) continue;
-    for (const child of document.references) {
-      if (byReference.has(child) && !reachable.has(child)) pending.push(child);
-    }
-  }
-  return reachable;
-}
-
-function lifecycleLists(documents: MaintenanceParsedDocument[], today: string) {
-  const reachable = reachableReferences(documents);
-  const unindexed: string[] = [];
-  const expiredWorking: string[] = [];
-  const closed: string[] = [];
-  for (const { name, metadata } of documents) {
-    if (name === 'README.md' || name === 'core.md') continue;
-    const status = String(metadata.get('status') || '');
-    const active = ['active', 'blocked'].includes(status);
-    if (active && !reachable.has(referenceIdentity(name))) unindexed.push(name);
-    if (
-      active &&
-      metadata.get('memory-kind') === 'working' &&
-      typeof metadata.get('expires') === 'string' &&
-      String(metadata.get('expires')) < today
-    ) {
-      expiredWorking.push(name);
-    }
-    if (['complete', 'superseded'].includes(status)) closed.push(name);
-  }
+function lifecycleCandidate(
+  memoryId: string,
+  category: MemoryMaintenanceCandidate['category'],
+  reasonCode: string,
+  suggestedAction: MemoryMaintenanceCandidate['suggestedAction'],
+  risk: MemoryMaintenanceCandidate['risk'],
+  evidence: string[],
+): MemoryMaintenanceCandidate {
   return {
-    unindexed: unindexed.sort(),
-    expiredWorking: expiredWorking.sort(),
-    closed: closed.sort(),
+    id: `${category}:${reasonCode}:${memoryId}`,
+    memoryId,
+    category,
+    reasonCode,
+    outcome: 'proposed',
+    suggestedAction,
+    risk,
+    evidence,
   };
 }
 
-function missingSourceRefs(projectRoot: string | null, sourceRefs: string[]): string[] {
-  if (projectRoot === null) return [];
-  return sourceRefs.filter((reference) => {
-    if (
-      !reference ||
-      isAbsolute(reference) ||
-      reference.includes(':') ||
-      /^<.*>$/u.test(reference)
-    ) {
-      return false;
+function supersessionCycles(db: SqliteConnection): string[][] {
+  const edges = new Map<string, string>();
+  const rows = boundedAll<{ source_memory_id: string; target_memory_id: string }>(
+    db,
+    `SELECT source_memory_id, target_memory_id FROM memory_links
+     WHERE relation = 'superseded-by' ORDER BY source_memory_id LIMIT 4096`,
+    [],
+    4096,
+  );
+  for (const row of rows) edges.set(row.source_memory_id, row.target_memory_id);
+  const cycles: string[][] = [];
+  const visited = new Set<string>();
+  for (const start of edges.keys()) {
+    if (visited.has(start)) continue;
+    const path: string[] = [];
+    const index = new Map<string, number>();
+    let current: string | undefined = start;
+    while (current !== undefined && !visited.has(current)) {
+      if (index.has(current)) {
+        cycles.push(path.slice(index.get(current)));
+        break;
+      }
+      index.set(current, path.length);
+      path.push(current);
+      current = edges.get(current);
     }
-    const target = resolve(projectRoot, reference);
-    return isInside(projectRoot, target) && !existsSync(target);
-  });
+    for (const node of path) visited.add(node);
+  }
+  return cycles.map((cycle) => [...cycle].sort()).sort((a, b) => a.join().localeCompare(b.join()));
+}
+
+function duplicateTitles(
+  rows: readonly DocumentRow[],
+): Array<{ title: string; memoryIds: string[] }> {
+  const byTitle = new Map<string, string[]>();
+  for (const row of rows) {
+    if (!['active', 'blocked'].includes(row.status)) continue;
+    const title = row.title.trim().toLowerCase();
+    if (!title) continue;
+    byTitle.set(title, [...(byTitle.get(title) ?? []), row.memory_id]);
+  }
+  return [...byTitle.entries()]
+    .filter(([, ids]) => ids.length > 1)
+    .map(([title, memoryIds]) => ({ title, memoryIds: memoryIds.sort() }))
+    .sort((a, b) => a.title.localeCompare(b.title));
+}
+
+function scanLifecycle(
+  rows: readonly DocumentRow[],
+  today: string,
+): { expiredWorking: string[]; closed: string[]; activeInputCount: number } {
+  const expiredWorking: string[] = [];
+  const closed: string[] = [];
+  let activeInputCount = 0;
+  for (const row of rows) {
+    const active = ['active', 'blocked'].includes(row.status);
+    if (active && row.kind === 'input') activeInputCount += 1;
+    if (active && row.kind === 'working' && row.expires_at !== null && row.expires_at < today) {
+      expiredWorking.push(row.memory_id);
+    }
+    if (['complete', 'superseded'].includes(row.status)) closed.push(row.memory_id);
+  }
+  return { expiredWorking, closed, activeInputCount };
+}
+
+function buildCandidates(input: {
+  expiredWorking: string[];
+  closed: string[];
+  unindexed: string[];
+  cycles: string[][];
+  source: SourceMaintenanceReport;
+}): MemoryMaintenanceCandidate[] {
+  const candidates: MemoryMaintenanceCandidate[] = [];
+  for (const memoryId of input.expiredWorking) {
+    candidates.push(
+      lifecycleCandidate(memoryId, 'lifecycle', 'expired-working', 'archive', 'low', [
+        'working memory past expires_at',
+      ]),
+    );
+  }
+  for (const memoryId of input.closed) {
+    candidates.push(
+      lifecycleCandidate(memoryId, 'lifecycle', 'closed-not-archived', 'archive', 'low', [
+        'status is complete or superseded',
+      ]),
+    );
+  }
+  for (const memoryId of input.unindexed) {
+    candidates.push(
+      lifecycleCandidate(memoryId, 'core-reachability', 'core-unreachable', 'review', 'medium', [
+        'active document missing from derived Core',
+      ]),
+    );
+  }
+  for (const cycle of input.cycles) {
+    for (const memoryId of cycle) {
+      candidates.push(
+        lifecycleCandidate(memoryId, 'supersession', 'supersession-cycle', 'review', 'high', [
+          `cycle: ${cycle.join(' -> ')}`,
+        ]),
+      );
+    }
+  }
+  for (const item of input.source.candidates) {
+    candidates.push({
+      id: item.id,
+      memoryId: item.memoryId,
+      category: 'source-verification',
+      reasonCode: item.reasonCode,
+      outcome: item.outcome,
+      suggestedAction: item.suggestedAction,
+      risk: item.risk,
+      evidence: item.evidence,
+    });
+  }
+  return candidates.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 export function memoryMaintenanceReport(
-  root: string,
-  today: string,
-  projectRelations?: ProjectRelationsReader,
-  projectRoot: string | null = null,
+  runtime: Runtime,
+  scopeInput: string,
+  {
+    today,
+    readRelations,
+  }: {
+    today: string;
+    readRelations: (runtime: Runtime, scopeInput: string) => WorkflowRelationReport;
+  },
 ): MemoryMaintenanceReport {
-  const project = projectRoot;
-  const files = markdownFiles(root, { archive: false });
-  const documents = readDocuments(root, files);
-  const lifecycle = lifecycleLists(documents, today);
-  const analysis = analyzeMaintenanceDocuments(documents);
-  const purposes = purposeMaintenanceDiagnostics(documents);
-  const corePath = files.find((path) => portablePath(root, path) === 'core.md');
-  if (!corePath) throw new Error(`Memory core is missing: ${root}`);
-
-  const analysisReport = {
-    ...lifecycle,
-    ...analysis,
-    ...purposes,
-    coreBudget: memoryCoreBudget(readMemoryDocument(corePath)),
-  };
-  const candidates = buildMemoryMaintenanceCandidates(
-    analysisReport,
-    documents.map(({ name, metadata, references }) => ({
-      name,
-      documentType: String(metadata.get('type') || ''),
-      status: String(metadata.get('status') || ''),
-      memoryKind: String(metadata.get('memory-kind') || ''),
-      sourceRefs: Array.isArray(metadata.get('source-refs'))
-        ? (metadata.get('source-refs') as unknown[]).filter(
-            (value): value is string => typeof value === 'string' && value.trim().length > 0,
-          )
-        : [],
-      missingSourceRefs: missingSourceRefs(
-        project,
-        Array.isArray(metadata.get('source-refs'))
-          ? (metadata.get('source-refs') as unknown[]).filter(
-              (value): value is string => typeof value === 'string' && value.trim().length > 0,
-            )
-          : [],
-      ),
-      references,
-    })),
-  );
-
-  return {
-    version: 2,
-    mode: 'report-only',
-    root,
-    totalFiles: files.length,
-    scan: { status: 'complete', filesExamined: files.length },
-    execution: { status: 'succeeded', reasonCode: 'report-generated' },
-    mutation: { status: 'unchanged', reasonCode: 'report-only' },
-    summary: summarizeMemoryMaintenance(candidates),
-    candidates,
-    eligibility: {
-      status: 'not-evaluated',
-      evaluated: 0,
-      notEvaluated: candidates.length,
-      total: candidates.length,
-      coverage: 0,
-      reasonCode: 'maintenance-eligibility-input-unavailable',
-    },
-    relations:
-      project !== null && projectRelations
-        ? projectRelations(project, root)
-        : buildWorkflowRelationReport([], []),
-    ...analysisReport,
-  };
+  const scope = resolveStorageScope(runtime, scopeInput);
+  const relations = readRelations(runtime, scopeInput);
+  return withStorageRead(runtime, scopeInput, (db) => {
+    const rows = boundedAll<DocumentRow>(
+      db,
+      'SELECT * FROM memory_documents ORDER BY memory_id LIMIT ?',
+      [storageQueryRowLimit],
+      storageQueryRowLimit,
+    );
+    const unindexed = coreUnreachableDocuments(db);
+    const staleCore = staleCoreEntries(db);
+    const { expiredWorking, closed, activeInputCount } = scanLifecycle(rows, today);
+    const cycles = supersessionCycles(db);
+    const source = sourceMaintenanceReport({
+      stateRoot: runtime.stateRoot,
+      root: scope.root,
+      db,
+      namespace: scope.namespace,
+      identity: { projectId: scope.context.projectId, workspaceId: scope.context.workspaceId },
+      projectRoot: scope.context.projectRoot,
+    });
+    const candidates = buildCandidates({ expiredWorking, closed, unindexed, cycles, source });
+    return {
+      version: 2,
+      mode: 'report-only',
+      root: scope.root,
+      namespace: scope.namespace,
+      totalDocuments: rows.length,
+      scan: { status: 'complete', documentsExamined: rows.length },
+      execution: { status: 'succeeded', reasonCode: 'report-generated' },
+      mutation: { status: 'unchanged', reasonCode: 'report-only' },
+      summary: {
+        result: candidates.length > 0 ? 'candidates' : 'none',
+        totalCandidates: candidates.length,
+      },
+      candidates,
+      sourceVerification: source,
+      unindexed: unindexed.sort(),
+      expiredWorking: expiredWorking.sort(),
+      closed: closed.sort(),
+      duplicateTitles: duplicateTitles(rows),
+      supersessionCycles: cycles,
+      staleCoreEntries: staleCore.sort(),
+      activeInputCount,
+      relations,
+    };
+  });
 }
-
-export { memoryMaintenanceWarnings } from './memory-maintenance-warnings.js';

@@ -56,7 +56,7 @@ export function metadataReferences(metadata: Map<string, unknown>): string[] {
   return values.filter((value) => value.startsWith('memory:'));
 }
 
-export function isOpaqueMemoryContent(
+function isOpaqueMemoryContent(
   metadata: Map<string, unknown>,
   location?: { root: string; path: string },
 ): boolean {
@@ -91,24 +91,6 @@ function validateParsedMemoryDocument(
     failures += 1;
   }
   return failures;
-}
-
-export function validateMemoryDocument(
-  root: string,
-  path: string,
-  content: string,
-  io: Io,
-  { rootKind = 'auto' }: { rootKind?: MemoryRootKind } = {},
-): number {
-  const safeIo = redactingIo(io);
-  let frontmatter: FrontmatterResult;
-  try {
-    frontmatter = parseFrontmatterDocument(content);
-  } catch (error) {
-    safeIo.error(`Invalid memory frontmatter: ${path}: ${String(error)}`);
-    return 1;
-  }
-  return validateParsedMemoryDocument(root, path, content, frontmatter, safeIo, rootKind);
 }
 
 function discoveredMemoryFiles(

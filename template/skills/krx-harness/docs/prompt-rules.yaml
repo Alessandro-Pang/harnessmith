@@ -30,7 +30,7 @@ rules:
     owner: project-agent-docs
     principle: Every user turn gets one bounded capture decision before delivery.
     rationale: Typed writers cannot help when the Agent never evaluates high-value constraints, findings, experience, or unfinished work.
-    action: Before delivery, decide whether the turn produced a user constraint, high-value analysis, reusable experience, or unfinished handoff; use capture-input, capture-finding, capture-experience, or handoff, then verify.
+    action: Before delivery, decide whether the turn produced a user constraint, high-value analysis, reusable experience, or unfinished handoff; run the fixed memory capture pipeline (discover-candidates, evaluate-capture, capture) or capture-handoff, then verify.
     fallback: Preserve an auditable proposal or inconclusive payload for the next turn without claiming automatic persistence.
     guarantee: guided
     enforcedBy: agent
@@ -54,7 +54,8 @@ rules:
       verification:
         - packages/cli/src/__tests__/preflight-architecture.test.ts
         - packages/krx/src/__tests__/memory-write-safety.test.ts
-        - packages/krx/src/__tests__/memory-handoff-safety.test.ts
+        - packages/krx/src/__tests__/memory-storage-write.test.ts
+        - packages/krx/src/__tests__/handoff-claims.test.ts
 
   - id: task-completion-gate
     owner: long-running-tasks
@@ -87,7 +88,7 @@ rules:
         - packages/krx/src/commands/memory/memory-curation.ts
         - packages/krx/src/lib/memory/curation/memory-curation-documents.ts
       verification:
-        - packages/krx/src/__tests__/memory-curation.test.ts
+        - packages/krx/src/__tests__/memory-curation-schema2.test.ts
         - packages/krx/src/__tests__/task-core-safety.test.ts
     confusingWith: [task-completion-gate]
 
@@ -146,7 +147,7 @@ rules:
   - id: execution-loop-guidance
     owner: operating-model
     principle: Non-trivial tasks advance through explicit framing, observation, action, verification, and delivery states.
-    rationale: A checklist without intermediate outputs lets the Agent skip evidence collection, continue after changed conditions, or report an unverified result.
+    rationale: A checklist without intermediate outputs lets the Agent skip evidence collection, proceed after changed conditions, or report an unverified result.
     action: Keep one current claim, one next action, expected evidence, and stop condition; after each tool or verifier result, update the next action.
     fallback: Stop at the current state and report blocked or inconclusive when the next action, evidence, or authorization is unclear.
     guarantee: guided
@@ -159,7 +160,7 @@ rules:
     owner: tool-routing
     principle: Authorization blockers use an available host interaction path before the Agent stops.
     rationale: A prompt that forbids an action without requesting a one-shot decision leaves interactive Hosts waiting for a new chat turn.
-    action: Complete non-blocked work, call an explicitly advertised host approval or question capability, and continue only the exact action permitted by its result.
+    action: Complete non-blocked work, call an explicitly advertised host approval or question capability, and proceed only with the exact action permitted by its result.
     fallback: Keep the task blocked with a concrete nextAction when the capability is absent or returns denied, cancelled, or timeout; never treat the result as future authorization.
     guarantee: host-dependent
     enforcedBy: host
@@ -222,7 +223,7 @@ rules:
         - packages/krx/src/cli.ts
         - packages/krx/src/lib/filesystem/command-payload.ts
       verification:
-        - packages/krx/src/__tests__/memory-payload-file.test.ts
+        - packages/krx/src/__tests__/audit.test.ts
 
   - id: host-event-delivery
     owner: observability

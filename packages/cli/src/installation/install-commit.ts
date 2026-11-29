@@ -35,9 +35,15 @@ function assertCommitPaths(prepared: PreparedInstall, stamp: string): void {
  * Move staged outputs into place and write this layer's record. Replaced content is kept
  * as a sibling `.backup-<stamp>` rename so `rollbackInstall` can restore it until the
  * overall install succeeds. Every output is a regular file, so a single rename transaction
- * covers both the backup and the publish.
+ * covers both the backup and the publish. `committedOutputs` deduplicates shared canonical
+ * instruction targets already written by an earlier adapter in the same batch: the file is
+ * written once, while every peer record still owns it with the same checksum.
  */
-export function commitInstall(prepared: PreparedInstall, stamp = timestamp()): PreparedInstall {
+export function commitInstall(
+  prepared: PreparedInstall,
+  stamp = timestamp(),
+  committedOutputs?: Map<string, string>,
+): PreparedInstall {
   const { scope } = prepared;
   assertCommitPaths(prepared, stamp);
   for (const output of prepared.outputs) {
@@ -45,15 +51,24 @@ export function commitInstall(prepared: PreparedInstall, stamp = timestamp()): P
     assertSafeOutputPath(scope, output, output.destination);
     if (entryExists(output.destination)) {
       const stagedDigest = digestPath(output.staged);
+      const sharedCommitted = output.peers?.length
+        ? committedOutputs?.get(output.destination)
+        : undefined;
       const unchanged =
-        output.managed && stagedDigest !== null && stagedDigest === digestPath(output.destination);
-      if (unchanged) continue;
+        stagedDigest !== null &&
+        stagedDigest === digestPath(output.destination) &&
+        (output.managed || sharedCommitted === stagedDigest);
+      if (unchanged) {
+        committedOutputs?.set(output.destination, stagedDigest);
+        continue;
+      }
       const backup = `${output.destination}.backup-${stamp}`;
       renameSync(output.destination, backup);
       prepared.backups.push({ original: output.destination, backup });
     }
     renameSync(output.staged, output.destination);
     prepared.installed.push(output.destination);
+    committedOutputs?.set(output.destination, digestPath(output.destination) ?? '');
   }
   for (const ignore of scope.localIgnoreFiles || []) {
     assertSafePath(ignoreRoot(scope, ignore), ignore.path);
@@ -67,7 +82,7 @@ export function commitInstall(prepared: PreparedInstall, stamp = timestamp()): P
     renameSync(scope.record, prepared.recordBackup);
   }
   const record: InstallRecord = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     adapter: scope.name,
     packageVersion,
     installedAt: new Date().toISOString(),

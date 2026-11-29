@@ -24,7 +24,11 @@ import {
   writeTaskWithProgress,
 } from '../../lib/task/task-store.js';
 import type { Io, Runtime, TaskCheckpoint, TaskRecord } from '../../types.js';
-import { writableTaskMemoryRoot } from './task-context.js';
+import {
+  assertTaskIdentity,
+  type WritableTaskContext,
+  writableTaskContext,
+} from './task-context.js';
 
 export function assertSafeTaskRequest(
   subject: string,
@@ -42,16 +46,18 @@ function checkpointTaskAtRoot(
   { summary, nextAction, status, evidence = [], json = false }: CheckpointOptions,
   io: Io,
   loaded: ReturnType<typeof readTask> | undefined,
-  memoryRoot: string,
+  context: WritableTaskContext,
 ): TaskRecord {
+  const memoryRoot = context.memoryRoot;
   const normalizedSummary = summary?.trim() || '';
   const { path, value: task, snapshot } = loaded ?? readTask(root, id, memoryRoot);
+  assertTaskIdentity(task, context);
   assertTaskMutable(task);
   const time = now();
   const checkpoint: TaskCheckpoint = {
     time,
     summary: normalizedSummary,
-    evidence: captureTaskEvidence(evidence, snapshot, time, task.id, null),
+    evidence: captureTaskEvidence(evidence, snapshot, time, task.id, null, task.workspaceId),
   };
   if (nextAction !== undefined) checkpoint.nextAction = nextAction;
   task.checkpoints.push(checkpoint);
@@ -104,7 +110,7 @@ export function checkpointTask(
   if (status && !isCheckpointStatus(status))
     throw new Error(`Checkpoint cannot close a task; use task close --status ${status}`);
   const root = projectRoot(project);
-  const memoryRoot = writableTaskMemoryRoot(runtime, root);
+  const context = writableTaskContext(runtime, root);
   return withTaskLock(
     root,
     id,
@@ -115,9 +121,9 @@ export function checkpointTask(
         { summary, nextAction, status, evidence, json },
         io,
         undefined,
-        memoryRoot,
+        context,
       ),
-    { memoryRoot },
+    { memoryRoot: context.memoryRoot },
   );
 }
 
@@ -144,13 +150,14 @@ export function closeTask(
   if (status === 'blocked' && !nextAction)
     throw new Error('Blocked closure requires a next action: --next <text>');
   const root = projectRoot(options.project || process.cwd());
-  const memoryRoot = writableTaskMemoryRoot(runtime, root);
+  const context = writableTaskContext(runtime, root);
   return withTaskLock(
     root,
     options.id,
     () => {
-      const loaded = readTask(root, options.id as string, memoryRoot);
+      const loaded = readTask(root, options.id as string, context.memoryRoot);
       const { value: task, snapshot } = loaded;
+      assertTaskIdentity(task, context);
       assertTaskMutable(task);
       if (status === 'complete') assertTaskCanComplete(task, snapshot);
       return checkpointTaskAtRoot(
@@ -159,9 +166,9 @@ export function closeTask(
         { ...options, ...(nextAction !== undefined ? { nextAction } : {}), status },
         io,
         loaded,
-        memoryRoot,
+        context,
       );
     },
-    { memoryRoot },
+    { memoryRoot: context.memoryRoot },
   );
 }

@@ -51,8 +51,8 @@ hero:
 <section class="home-bento" aria-label="Core capabilities">
   <article class="home-card home-card-hosts">
     <span class="home-card-index">01 / DISTRIBUTE</span>
-    <h2>Write the rules once, use them on eight hosts</h2>
-    <p>The same host-neutral Harness installs into Codex, Cursor, Claude Code, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek Harness, and Pi Agent through adapters. Path resolution, entry placement, and format adaptation stay in the outer layer; upgrades back up the previous layer automatically.</p>
+    <h2>Write the rules once, use them on 48 default hosts</h2>
+    <p>The same host-neutral Harness installs into 48 default hosts (Codex, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek, Pi Agent, and more) through adapters; Claude Code and Cursor are explicit specials. Path resolution, entry placement, and format adaptation stay in the outer layer; upgrades back up the previous layer automatically.</p>
     <div class="host-list" aria-label="Supported hosts">
       <span>Codex</span><span>Cursor</span><span>Claude Code</span><span>OpenCode</span><span>Kimi Code</span><span>Zed Agent</span><span>DeepSeek</span><span>Pi Agent</span>
     </div>

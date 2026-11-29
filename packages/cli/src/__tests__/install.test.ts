@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
+import { defaultAgentNames } from '../adapters/adapter-registry.js';
 
 const packageRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 const cli = join(packageRoot, '..', '..', 'bin', 'kyrbis.mjs');
@@ -99,16 +100,24 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   writeFileSync(join(cursor, 'AGENTS.md'), 'old cursor canonical');
   writeFileSync(join(cursor, 'rules', 'krx-harness.mdc'), 'old cursor');
 
-  const output = execute(root, ['--agent', 'all', '--project', project, '--yes', '--force']);
+  const output = execute(root, [
+    '--agent',
+    'all,claude-code,cursor',
+    '--project',
+    project,
+    '--yes',
+    '--force',
+  ]);
   assert.match(output, /Installed codex/);
   assert.match(output, /Installed cursor/);
-  assert.match(output, /Installed claude/);
+  assert.match(output, /Installed claude-code/);
 
   const codexRules = readFileSync(join(codex, 'AGENTS.md'), 'utf8');
   const claudeRules = readFileSync(join(claude, 'CLAUDE.md'), 'utf8');
   const cursorRules = readFileSync(join(cursor, 'rules', 'krx-harness.mdc'), 'utf8');
   assert.doesNotMatch(codexRules, /\{\{HARNESS_[A-Z_]+\}\}/);
-  assert.ok(codexRules.includes(join(root, 'agent-docs', 'profile.md')));
+  assert.ok(codexRules.includes('memory profile-list --json'));
+  assert.ok(!codexRules.includes(join(root, 'agent-docs', 'profile.md')));
   assert.match(codexRules, /`krx`/);
   for (const instruction of [
     join(codex, 'AGENTS.md'),
@@ -124,8 +133,12 @@ test('installs all adapters, renders instruction files, and preserves legacy use
   assert.match(cursorRules, /alwaysApply: true/);
   assert.match(cursorRules, /managed-by: kyrbis/);
   assert.ok(existsSync(join(codex, '.kyrbis', 'install.json')));
-  assert.ok(existsSync(join(root, 'agent-docs', 'README.md')));
-  assert.ok(existsSync(join(root, 'agent-docs', 'profile.md')));
+  // Schema 2 global Memory is a managed SQLite layout; no README/core/profile.md
+  // fact source is generated (the profile lives in profile_entries).
+  assert.ok(existsSync(join(root, 'agent-docs', 'metadata.sqlite')));
+  assert.ok(existsSync(join(root, 'agent-docs', 'content')));
+  assert.equal(existsSync(join(root, 'agent-docs', 'profile.md')), false);
+  assert.equal(existsSync(join(root, 'agent-docs', 'core.md')), false);
   assert.ok(existsSync(join(root, 'personal-harness', 'AGENTS.md')));
   assert.equal(existsSync(join(root, '.kyrbis', 'dist')), false);
   assert.equal(existsSync(join(root, '.kyrbis', 'scripts')), false);
@@ -251,18 +264,11 @@ test('dry-run reports destinations without creating agent homes', () => {
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'project'));
   const output = execute(root, ['--agent', 'all', '--project', join(root, 'project'), '--dry-run']);
-  for (const adapter of [
-    'codex',
-    'cursor',
-    'claude',
-    'opencode',
-    'kimi',
-    'zed',
-    'deepseek',
-    'pi',
-  ]) {
+  for (const adapter of defaultAgentNames) {
     assert.match(output, new RegExp(`"adapter":"${adapter}"`));
   }
+  assert.doesNotMatch(output, /"adapter":"claude-code"/);
+  assert.doesNotMatch(output, /"adapter":"cursor"/);
   assert.match(output, /"action":"create"/);
   assert.equal(existsSync(join(root, 'codex-home')), false);
   assert.equal(existsSync(join(root, 'claude-home')), false);
@@ -289,13 +295,12 @@ test('json mode emits parseable automation output without terminal decoration', 
     .map((line) => JSON.parse(line));
   assert.deepEqual(
     plans.map(({ adapter }) => adapter),
-    ['codex', 'cursor', 'claude', 'opencode', 'kimi', 'zed', 'deepseek', 'pi'],
+    [...defaultAgentNames],
   );
   assert.equal(plans[0].capabilities.scope, 'global');
-  assert.equal(plans[1].capabilities.scope, 'project');
-  assert.equal(plans[1].capabilities.nativeRuleActivation, 'always');
-  assert.equal(plans[1].capabilities.enforcement.instructions, 'advisory');
-  assert.equal(plans[1].capabilities.enforcement.permissions, 'host-owned');
+  assert.ok(plans.every((plan) => plan.capabilities.scope === 'global'));
+  assert.equal(plans[0].capabilities.enforcement.instructions, 'advisory');
+  assert.equal(plans[0].capabilities.enforcement.permissions, 'host-owned');
   assert.doesNotMatch(preview, /[◆●│]/);
 
   const installed = execute(root, ['install', '--agent', 'codex', '--no-init-global', '--json']);
@@ -399,12 +404,12 @@ test('mutable Harness state stays managed across status and upgrade', () => {
 test('multi-Agent uninstall preflights every target before changing any target', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-lifecycle-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  execute(root, ['--agent', 'codex,claude']);
+  execute(root, ['--agent', 'codex,claude-code']);
   const codexRules = join(root, 'codex-home', 'AGENTS.md');
   const claudeRules = join(root, 'claude-home', 'CLAUDE.md');
   writeFileSync(claudeRules, `${readFileSync(claudeRules, 'utf8')}\nuser edit\n`);
 
-  const result = executeResult(root, ['uninstall', '--agent', 'codex,claude']);
+  const result = executeResult(root, ['uninstall', '--agent', 'codex,claude-code']);
   assert.equal(result.status, 3);
   assert.match(result.stderr, /modified/);
   assert.ok(existsSync(codexRules));
@@ -416,7 +421,7 @@ test('overlapping Agent homes are rejected before creating files', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-overlap-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const shared = join(root, 'shared-home');
-  const result = executeResult(root, ['--agent', 'codex,claude', '--dry-run'], {
+  const result = executeResult(root, ['--agent', 'codex,claude-code', '--dry-run'], {
     CODEX_HOME: shared,
     CLAUDE_CONFIG_DIR: shared,
   });

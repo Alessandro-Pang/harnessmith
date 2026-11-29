@@ -14,6 +14,7 @@ import { checkDocs } from './preflight-docs.js';
 import { checkBranch } from './preflight-git.js';
 import { checkNoFlatSourceFiles } from './preflight-layout.js';
 import { checkPackage } from './preflight-package.js';
+import { checkCommandRegistration, checkSchema2MemoryPurity } from './preflight-schema-contract.js';
 import {
   checkSharedPackageImports,
   checkSharedPackageManifest,
@@ -110,6 +111,8 @@ function checkCli(): void {
   checkSharedPackageImports(join(root, 'packages', 'shared', 'src'), check);
   checkSharedPackageManifest(join(root, 'packages', 'shared', 'package.json'), check);
   checkAreaImportCycles(join(root, 'packages', 'shared', 'src'), check);
+  checkSchema2MemoryPurity(join(root, 'packages', 'krx', 'src'), check);
+  checkCommandRegistration(join(root, 'packages', 'krx', 'src'), check);
   checkBranch(root, check);
   checkPackage(root, harnessRoot, check);
   const cli = join(root, 'bin', 'kyrbis.mjs');
@@ -123,8 +126,8 @@ function checkCli(): void {
   };
   check(versionContract.version === 1, 'Harness version contract must remain version 1');
   check(Boolean(versionContract.harnessVersion), 'Harness version contract is missing version');
-  check(versionContract.schemaVersion === 3, 'Harness task schema version is unsupported');
-  check(versionContract.memorySchemaVersion === 1, 'Harness memory schema version is unsupported');
+  check(versionContract.schemaVersion === 4, 'Harness task schema version is unsupported');
+  check(versionContract.memorySchemaVersion === 2, 'Harness memory schema version is unsupported');
 
   checkBuiltCliAdapters({ outerCli: cli, runtimeCli, runNode, check });
 }

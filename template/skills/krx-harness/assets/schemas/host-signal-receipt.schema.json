@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:host-signal-receipt:v1",
+  "title": "Minimal deterministic host signal receipt (design §4.5)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "signalId",
+    "event",
+    "receivedAt",
+    "payload",
+    "commandExact",
+    "pointers",
+    "workspace",
+    "host"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "signalId": { "type": "string", "pattern": "^sig_[a-f0-9]{32}$" },
+    "event": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "receivedAt": { "type": "string", "minLength": 1 },
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "digest"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+      }
+    },
+    "commandExact": { "type": "string", "minLength": 1 },
+    "pointers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "handoff"],
+      "properties": {
+        "task": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": { "id": { "type": "string", "minLength": 1 } }
+        },
+        "handoff": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["sessionBase", "handoffGeneration"],
+          "properties": {
+            "sessionBase": { "type": "string", "minLength": 3 },
+            "handoffGeneration": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cwd", "projectId", "workspaceId"],
+      "properties": {
+        "cwd": { "type": "string", "minLength": 1 },
+        "projectId": { "type": ["string", "null"] },
+        "workspaceId": { "type": ["string", "null"] }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session", "transcriptPath"],
+      "properties": {
+        "session": { "type": ["string", "null"] },
+        "transcriptPath": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

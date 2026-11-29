@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import { execaSync } from 'execa';
-import type { ProjectSnapshot, TaskEvidence } from '../../types.js';
+import type { ProjectSnapshot, TaskEvidence, TaskVerifier } from '../../types.js';
 import { projectSnapshot } from '../workspace/project-snapshot.js';
 import { captureScopeDigests, fileDigest } from './task-verification-scope.js';
 
@@ -15,6 +15,12 @@ export interface MechanicalEvidenceInput {
   scope?: string[];
   file?: string;
   timeoutMs?: number;
+}
+
+/** Workspace and pre-bound verifier identity stamped into every harness proof. */
+export interface MechanicalEvidenceIdentity {
+  workspaceId: string;
+  verifier: TaskVerifier;
 }
 
 export interface MechanicalEvidenceResult {
@@ -52,6 +58,7 @@ function commandEvidence(
   recordedAt: string,
   taskId: string,
   criterionId: string,
+  identity: MechanicalEvidenceIdentity,
 ): MechanicalEvidenceResult {
   const command = input.command?.trim();
   if (!command) throw new Error('Command verification requires --command <executable>');
@@ -122,6 +129,7 @@ function commandEvidence(
       criterionId,
       recordedAt,
       cwd: snapshot.root,
+      workspaceId: identity.workspaceId,
       head: snapshot.head,
       workspaceDigest: snapshot.workspaceDigest,
       scopeDigests,
@@ -131,6 +139,7 @@ function commandEvidence(
       signal,
       timedOut,
       outputDigest: sha256(stdout, '\0stderr\0', stderr),
+      verifier: identity.verifier,
     },
   };
 }
@@ -141,9 +150,10 @@ export function mechanicallyVerifyEvidence(
   recordedAt: string,
   taskId: string,
   criterionId: string,
+  identity: MechanicalEvidenceIdentity,
 ): MechanicalEvidenceResult {
   if (input.type === 'command' || input.type === 'test') {
-    return commandEvidence(root, input, recordedAt, taskId, criterionId);
+    return commandEvidence(root, input, recordedAt, taskId, criterionId, identity);
   }
   const snapshot = projectSnapshot(root);
   if (input.type === 'file') {
@@ -162,11 +172,13 @@ export function mechanicallyVerifyEvidence(
         criterionId,
         recordedAt,
         cwd: snapshot.root,
+        workspaceId: identity.workspaceId,
         head: snapshot.head,
         workspaceDigest: snapshot.workspaceDigest,
         scopeDigests: [artifact],
         reference: artifact.path,
         artifactDigest: artifact.digest,
+        verifier: identity.verifier,
       },
     };
   }
@@ -187,11 +199,13 @@ export function mechanicallyVerifyEvidence(
         criterionId,
         recordedAt,
         cwd: snapshot.root,
+        workspaceId: identity.workspaceId,
         head: snapshot.head,
         workspaceDigest: snapshot.workspaceDigest,
         scopeDigests,
         reference: 'git-workspace',
         artifactDigest: snapshot.workspaceDigest,
+        verifier: identity.verifier,
       },
     };
   }

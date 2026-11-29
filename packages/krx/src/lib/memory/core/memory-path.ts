@@ -5,7 +5,7 @@ import type { Runtime } from '../../../types.js';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { resolveProjectMemoryContext } from '../project/project-memory-context.js';
 
-export const isInside = isPathInside;
+const isInside = isPathInside;
 export const maximumMemoryDocumentBytes = 2 * 1024 * 1024;
 const maximumMemoryRootBytes = 64 * 1024 * 1024;
 

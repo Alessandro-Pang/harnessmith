@@ -18,10 +18,22 @@ import type {
   UserDataPaths,
 } from '../shared/types.js';
 import { installationRenderer } from './install-template.js';
-import { assertScopeContract, plannedOutputs, readInstallRecord } from './records.js';
+import {
+  assertScopeContract,
+  plannedOutputs,
+  readInstallRecord,
+  sharedPeerOwner,
+} from './records.js';
 
-function assertInstallable(scope: Adapter, record: InstallRecord | null, force: boolean): void {
-  const conflicts = plannedOutputs(scope, record).filter(({ action }) => action === 'conflict');
+function assertInstallable(
+  scope: Adapter,
+  record: InstallRecord | null,
+  force: boolean,
+  peers: Adapter[],
+): void {
+  const conflicts = plannedOutputs(scope, record, peers).filter(
+    ({ action }) => action === 'conflict',
+  );
   if (conflicts.length > 0 && !force) {
     throw new KyrbisError(
       'SAFETY_CONFLICT',
@@ -55,7 +67,7 @@ function openStage(
   assertScopeContract(scope);
   assertExpectedOutputs(scope, options.expectedOutputChecksums);
   const record = readInstallRecord(scope);
-  assertInstallable(scope, record, options.force ?? false);
+  assertInstallable(scope, record, options.force ?? false, options.peers ?? []);
   mkdirSync(scope.home, { recursive: true });
   assertSafeScopePaths(scope);
   const stageRoot = mkdtempSync(join(scope.home, '.kyrbis-stage-'));
@@ -76,6 +88,7 @@ function managesPath(record: InstallRecord | null, path: string): boolean {
 /** Stage only the host-specific always-on instruction files. */
 export function prepareInstall(adapter: Adapter, options: InstallOptions = {}): PreparedInstall {
   const env = options.env ?? process.env;
+  const peers = options.peers ?? [];
   const { record, stageRoot } = openStage(adapter, options);
   try {
     const entry = renderedEntry(adapter.userData, env);
@@ -87,11 +100,15 @@ export function prepareInstall(adapter: Adapter, options: InstallOptions = {}): 
         throw new Error(`No renderer for host output: ${output.path}`);
       }
       atomicWrite(staged, instruction.render(entry));
+      const peer = sharedPeerOwner(output, peers);
       return {
         staged,
         destination: output.path,
         root: output.root || adapter.home,
-        managed: managesPath(record, output.path),
+        managed:
+          managesPath(record, output.path) ||
+          (peer !== null && peer.checksum === digestPath(output.path)),
+        ...(output.peers ? { peers: output.peers } : {}),
       };
     });
     return {

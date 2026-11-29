@@ -4,12 +4,12 @@ description: Kyrbis 的分层、数据流、组件边界与关键取舍
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # 架构设计
 
-Kyrbis 是**跨 Host 的 Personal Harness 分发与工作状态控制层**。它把宿主中立的规则、文档和本地 Runtime 安全接入 Codex、Cursor、Claude Code、OpenCode、Kimi Code CLI、Zed Agent、DeepSeek Harness 与 Pi Agent，但不替代这些宿主的 Agent Runtime。宿主负责运行 Agent，Kyrbis 负责把你的工作方式安全地带入并延续下去。
+Kyrbis 是**跨 Host 的 Personal Harness 分发与工作状态控制层**。它把宿主中立的规则、文档和本地 Runtime 安全接入 48 个默认 Host（包括 Codex、OpenCode、Kimi Code CLI、Zed Agent、DeepSeek Harness 与 Pi Agent）以及显式 special 项 Claude Code、Cursor，但不替代这些宿主的 Agent Runtime。宿主负责运行 Agent，Kyrbis 负责把你的工作方式安全地带入并延续下去。
 
 公开能力分成三种状态：**已实现（Implemented）** 表示代码与可执行证据都存在；**由宿主负责（Delegated to the Host）** 表示 Kyrbis 只提供 guidance 或接入点；**不支持（Unsupported）** 表示当前明确不声称拥有。逐项 owner 和证据路径见[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)。
 
@@ -37,7 +37,7 @@ flowchart BT
 
 ### 1. Distribution：把 Harness 安全送到目标位置
 
-外层 `packages/cli/src/` 包含 CLI、Adapter、安全路径、操作锁、staging、备份、当前安装记录以及 restore/uninstall 事务。一次多宿主 Host 文件操作先完整预检所有 Adapter，再开始写入；中途失败按已提交步骤逆序回滚。只处理 schema 3 当前记录，不读取或迁移旧记录。你在[快速开始](/guide/getting-started)看到的 dry-run 预览，就是这层的产物。
+外层 `packages/cli/src/` 包含 CLI、Adapter、安全路径、操作锁、staging、备份、当前安装记录以及 restore/uninstall 事务。一次多宿主 Host 文件操作先完整预检所有 Adapter，再开始写入；中途失败按已提交步骤逆序回滚。只处理 schema 4 当前记录，不读取或迁移旧记录。你在[快速开始](/guide/getting-started)看到的 dry-run 预览，就是这层的产物。
 
 ### 2. Guidance & Context：让 Agent 找到合适信息
 
@@ -51,7 +51,7 @@ flowchart BT
 
 ### 3. Work State：跨会话保存线索与任务契约
 
-内嵌 Runtime 在项目 `.agent-docs/` 中维护非权威 Memory 和 Task ledger：Memory 用于重新发现经验，Task 记录目标、状态、检查点、下一步、验收条件和证据。并发写入持有任务锁，`complete` 只能通过 acceptance gate。
+内嵌 Runtime 在中央 project store 中维护非权威 Memory 和 Task ledger：Memory 使用 schema 2 的 SQLite 元数据 + Markdown 正文，用于重新发现经验；Task 使用同一 store 内独立的 `tasks/` 根，记录目标、状态、检查点、下一步、验收条件和证据，只接受 schemaVersion 4。checkout 内的 `.agent-docs/` 只是可选受控 projection。并发写入持有任务锁，`complete` 只能通过 acceptance gate。
 
 这层不会自动把 Memory 提升成规则或源码。可持续学习需要提案、核对和明确的写入目标，避免历史推断污染事实源。Memory capture eligibility 由只读的 negative-first evaluator 判定；用户任务是否只读，不直接决定 sidecar 资格。evaluator 用稳定的 status/reason code 区分跳过、提案、阻塞和未判断。实际 mutation 只能进入对应的 typed writer，并由写入结果确认 created、updated 或 unchanged。判定和写入是两个独立环节。
 
@@ -98,20 +98,22 @@ tests、schema、preflight、覆盖率与包检查验证仓库内确定性契约
 
 ## Adapter 契约
 
-`packages/cli/src/adapters/adapter-registry.ts` 是宿主身份与 capability 的单一清单；`createAdapter()` 解析路径后挂上同一份 `capabilities`，并出现在 dry-run、install result 与 status JSON 中。CLI `all` 展开、交互选择、capabilities 输出与 Eval `host.adapter` 枚举都从该清单派生或与之对齐，不存在第二份需要人肉同步的名单。`evals/run.schema.json` 的 `host.adapter.enum` 是由 registry 生成的已提交产物：新增内置 Adapter 时先登记 registry，再补 `packages/cli/src/adapters/adapters.ts` 路径解析，并运行 `pnpm run eval:schema:generate`；preflight / `eval:schema:check` 拒绝生成物漂移。共享生命周期由 `adapter-conformance` 套件覆盖，不引入动态插件加载。
+`packages/cli/src/adapters/adapter-registry.ts` 是宿主身份与 capability 的单一清单；`createAdapter()` 解析路径后挂上同一份 `capabilities`，并出现在 dry-run、install result 与 status JSON 中。默认集合是 48 个 Host：47 个公开名与固定版本 `skills` 注册表 ID 同名，另加 `deepseek`（唯一显式 `skillsAgentId: pi` 映射）；`claude-code` 与 `cursor` 是显式 special 项，不进入 `all`。CLI `all` 展开、交互选择、capabilities 输出与 Eval `host.adapter` 枚举都从该清单派生或与之对齐，不存在第二份需要人肉同步的名单。`evals/run.schema.json` 的 `host.adapter.enum` 是由 registry 生成的已提交产物：新增内置 Adapter 时先登记 registry，再补 `packages/cli/src/adapters/adapters.ts` 路径解析，并运行 `pnpm run eval:schema:generate`；preflight / `eval:schema:check` 拒绝生成物漂移。79 个候选的分类冻结在 `evals/host-registry-classification.v1.json`。共享生命周期由 `adapter-conformance` 套件覆盖，不引入动态插件加载。
+
+下表列出代表性 Adapter（完整 48 默认名单见 `capabilities --json`）：
 
 | Adapter | 范围 | 规则入口 | 原生激活 | 权限 owner |
 | --- | --- | --- | --- | --- |
 | Codex | global | Markdown | host-default | host |
-| Claude Code | global | Markdown | host-default | host |
+| Claude Code（special） | global | Markdown | host-default | host |
 | OpenCode | global | Markdown | host-default | host |
 | Kimi Code CLI | global | Markdown | host-default | host |
 | Zed Agent | global | Markdown | host-default | host |
 | DeepSeek Harness | global | Markdown | host-default | host |
 | Pi Agent | global | Markdown | host-default | host |
-| Cursor | project | AGENTS.md + MDC | MDC always | host |
+| Cursor（special） | project | AGENTS.md + MDC | MDC always | host |
 
-「支持」表示 Adapter 生命周期、能力描述和回归测试存在，不表示每个宿主版本都完成真实运行评测。逐项状态以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)为准。
+「支持」表示 Adapter 生命周期、能力描述和回归测试存在，不表示每个宿主版本都完成真实运行评测；未真实运行的宿主保持 not-measured。Codex 另有受管 PreCompact/SessionEnd receipt hook 与确定性 `krx host signal` 接收，真实投递同样保持 not-measured。逐项状态以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)为准。
 
 ### DeepSeek Harness 契约来源与验证边界
 
@@ -162,7 +164,7 @@ Pi 从有效 `agentDir`、父目录和项目目录逐级加载 `AGENTS.md`（及
 
 根 `package.json` 的 npm version 描述外层安装器发布，由 `kyrbis --version` 报告；`template/skills/krx-harness/manifest.json` 的 `harnessVersion` 描述内嵌 Runtime，由 `krx --version` 报告；Task、Memory 等 schema version 描述持久化数据契约。把它们分开后，项目才能明确判断「安装器升级了」「Runtime 功能变了」还是「持久化格式需要迁移」。三种变化的验证成本完全不同，不该挤在一个数字里。
 
-旧 Task 数据可以确定性迁移，但旧的宽松 `passed` 会降为 `inconclusive`，必须重新机械验证。Memory metadata 只通过 proposal-first 的显式命令升级，不静默覆盖原记录。
+旧格式只有拒绝路径：Task v3 及更早记录、旧 Markdown Memory 布局和 schema 1 backup bundle 都不迁移、不转换、不自动删除。跨设备 transfer 保留预绑定 verifier，但验收重置为 pending，必须在新工作区重新机械验证。Memory 的稳定结论仍通过 proposal-first 的显式提升进入正式事实源，不静默覆盖原记录。
 
 ## 当前不是什么
 

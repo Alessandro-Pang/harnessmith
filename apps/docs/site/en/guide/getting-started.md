@@ -89,7 +89,7 @@ knowing it in advance saves detours:
 Host files are one transaction: on failure, Kyrbis attempts to roll back the exact paths written in this run;
 the skill is managed independently by `skills`. Follow the guidance in the error message — re-run the dry-run first,
 then check `status`. A committed Host with a failed skill is explicitly marked as partial completion. Use `restore`
-only when the current schema 3 record contains recoverable files; it does not chase old installation chains.
+only when the current schema 4 record contains recoverable files; it does not chase old installation chains.
 
 ## What "installed" actually proves
 
@@ -115,8 +115,9 @@ failure exits, and the zero-telemetry regression is in the [First Value Loop](/e
 
 ## Other hosts
 
-`codex`, `claude-code`, `opencode`, `kimi-code`, `zed`, `deepseek`, and `pi` use global install scope; `cursor` uses project scope and
-needs an explicit project root:
+The default set contains 48 global hosts (such as `codex`, `opencode`, `kimi-code-cli`, `zed`, `deepseek`, and
+`pi`); `all` expands to these defaults only. `claude-code` and `cursor` are explicit specials. `cursor` uses
+project scope and needs an explicit project root:
 
 ```bash
 npx kyrbis setup --agent cursor --project /path/to/project
@@ -125,10 +126,10 @@ npx kyrbis setup --agent cursor --project /path/to/project
 The same command accepts comma-separated hosts to install several at once:
 
 ```bash
-npx kyrbis setup --agent codex,opencode,kimi-code
+npx kyrbis setup --agent codex,opencode,kimi-code-cli
 ```
 
-Exact paths, aliases, and support status per host: [host support](/en/guide/hosts).
+Exact paths and support status per host: [host support](/en/guide/hosts).
 
 ## The first conversation after install
 

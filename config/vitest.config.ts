@@ -5,6 +5,7 @@ export default defineConfig({
   root: fileURLToPath(new URL('..', import.meta.url)),
   test: {
     environment: 'node',
+    globalSetup: [fileURLToPath(new URL('./vitest-global-setup.mjs', import.meta.url))],
     include: [
       'packages/cli/src/__tests__/**/*.test.ts',
       'packages/krx/src/__tests__/**/*.test.ts',

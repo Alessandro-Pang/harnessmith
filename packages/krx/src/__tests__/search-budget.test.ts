@@ -222,25 +222,14 @@ test('context and memory search CLIs expose scan budgets in their JSON reports',
   initGlobal(runtime, capturedIo());
   writeFileSync(join(runtime.memoryHome, 'large.md'), validMemoryDocument('needle'));
   const memoryOutput = capturedIo();
-  assert.equal(
-    runCli(
-      [
-        'memory',
-        'search',
-        'global',
-        '--max-total-bytes',
-        '1',
-        '--max-directories',
-        '10',
-        '--json',
-        'needle',
-      ],
-      { runtime, io: memoryOutput },
-    ),
-    1,
+  // Schema 2 memory search is managed-only; a legacy root fail-closes. Managed
+  // scan-budget behavior is covered by memory-storage-search.test.ts.
+  assert.throws(
+    () =>
+      runCli(['memory', 'search', 'global', '--max-total-bytes', '1', '--json', 'needle'], {
+        runtime,
+        io: memoryOutput,
+      }),
+    /not a managed schema 2 layout/i,
   );
-  const memoryReport = JSON.parse(elementAt(memoryOutput.logs, 0));
-  assert.equal(memoryReport.scanLimits.maxTotalBytes, 1);
-  assert.equal(memoryReport.scanLimits.maxDirectories, 10);
-  assert.equal(memoryReport.scanTruncated, true);
 });

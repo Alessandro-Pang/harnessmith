@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
@@ -9,24 +10,29 @@ import { backupRegistryRoot } from '../../memory/project/project-registry-files.
 import type { BackupRestoreProposal } from './restore-plan.js';
 
 /**
- * Durable restore journal. `phase` and `targetMemoryRoot` are required; a
- * journal missing either field is rejected instead of being trusted. A
- * `pending` journal is written before content apply so a binding/journal
- * finalization failure stays retryable with the same proposal; it never
- * authorizes applying a different bundle or target.
+ * Durable restore journal schema 2. `phase` and `targetMemoryRoot` are
+ * required; a journal missing either field is rejected instead of being
+ * trusted. `pending` is written before content apply; `records-committed`
+ * marks durable record content whose base finalization may still be pending,
+ * so replay only verifies and finalises. A journal never authorizes applying
+ * a different bundle or target.
  */
 interface RestoreJournal {
-  schemaVersion: 1;
+  schemaVersion: 2;
   proposalId: string;
   bundleId: string;
   bundleDigest: string;
   sourceDigest: string;
-  sourceProjectId: string;
-  targetProjectRoot: string;
+  sourceProjectId: string | null;
+  kind: 'records' | 'work-state';
+  scope: 'project' | 'global';
+  targetProjectRoot: string | null;
   targetMemoryRoot: string;
   expiresOn: string;
   taskIds: string[];
-  phase: 'pending' | 'complete';
+  appliedKeys: string[];
+  controlsApplied: boolean;
+  phase: 'pending' | 'records-committed' | 'complete';
   startedAt?: string;
   completedAt?: string;
 }
@@ -54,8 +60,12 @@ function journalPath(stateRoot: string, proposalId: string): string {
   );
 }
 
-function journalPhase(journal: RestoreJournal): 'pending' | 'complete' {
-  if (journal.phase !== 'pending' && journal.phase !== 'complete') {
+function journalPhase(journal: RestoreJournal): RestoreJournal['phase'] {
+  if (
+    journal.phase !== 'pending' &&
+    journal.phase !== 'records-committed' &&
+    journal.phase !== 'complete'
+  ) {
     throw new Error('Invalid restore journal phase');
   }
   return journal.phase;
@@ -76,16 +86,23 @@ function journalTargetMatches(journal: RestoreJournal, proposal: BackupRestorePr
 }
 
 function readJournalFile(path: string): RestoreJournal {
-  return JSON.parse(
+  const journal = JSON.parse(
     readBoundedRegularFile(path, { maxBytes: 64 * 1024, subject: 'Restore journal' }).content,
   ) as RestoreJournal;
+  if ((journal as { schemaVersion?: unknown }).schemaVersion !== 2) {
+    throw new UnsupportedSchemaError(
+      'Restore journal',
+      (journal as { schemaVersion?: unknown }).schemaVersion,
+      2,
+    );
+  }
+  return journal;
 }
 
 /**
  * Reads the journal recorded for `requestedProposalId` and verifies it still
- * describes exactly this bundle and target. Both pending and completed
- * journals are returned; any identity or task-ID drift throws instead of
- * silently extending the old apply permission.
+ * describes exactly this bundle and target. Any identity or task-ID drift
+ * throws instead of silently extending the old apply permission.
  */
 export function readCompletedRestore(
   stateRoot: string,
@@ -96,7 +113,7 @@ export function readCompletedRestore(
   if (!existsSync(path)) return undefined;
   const journal = readJournalFile(path);
   const matches =
-    journal.schemaVersion === 1 &&
+    journal.schemaVersion === 2 &&
     journal.proposalId === requestedProposalId &&
     journal.bundleId === proposal.bundleId &&
     journal.bundleDigest === proposal.bundleDigest &&
@@ -115,7 +132,9 @@ export function readCompletedRestore(
 function writeJournal(
   stateRoot: string,
   proposal: BackupRestoreProposal,
-  phase: 'pending' | 'complete',
+  phase: RestoreJournal['phase'],
+  appliedKeys: string[] = [],
+  controlsApplied = false,
 ): void {
   const root = backupRegistryRoot(stateRoot);
   const path = journalPath(stateRoot, proposal.proposalId);
@@ -125,16 +144,20 @@ function writeJournal(
     () => {
       const existing = existsSync(path) ? readJournalFile(path) : undefined;
       const journal: RestoreJournal = {
-        schemaVersion: 1,
+        schemaVersion: 2,
         proposalId: proposal.proposalId,
         bundleId: proposal.bundleId,
         bundleDigest: proposal.bundleDigest,
         sourceDigest: proposal.sourceDigest,
         sourceProjectId: proposal.sourceProjectId,
+        kind: proposal.kind,
+        scope: proposal.scope,
         targetProjectRoot: proposal.targetProjectRoot,
         targetMemoryRoot: proposal.targetMemoryRoot,
         expiresOn: proposal.expiresOn,
         taskIds: taskIdsForProposal(proposal),
+        appliedKeys: appliedKeys.length > 0 ? appliedKeys : (existing?.appliedKeys ?? []),
+        controlsApplied: controlsApplied || (existing?.controlsApplied ?? false),
         phase,
         startedAt: existing?.startedAt ?? new Date().toISOString(),
         ...(phase === 'complete' ? { completedAt: new Date().toISOString() } : {}),
@@ -148,6 +171,15 @@ function writeJournal(
 
 export function writePendingRestore(stateRoot: string, proposal: BackupRestoreProposal): void {
   writeJournal(stateRoot, proposal, 'pending');
+}
+
+export function writeRecordsCommittedRestore(
+  stateRoot: string,
+  proposal: BackupRestoreProposal,
+  appliedKeys: string[],
+  controlsApplied: boolean,
+): void {
+  writeJournal(stateRoot, proposal, 'records-committed', appliedKeys, controlsApplied);
 }
 
 export function writeCompletedRestore(stateRoot: string, proposal: BackupRestoreProposal): void {
@@ -179,7 +211,7 @@ export function hasCompletedTransfer(
       continue;
     }
     if (
-      journal.schemaVersion !== 1 ||
+      journal.schemaVersion !== 2 ||
       journal.bundleId !== proposal.bundleId ||
       journal.sourceDigest !== proposal.sourceDigest ||
       journal.sourceProjectId !== proposal.sourceProjectId ||

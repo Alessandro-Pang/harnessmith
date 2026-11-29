@@ -21,4 +21,10 @@
  * }} FixtureConfig
  * @typedef {ReturnType<typeof import('./fixture-base.mjs').createFixtureBase>} FixtureBase
  * @typedef {{ config: FixtureConfig, base: FixtureBase, context: string[] }} ScenarioFixtureContext
+ * @typedef {{
+ *   source: 'chat' | 'tool',
+ *   text: string,
+ *   taskId?: string,
+ *   structured?: { kind: 'finding' | 'experience', conclusion: string, evidence: string[], sourceRefs: string[] },
+ * }} CaptureEvent
  */

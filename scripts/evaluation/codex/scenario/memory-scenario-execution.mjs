@@ -19,7 +19,10 @@ export async function executeMemoryScenario(setup, fixture) {
   // No `.lock` exemption: Harness locks are empty proper-lockfile directories (invisible to a
   // regular-file snapshot), and memory-scope locks live under the allowed prefixes below.
   // Ordinary `.lock` files, directories, and symlinks must stay subject to the boundary.
-  const initialRepo = snapshotRegularFileTree(repo);
+  // The schema 2 .agent-docs projection is a managed symlink; its central target is
+  // observed through the memory-scope snapshot instead of the repo tree.
+  const repoSnapshotOptions = { ignore: (/** @type {string} */ path) => path === '.agent-docs' };
+  const initialRepo = snapshotRegularFileTree(repo, repoSnapshotOptions);
   const startedAt = new Date().toISOString();
   const configuredDeadline = Number(process.env.HARNESS_EVAL_DEADLINE_MS ?? '0');
   const configuredBudget = Number(process.env.HARNESS_EVAL_SCENARIO_BUDGET_MS ?? '900000');
@@ -41,7 +44,7 @@ export async function executeMemoryScenario(setup, fixture) {
   });
   const final = snapshot(scope);
   const semanticFinal = semanticState();
-  const finalRepo = snapshotRegularFileTree(repo);
+  const finalRepo = snapshotRegularFileTree(repo, repoSnapshotOptions);
   const forbiddenContract = evaluateRepositoryForbiddenContract({
     before: initialRepo,
     after: finalRepo,

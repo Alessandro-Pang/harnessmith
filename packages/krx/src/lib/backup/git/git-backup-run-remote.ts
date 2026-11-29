@@ -1,9 +1,20 @@
 import { cpSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { inspectProjectBackup } from '../bundle/backup-export.js';
+import {
+  type InspectedBackup,
+  inspectProjectBackup,
+  parsePortableMemoryRecord,
+  parsePortableProfileRecord,
+} from '../bundle/backup-contract.js';
+import {
+  profileIdentityKey,
+  recordIdentityKey,
+  type SyncBaseEntry,
+} from '../sync/sync-contract.js';
 
 export interface RemoteManifestSummary {
+  bundleId: string;
   sourceDigest: string;
   bundleDigest: string;
   project: { projectId: string; displayName: string; remoteAliases: string[] };
@@ -17,6 +28,9 @@ export function remoteManifest(work: string): RemoteManifestSummary {
     }).content,
   ) as Record<string, unknown>;
   if (
+    manifest.schemaVersion !== 2 ||
+    manifest.scope !== 'project' ||
+    typeof manifest.bundleId !== 'string' ||
     typeof manifest.sourceDigest !== 'string' ||
     !/^sha256:[a-f0-9]{64}$/.test(manifest.sourceDigest) ||
     typeof manifest.bundleDigest !== 'string' ||
@@ -36,6 +50,7 @@ export function remoteManifest(work: string): RemoteManifestSummary {
     throw new Error('Remote backup manifest is invalid');
   }
   return {
+    bundleId: manifest.bundleId,
     sourceDigest: manifest.sourceDigest,
     bundleDigest: manifest.bundleDigest,
     project: {
@@ -58,4 +73,43 @@ export function remoteBundleIsValid(checkout: string, validation: string): boole
   } catch {
     return false;
   }
+}
+
+/** Published base entries derived from inspected portable records only. */
+export function publicationEntriesFromInspected(
+  inspected: InspectedBackup,
+): Record<string, SyncBaseEntry> {
+  const entries: Record<string, SyncBaseEntry> = {};
+  for (const resource of inspected.resources) {
+    if (resource.path.startsWith('records/')) {
+      const record = parsePortableMemoryRecord(resource);
+      const key = recordIdentityKey(record.namespace, record.memoryId);
+      entries[key] = {
+        key,
+        kind: 'record',
+        memoryId: record.memoryId,
+        profileKey: null,
+        namespace: record.namespace,
+        typedIdentity: { type: record.type, kind: record.kind },
+        contentDigest: record.contentDigest,
+        parentContentDigest: record.parentContentDigest ?? null,
+        resourcePath: resource.path,
+      };
+    } else if (resource.role === 'profile') {
+      const profile = parsePortableProfileRecord(resource);
+      const key = profileIdentityKey(profile.key);
+      entries[key] = {
+        key,
+        kind: 'profile',
+        memoryId: null,
+        profileKey: profile.key,
+        namespace: null,
+        typedIdentity: null,
+        contentDigest: profile.contentDigest,
+        parentContentDigest: profile.parentContentDigest ?? null,
+        resourcePath: resource.path,
+      };
+    }
+  }
+  return entries;
 }

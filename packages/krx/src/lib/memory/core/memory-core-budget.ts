@@ -1,10 +1,11 @@
 import type { Io } from '../../../types.js';
+import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
 
 const memoryCoreSoftLineLimit = 160;
 const memoryCoreHardLineLimit = 240;
-export const memoryCoreSoftByteLimit = 24 * 1024;
-export const memoryCoreHardByteLimit = 48 * 1024;
-export const memoryCoreMaxEntryBytes = 512;
+const memoryCoreSoftByteLimit = 24 * 1024;
+const memoryCoreHardByteLimit = 48 * 1024;
+const memoryCoreMaxEntryBytes = 512;
 export const memoryHardBudgetPrefix = 'Memory core exceeds its hard context budget';
 
 export interface MemoryCoreBudgetReport {
@@ -78,6 +79,7 @@ export function validateMemoryCoreContract(
   content: string,
   body: string,
   io: Io,
+  rootKind: MemoryRootKind = 'auto',
 ): number {
   let failures = 0;
   const budget = memoryCoreBudget(content);
@@ -94,7 +96,10 @@ export function validateMemoryCoreContract(
   for (const line of body.replaceAll('\r\n', '\n').split('\n')) {
     if (!line.startsWith('- ')) continue;
     const pointers = references(line);
-    const placeholder = /^- <[^\r\n]+创建后补充 memory 引用>$/.test(line);
+    const placeholder =
+      rootKind === 'task'
+        ? /^- <[^\r\n]+>$/.test(line)
+        : /^- <[^\r\n]+创建后补充 memory 引用>$/.test(line);
     if (placeholder) continue;
     if (Buffer.byteLength(line) > memoryCoreMaxEntryBytes) {
       io.error(`Memory core entry exceeds its byte limit: ${path}`);

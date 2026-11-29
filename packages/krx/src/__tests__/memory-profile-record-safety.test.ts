@@ -1,167 +1,133 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { initGlobal } from '../commands/init.js';
-import { memoryCheck } from '../commands/memory/memory.js';
 import { reconcileProfile, removeProfileEntry } from '../commands/memory/memory-profile.js';
+import { readProfileEntries } from '../lib/memory/profile/profile-store.js';
+import { withStorageTransaction } from '../lib/memory/storage/storage-transaction.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
 
+/**
+ * Schema 2 profile record safety. The Markdown profile record parser is gone;
+ * these negatives prove the old format is rejected without reads or writes and
+ * that the SQLite narrow channel keeps its secret/capacity/identity guards.
+ */
 function fixture(prefix: string) {
   const root = mkdtempSync(join(tmpdir(), prefix));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const runtime = harnessRuntime(root);
-  initGlobal(runtime, capturedIo());
+  return { root, runtime };
+}
+
+test('a legacy profile.md root is rejected fail-closed and its bytes stay untouched', () => {
+  const { runtime } = fixture('kyrbis-profile-legacy-');
+  mkdirSync(runtime.memoryHome, { recursive: true });
   const profile = join(runtime.memoryHome, 'profile.md');
-  return { profile, runtime };
-}
-
-function appendProfileLines(profile: string, lines: string[]): string {
-  const content = `${readFileSync(profile, 'utf8').replace(/\n+$/, '')}\n${lines.join('\n')}\n`;
-  writeFileSync(profile, content);
-  return content;
-}
-
-function profileEntry(key: string, marker = '-'): string {
-  return `${marker} ${key} | Stable preference. | explicit | high | 2026-08-25`;
-}
-
-test('profile validation counts indented list-like records toward capacity and rejects them', () => {
-  const { profile, runtime } = fixture('harness-profile-indented-capacity-');
-  appendProfileLines(
+  writeFileSync(
     profile,
-    Array.from({ length: 33 }, (_, index) => `  ${profileEntry(`capacity.entry-${index}`)}`),
+    '---\ntitle: Legacy profile\ntype: user-profile\nmemory-kind: distilled\nschema-version: 1\n---\n\n# Current Profile\n',
   );
-  const io = capturedIo();
-
-  assert.throws(() => memoryCheck(runtime, 'global', io), /issue/i);
-  assert.match(io.errors.join('\n'), /at most 32 active entries/i);
-  assert.match(io.errors.join('\n'), /non-canonical user-profile entry/i);
-});
-
-test('profile validation rejects alternate bullets and detects keys hidden by indentation', () => {
-  const { profile, runtime } = fixture('harness-profile-list-like-records-');
-  appendProfileLines(profile, [
-    profileEntry('communication.detail'),
-    `  ${profileEntry('communication.detail')}`,
-    profileEntry('communication.star', '*'),
-    profileEntry('communication.plus', '+'),
-  ]);
-  const io = capturedIo();
-
-  assert.throws(() => memoryCheck(runtime, 'global', io), /issue/i);
-  assert.match(io.errors.join('\n'), /non-canonical user-profile entry/i);
-  assert.match(io.errors.join('\n'), /duplicate user-profile key communication\.detail/i);
-});
-
-test('profile reconcile and forget reject a hidden duplicate without changing bytes', () => {
-  const { profile, runtime } = fixture('harness-profile-hidden-duplicate-command-');
-  const before = appendProfileLines(profile, [
-    profileEntry('communication.detail'),
-    `  ${profileEntry('communication.detail')}`,
-  ]);
+  const legacy = `${readFileSync(profile, 'utf8').replace(/\n+$/, '')}\n- communication.language | 中文 | explicit | high | 2026-08-25\n`;
+  writeFileSync(profile, legacy);
 
   assert.throws(
     () =>
       reconcileProfile(runtime, {
-        key: 'communication.detail',
-        conclusion: 'Updated preference.',
+        key: 'communication.language',
+        conclusion: '跨任务默认使用中文回答',
         evidence: 'explicit',
         confidence: 'high',
       }),
-    /preflight/i,
+    /Unsupported schema|layout/,
   );
-  assert.equal(readFileSync(profile, 'utf8'), before);
-
-  assert.throws(() => removeProfileEntry(runtime, { key: 'communication.detail' }), /preflight/i);
-  assert.equal(readFileSync(profile, 'utf8'), before);
+  assert.equal(readFileSync(profile, 'utf8'), legacy);
+  assert.equal(existsSync(join(runtime.memoryHome, 'metadata.sqlite')), false);
+  assert.throws(
+    () => removeProfileEntry(runtime, { key: 'communication.language' }),
+    /Unsupported schema|layout/,
+  );
+  assert.equal(readFileSync(profile, 'utf8'), legacy);
 });
 
-test('profile reconcile ignores record-shaped strings in frontmatter source references', () => {
-  const { profile, runtime } = fixture('harness-profile-frontmatter-decoy-');
-  const decoy = 'communication.detail | Frontmatter decoy. | explicit | high | 2026-08-25';
-  const before = readFileSync(profile, 'utf8').replace(
-    'source-refs: []',
-    `source-refs:\n  - ${decoy}`,
-  );
-  writeFileSync(profile, before);
-
-  const result = reconcileProfile(
-    runtime,
-    {
-      key: 'communication.detail',
-      conclusion: 'Real body preference.',
-      evidence: 'explicit',
-      confidence: 'high',
-    },
-    capturedIo(),
-  );
-
-  const content = readFileSync(profile, 'utf8');
-  assert.equal(result.action, 'created');
-  assert.ok(content.includes(`  - ${decoy}`));
-  assert.match(
-    content,
-    /^- communication\.detail \| Real body preference\. \| explicit \| high \|/m,
-  );
-  assert.doesNotThrow(() => memoryCheck(runtime, 'global', capturedIo()));
-});
-
-test('profile forget removes every canonical duplicate for the exact target key', () => {
-  const { profile, runtime } = fixture('harness-profile-forget-canonical-duplicates-');
-  appendProfileLines(profile, [
-    profileEntry('communication.target'),
-    profileEntry('communication.target'),
-  ]);
-
-  const result = removeProfileEntry(runtime, { key: 'communication.target' }, capturedIo());
-
-  assert.equal(result.action, 'updated');
-  assert.doesNotMatch(readFileSync(profile, 'utf8'), /^- communication\.target \|/m);
-  assert.doesNotThrow(() => memoryCheck(runtime, 'global', capturedIo()));
-});
-
-test('profile forget can repair more than 32 canonical duplicates of the exact target key', () => {
-  const { profile, runtime } = fixture('harness-profile-forget-over-capacity-target-');
-  appendProfileLines(
-    profile,
-    Array.from({ length: 33 }, () => profileEntry('communication.target')),
-  );
-
-  const result = removeProfileEntry(runtime, { key: 'communication.target' }, capturedIo());
-
-  assert.equal(result.action, 'updated');
-  assert.doesNotMatch(readFileSync(profile, 'utf8'), /^- communication\.target \|/m);
-  assert.doesNotThrow(() => memoryCheck(runtime, 'global', capturedIo()));
-});
-
-test('profile forget repair does not suppress a duplicate for another key', () => {
-  const { profile, runtime } = fixture('harness-profile-forget-other-duplicate-');
-  const before = appendProfileLines(profile, [
-    profileEntry('communication.target'),
-    profileEntry('communication.target'),
-    profileEntry('communication.other'),
-    profileEntry('communication.other'),
-  ]);
-
-  assert.throws(() => removeProfileEntry(runtime, { key: 'communication.target' }), /preflight/i);
-  assert.equal(readFileSync(profile, 'utf8'), before);
-});
-
-test('profile forget repair cannot hide secret material in the removed records', () => {
-  const { profile, runtime } = fixture('harness-profile-forget-secret-');
+test('secret material in a profile conclusion is rejected before any write and redacted', () => {
+  const { runtime } = fixture('kyrbis-profile-secret-');
   const secret = `ghp_${'S'.repeat(24)}`;
-  const entry = `- communication.target | ${secret} | explicit | high | 2026-08-25`;
-  const before = appendProfileLines(profile, [entry, entry]);
-
   let thrown = '';
   try {
-    removeProfileEntry(runtime, { key: 'communication.target' });
+    reconcileProfile(runtime, {
+      key: 'communication.language',
+      conclusion: secret,
+      evidence: 'explicit',
+      confidence: 'high',
+    });
   } catch (error) {
     thrown = error instanceof Error ? error.message : String(error);
   }
   assert.match(thrown, /secret material/i);
   assert.doesNotMatch(thrown, new RegExp(secret));
-  assert.equal(readFileSync(profile, 'utf8'), before);
+  assert.equal(existsSync(join(runtime.memoryHome, 'metadata.sqlite')), false);
+});
+
+test('profile commands never create or read profile.md', () => {
+  const { runtime } = fixture('kyrbis-profile-no-markdown-');
+  const result = reconcileProfile(
+    runtime,
+    {
+      key: 'communication.language',
+      conclusion: '跨任务默认使用中文回答',
+      evidence: 'explicit',
+      confidence: 'high',
+    },
+    capturedIo(),
+  );
+  assert.equal(result.action, 'created');
+  assert.equal(existsSync(join(runtime.memoryHome, 'profile.md')), false);
+  assert.equal(existsSync(join(runtime.memoryHome, 'core.md')), false);
+  const entries = withStorageTransaction(runtime, 'global', ({ db }) => readProfileEntries(db));
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0]?.key, 'communication.language');
+});
+
+test('UNIQUE(key) keeps one current conclusion even across repeated reconciles', () => {
+  const { runtime } = fixture('kyrbis-profile-unique-');
+  for (const conclusion of ['第一版结论', '第二版结论', '第三版结论']) {
+    reconcileProfile(
+      runtime,
+      { key: 'engineering.review-standard', conclusion, evidence: 'explicit', confidence: 'high' },
+      capturedIo(),
+    );
+  }
+  const entries = withStorageTransaction(runtime, 'global', ({ db }) => readProfileEntries(db));
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0]?.value, '第三版结论');
+  assert.equal(entries[0]?.revision, 3);
+});
+
+test('forget only removes the exact key and keeps other entries intact', () => {
+  const { runtime } = fixture('kyrbis-profile-forget-exact-');
+  reconcileProfile(
+    runtime,
+    { key: 'communication.language', conclusion: '中文', evidence: 'explicit', confidence: 'high' },
+    capturedIo(),
+  );
+  reconcileProfile(
+    runtime,
+    {
+      key: 'engineering.library-preference',
+      conclusion: 'HTTP 用 got',
+      evidence: 'explicit',
+      confidence: 'high',
+    },
+    capturedIo(),
+  );
+  const removed = removeProfileEntry(runtime, { key: 'communication.language' }, capturedIo());
+  assert.equal(removed.action, 'updated');
+  const entries = withStorageTransaction(runtime, 'global', ({ db }) => readProfileEntries(db));
+  assert.deepEqual(
+    entries.map((entry) => entry.key),
+    ['engineering.library-preference'],
+  );
+  const again = removeProfileEntry(runtime, { key: 'communication.language' }, capturedIo());
+  assert.equal(again.action, 'unchanged');
 });

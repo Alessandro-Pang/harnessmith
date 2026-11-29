@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { createAdapter } from '../adapters/adapters.js';
@@ -156,7 +157,7 @@ test('modified managed files fail closed without force and are replaced with for
 test('multi-adapter preflight rejects before any adapter is mutated', () => {
   const { env } = fixture();
   const codex = createAdapter('codex', { env });
-  const claude = createAdapter('claude', { env });
+  const claude = createAdapter('claude-code', { env });
   installAll([codex, claude], { env, noInitGlobal: true });
   const codexRecordBefore = readFileSync(codex.record, 'utf8');
   const codexRulesBefore = readFileSync(rulesPath(codex), 'utf8');
@@ -260,11 +261,24 @@ test('restore rejects old-schema or foreign recordBackups without unwinding anyt
   const previous = JSON.parse(firstRecord) as Record<string, unknown>;
 
   writeFileSync(recordBackup, JSON.stringify({ ...previous, schemaVersion: 2 }));
-  assert.throws(() => restoreAll([adapter]), /unsupported schema/i);
+  assert.throws(
+    () => restoreAll([adapter]),
+    (error: unknown) => {
+      const cause = (error as { cause?: unknown }).cause;
+      return (
+        cause instanceof UnsupportedSchemaError &&
+        cause.reasonCode === 'unsupported-schema' &&
+        cause.artifact === 'install-record' &&
+        cause.foundVersion === 2 &&
+        cause.expectedVersion === 4 &&
+        cause.nextAction.length > 0
+      );
+    },
+  );
   assert.equal(readFileSync(adapter.record, 'utf8'), recordBefore);
   assert.equal(readFileSync(rulesPath(adapter), 'utf8'), rulesBefore);
 
-  writeFileSync(recordBackup, JSON.stringify({ ...previous, adapter: 'claude' }));
+  writeFileSync(recordBackup, JSON.stringify({ ...previous, adapter: 'claude-code' }));
   assert.throws(() => restoreAll([adapter]), /another adapter/i);
   assert.equal(readFileSync(adapter.record, 'utf8'), recordBefore);
   assert.equal(readFileSync(rulesPath(adapter), 'utf8'), rulesBefore);
@@ -274,7 +288,7 @@ test('restore rejects old-schema or foreign recordBackups without unwinding anyt
 test('a non-file backup aborts the transaction snapshot before any mutation', () => {
   const { env } = fixture();
   const codex = createAdapter('codex', { env });
-  const claude = createAdapter('claude', { env });
+  const claude = createAdapter('claude-code', { env });
   mkdirSync(claude.home, { recursive: true });
   writeFileSync(rulesPath(claude), 'original claude rules\n');
   installAll([codex, claude], { env, force: true, noInitGlobal: true });

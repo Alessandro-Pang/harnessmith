@@ -28,7 +28,7 @@ test('relation model reports owners, lifecycle roles, orphans, and cross-workstr
       },
       {
         reference: 'memory:handoff',
-        type: 'session-handoff',
+        type: 'handoff',
         kind: 'episode',
         status: 'active',
         taskId: 'task-a',
@@ -67,7 +67,7 @@ test('relation model reports owners, lifecycle roles, orphans, and cross-workstr
   assert.ok(report.conflicts.some(({ code }) => code === 'cross-workstream-binding'));
 });
 
-test('workflow relation CLI emits the shared model without mutating project state', () => {
+test('workflow relation CLI never scans the managed schema 2 root as legacy Markdown', () => {
   const root = mkdtempSync(join(tmpdir(), 'harness-workflow-relations-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const project = join(root, 'project');
@@ -83,9 +83,15 @@ test('workflow relation CLI emits the shared model without mutating project stat
   const before = execFileSync('git', ['-C', project, 'status', '--porcelain']).toString();
   const io = capturedIo();
 
+  // Task v4 lives in the independent Task store and schema 2 Memory lives in
+  // SQLite; the relation producer reads both through their owners (never as
+  // legacy Markdown) and never mutates the checkout.
   const report = workflowRelations(runtime, project, { json: true }, io);
 
-  assert.equal(elementAt(report.tasks, 0).task, 'relation-task');
+  assert.deepEqual(
+    report.tasks.map(({ task }) => task),
+    ['relation-task'],
+  );
   assert.equal(JSON.parse(elementAt(io.logs, 0)).mode, 'report-only');
   assert.equal(execFileSync('git', ['-C', project, 'status', '--porcelain']).toString(), before);
 

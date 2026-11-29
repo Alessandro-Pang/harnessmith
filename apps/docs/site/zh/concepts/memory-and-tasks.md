@@ -4,7 +4,7 @@ description: 用一个跨会话示例理解非权威记忆、任务状态和验�
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-09-05
+updated: 2026-11-29
 ---
 
 # 记忆与任务
@@ -64,20 +64,21 @@ Memory 可能来自旧会话、摘要或自动提取。即使当时正确，也�
 | --- | --- | --- |
 | 宿主原生 memory | 宿主自动召回的历史线索 | 只作待核对输入 |
 | `~/.kyrbis/rules` | 用户维护的个人规则与跨仓库关系 | personal overlay；升级和卸载不覆盖 |
-| `~/.kyrbis/memory/profile.md` | 当前身份、工作方式与长期偏好 | Harness 内唯一 canonical 用户画像 |
-| `~/.kyrbis/memory/core.md` 与其他全局 Memory | 跨项目主题与高价值提炼入口 | 不保存第二份当前画像 |
-| `~/.kyrbis/project-memory/projects/<projectId>/agent-docs` | 输入、会话、工作状态、证据与提炼发现 | 可审阅但非权威；checkout projection 只是同一数据的入口 |
+| `~/.kyrbis/memory` 的 `profile_entries` | 当前身份、工作方式与长期偏好 | Harness 内唯一 canonical 用户画像（SQLite，无画像文件） |
+| `~/.kyrbis/memory` 的 schema 2 存储与派生 Core | 跨项目主题与高价值提炼入口 | 不保存第二份当前画像 |
+| `~/.kyrbis/project-memory/projects/<projectId>/agent-docs` | 输入、会话、工作状态、交接与提炼发现 | schema 2 SQLite 元数据 + Markdown 正文；可审阅但非权威；checkout projection 只是同一数据的入口 |
+| `~/.kyrbis/project-memory/projects/<projectId>/tasks` | Task v4 账本、进度与工作路由 | 独立 Task 根，不写入 Memory DB |
 | `docs/`、代码、测试、schema、CI | 项目当前事实与可执行约束 | 权威层 |
 
-项目中央 `agent-docs` 内部再细分：`core.md` 是活跃索引；`inputs/` 保存会影响决策的用户输入，`sessions/` 保存 handoff，`working/` 保存计划与 Task ledger，`distilled/` 保存带来源的昂贵发现，`evidence/` 保存脱敏证据 manifest，`_archive/` 保存已关闭或被替代的内容。读取时先看索引和元信息，不默认递归加载整个目录或 archive。
+项目中央 Memory 使用 schema 2 受管布局：`metadata.sqlite` 与 `content/<namespace>/<memoryId>.md` 正文一一对应，`staging/`、`recovery/` 支撑显式恢复；Core 是派生投影，不是手写索引。记忆按 type 区分：input 保存会影响决策的用户输入，episode 保存会话经历，handoff 保存可认领的恢复快照，working 保存计划与状态，finding/experience 保存带来源的昂贵发现。读取时先看有界摘要和元信息，不默认递归加载整根。
 
-有一个诚实的限制需要写明：当前没有稳定的 session-end 或 compaction-before 宿主 hook，因此 Kyrbis 不能机械保证每次上下文压缩前都已经写入 handoff。规则会要求在已知压缩信号、阶段完成且仍有后续、或恢复快照不足时更新，但这仍属于宿主执行边界。文档能要求的，和机制能保证的，是两件事。
+有一个诚实的限制需要写明：受管宿主生命周期 hook（如 Codex PreCompact/SessionEnd receipt hook）已经实现，但真实投递仍是 not-measured，因此 Kyrbis 不能机械保证每次上下文压缩前都已经写入 handoff。规则会要求在已知压缩信号、阶段完成且仍有后续、或恢复快照不足时更新，但这仍属于宿主执行边界。文档能要求的，和机制能保证的，是两件事。
 
 ## Task 为什么不是待办清单
 
-待办清单记录「想做什么」，Task 记录「凭什么说做完了」。它是带验收契约的状态机：创建时定义目标和 acceptance；推进时写入 checkpoint 与下一步；机械 verifier 更新证据；只有所有必需条件满足后，acceptance gate 才允许 `complete`。
+待办清单记录「想做什么」，Task 记录「凭什么说做完了」。它是带验收契约的状态机：创建时定义目标和 acceptance（可预绑定机械 verifier）；推进时写入 checkpoint 与下一步；与预绑定一致的机械 verifier 更新证据；只有所有必需条件满足后，acceptance gate 才允许 `complete`。`depend`/`ready` 管理依赖与就绪查询，但不自动启动任务。
 
-并发写入必须持有任务锁，防止两个会话同时改写同一份账本。Runtime 只读取 schemaVersion 3 的结构化 Task 与 evidence；v1/v2、transitional v3 字符串证据和 legacy evidence 会直接拒绝，不自动迁移。已迁移工作区中的验收仍必须绑定当前现场，过期结论不能继续冒充有效证据。
+并发写入必须持有任务锁，防止两个会话同时改写同一份账本。Runtime 只读取 schemaVersion 4 的结构化 Task 与 evidence；v3 及更早的记录和 legacy evidence 会直接拒绝，不自动迁移。已迁移工作区中的验收仍必须绑定当前现场，过期结论不能继续冒充有效证据。
 
 ## Evidence 记录什么
 

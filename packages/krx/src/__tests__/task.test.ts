@@ -17,8 +17,9 @@ import { memoryCheck } from '../commands/memory/memory.js';
 import { checkpointTask, closeTask, initTask, taskStatus } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
+import { bindVerifier, exitZeroVerifier } from './helpers/task-project.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 function projectFixture(): { project: string; runtime: ReturnType<typeof harnessRuntime> } {
   const root = mkdtempSync(join(tmpdir(), 'harness-task-'));
@@ -59,7 +60,7 @@ test('task initialization validates required fields and creates a queryable ledg
   );
   assert.equal(task.status, 'in_progress');
   assert.equal(task.acceptance.length, 2);
-  const memoryRoot = resolveMemoryRoot(runtime, project);
+  const memoryRoot = resolveTaskRoot(runtime, project);
   const progress = readFileSync(join(memoryRoot, 'working', task.id, 'progress.md'), 'utf8');
   const core = readFileSync(join(memoryRoot, 'core.md'), 'utf8');
   assert.match(progress, /^expires: \d{4}-\d{2}-\d{2}$/m);
@@ -81,6 +82,11 @@ test('task initialization validates required fields and creates a queryable ledg
 
 test('existing-task commands do not initialize memory when the task is absent', () => {
   const { project, runtime } = projectFixture();
+  initTask(
+    runtime,
+    { project, id: 'seed', objective: 'Seed the central store', acceptance: ['done'] },
+    capturedIo(),
+  );
   const attempts = [
     () => checkpointTask({ project, id: 'missing', summary: 'No task' }, capturedIo(), runtime),
     () => closeTask({ project, id: 'missing', summary: 'No task' }, capturedIo(), runtime),
@@ -183,6 +189,7 @@ test('task state transitions require valid statuses and acceptance evidence', ()
       ),
     /does not exist/,
   );
+  bindVerifier(runtime, project, 'lifecycle', exitZeroVerifier(['verification.txt']));
   const accepted = verifyAcceptance(
     {
       project,
@@ -209,7 +216,7 @@ test('task state transitions require valid statuses and acceptance evidence', ()
   );
   assert.equal(closed.status, 'complete');
   assert.doesNotMatch(
-    readFileSync(join(resolveMemoryRoot(runtime, project), 'core.md'), 'utf8'),
+    readFileSync(join(resolveTaskRoot(runtime, project), 'core.md'), 'utf8'),
     /memory:working\/lifecycle\/progress/,
   );
   assert.throws(
@@ -289,12 +296,9 @@ test('concurrent task updates fail instead of overwriting progress', () => {
     { project, id: 'locked', objective: 'Serialize updates', acceptance: ['No lost writes'] },
     capturedIo(),
   );
-  const release = lockfile.lockSync(
-    join(resolveMemoryRoot(runtime, project), 'working', 'locked'),
-    {
-      realpath: false,
-    },
-  );
+  const release = lockfile.lockSync(join(resolveTaskRoot(runtime, project), 'working', 'locked'), {
+    realpath: false,
+  });
   try {
     assert.throws(
       () =>
@@ -322,7 +326,7 @@ test('failed progress writes do not commit a task checkpoint', () => {
     },
     capturedIo(),
   );
-  const directory = join(resolveMemoryRoot(runtime, project), 'working', 'atomic');
+  const directory = join(resolveTaskRoot(runtime, project), 'working', 'atomic');
   const taskPath = join(directory, 'task.json');
   const progressPath = join(directory, 'progress.md');
   const before = readFileSync(taskPath, 'utf8');

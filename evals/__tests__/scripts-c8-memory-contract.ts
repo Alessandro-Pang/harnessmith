@@ -154,11 +154,20 @@ export function coverMemoryContract(): void {
   );
   assert.equal(
     verifyMemoryContract({
-      before: state({}, { 'README.md': 'hi' }),
-      after: state({}, { 'README.md': 'hi' }),
-      contract: { kind: 'typed-report', operation: 'repair', trigger: 'missing-readme' },
+      before: state({}, { 'metadata.sqlite': 'db', 'content/ns/mem_1.md': 'body' }),
+      after: state({}, { 'metadata.sqlite': 'db', 'content/ns/mem_1.md': 'body' }),
+      contract: { kind: 'typed-report', operation: 'repair', trigger: 'missing-body' },
     }).outcome,
     'failed',
+  );
+  const missingBody = state({}, { 'metadata.sqlite': 'db' });
+  assert.equal(
+    verifyMemoryContract({
+      before: missingBody,
+      after: missingBody,
+      contract: { kind: 'typed-report', operation: 'repair', trigger: 'missing-body' },
+    }).outcome,
+    'passed',
   );
   const curation = state(
     {},

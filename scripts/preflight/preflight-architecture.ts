@@ -22,7 +22,8 @@ export { normalizeArchitecturePath } from './preflight-architecture-ast.js';
 /**
  * Declared cross-area import graph of `packages/cli/src`. Adding an edge requires editing this
  * list, which is where the layering question belongs; removing one is expected as the graph is
- * untangled.
+ * untangled. `hooks` is a feature area peer of `setup`/`status`: it reuses the installation
+ * transaction/lock owners and the read-only Codex adapter path, plus `shared` leaf primitives.
  */
 export const declaredCliAreaImports: readonly string[] = [
   '(root) -> app',
@@ -37,6 +38,7 @@ export const declaredCliAreaImports: readonly string[] = [
   'application -> adoption',
   'application -> app',
   'application -> diagnostics',
+  'application -> hooks',
   'application -> installation',
   'application -> portable-config',
   'application -> presentation',
@@ -45,6 +47,9 @@ export const declaredCliAreaImports: readonly string[] = [
   'application -> status',
   'diagnostics -> shared',
   'diagnostics -> status',
+  'hooks -> adapters',
+  'hooks -> installation',
+  'hooks -> shared',
   'installation -> shared',
   'installation -> temporary-resources',
   'portable-config -> shared',

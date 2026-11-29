@@ -1,88 +1,78 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { errorMessage } from '@kyrbis/shared/errors/error-message';
-import type { Io, Runtime } from '../../types.js';
-import type { MemoryRootKind } from '../contract/memory-root-kind.js';
-import { memoryRootKindForContext } from '../memory/core/memory-root-kind.js';
-import { validateMemoryRoot } from '../memory/core/memory-validation.js';
-import {
-  memoryMaintenanceReport,
-  memoryMaintenanceWarnings,
-} from '../memory/maintenance/memory-maintenance.js';
+import type { Runtime } from '../../types.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
-import { workflowRelationsForProject } from '../workflow/workflow-relations.js';
+import { storageCheck } from '../memory/storage/storage-check.js';
+import { detectStorageLayout } from '../memory/storage/storage-layout.js';
 import type { HealthCheck } from './health-types.js';
 
-export function memoryHealth(
-  id: string,
-  root: string,
-  today: string,
-  requiredEntries: string[],
-  rootKind: Exclude<MemoryRootKind, 'auto'>,
-  projectRoot?: string | null,
-): HealthCheck {
-  if (!existsSync(root))
-    return { id, status: 'failed', message: `Memory root is missing: ${root}` };
-  const missingEntries = requiredEntries.filter((name) => !existsSync(join(root, name)));
-  if (missingEntries.length > 0)
+/**
+ * Schema 2 Memory health: the managed SQLite store is the only fact source.
+ * `storageCheck` covers SQLite integrity, the schema contract, DB↔body
+ * identity/digest, the derived Core reachability and the profile/Core
+ * projection consistency. The legacy README/core/profile trio is never
+ * inspected; legacy and unmanaged layouts fail closed.
+ */
+export function memoryHealth(id: string, root: string): HealthCheck {
+  let layout: ReturnType<typeof detectStorageLayout>;
+  try {
+    layout = detectStorageLayout(root);
+  } catch (error) {
+    return { id, status: 'failed', message: errorMessage(error), details: [root] };
+  }
+  if (layout === 'absent') {
+    return { id, status: 'failed', message: `Memory root is not initialized: ${root}` };
+  }
+  if (layout === 'legacy') {
     return {
       id,
       status: 'failed',
-      message: `Required memory entries are missing: ${missingEntries.join(', ')}`,
-      details: missingEntries.map((name) => join(root, name)),
+      message:
+        'Unsupported schema for Memory root layout: found legacy-markdown, expected 2; old data is not read, migrated or deleted',
+      details: [root],
     };
-  const details: string[] = [];
-  const capture: Io = {
-    log: (message = '') => details.push(String(message)),
-    error: (message = '') => details.push(String(message)),
-  };
+  }
+  if (layout === 'occupied') {
+    return {
+      id,
+      status: 'failed',
+      message: `Memory root layout is occupied by unmanaged content: ${root}`,
+      details: [root],
+    };
+  }
   try {
-    validateMemoryRoot(root, capture, { quietSuccess: true, rootKind });
-    const maintenance = memoryMaintenanceReport(
-      root,
-      today,
-      workflowRelationsForProject,
-      projectRoot,
-    );
-    if (maintenance.unindexed.length > 0)
+    const report = storageCheck(root);
+    if (!report.valid) {
       return {
         id,
         status: 'failed',
-        message: `${maintenance.unindexed.length} active memory document(s) are unindexed`,
-        details: maintenance.unindexed,
+        message: `Memory storage has ${report.issues.length} issue(s)`,
+        details: report.issues,
       };
-    const warnings = memoryMaintenanceWarnings(maintenance);
+    }
     return {
       id,
-      status: warnings.length > 0 ? 'warning' : 'passed',
-      message:
-        warnings.length > 0
-          ? 'Memory is valid with maintenance candidates'
-          : 'Memory is valid and indexed',
-      ...(warnings.length > 0 ? { details: warnings } : {}),
+      status: 'passed',
+      message: `Memory storage is valid (schema 2, ${report.totalDocuments} document(s))`,
     };
   } catch (error) {
     return {
       id,
       status: 'failed',
       message: errorMessage(error),
-      ...(details.length > 0 ? { details } : {}),
+      details: [root],
     };
   }
 }
 
-export function projectMemoryHealth(
-  runtime: Runtime,
-  projectRoot: string,
-  today: string,
-): HealthCheck {
+export function projectMemoryHealth(runtime: Runtime, projectRoot: string): HealthCheck {
   const context = resolveProjectMemoryContext(runtime, projectRoot);
-  return memoryHealth(
-    'project-memory',
-    context.memoryRoot,
-    today,
-    ['README.md', 'core.md'],
-    memoryRootKindForContext(context),
-    context.projectRoot,
-  );
+  if (context.resolution === 'conflict') {
+    return {
+      id: 'project-memory',
+      status: 'failed',
+      message: 'Project Memory context is conflict; the central store or projection is unavailable',
+      details: [context.memoryRoot],
+    };
+  }
+  return memoryHealth('project-memory', context.memoryRoot);
 }

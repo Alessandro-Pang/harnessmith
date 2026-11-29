@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { supportedAgentNames } from '../adapters/adapter-registry.js';
 import { adapterCapabilities, createAdapter } from '../adapters/adapters.js';
 import { normalizeAgents, supportedAgents } from '../adapters/agent-selection.js';
 import { executeAdopt } from '../adoption/adopt-command.js';
@@ -61,9 +62,9 @@ function installedPeerAdapters(
   context: ExecuteContext,
 ): Adapter[] {
   const selectedNames = new Set(adapters.map(({ name }) => name));
-  return supportedAgents
-    .filter(({ value }) => !selectedNames.has(value))
-    .map(({ value }) => createAdapter(value, { env: context.env, project: options.project }))
+  return supportedAgentNames
+    .filter((name) => !selectedNames.has(name))
+    .map((name) => createAdapter(name, { env: context.env, project: options.project }))
     .filter((adapter) => !adapter.project && existsSync(adapter.record));
 }
 
@@ -74,8 +75,9 @@ function previewLifecycle(
   context: ExecuteContext,
   interactive: boolean,
 ): number {
+  const peers = installedPeerAdapters(adapters, options, context);
   const plans = adapters.map((adapter) =>
-    describeLifecycle(command, adapter, options.force || false),
+    describeLifecycle(command, adapter, options.force || false, peers),
   );
   printLifecyclePlans(plans, context.io, Boolean(options.json || !interactive));
   if (interactive) finishInteractive('Preview complete. No files were changed.', context.output);
@@ -85,7 +87,14 @@ function previewLifecycle(
 function executeLifecycle(
   command: Exclude<
     KyrbisCommand,
-    'setup' | 'adopt' | 'diagnostics' | 'export' | 'import' | 'install' | 'capabilities'
+    | 'setup'
+    | 'adopt'
+    | 'diagnostics'
+    | 'export'
+    | 'import'
+    | 'install'
+    | 'capabilities'
+    | 'codex-hook'
   >,
   adapters: Adapter[],
   options: CliOptions,
@@ -122,7 +131,7 @@ function executeLifecycle(
   const force = options.force === undefined ? {} : { force: options.force };
   const results =
     command === 'restore'
-      ? restoreAll(adapters, force)
+      ? restoreAll(adapters, { ...force, peers: installedPeerAdapters(adapters, options, context) })
       : uninstallWithSkills(
           adapters,
           force,
@@ -168,8 +177,9 @@ async function executeInstall(
   context: ExecuteContext,
   interactive: boolean,
 ): Promise<number> {
+  const peers = installedPeerAdapters(adapters, options, context);
   const plans = adapters.map((adapter) => ({
-    ...describeInstall(adapter),
+    ...describeInstall(adapter, peers),
     initializeGlobalMemory: options.initGlobal !== false,
   }));
   if (options.dryRun) {
@@ -199,6 +209,7 @@ async function executeInstall(
     env: context.env,
     ...(force === undefined ? {} : { force }),
     noInitGlobal: options.initGlobal === false,
+    peers,
   });
   if (options.json) context.io.log(JSON.stringify({ command: 'install', results }));
   else printInstallResults(results, context.io, { interactive, output: context.output });

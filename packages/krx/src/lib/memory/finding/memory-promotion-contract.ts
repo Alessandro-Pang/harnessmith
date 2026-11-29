@@ -1,4 +1,5 @@
-import { findingListSection } from './memory-finding.js';
+import type { DocumentRow } from '../storage/storage-rows.js';
+import { findingListSection } from './finding-body.js';
 
 export type PromotionArtifactType = 'adr' | 'docs' | 'tests' | 'schema' | 'lint' | 'ci';
 
@@ -74,40 +75,52 @@ export function assertPromotionTargetType(type: PromotionArtifactType, reference
   }
 }
 
-function sourceFreshness(metadata: Map<string, unknown>): 'current' | 'stale' | 'unknown' {
-  const status = metadata.get('status');
+function sourceFreshness(
+  status: string,
+  updatedAt: string | null,
+  verificationState?: string,
+): 'current' | 'stale' | 'unknown' {
   if (status === 'superseded' || status === 'archived') return 'stale';
-  const updated = metadata.get('updated');
+  if (verificationState === 'stale') return 'stale';
   if (
-    ['active', 'blocked', 'complete'].includes(String(status)) &&
-    typeof updated === 'string' &&
-    /^\d{4}-\d{2}-\d{2}$/u.test(updated)
+    ['active', 'blocked', 'complete'].includes(status) &&
+    typeof updatedAt === 'string' &&
+    updatedAt.length > 0
   ) {
     return 'current';
   }
   return 'unknown';
 }
 
-export function promotionSource(metadata: Map<string, unknown>, body: string) {
-  const stringList = (field: string) =>
-    Array.isArray(metadata.get(field))
-      ? (metadata.get(field) as unknown[]).filter(
-          (value): value is string => typeof value === 'string' && value.trim().length > 0,
-        )
-      : [];
+/**
+ * Schema 2 promotion source. Owners are explicit `owner:<id>` source references;
+ * the remaining sourceRefs are the evidence provenance. Freshness combines the
+ * lifecycle status with the device-local source verification state when present.
+ */
+export function promotionSourceFromDocument(
+  row: DocumentRow,
+  sourceRefs: string[],
+  body: string,
+  verificationState?: string,
+) {
+  const owners = sourceRefs
+    .filter((reference) => reference.startsWith('owner:'))
+    .map((reference) => reference.slice('owner:'.length))
+    .filter((owner) => owner.trim().length > 0);
+  const evidenceRefs = sourceRefs.filter((reference) => !reference.startsWith('owner:'));
   return {
-    title: String(metadata.get('title') || 'untitled'),
-    description: String(metadata.get('description') || ''),
-    sourceRefs: stringList('source-refs'),
+    title: row.title || 'untitled',
+    description: row.summary || '',
+    sourceRefs: evidenceRefs,
     evidenceItems: [
       ...new Set([...findingListSection(body, '证据'), ...findingListSection(body, 'Evidence')]),
     ],
     source: {
-      kind: String(metadata.get('type') || 'unknown'),
-      status: String(metadata.get('status') || 'unknown'),
-      updated: typeof metadata.get('updated') === 'string' ? String(metadata.get('updated')) : null,
-      freshness: sourceFreshness(metadata),
-      owners: stringList('owners'),
+      kind: row.type || 'unknown',
+      status: row.status || 'unknown',
+      updated: row.updated_at ? row.updated_at.slice(0, 10) : null,
+      freshness: sourceFreshness(row.status, row.updated_at, verificationState),
+      owners,
     },
   };
 }

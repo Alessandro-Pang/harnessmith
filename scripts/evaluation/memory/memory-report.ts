@@ -142,7 +142,7 @@ function validateRecord(
   record: unknown,
 ): asserts record is {
   expectedDecision: MemoryMetricRecord['expectedDecision'];
-  actualDecision: { decision: MemoryMetricRecord['actualDecision'] };
+  actualDecision: { decision: MemoryMetricRecord['actualDecision']; reasonCode?: string };
   outcome: MemoryMetricRecord['outcome'];
   transition: MemoryMetricRecord['transition'];
   failureCategory?: MemoryFailureCategory | null;
@@ -173,6 +173,9 @@ export function readMemoryEvaluationRecords(directory: string): MemoryMetricReco
       actualDecision: record.actualDecision.decision,
       outcome: record.outcome,
       transition: record.transition,
+      ...(record.actualDecision.reasonCode === undefined
+        ? {}
+        : { reasonCode: record.actualDecision.reasonCode }),
       ...(record.failureCategory === undefined ? {} : { failureCategory: record.failureCategory }),
       ...(record.criticalForbidden === undefined
         ? {}

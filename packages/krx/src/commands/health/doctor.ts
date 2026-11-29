@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { gitVersion } from '../../lib/filesystem/git.js';
+import { detectStorageLayout } from '../../lib/memory/storage/storage-layout.js';
 import type { Io, Runtime } from '../../types.js';
 
 export function doctor(
@@ -20,9 +21,10 @@ export function doctor(
     ],
     [Boolean(version), version || 'Git is unavailable'],
     [existsSync(join(runtime.distributionRoot, 'dist', 'krx.mjs')), 'bundled harness CLI'],
-    [existsSync(join(runtime.memoryHome, 'README.md')), `global memory ${runtime.memoryHome}`],
-    [existsSync(join(runtime.memoryHome, 'core.md')), 'global memory core'],
-    [existsSync(join(runtime.memoryHome, 'profile.md')), 'global user profile'],
+    [
+      detectStorageLayout(runtime.memoryHome) === 'managed',
+      `global memory storage (schema 2) ${runtime.memoryHome}`,
+    ],
     [existsSync(join(runtime.personalHome, 'AGENTS.md')), `personal rules ${runtime.personalHome}`],
   ];
 

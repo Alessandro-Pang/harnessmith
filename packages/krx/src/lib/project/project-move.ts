@@ -5,6 +5,7 @@ import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { calendarDate } from '../filesystem/calendar-date.js';
 import { withMemoryLock } from '../filesystem/memory-lock.js';
+import { centralProjectTaskRoot } from '../memory/project/central-store.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
 import { readProjectBinding } from '../memory/project/project-registry-files.js';
 import { memoryTreeDigest, memoryTreeEntries } from './memory-entries.js';
@@ -26,6 +27,8 @@ export interface ProjectMoveProposal {
   newRoot: string;
   /** Central Memory root bound at plan time; recovery must verify it again. */
   targetMemoryRoot: string;
+  /** Independent Task store whose ledgers are rebased by the move. */
+  targetTaskRoot: string;
   storeId: string;
   sourceDigest: string;
   expiresOn: string;
@@ -39,11 +42,22 @@ export interface MoveHooks {
 
 function plan(runtime: Runtime, oldRoot: string, newRoot: string): ProjectMoveProposal {
   const context = resolveProjectMemoryContext(runtime, oldRoot);
-  if (context.resolution !== 'bound' || !context.binding || !context.storeId) {
+  if (
+    context.resolution !== 'bound' ||
+    !context.binding ||
+    !context.storeId ||
+    !context.projectId
+  ) {
     throw new Error('Project move requires a bound central project Memory context');
   }
   const targetMemory = context.memoryRoot;
-  if (isPathInside(targetMemory, newRoot) || isPathInside(newRoot, targetMemory)) {
+  const targetTask = centralProjectTaskRoot(runtime, context.projectId);
+  if (
+    isPathInside(targetMemory, newRoot) ||
+    isPathInside(newRoot, targetMemory) ||
+    isPathInside(targetTask, newRoot) ||
+    isPathInside(newRoot, targetTask)
+  ) {
     throw new Error('Project move target must not overlap the central Memory root');
   }
   if (!existsSync(newRoot) || existsSync(join(newRoot, '.agent-docs'))) {
@@ -52,14 +66,18 @@ function plan(runtime: Runtime, oldRoot: string, newRoot: string): ProjectMovePr
   if (readProjectBinding(runtime.stateRoot, newRoot)) {
     throw new Error('Project move target already has a binding');
   }
+  // Schema 2 Memory records are keyed by the stable projectId; only the
+  // independent Task store carries checkout identity that a move rebases.
+  const taskEntries = existsSync(targetTask) ? memoryTreeEntries(targetTask) : [];
   const proposal = {
     schemaVersion: 2 as const,
     action: 'move-project' as const,
     oldRoot,
     newRoot,
     targetMemoryRoot: targetMemory,
+    targetTaskRoot: targetTask,
     storeId: context.storeId,
-    sourceDigest: memoryTreeDigest(memoryTreeEntries(targetMemory)),
+    sourceDigest: memoryTreeDigest(taskEntries),
     expiresOn: calendarDate(runtime),
   };
   return { ...proposal, proposalId: moveProposalDigest(proposal) };

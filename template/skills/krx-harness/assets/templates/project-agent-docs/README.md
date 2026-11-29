@@ -1,6 +1,6 @@
 ---
-title: Project Agent Memory
-description: 项目本地 Agent 记忆协议与渐进读取入口。
+title: Project Task Store
+description: 项目 Task 工作状态的协议与渐进读取入口。
 type: agent-memory-index
 memory-kind: index
 status: active
@@ -11,29 +11,23 @@ created: "{{DATE}}"
 updated: "{{DATE}}"
 project: |-
   {{PROJECT_KEY}}
-tags: ["agent-memory"]
-scope: [".agent-docs"]
+tags: ["task-store"]
+scope: ["tasks"]
 source-refs: []
 source-of-truth: false
 schema-version: 1
 ---
 
-# Project Agent Memory
+# Project Task Store
 
-本目录是项目本地、非权威的 Agent 记忆系统。目录内的 `.gitignore` 和 `.ignore` 使用 `*` 忽略
-当前目录的全部内容；初始化不得修改宿主项目根的 ignore 文件。
+本目录是中央 project store 内独立的 Task v4 根：`working/<taskId>/task.json` 保存结构化账本，
+`progress.md` 保存检查点叙事。它不属于 Memory：schema 2 Memory root（SQLite 元数据 + Markdown 正文）
+在旁边独立存放，Task 不写入 Memory DB。
 
 - 正式事实与决策：写入 `docs/`、ADR、代码、测试或 schema。
-- 用户原始输入：`inputs/`。
-- 会话经历与交接：`sessions/`。
-- 临时计划、调研、评审和状态：`working/`。
-- 经多次任务验证的昂贵发现：`distilled/`，但必须指向来源。
-- 脱敏原始证据：`evidence/`。
-- 被替代或低热度记忆：`_archive/`。
+- 目标、验收、检查点与下一步：经 `task init/checkpoint/accept/verify/close` 写入账本。
+- 依赖与就绪：`task depend` 设置 blockedBy，`task ready` 只读查询，不自动启动。
+- 旧 ledger（schemaVersion 3 及更早）直接拒绝，不迁移、不删除。
 
-先读取 `core.md` 和记忆名称/元信息，再按 `` `memory:<relative-name>` `` 引用加载正文。禁止默认
-读取整棵目录。显式检索使用：
-
-```bash
-krx memory search . "<query>"
-```
+先用 `krx task status --project <path> --json` 或 `krx bootstrap` 摘要定位当前任务，再按需读取单个账本；
+禁止默认读取整根。跨上下文恢复快照属于 Memory 的 handoff，经 `memory offer-handoff/accept-handoff` 认领。

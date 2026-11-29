@@ -18,7 +18,15 @@ export function registerTaskInitCommand(
     .option('--id <id>', 'task identifier')
     .requiredOption('--objective <text>', 'task objective')
     .addOption(
-      new Option('--accept <criterion>', 'acceptance criterion')
+      new Option(
+        '--accept <criterion>',
+        'acceptance criterion (text or {description,verifier} JSON)',
+      )
+        .argParser(collect)
+        .default([] as string[]),
+    )
+    .addOption(
+      new Option('--blocked-by <id>', 'blocking task dependency')
         .argParser(collect)
         .default([] as string[]),
     )
@@ -33,6 +41,7 @@ export function registerTaskInitCommand(
             ...options,
             ...(options.next === undefined ? {} : { nextAction: options.next }),
             ...(options.accept === undefined ? {} : { acceptance: options.accept }),
+            blockedBy: options.blockedBy ?? [],
           },
           io,
         );

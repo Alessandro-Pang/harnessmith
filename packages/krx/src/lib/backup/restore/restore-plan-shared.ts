@@ -55,17 +55,16 @@ export function identityConflicts(
   inspected: InspectedBackup,
   root: string,
 ): Array<{ path: string; reasonCode: string }> {
+  const project = inspected.manifest.project;
+  if (!project) return [];
   const binding = readProjectBinding(runtime.stateRoot, root);
   if (binding) {
-    return binding.projectId === inspected.manifest.project.projectId
+    return binding.projectId === project.projectId
       ? []
       : [{ path: root, reasonCode: 'project-identity-conflict' }];
   }
-  const candidate = findIdentityByAliases(
-    runtime.stateRoot,
-    inspected.manifest.project.remoteAliases,
-  );
-  return candidate && candidate.projectId !== inspected.manifest.project.projectId
+  const candidate = findIdentityByAliases(runtime.stateRoot, project.remoteAliases);
+  return candidate && candidate.projectId !== project.projectId
     ? [{ path: root, reasonCode: 'remote-alias-conflict' }]
     : [];
 }

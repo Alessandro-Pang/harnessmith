@@ -1,24 +1,16 @@
 import { join } from 'node:path';
 import { memoryReference } from '../memory/core/memory-path.js';
-import type { MemoryMaintenanceReport } from '../memory/maintenance/memory-maintenance.js';
 import type { BootstrapMemoryRead } from './bootstrap-memory.js';
 
 export const bootstrapRecommendationLimit = 32;
 export const bootstrapBriefRecommendationLimit = 8;
 
-type BootstrapRecommendationReason =
-  | 'core-blocked'
-  | 'core-active'
-  | 'maintenance-workstream-input'
-  | 'maintenance-unindexed'
-  | 'maintenance-generic-action-input'
-  | 'maintenance-expired-working'
-  | 'maintenance-closed';
+type BootstrapRecommendationReason = 'core-blocked' | 'core-active';
 
 export interface BootstrapRecommendation {
   reference: string;
   reasonCodes: BootstrapRecommendationReason[];
-  sources: Array<'core' | 'maintenance'>;
+  sources: Array<'core'>;
   status: string | null;
   requiresReverification: boolean;
 }
@@ -30,21 +22,6 @@ interface BootstrapRecommendationRead {
 
 interface RankedRecommendation extends BootstrapRecommendation {
   priority: number;
-}
-
-function maintenanceRecommendationGroups(maintenance: MemoryMaintenanceReport | null) {
-  if (!maintenance) return [];
-  return [
-    { paths: maintenance.workstreamInputs, reason: 'maintenance-workstream-input', priority: 70 },
-    { paths: maintenance.unindexed, reason: 'maintenance-unindexed', priority: 60 },
-    {
-      paths: maintenance.genericActionInputs,
-      reason: 'maintenance-generic-action-input',
-      priority: 50,
-    },
-    { paths: maintenance.expiredWorking, reason: 'maintenance-expired-working', priority: 20 },
-    { paths: maintenance.closed, reason: 'maintenance-closed', priority: 10 },
-  ] as const;
 }
 
 export function recommendedBootstrapReads(
@@ -64,7 +41,7 @@ export function recommendedBootstrapReads(
     reference: string,
     reason: BootstrapRecommendationReason,
     priority: number,
-    source: 'core' | 'maintenance',
+    source: 'core',
   ) => {
     const metadata = metadataByReference.get(reference);
     const existing = byReference.get(reference) ?? {
@@ -84,11 +61,6 @@ export function recommendedBootstrapReads(
     const status = metadataByReference.get(reference)?.status;
     if (status === 'blocked') add(reference, 'core-blocked', 100, 'core');
     if (status === 'active') add(reference, 'core-active', 90, 'core');
-  }
-  for (const group of maintenanceRecommendationGroups(memory.maintenance)) {
-    for (const path of group.paths) {
-      add(`memory:${path.replace(/\.md$/, '')}`, group.reason, group.priority, 'maintenance');
-    }
   }
   const ranked = [...byReference.values()].sort(
     (left, right) =>

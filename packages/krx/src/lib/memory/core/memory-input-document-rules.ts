@@ -6,8 +6,6 @@ import { containsUnsafeDisplayCharacters } from './memory-root-path-rules.js';
 
 const inputCloseReasons = new Set(['consumed', 'workstream-complete', 'promoted', 'invalid']);
 
-export { inputPurposes, inputRetentions };
-
 function validatePolicy(path: string, metadata: Map<string, unknown>, io: Io): number {
   let failures = 0;
   if (!inputPurposes.has(String(metadata.get('input-purpose')))) {

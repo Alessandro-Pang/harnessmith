@@ -39,7 +39,7 @@ export interface RecordOutput {
  * older or differently shaped records are rejected outright, never migrated.
  */
 export interface InstallRecord {
-  schemaVersion: 3;
+  schemaVersion: 4;
   adapter: AgentName;
   packageVersion: string;
   installedAt: string;
@@ -83,6 +83,8 @@ export interface StagedOutput {
   root: string;
   /** True when the current installation record already owns the destination. */
   managed: boolean;
+  /** Declared peers sharing this canonical destination (write-once deduplication). */
+  peers?: AgentName[];
 }
 
 export interface PreparedInstall {
@@ -104,6 +106,8 @@ export interface InstallOptions {
   stamp?: string;
   expectedOutputChecksums?: Record<string, string | null>;
   afterUserDataInitialize?: () => void;
+  /** Other installed adapters used for shared-target peer ownership checks. */
+  peers?: Adapter[];
 }
 
 export interface InstallResult extends InstallPlan {
@@ -139,6 +143,7 @@ export interface CliOptions {
   proposal?: string;
   output?: string;
   input?: string;
+  hookAction?: string;
 }
 
 export interface RunContext {

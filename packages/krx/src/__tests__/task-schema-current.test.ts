@@ -3,18 +3,26 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { closeTask, initTask, taskStatus } from '../commands/task/task.js';
-import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, first } from './helpers/harness.js';
 import { taskProjectFixture as projectFixture } from './helpers/task-project.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
-test('legacy v1 string-evidence tasks are rejected by schema validation', () => {
+function ledgerPath(
+  runtime: ReturnType<typeof projectFixture>['runtime'],
+  project: string,
+  id: string,
+) {
+  return join(resolveTaskRoot(runtime, project), 'working', id, 'task.json');
+}
+
+test('legacy v1 string-evidence tasks are rejected with the stable unsupported-schema contract', () => {
   const { project, runtime } = projectFixture();
   const created = initTask(
     runtime,
     { project, id: 'legacy-v1', objective: 'Reject old task', acceptance: ['Verified'] },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', 'legacy-v1', 'task.json');
+  const path = ledgerPath(runtime, project, 'legacy-v1');
   const legacy = {
     ...created,
     schemaVersion: 1,
@@ -37,9 +45,12 @@ test('legacy v1 string-evidence tasks are rejected by schema validation', () => 
 
   assert.throws(
     () => taskStatus({ project, id: 'legacy-v1' }, capturedIo(), runtime),
-    /Invalid task schema/,
+    /Unsupported schema for Task ledger: found 1, expected 4/,
   );
-  assert.throws(() => taskStatus({ project }, capturedIo(), runtime), /Invalid task schema/);
+  assert.throws(
+    () => taskStatus({ project }, capturedIo(), runtime),
+    /Unsupported schema for Task ledger/,
+  );
   assert.throws(
     () =>
       closeTask(
@@ -47,18 +58,20 @@ test('legacy v1 string-evidence tasks are rejected by schema validation', () => 
         capturedIo(),
         runtime,
       ),
-    /Invalid task schema/,
+    /Unsupported schema for Task ledger/,
   );
+  // The old ledger is never migrated, converted or deleted.
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).schemaVersion, 1);
 });
 
-test('legacy v2 evidence tasks are rejected by schema validation', () => {
+test('legacy v2 evidence tasks are rejected with the stable unsupported-schema contract', () => {
   const { project, runtime } = projectFixture();
   const created = initTask(
     runtime,
     { project, id: 'legacy-v2', objective: 'Reject v2 task', acceptance: ['Verified'] },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', 'legacy-v2', 'task.json');
+  const path = ledgerPath(runtime, project, 'legacy-v2');
   const common = {
     recordedAt: created.updated,
     cwd: project,
@@ -97,25 +110,66 @@ test('legacy v2 evidence tasks are rejected by schema validation', () => {
 
   assert.throws(
     () => taskStatus({ project, id: 'legacy-v2' }, capturedIo(), runtime),
-    /Invalid task schema/,
+    /Unsupported schema for Task ledger: found 2, expected 4/,
   );
-  assert.throws(() => taskStatus({ project }, capturedIo(), runtime), /Invalid task schema/);
+  assert.throws(
+    () => taskStatus({ project }, capturedIo(), runtime),
+    /Unsupported schema for Task ledger/,
+  );
 });
 
-test('transitional v3 string evidence is rejected by schema validation', () => {
+test('schemaVersion 3 ledgers are rejected outright without migration', () => {
   const { project, runtime } = projectFixture();
   const created = initTask(
     runtime,
-    { project, id: 'transitional-v3', objective: 'Reject transitional task', acceptance: ['Safe'] },
+    { project, id: 'legacy-v3', objective: 'Reject v3 task', acceptance: ['Safe'] },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', 'transitional-v3', 'task.json');
+  const path = ledgerPath(runtime, project, 'legacy-v3');
+  const {
+    projectId: _projectId,
+    workspaceId: _workspaceId,
+    blockedBy: _blockedBy,
+    ...v3Base
+  } = created;
+  const legacyV3 = {
+    ...v3Base,
+    schemaVersion: 3,
+    acceptance: [{ id: 'criterion-1', description: 'Safe', status: 'pending', evidence: [] }],
+    checkpoints: [],
+  };
+  writeFileSync(path, `${JSON.stringify(legacyV3, null, 2)}\n`);
+
+  assert.throws(
+    () => taskStatus({ project, id: 'legacy-v3' }, capturedIo(), runtime),
+    /Unsupported schema for Task ledger: found 3, expected 4/,
+  );
+  assert.throws(
+    () => taskStatus({ project }, capturedIo(), runtime),
+    /Unsupported schema for Task ledger/,
+  );
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).schemaVersion, 3);
+});
+
+test('transitional string evidence under a v4 ledger is rejected by schema validation', () => {
+  const { project, runtime } = projectFixture();
+  const created = initTask(
+    runtime,
+    {
+      project,
+      id: 'transitional-evidence',
+      objective: 'Reject transitional task',
+      acceptance: ['Safe'],
+    },
+    capturedIo(),
+  );
+  const path = ledgerPath(runtime, project, 'transitional-evidence');
   const transitional = {
     ...created,
     checkpoints: [
       {
         time: created.updated,
-        summary: 'Written by the transitional v3 implementation',
+        summary: 'Written by a transitional implementation',
         evidence: ['test:old-run'],
       },
     ],
@@ -123,40 +177,36 @@ test('transitional v3 string evidence is rejected by schema validation', () => {
   writeFileSync(path, `${JSON.stringify(transitional, null, 2)}\n`);
 
   assert.throws(
-    () => taskStatus({ project, id: 'transitional-v3' }, capturedIo(), runtime),
+    () => taskStatus({ project, id: 'transitional-evidence' }, capturedIo(), runtime),
     /Invalid task schema/,
   );
 });
 
-test('schemaVersion 3 ledgers reject legacy evidence objects', () => {
+test('schemaVersion 4 ledgers reject legacy evidence objects', () => {
   const { project, runtime } = projectFixture();
   const created = initTask(
     runtime,
     {
       project,
-      id: 'legacy-evidence-v3',
+      id: 'legacy-evidence-v4',
       objective: 'Reject legacy evidence',
       acceptance: ['Safe'],
     },
     capturedIo(),
   );
-  const path = join(
-    resolveMemoryRoot(runtime, project),
-    'working',
-    'legacy-evidence-v3',
-    'task.json',
-  );
+  const path = ledgerPath(runtime, project, 'legacy-evidence-v4');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.acceptance[0].evidence = [
     {
       type: 'legacy',
       producer: 'legacy',
       verificationPassed: false,
-      taskId: 'legacy-evidence-v3',
+      taskId: 'legacy-evidence-v4',
       criterionId: 'criterion-1',
       reference: 'old-log',
       recordedAt: created.updated,
       cwd: project,
+      workspaceId: created.workspaceId,
       head: created.baseline.head,
       workspaceDigest: null,
       scopeDigests: [],
@@ -165,7 +215,7 @@ test('schemaVersion 3 ledgers reject legacy evidence objects', () => {
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
 
   assert.throws(
-    () => taskStatus({ project, id: 'legacy-evidence-v3' }, capturedIo(), runtime),
+    () => taskStatus({ project, id: 'legacy-evidence-v4' }, capturedIo(), runtime),
     /Invalid task schema/,
   );
 });
@@ -177,7 +227,7 @@ test('task status validates malformed task schemas for direct and list reads', (
     { project, id: 'malformed', objective: 'Reject bad ledgers', acceptance: ['Valid schema'] },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', 'malformed', 'task.json');
+  const path = ledgerPath(runtime, project, 'malformed');
   const malformed = JSON.parse(readFileSync(path, 'utf8'));
   malformed.acceptance[0].description = '';
   writeFileSync(path, `${JSON.stringify(malformed, null, 2)}\n`);

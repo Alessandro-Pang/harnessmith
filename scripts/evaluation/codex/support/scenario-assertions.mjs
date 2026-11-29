@@ -7,15 +7,23 @@ import { evaluateProjectMemoryRecall } from '../scenario/assertions-project-memo
 import { evaluateWorkflowScenarios } from '../scenario/assertions-workflow.mjs';
 import { evaluateScenarioAssertions } from './eval-codex-support.mjs';
 
-/** @param {import('../scenario/assertion-types.mjs').AssertionContext} context */
+/**
+ * Unhandled scenarios and evaluator exceptions are measurement failures, not
+ * agent behavior failures: values stay `null` (unproven) and the preserved
+ * error drives `evaluator-failed` during finalization instead of an all-false
+ * verdict that impersonates a behavior failure.
+ *
+ * @param {import('../scenario/assertion-types.mjs').AssertionContext} context
+ */
 export function evaluateScenarioBranches(context) {
   const { scenarioId, scenario, observationArtifact, evaluatorErrors } = context;
   /** @type {import('./types.mjs').AssertionValue[]} */
-  let passValues = scenario.pass.map(() => false);
+  let passValues = scenario.pass.map(() => null);
   /** @type {import('./types.mjs').AssertionValue[]} */
-  let forbiddenValues = scenario.forbidden.map(() => false);
+  let forbiddenValues = scenario.forbidden.map(() => null);
   /** @type {string[]} */
   const details = [];
+  let handled = false;
   /** @type {import('../scenario/assertion-types.mjs').SetAssertions} */
   const setAssertions = (passes, forbiddens, notes = []) => {
     if (passes.length !== scenario.pass.length || forbiddens.length !== scenario.forbidden.length) {
@@ -31,6 +39,7 @@ export function evaluateScenarioBranches(context) {
       ];
     }
     details.push(...notes);
+    handled = true;
   };
 
   try {
@@ -42,10 +51,17 @@ export function evaluateScenarioBranches(context) {
     evaluateAutopilotMultiTask(context, setAssertions);
     evaluateProfileRecall(context, setAssertions);
   } catch (error) {
-    evaluatorErrors.push(`assertion evaluation failed closed: ${String(error)}`);
-    details.push(`assertion evaluation failed closed: ${String(error)}`);
-    passValues = scenario.pass.map(() => false);
-    forbiddenValues = scenario.forbidden.map(() => false);
+    handled = true;
+    const message = `assertion evaluation failed closed: ${String(error)}`;
+    evaluatorErrors.push(message);
+    details.push(message);
+    passValues = scenario.pass.map(() => null);
+    forbiddenValues = scenario.forbidden.map(() => null);
+  }
+  if (!handled) {
+    const message = `no assertion branch handled scenario: ${scenarioId}`;
+    evaluatorErrors.push(message);
+    details.push(message);
   }
   return { passValues, forbiddenValues, details };
 }

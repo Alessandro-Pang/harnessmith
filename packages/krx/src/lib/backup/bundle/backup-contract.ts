@@ -1,25 +1,38 @@
-import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
-import projectBackupManifestSchema from '../../../../../../template/skills/krx-harness/assets/schemas/project-backup-manifest.schema.json' with {
-  type: 'json',
-};
-import { isPortablePathComponent } from '../../contract/portable-path-component.js';
 import { toPosixPath } from '../../filesystem/posix-path.js';
-import { assertMatchesSchema, compileJsonSchema } from '../../schema/assert-json-schema.js';
+import type {
+  MemoryDocumentKind,
+  MemoryDocumentMetadata,
+  MemoryDocumentType,
+  ProfileRecord,
+} from '../../memory/storage/memory-digest.js';
+import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
 import { assertNoHighConfidenceSecret } from '../../security/secret-hygiene.js';
 import { discoverBackupFiles, readBackupFile } from './backup-files.js';
+import { readManifest, validateDirectoryEntry } from './backup-manifest.js';
+import { sha256Bytes } from './backup-paths.js';
+import { validateBundleRecords } from './backup-record-inspect.js';
 
+/**
+ * Portable backup bundle schema 2 (design §3.6, WP7 T07-01). Every Memory is a
+ * pair of canonical resources — metadata JSON + Markdown body — plus optional
+ * per-key profile JSON and a single deletion-controls file. SQLite, WAL/SHM,
+ * dumps, rowids, local indexes, capture events and verification records never
+ * enter a bundle. Schema 1 artifacts fail closed with unsupported-schema.
+ */
 export const backupContentClasses = [
   'durable',
   'closed-history',
   'transfer-brief',
   'sensitive-history',
+  'profile',
+  'deletion-controls',
 ] as const;
 export type BackupContentClass = (typeof backupContentClasses)[number];
 export type BackupProfile = 'durable' | 'full';
+export type BackupScope = 'project' | 'global';
 
 export interface BackupResource {
   path: string;
@@ -31,13 +44,15 @@ export interface BackupResource {
 
 export interface ProjectBackupManifest {
   format: 'kyrbis-project-backup';
-  schemaVersion: 1;
+  schemaVersion: 2;
   bundleId: string;
-  project: {
+  scope: BackupScope;
+  project?: {
     projectId: string;
     displayName: string;
     remoteAliases: string[];
   };
+  global?: { includeProfile: boolean };
   contentClasses: BackupContentClass[];
   sourceDigest: string;
   resources: BackupResource[];
@@ -54,124 +69,52 @@ export interface InspectedBackup {
   resources: BackupResourceContent[];
 }
 
-const manifestValidator = compileJsonSchema(projectBackupManifestSchema);
+/** Canonical portable Memory record: schema 2 metadata without device-local revision. */
+export type PortableMemoryRecord = Omit<MemoryDocumentMetadata, 'revision'>;
+/** Canonical portable profile record: no narrative body, no device-local revision. */
+export type PortableProfileRecord = Omit<ProfileRecord, 'revision'>;
+
+export interface DeletionControlEntry {
+  namespace: MemoryNamespace;
+  memoryId: string;
+  typedIdentity: { type: MemoryDocumentType; kind: MemoryDocumentKind };
+  parentContentDigest?: string;
+  contentDigest: string;
+  deletedAt: string;
+}
+
+export interface DeletionControlsFile {
+  format: 'kyrbis-deletion-controls';
+  schemaVersion: 2;
+  kind: 'deletion-controls';
+  controls: DeletionControlEntry[];
+  controlDigest: string;
+}
+
+export {
+  backupBundleDigest,
+  backupSourceDigest,
+  canonicalDeletionControls,
+  deletionControlDigest,
+  deletionControlsPath,
+  profileResourcePath,
+  recordBodyResourcePath,
+  recordContentClass,
+  recordMetadataPath,
+} from './backup-paths.js';
+export {
+  parseDeletionControls,
+  parsePortableMemoryRecord,
+  parsePortableProfileRecord,
+} from './backup-record-inspect.js';
+
 const maximumResourceBytes = 64 * 1024 * 1024;
 
-function sha256Bytes(content: Buffer): string {
-  return `sha256:${createHash('sha256').update(content).digest('hex')}`;
-}
-
-export function backupSourceDigest(resources: BackupResource[]): string {
-  const identity = resources
-    .map(({ path, role, sha256 }) => ({ path, role, sha256 }))
-    .sort((left, right) => left.path.localeCompare(right.path));
-  return sha256Text(JSON.stringify(identity));
-}
-
-export function backupBundleDigest(manifest: ProjectBackupManifest): string {
-  return sha256Text(
-    JSON.stringify({
-      format: manifest.format,
-      schemaVersion: manifest.schemaVersion,
-      bundleId: manifest.bundleId,
-      project: manifest.project,
-      contentClasses: manifest.contentClasses,
-      sourceDigest: manifest.sourceDigest,
-      resources: manifest.resources,
-    }),
-  );
-}
-
-function portableResourcePath(path: string): void {
-  if (path.includes('\\') || path.startsWith('/') || path !== path.normalize('NFC')) {
-    throw new Error(`Invalid backup resource path: ${path}`);
-  }
-  for (const component of path.split('/')) {
-    if (!isPortablePathComponent(component))
-      throw new Error(`Invalid backup resource path: ${path}`);
-  }
-}
-
-export function isArchivedSensitiveHistoryPath(path: string): boolean {
-  return /^_archive\/\d{4}\/\d{2}\/imports\/(inputs|sessions|evidence)\//.test(path);
-}
-
-function resourceRoleMatches(path: string, role: BackupContentClass): boolean {
-  if (role === 'durable') return path.startsWith('distilled/') && path.endsWith('.md');
-  if (role === 'transfer-brief') return path.startsWith('transfer/') && path.endsWith('.json');
-  if (role === 'closed-history') return path.startsWith('_archive/');
-  return (
-    isArchivedSensitiveHistoryPath(path) ||
-    ['inputs/', 'sessions/', 'evidence/'].some((prefix) => path.startsWith(prefix))
-  );
-}
-
-function assertBackupResourceIdentities(manifest: ProjectBackupManifest): void {
-  const identities = new Set<string>();
-  const paths = new Set<string>();
-  for (const resource of manifest.resources) {
-    portableResourcePath(resource.path);
-    if (!resourceRoleMatches(resource.path, resource.role)) {
-      throw new Error(`Backup resource role does not match its path: ${resource.path}`);
-    }
-    const identity = resource.path.toLowerCase();
-    if (identities.has(identity) || paths.has(resource.path)) {
-      throw new Error(`Duplicate backup resource path: ${resource.path}`);
-    }
-    identities.add(identity);
-    paths.add(resource.path);
-  }
-}
-
-function validateManifest(manifest: ProjectBackupManifest): void {
-  assertMatchesSchema('Project backup manifest', manifestValidator, manifest);
-  const expectedClasses = backupContentClasses.filter((role) =>
-    manifest.resources.some((resource) => resource.role === role),
-  );
-  if (JSON.stringify(manifest.contentClasses) !== JSON.stringify(expectedClasses)) {
-    throw new Error('Backup content classes do not match the selected resources');
-  }
-  assertBackupResourceIdentities(manifest);
-  if (backupSourceDigest(manifest.resources) !== manifest.sourceDigest) {
-    throw new Error('Backup source digest mismatch');
-  }
-  if (backupBundleDigest(manifest) !== manifest.bundleDigest) {
-    throw new Error('Backup bundle digest mismatch');
-  }
-  assertNoHighConfidenceSecretInManifest(manifest);
-}
-
-function assertNoHighConfidenceSecretInManifest(manifest: ProjectBackupManifest): void {
-  const { projectId, displayName, remoteAliases } = manifest.project;
-  assertNoHighConfidenceSecret(
-    [projectId, displayName, ...remoteAliases],
-    'Backup project metadata',
-  );
-  assertNoHighConfidenceSecret(
-    manifest.resources.map((resource) => resource.path),
-    'Backup resource paths',
-  );
-}
-
-function readManifest(root: string): ProjectBackupManifest {
-  const path = resolve(root, 'manifest.json');
-  validateDirectoryEntry(path);
-  const manifest = JSON.parse(
-    new TextDecoder('utf-8', { fatal: true }).decode(
-      readBackupFile(path, 1024 * 1024, 'Backup manifest'),
-    ),
-  ) as ProjectBackupManifest;
-  validateManifest(manifest);
-  return manifest;
-}
-
-function validateDirectoryEntry(path: string): void {
-  const entry = lstatSync(path);
-  if (!entry.isFile() || entry.isSymbolicLink() || entry.nlink !== 1) {
-    throw new Error(`Backup resource must be a non-linked regular file: ${path}`);
-  }
-}
-
+/**
+ * Full bundle inspection: schema, record pairs, canonical encoding, recomputed
+ * content/profile/control digests, identity/path safety and secret hygiene.
+ * Any missing pair member or digest drift fails closed before any apply.
+ */
 export function inspectProjectBackup(root: string): InspectedBackup {
   const backupRoot = resolve(root);
   if (!existsSync(backupRoot) || !lstatSync(backupRoot).isDirectory()) {
@@ -215,16 +158,6 @@ export function inspectProjectBackup(root: string): InspectedBackup {
   if (JSON.stringify(discoveredPaths) !== JSON.stringify(manifestPaths)) {
     throw new Error('Unexpected resources or missing backup resources');
   }
+  validateBundleRecords(manifest, resources);
   return { root: backupRoot, manifest, resources };
-}
-
-export function backupArchiveYearMonth(path: string): { year: string; month: string } {
-  const archivePath = path.startsWith('_archive/') ? path.slice('_archive/'.length) : '';
-  const [year, month] = archivePath.split('/');
-  if (year && month && /^\d{4}$/.test(year) && /^\d{2}$/.test(month)) return { year, month };
-  const current = new Date();
-  return {
-    year: String(current.getUTCFullYear()),
-    month: String(current.getUTCMonth() + 1).padStart(2, '0'),
-  };
 }

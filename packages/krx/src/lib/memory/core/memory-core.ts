@@ -49,7 +49,7 @@ function compactSection(lines: string[]): string[] {
   return compact;
 }
 
-export function sameMemoryReference(candidate: string, expected: string): boolean {
+function sameMemoryReference(candidate: string, expected: string): boolean {
   const normalize = (value: string) =>
     posix.normalize(value.replace(/\.md$/, '')).replace(/^\.\//, '').toLowerCase();
   return normalize(candidate) === normalize(expected);

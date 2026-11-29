@@ -330,11 +330,19 @@ describe('contract positive and fail-closed outcomes', () => {
   it('typed-report keeps its seeded trigger and typed-operation requires a name', () => {
     expect(
       verifyMemoryContract({
-        before: state({}, { 'README.md': 'hi' }),
-        after: state({}, { 'README.md': 'hi' }),
-        contract: { kind: 'typed-report', operation: 'repair', trigger: 'missing-readme' },
+        before: state({}, { 'metadata.sqlite': 'db', 'content/ns/mem_1.md': 'body' }),
+        after: state({}, { 'metadata.sqlite': 'db', 'content/ns/mem_1.md': 'body' }),
+        contract: { kind: 'typed-report', operation: 'repair', trigger: 'missing-body' },
       }).outcome,
     ).toBe('failed');
+    const missingBody = state({}, { 'metadata.sqlite': 'db' });
+    expect(
+      verifyMemoryContract({
+        before: missingBody,
+        after: missingBody,
+        contract: { kind: 'typed-report', operation: 'repair', trigger: 'missing-body' },
+      }).outcome,
+    ).toBe('passed');
     const curation = state(
       {},
       { '/inputs/a.md': doc('memory-kind: input\nretention: workstream\nstatus: active') },

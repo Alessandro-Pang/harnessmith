@@ -1,5 +1,6 @@
 import type { BackupProfile } from '../../lib/backup/bundle/backup-contract.js';
 import {
+  exportGlobalBackup,
   exportProjectBackup,
   inspectProjectBackup,
 } from '../../lib/backup/bundle/backup-export.js';
@@ -12,7 +13,9 @@ import {
 } from '../../lib/backup/git/git-backup.js';
 import { materializeGitBackup } from '../../lib/backup/git/git-backup-fetch.js';
 import {
+  applyGlobalBackupRestore,
   applyProjectBackupRestore,
+  planGlobalBackupRestore,
   planProjectBackupRestore,
 } from '../../lib/backup/restore/backup-restore.js';
 import type { Io, Runtime } from '../../types.js';
@@ -51,6 +54,36 @@ export function backupExportCommand(
   print(io, json, manifest, `Exported ${manifest.resources.length} resources to ${output}`);
 }
 
+export function backupExportGlobalCommand(
+  runtime: Runtime,
+  {
+    output,
+    profile,
+    includeProfile = false,
+    includeSensitive = false,
+    json = false,
+  }: {
+    output: string;
+    profile: string;
+    includeProfile?: boolean;
+    includeSensitive?: boolean;
+    json?: boolean;
+  },
+  io: Io,
+): void {
+  if (profile !== 'durable' && profile !== 'full') {
+    throw new Error(`Unsupported backup profile: ${profile}`);
+  }
+  const manifest = exportGlobalBackup({
+    runtime,
+    output,
+    profile: profile as BackupProfile,
+    includeProfile,
+    includeSensitive,
+  });
+  print(io, json, manifest, `Exported ${manifest.resources.length} global resources to ${output}`);
+}
+
 export function backupInspectCommand(
   _runtime: Runtime,
   { bundle, json = false }: { bundle: string; json?: boolean },
@@ -67,6 +100,7 @@ export function backupRestoreCommand(
     from,
     device,
     project,
+    global = false,
     proposal,
     yes = false,
     json = false,
@@ -74,7 +108,8 @@ export function backupRestoreCommand(
     bundle?: string;
     from?: string;
     device?: string;
-    project: string;
+    project?: string;
+    global?: boolean;
     proposal?: string;
     yes?: boolean;
     json?: boolean;
@@ -85,21 +120,41 @@ export function backupRestoreCommand(
     throw new Error('Restore requires exactly one bundle path or --from <git-url>');
   }
   if (from && !device) throw new Error('Git restore requires --device <id>');
+  if (global && (project || from)) {
+    throw new Error('Global restore takes a local bundle only; omit --project and --from');
+  }
+  if (!global && !project) throw new Error('Restore requires --project <path> or --global');
   const bundleRoot = from
     ? materializeGitBackup(runtime, { remoteUrl: from, deviceId: device as string }).root
     : (bundle as string);
+  if (global) {
+    if (proposal || yes) {
+      if (!proposal || !yes)
+        throw new Error('Restore apply requires both --proposal <id> and --yes');
+      const result = applyGlobalBackupRestore({
+        runtime,
+        bundleRoot,
+        proposalId: proposal,
+      });
+      print(io, json, result, `Restored ${result.importedPaths.length} global records`);
+      return;
+    }
+    const plan = planGlobalBackupRestore({ runtime, bundleRoot });
+    print(io, json, plan, `Global restore proposal: ${plan.proposalId}`);
+    return;
+  }
   if (proposal || yes) {
     if (!proposal || !yes) throw new Error('Restore apply requires both --proposal <id> and --yes');
     const result = applyProjectBackupRestore({
       runtime,
       bundleRoot,
-      projectRoot: project,
+      projectRoot: project as string,
       proposalId: proposal,
     });
     print(io, json, result, `Restored ${result.importedPaths.length} resources`);
     return;
   }
-  const plan = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: project });
+  const plan = planProjectBackupRestore({ runtime, bundleRoot, projectRoot: project as string });
   print(io, json, plan, `Restore proposal: ${plan.proposalId}`);
 }
 

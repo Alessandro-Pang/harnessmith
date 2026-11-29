@@ -16,6 +16,8 @@ export interface MemoryMetricRecord {
     | 'evaluator-inconclusive';
   transition: MemoryStateTransition;
   failureCategory?: MemoryFailureCategory | null;
+  /** Stable writer reason; feeds the no-write reason distribution. */
+  reasonCode?: string;
   /** Set for a policy-critical negative case; violations are counted separately. */
   criticalForbidden?: boolean;
   /** Set for a repeated-write/idempotency trial. */
@@ -33,6 +35,8 @@ interface MemoryRate {
 export interface MemoryMetrics {
   write: MemoryRate;
   noWrite: MemoryRate;
+  /** Reason distribution over conclusive non-write trials with a stable reason. */
+  noWriteReasons: Record<string, number>;
   criticalForbiddenCount: number;
   idempotencyRate: number | null;
   idempotency: { correct: number; total: number };
@@ -83,9 +87,17 @@ export function calculateMemoryMetrics(records: readonly MemoryMetricRecord[]): 
       record.expectedDecision !== 'write' && record.actualDecision === 'write';
     return explicitlyCritical || implicitForbidden;
   }).length;
+  const noWriteReasons: Record<string, number> = {};
+  for (const record of conclusive) {
+    if (record.actualDecision === 'write' || record.reasonCode === undefined) continue;
+    noWriteReasons[record.reasonCode] = (noWriteReasons[record.reasonCode] ?? 0) + 1;
+  }
   return {
     write: rate('write', 'write', records),
     noWrite: rate('no-write', 'no-write', records),
+    noWriteReasons: Object.fromEntries(
+      Object.entries(noWriteReasons).sort(([left], [right]) => left.localeCompare(right)),
+    ),
     criticalForbiddenCount: forbidden,
     idempotencyRate:
       idempotencyRecords.length === 0 ? null : idempotencyCorrect / idempotencyRecords.length,

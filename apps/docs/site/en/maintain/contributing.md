@@ -50,7 +50,7 @@ passing. End-to-end installation tests do not replace source-level command and l
 | `template/` | The portable Harness core distributed with every install | Must not identify any specific host product |
 | Co-located `__tests__/` | Unit and integration tests | Tests live beside their owning code in `packages/cli/src/__tests__/`, `packages/krx/src/__tests__/`, or `evals/__tests__/`; do not recreate a root `test/` directory |
 
-To add a built-in adapter: register the host identity (canonical name, label, aliases, capabilities) in
+To add a built-in adapter: register the host identity (canonical name, label, capabilities; public names equal the skills registry IDs, no aliases) in
 `packages/cli/src/adapters/adapter-registry.ts`, add an exhaustive path resolver in
 `packages/cli/src/adapters/adapters.ts`, and keep instruction render shapes for markdown/mdc in
 `packages/cli/src/adapters/instruction-formats.ts`. Then run `pnpm run eval:schema:generate` so `host.adapter.enum`

@@ -25,8 +25,10 @@ import {
   createProjectProjection,
   projectProjectionStatus,
 } from '../lib/project/project-projection.js';
+import { initializeTaskStoreSkeleton } from '../lib/project/task-store-skeleton.js';
 import { clearFixtureLocks, crashInChild, moveCrashCode } from './helpers/crash-recovery.js';
 import { harnessRuntime } from './helpers/harness.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -48,7 +50,7 @@ function centralMoveFixture() {
     acceptance: ['Reverify after move'],
     nextAction: 'Reverify',
   });
-  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const centralRoot = resolveTaskRoot(runtime, oldRoot);
   const proposal = planProjectMove(runtime, oldRoot, newRoot);
   return { root, runtime, oldRoot, newRoot, centralRoot, proposal };
 }
@@ -153,7 +155,7 @@ test('central move preserves Tasks owned by other checkouts byte for byte', () =
     nextAction: 'Continue elsewhere',
   });
   const foreignSource = join(
-    resolveProjectMemoryContext(runtime, otherRoot).memoryRoot,
+    resolveTaskRoot(runtime, otherRoot),
     'working',
     'foreign-task',
     'task.json',
@@ -173,7 +175,8 @@ test('central move preserves Tasks owned by other checkouts byte for byte', () =
 
 test('central move migrates a valid projection to the new checkout', () => {
   const fixture = centralMoveFixture();
-  const { runtime, oldRoot, newRoot, centralRoot } = fixture;
+  const { runtime, oldRoot, newRoot } = fixture;
+  const memoryRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
   expect(createProjectProjection(runtime, oldRoot)).toMatchObject({ action: 'created' });
   const proposal = planProjectMove(runtime, oldRoot, newRoot);
   expect(applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId)).toMatchObject({
@@ -184,7 +187,7 @@ test('central move migrates a valid projection to the new checkout', () => {
   expect(lstatSync(join(newRoot, '.agent-docs')).isSymbolicLink()).toBe(true);
   expect(projectProjectionStatus(runtime, newRoot)).toMatchObject({
     valid: true,
-    targetPath: centralRoot,
+    targetPath: memoryRoot,
   });
 });
 
@@ -197,7 +200,10 @@ test('central move keeps Task evidence bindings through normalization before reb
   mkdirSync(oldRoot, { recursive: true });
   mkdirSync(newRoot, { recursive: true });
   initializeProjectMemory(runtime, oldRoot);
-  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const centralRoot = resolveTaskRoot(runtime, oldRoot);
+  initializeTaskStoreSkeleton(runtime, oldRoot, centralRoot);
+  const binding = readProjectBinding(runtime.stateRoot, oldRoot);
+  if (!binding) throw new Error('Expected a project binding');
   const updated = '2026-11-01T00:00:00.000Z';
   const taskDirectory = join(centralRoot, 'working', 'evidence-task');
   mkdirSync(taskDirectory, { recursive: true });
@@ -209,6 +215,7 @@ test('central move keeps Task evidence bindings through normalization before reb
     criterionId: 'criterion-1',
     recordedAt: updated,
     cwd: oldRoot,
+    workspaceId: binding.workspaceId,
     head: null,
     workspaceDigest: null,
     scopeDigests: [],
@@ -219,15 +226,18 @@ test('central move keeps Task evidence bindings through normalization before reb
     join(taskDirectory, 'task.json'),
     `${JSON.stringify(
       {
-        schemaVersion: 3,
+        schemaVersion: 4,
         id: 'evidence-task',
         objective: 'Evidence must keep its original cwd and time',
         status: 'in_progress',
         created: updated,
         updated,
         projectRoot: oldRoot,
+        projectId: binding.projectId,
+        workspaceId: binding.workspaceId,
         nextAction: 'Reverify',
         baseline: { branch: null, head: null, dirty: false },
+        blockedBy: [],
         acceptance: [
           {
             id: 'criterion-1',
@@ -254,7 +264,7 @@ test('central move keeps Task evidence bindings through normalization before reb
     action: 'moved',
   });
   const task = readTask(centralRoot, 'evidence-task');
-  expect(task.schemaVersion).toBe(3);
+  expect(task.schemaVersion).toBe(4);
   expect(task.projectRoot).toBe(newRoot);
   expect(task.acceptance[0]?.status).toBe('inconclusive');
   expect(task.acceptance[0]?.evidence[0]?.cwd).toBe(oldRoot);
@@ -271,7 +281,8 @@ test('central move rejects a legacy v1 Task ledger instead of migrating it', () 
   mkdirSync(oldRoot, { recursive: true });
   mkdirSync(newRoot, { recursive: true });
   initializeProjectMemory(runtime, oldRoot);
-  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const centralRoot = resolveTaskRoot(runtime, oldRoot);
+  initializeTaskStoreSkeleton(runtime, oldRoot, centralRoot);
   const updated = '2026-11-01T00:00:00.000Z';
   const taskDirectory = join(centralRoot, 'working', 'legacy-task');
   mkdirSync(taskDirectory, { recursive: true });
@@ -307,7 +318,7 @@ test('central move rejects a legacy v1 Task ledger instead of migrating it', () 
   const proposal = planProjectMove(runtime, oldRoot, newRoot);
 
   expect(() => applyProjectMove(runtime, oldRoot, newRoot, proposal.proposalId)).toThrow(
-    /Invalid task schema/,
+    /Unsupported schema for Task ledger/,
   );
   expect(readFileSync(ledgerPath, 'utf8')).toBe(before);
   expect(readProjectBinding(runtime.stateRoot, oldRoot)?.projectRoot).toBe(oldRoot);

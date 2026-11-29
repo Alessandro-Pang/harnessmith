@@ -316,3 +316,61 @@ test('architecture preflight fails when no command calls the completion gate at 
     'commands: no command calls the task completion gate assertTaskCanComplete',
   ]);
 });
+
+test('an undeclared hooks cross-area edge is rejected against the real CLI graph', async () => {
+  const { checkAreaImportEdges, declaredCliAreaImports } = await import(
+    '../../../../scripts/preflight/preflight-architecture.js'
+  );
+  const failures = architectureFailures(
+    (sourceRoot, check) => checkAreaImportEdges(sourceRoot, declaredCliAreaImports, check),
+    {
+      'hooks/codex-hook.ts':
+        "import { note } from '../status/status.js';\nexport const hook = note;\n",
+      'status/status.ts': 'export const note = 1;\n',
+    },
+    'kyrbis-hooks-undeclared-edge-',
+  );
+  assert.ok(
+    failures.some((message) => message.includes('undeclared cross-area import: hooks -> status')),
+    `expected undeclared hooks -> status edge, got: ${failures.join('; ')}`,
+  );
+});
+
+test('the declared hooks edges are accepted by the real CLI graph', async () => {
+  const { checkAreaImportEdges, declaredCliAreaImports } = await import(
+    '../../../../scripts/preflight/preflight-architecture.js'
+  );
+  const failures = architectureFailures(
+    (sourceRoot, check) => checkAreaImportEdges(sourceRoot, declaredCliAreaImports, check),
+    {
+      'hooks/codex-hook.ts':
+        "import { lock } from '../installation/operation-lock.js';\nexport const hook = lock;\n",
+      'installation/operation-lock.ts': 'export const lock = 1;\n',
+    },
+    'kyrbis-hooks-declared-edge-',
+  );
+  assert.ok(
+    !failures.some((message) =>
+      message.includes('undeclared cross-area import: hooks -> installation'),
+    ),
+    `declared hooks -> installation must not be flagged, got: ${failures.join('; ')}`,
+  );
+});
+
+test('a memory/search/task/workspace cross-area cycle is rejected', async () => {
+  const { checkAreaImportCycles } = await import(
+    '../../../../scripts/preflight/preflight-architecture-cycles.js'
+  );
+  const failures = architectureFailures(
+    (sourceRoot, check) => checkAreaImportCycles(sourceRoot, check),
+    {
+      'memory/memory.ts': "import { s } from '../search/search.js'; export const m = s;\n",
+      'search/search.ts': "import { t } from '../task/task.js'; export const s = t;\n",
+      'task/task.ts': "import { w } from '../workspace/workspace.js'; export const t = w;\n",
+      'workspace/workspace.ts': "import { m } from '../memory/memory.js'; export const w = m;\n",
+    },
+    'kyrbis-memory-cycle-',
+  );
+  assert.equal(failures.length, 1);
+  assert.ok(failures[0]?.endsWith('cross-area cycle: memory -> search -> task -> workspace'));
+});

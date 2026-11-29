@@ -4,7 +4,7 @@ description: 升级 Kyrbis、Runtime 和 Memory 时的检查与恢复步骤
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # 迁移指南
@@ -38,11 +38,11 @@ npx --yes kyrbis status --agent codex --explain --json
 
 当前布局（`kyrbis` 外层安装器与 `krx` Runtime 双命令、普通指令文件、`skills` 独立事务、npm 包内 Runtime）的完整操作协议以发布包内的 [llms.txt](https://github.com/Alessandro-Pang/kyrbis/blob/main/llms.txt) 为准；宿主路径见[宿主支持](/guide/hosts)，分层设计见[架构设计](/concepts/architecture)。
 
-用户数据默认在 `~/.kyrbis`（`HARNESS_HOME` 可覆盖）。Kyrbis 不创建、读取或删除 `~/.agents/kyrbis` 与旧的宿主内 Harness 副本。如果你仍把个人规则或 Memory 留在旧位置，可自行搬移，或用 `HARNESS_PERSONAL_HOME` / `HARNESS_MEMORY_HOME` 指向原位置。personal overlay 初始化（`init personal`）只创建缺失文件，不覆盖已有用户正文。
+用户数据默认在 `~/.kyrbis`（`HARNESS_HOME` 可覆盖）。Kyrbis 不创建、读取或删除 `~/.agents/kyrbis` 与旧的宿主内 Harness 副本。如果你仍把个人规则留在旧位置，可自行搬移，或用 `HARNESS_PERSONAL_HOME` 指向原位置；personal overlay 初始化（`init personal`）只创建缺失文件，不覆盖已有用户正文。旧 Markdown Memory 布局（含 `profile.md`/`core.md` 或 inputs/sessions 目录树）会被 schema 2 存储直接拒绝，不能通过 `HARNESS_MEMORY_HOME` 继续当作当前存储使用；其中的线索需要经当前 typed 命令重新沉淀。
 
 ### 破坏性安装记录变更
 
-当前安装只读取 `schemaVersion: 3` 的单层普通文件记录。旧版 schema 1/2、hub 链接、整棵 Runtime 副本与多层安装链均不再支持：不会自动升级，不能用当前 `status` / `restore` / `uninstall` 管理，也不会为了接管它们删除旧文件。
+当前安装只读取 `schemaVersion: 4` 的单层普通文件记录。旧版 `schemaVersion: 3` 及 schema 1/2、hub 链接、整棵 Runtime 副本与多层安装链均不再支持：不会自动升级，不能用当前 `status` / `restore` / `uninstall` 管理，也不会为了接管它们删除旧文件。
 
 已有用户必须先备份自己的规则和配置。若需要干净移除旧版，使用原先安装的 Kyrbis 版本执行其卸载命令；或者在辨认哪些内容是旧版 managed 产物后手工移走旧产物与记录，再执行当前 `setup --dry-run` 和 `setup`。不要用 `--force` 绕过未知记录或覆盖尚未确认归属的文件。
 
@@ -63,7 +63,7 @@ npx --yes --package kyrbis krx validate --project /absolute/project/path --json
 npx --yes --package kyrbis krx memory check /absolute/project/path --indexed --json
 ```
 
-未知 schema、缺少 owner 或引用断裂时，先保留原目录和输出，不要手工改 JSON。当前版本只支持当前 Memory/Task schema，不提供旧 metadata 迁移命令，也不通过推断修补旧格式。升级后重新执行只读检查确认基线：
+未知 schema、缺少 owner 或引用断裂时，先保留原目录和输出，不要手工改 JSON。当前兼容值为 Task `schemaVersion: 4`、Memory `memorySchemaVersion: 2`（SQLite 元数据 + Markdown 正文）。旧 Markdown Memory root、Task v3 及更早记录、schema 1 backup/sync bundle 都只有拒绝路径：不提供旧 metadata 迁移命令，不通过推断修补旧格式，也不自动删除。升级后重新执行只读检查确认基线：
 
 ```bash
 npx --yes --package kyrbis krx memory check /absolute/project/path --indexed --json
@@ -77,10 +77,10 @@ Memory 是待核对线索，不是事实数据库。当前版本不自动迁移�
 
 建议顺序：
 
-1. 备份或复制 `.agent-docs/` 与共享 Memory；
+1. 备份或复制旧 `.agent-docs/` 与共享 Memory（保留在原处，不搬进新 root）；
 2. `memory check --indexed` 确认当前基线；
 3. 对检查报告的旧格式文档，保留原文并记录影响路径与失败原因；
-4. 不手工猜测改写 metadata，提交维护者决定处理方案；
+4. 不手工猜测改写 metadata，不把旧目录复制进 schema 2 root；需要保留的线索经当前 typed 命令重新沉淀，其余提交维护者决定处理方案；
 5. 处理后再次执行 `memory check --indexed`、`task status` 和相关 verifier；
 6. 失败时保留原文件，不重试不同目标。
 

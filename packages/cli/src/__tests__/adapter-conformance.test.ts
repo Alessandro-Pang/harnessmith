@@ -90,7 +90,7 @@ for (const entry of adapterRegistry) {
     assert.equal(lstatSync(primaryInstruction(adapter)).isSymbolicLink(), false);
     assert.match(readFileSync(primaryInstruction(adapter), 'utf8'), /managed-by: kyrbis/);
     const record = readInstallRecord(adapter);
-    assert.equal(record?.schemaVersion, 3);
+    assert.equal(record?.schemaVersion, 4);
     assert.equal(record?.adapter, entry.name);
     assert.equal(
       existsSync(join(adapter.userData.home, '.kyrbis', 'install.json')),
@@ -158,7 +158,7 @@ test('schema 3 installation records reject unknown fields', () => {
 test('conformance multi-adapter: install preflight rejects a conflicted peer before committing any adapter', () => {
   const { project, env } = fixture('kyrbis-conform-multi-install-preflight-');
   const first = adapterFor('codex', env, project);
-  const second = adapterFor('claude', env, project);
+  const second = adapterFor('claude-code', env, project);
   const peerInstruction = primaryInstruction(second);
   mkdirSync(dirname(peerInstruction), { recursive: true });
   writeFileSync(peerInstruction, 'unmanaged peer rules\n');

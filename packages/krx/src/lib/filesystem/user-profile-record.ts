@@ -21,7 +21,7 @@ export interface UserProfileRecord {
   semanticEntry?: string;
 }
 
-export function parseUserProfileRecord(line: string, lineIndex = 0): UserProfileRecord | undefined {
+function parseUserProfileRecord(line: string, lineIndex = 0): UserProfileRecord | undefined {
   const listLike = line.match(listLikeRecordPattern);
   if (!listLike) return undefined;
   const [, indentation = '', marker = '', spacing = '', payload = ''] = listLike;

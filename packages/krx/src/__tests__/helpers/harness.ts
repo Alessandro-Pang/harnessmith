@@ -40,10 +40,6 @@ export function elementAt<T>(values: readonly T[], index: number): T {
   return value;
 }
 
-export function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 export function assertMode(path: string, expected: number): void {
   assert.equal(
     modeMatches(statSync(path).mode, expected),

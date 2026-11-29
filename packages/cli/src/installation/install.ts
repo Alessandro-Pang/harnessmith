@@ -39,9 +39,18 @@ export function installAll(
     const prepared: PreparedInstall[] = [];
     let postCommit = false;
     try {
-      for (const adapter of adapters) prepared.push(prepareInstall(adapter, options));
+      // Batch members are potential peers of each other; external peers come from the caller.
+      const batchNames = new Set(adapters.map(({ name }) => name));
+      const externalPeers = (options.peers ?? []).filter(({ name }) => !batchNames.has(name));
+      for (const adapter of adapters) {
+        const batchPeers = adapters.filter(({ name }) => name !== adapter.name);
+        prepared.push(
+          prepareInstall(adapter, { ...options, peers: [...externalPeers, ...batchPeers] }),
+        );
+      }
       const stamp = options.stamp || timestamp();
-      for (const item of prepared) commitInstall(item, stamp);
+      const committedOutputs = new Map<string, string>();
+      for (const item of prepared) commitInstall(item, stamp, committedOutputs);
       const initialization = initializeUserData(first.userData, options.env || process.env, {
         global: !options.noInitGlobal,
         ...(options.afterUserDataInitialize === undefined

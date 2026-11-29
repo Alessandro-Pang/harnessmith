@@ -67,7 +67,7 @@ test('repository-map CLI initializes, checks, renders, verifies, maintains, and 
     JSON.stringify({
       harnessVersion: 'test',
       schemaVersion: 3,
-      memorySchemaVersion: 1,
+      memorySchemaVersion: 2,
       node: '>=22.20.0',
     }),
   );

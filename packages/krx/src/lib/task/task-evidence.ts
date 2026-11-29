@@ -2,6 +2,7 @@ import { sameExistingPath } from '@kyrbis/shared/filesystem/path';
 import type { ProjectSnapshot, TaskBaselineDrift, TaskEvidence, TaskRecord } from '../../types.js';
 import { assertNoHighConfidenceSecret } from '../security/secret-hygiene.js';
 import { fileDigestIsFresh, scopeDigestsAreFresh } from './task-verification-scope.js';
+import { verifiersEqual } from './task-verifier.js';
 
 function evidenceObject(input: string): Record<string, unknown> {
   try {
@@ -32,6 +33,7 @@ export function captureTaskEvidence(
   recordedAt: string,
   taskId: string,
   criterionId: string | null,
+  workspaceId: string,
 ): TaskEvidence[] {
   assertNoHighConfidenceSecret(inputs, 'Task evidence');
   return inputs.map((input) => {
@@ -45,6 +47,7 @@ export function captureTaskEvidence(
       criterionId,
       recordedAt,
       cwd: snapshot.root,
+      workspaceId,
       head: snapshot.head,
       workspaceDigest: snapshot.workspaceDigest,
       scopeDigests: [],
@@ -106,6 +109,7 @@ export function evidenceSupportsPass(
   criterionId: string,
 ): boolean {
   const recordedAt = Date.parse(evidence.recordedAt);
+  const criterion = task.acceptance.find((item) => item.id === criterionId);
   if (
     evidence.producer !== 'harness' ||
     !evidence.verificationPassed ||
@@ -115,10 +119,24 @@ export function evidenceSupportsPass(
     recordedAt < Date.parse(task.created) ||
     recordedAt > Date.now() + 5 * 60_000 ||
     !sameExistingPath(evidence.cwd, task.projectRoot) ||
+    evidence.workspaceId !== task.workspaceId ||
     evidence.head !== snapshot.head ||
     evidence.workspaceDigest === null ||
     evidence.workspaceDigest !== snapshot.workspaceDigest ||
     !scopeDigestsAreFresh(task.projectRoot, evidence.scopeDigests)
+  ) {
+    return false;
+  }
+  // The evidence must carry the identity of the verifier that is still
+  // pre-bound on the criterion; a changed criterion/verifier/scope invalidates
+  // every older proof, and an unbound criterion can never pass.
+  if (
+    !criterion?.verifier ||
+    (evidence.type !== 'command' &&
+      evidence.type !== 'test' &&
+      evidence.type !== 'file' &&
+      evidence.type !== 'diff') ||
+    !verifiersEqual(evidence.verifier, criterion.verifier)
   ) {
     return false;
   }
@@ -142,6 +160,12 @@ export function assertTaskCanComplete(task: TaskRecord, snapshot: ProjectSnapsho
   if (incomplete.length > 0) {
     throw new Error(
       `Cannot complete task; acceptance is not passed: ${incomplete.map(({ id }) => id).join(', ')}`,
+    );
+  }
+  const unbound = task.acceptance.filter((criterion) => !criterion.verifier);
+  if (unbound.length > 0) {
+    throw new Error(
+      `Cannot complete task; acceptance verifier is not pre-bound: ${unbound.map(({ id }) => id).join(', ')}`,
     );
   }
   const unsupported = task.acceptance.filter(

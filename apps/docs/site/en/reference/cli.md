@@ -4,7 +4,7 @@ description: Commands, options, and examples for the Kyrbis outer CLI
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 lang: en
 ---
 
@@ -33,6 +33,7 @@ All commands run via `npx kyrbis <command>`. `kyrbis --version` reports the npm 
 | `diagnostics` | Preview the local redacted diagnostics report | No |
 | `export` | Preview or write a versioned personal overlay bundle | Yes only when `--output` is provided |
 | `import` | Validate and plan, or import, a personal overlay bundle | No by default; yes after confirming an exact proposal |
+| `codex-hook` | Manage the reviewed Codex PreCompact/SessionEnd receipt hooks (install/restore/uninstall) | install/restore/uninstall write; review stays with the official flow |
 
 ## Common options
 
@@ -56,6 +57,10 @@ Two easily misused options deserve separate notes. `--yes` only turns off intera
 host is specified; it does not automatically accept file conflicts. `--force` takes over unmanaged or modified
 files; before using it, review the dry-run/status output and the backup targets so you know exactly what will be
 overwritten.
+
+`--agent` accepts the 48 default host IDs (public names equal the pinned `skills` registry IDs, no aliases) plus
+the explicit specials `claude-code` and `cursor`; `all` expands to the 48 defaults only and never includes the
+specials. The full list comes from `capabilities --json` and [Host support](/en/guide/hosts).
 
 ## First-time configuration: `setup`
 
@@ -117,7 +122,7 @@ npx kyrbis status --agent codex --explain --json
 
 The explain output includes `observedState`, `reasonCode`, and action `code`, listing install records, managed
 outputs, and backup evidence item by item. A breaking release can change the JSON contract; consumers should target
-the documented schema 3 output.
+the documented schema 4 output.
 
 Local state can be determined as `managed`, `modified`, `unmanaged`, `partial`, or `missing`; `unsupported`
 means there is no Adapter contract, and the command stops before path resolution. Each file's checksum is compared
@@ -148,6 +153,20 @@ Each subcommand reads at most 256 KiB and runs for at most 10 seconds. Over-limi
 invalid-JSON cases are all preserved as stable failure classifications; one successful collection step does not
 overwrite earlier failures. Uninitialized project Memory and unperformed real Host behavior are explicitly
 marked `inconclusive`.
+
+## Managed Codex hooks: `codex-hook`
+
+```bash
+npx kyrbis codex-hook install --dry-run --json
+npx kyrbis codex-hook install --json
+npx kyrbis codex-hook restore --json
+npx kyrbis codex-hook uninstall --json
+```
+
+Only the managed PreCompact/SessionEnd receipt hooks are installed: a hook delivers its exact JSON to
+`krx host signal` for deterministic intake, never calls a model, and respects the official timeout limits.
+Hook review stays with the official Codex flow; Kyrbis never auto-trusts. Real Codex delivery has not been run
+yet, so the public status stays guided/not-measured and must not be described as host-verified.
 
 ## Versioned export and import
 
@@ -186,7 +205,7 @@ npx kyrbis setup --agent codex --dry-run
 npx kyrbis setup --agent codex
 
 # Preview before a multi-host install
-npx kyrbis --dry-run --agent codex,opencode,kimi-code
+npx kyrbis --dry-run --agent codex,opencode,kimi-code-cli
 
 # Cursor project install
 npx kyrbis install --agent cursor --project /path/to/project

@@ -11,9 +11,10 @@ import {
   conflictingCentralProjectFixture,
 } from './helpers/central-project-memory.js';
 import { capturedIo, first } from './helpers/harness.js';
+import { bindVerifier } from './helpers/task-project.js';
 
 test('initTask writes ledger, progress, and core into the central context root only', () => {
-  const { centralRuntime, projectRoot, memoryRoot } = centralProjectFixture();
+  const { centralRuntime, projectRoot, taskRoot: memoryRoot } = centralProjectFixture();
   const created = initTask(
     centralRuntime,
     {
@@ -36,7 +37,7 @@ test('initTask writes ledger, progress, and core into the central context root o
 });
 
 test('checkpoint, status, acceptance, verification, and closure stay in the central root', () => {
-  const { centralRuntime, projectRoot, memoryRoot } = centralProjectFixture();
+  const { centralRuntime, projectRoot, taskRoot: memoryRoot } = centralProjectFixture();
   initTask(
     centralRuntime,
     {
@@ -87,6 +88,12 @@ test('checkpoint, status, acceptance, verification, and closure stay in the cent
   );
   expect(first(accepted.acceptance).status).toBe('inconclusive');
 
+  bindVerifier(centralRuntime, projectRoot, 'central-lifecycle-task', {
+    kind: 'test',
+    command: process.execPath,
+    args: ['-e', 'process.stdout.write("verified")'],
+    scopes: ['scope.txt'],
+  });
   const verified = verifyAcceptance(
     {
       project: projectRoot,

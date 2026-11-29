@@ -1,157 +1,126 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, test } from 'vitest';
-import { initTask } from '../commands/task/task.js';
-import { exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
-import {
-  closedTaskHistoryContent,
-  closedTaskHistoryPath,
-} from '../lib/backup/bundle/task-transfer.js';
-import {
-  applyProjectBackupRestore,
-  planProjectBackupRestore,
-} from '../lib/backup/restore/backup-restore.js';
-import { updateFrontmatter } from '../lib/contract/frontmatter.js';
-import { calendarDate } from '../lib/filesystem/calendar-date.js';
-import { removeCoreReference } from '../lib/memory/core/memory-core.js';
-import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
-import { readTask, taskDirectory, taskPath } from '../lib/task/task-store.js';
-import { harnessRuntime } from './helpers/harness.js';
+import { describe, expect, test } from 'vitest';
+import { exportGlobalBackup, exportProjectBackup } from '../lib/backup/bundle/backup-export.js';
+import { selectStorageBackupResources } from '../lib/backup/bundle/backup-selection.js';
+import { reconcileProfileEntry } from '../lib/memory/profile/profile-store.js';
+import { centralProjectMemoryRoot } from '../lib/memory/project/central-store.js';
+import { readProjectBinding } from '../lib/memory/project/project-registry-files.js';
+import { writeGlobalShared } from '../lib/memory/shared/global-shared-writer.js';
+import { openStorageDb } from '../lib/memory/storage/storage-db.js';
+import { withStorageTransaction } from '../lib/memory/storage/storage-transaction.js';
+import { seedStorageFinding, syncFixture } from './helpers/backup-sync.js';
+import { globalStorageFixture } from './helpers/memory-storage.js';
 
-const roots: string[] = [];
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
-
-function fixture() {
-  const root = mkdtempSync(join(tmpdir(), 'kyrbis-backup-selection-'));
-  roots.push(root);
-  const runtime = harnessRuntime(root);
-  const projectRoot = join(root, 'source-project');
-  mkdirSync(projectRoot, { recursive: true });
-  return { root, runtime, projectRoot };
-}
-
-function closeSourceTask(projectRoot: string, runtime: ReturnType<typeof harnessRuntime>): string {
-  initTask(runtime, {
-    project: projectRoot,
-    id: 'closed-source-task',
-    objective: 'Archive closed task history',
-    acceptance: ['Keep closed history exportable'],
-    nextAction: 'Archive the completed task',
+describe('schema 2 storage selection', () => {
+  test('classifies distilled records by status and hides sensitive history unless full', () => {
+    const { runtime, sourceRoot } = syncFixture();
+    seedStorageFinding(runtime, sourceRoot, { title: 'Active finding' });
+    seedStorageFinding(runtime, sourceRoot, { status: 'superseded', title: 'Closed finding' });
+    seedStorageFinding(
+      runtime,
+      sourceRoot,
+      { kind: 'input', type: 'input', title: 'Sensitive input' },
+      '# 结论\n\nSensitive.\n',
+    );
+    const bound = readProjectBinding(runtime.stateRoot, sourceRoot);
+    if (!bound) throw new Error('Expected binding');
+    const memoryRoot = centralProjectMemoryRoot(runtime, bound.projectId);
+    const db = openStorageDb(memoryRoot, { readOnly: true });
+    try {
+      const durable = selectStorageBackupResources(
+        db,
+        memoryRoot,
+        'project',
+        bound.projectId,
+        'durable',
+        false,
+      );
+      expect(durable.some((resource) => resource.role === 'durable')).toBe(true);
+      expect(durable.some((resource) => resource.role === 'closed-history')).toBe(true);
+      expect(durable.some((resource) => resource.role === 'sensitive-history')).toBe(false);
+      const full = selectStorageBackupResources(
+        db,
+        memoryRoot,
+        'project',
+        bound.projectId,
+        'full',
+        false,
+      );
+      expect(full.some((resource) => resource.role === 'sensitive-history')).toBe(true);
+    } finally {
+      db.close();
+    }
   });
-  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
-  const completed = readTask(projectRoot, 'closed-source-task', memoryRoot).value;
-  completed.status = 'complete';
-  for (const criterion of completed.acceptance) criterion.status = 'passed';
-  writeFileSync(
-    taskPath(projectRoot, 'closed-source-task', memoryRoot),
-    `${JSON.stringify(completed, null, 2)}\n`,
-  );
-  const progressPath = join(
-    taskDirectory(projectRoot, 'closed-source-task', memoryRoot),
-    'progress.md',
-  );
-  writeFileSync(
-    progressPath,
-    updateFrontmatter(readFileSync(progressPath, 'utf8'), { status: 'complete' }),
-  );
-  const corePath = join(memoryRoot, 'core.md');
-  writeFileSync(
-    corePath,
-    removeCoreReference(
-      readFileSync(corePath, 'utf8'),
-      'Active Work',
-      'memory:working/closed-source-task/progress',
-      calendarDate(runtime),
-    ),
-  );
-  return closedTaskHistoryPath(completed);
-}
 
-test('selection keeps archived closed-task JSON history across a second export', () => {
-  const { root, runtime, projectRoot } = fixture();
-  const historyPath = closeSourceTask(projectRoot, runtime);
-  const bundleRoot = join(root, 'bundle');
-  const first = exportProjectBackup({ runtime, projectRoot, output: bundleRoot });
-  const historyResource = first.resources.find((resource) => resource.path === historyPath);
-  expect(historyResource?.role).toBe('closed-history');
-
-  const targetRoot = join(root, 'target-project');
-  mkdirSync(targetRoot, { recursive: true });
-  const targetRuntime = harnessRuntime(join(root, 'target-home'));
-  const proposal = planProjectBackupRestore({
-    runtime: targetRuntime,
-    bundleRoot,
-    projectRoot: targetRoot,
+  test('project selection never reads global namespaces', () => {
+    const { runtime, sourceRoot, root } = syncFixture();
+    seedStorageFinding(runtime, sourceRoot);
+    // Seed a global shared finding into the same device's global root.
+    writeGlobalShared(
+      runtime,
+      {
+        kind: 'finding',
+        title: 'Global lesson',
+        conclusion: 'Global content stays out of project bundles.',
+        rationale: 'Scope isolation.',
+        application: 'Select by namespace.',
+        evidence: ['Selection suite.'],
+        sourceRefs: ['docs/design/final.md'],
+        sourceProject: 'prj_source',
+      },
+      { log() {}, error() {} },
+    );
+    const manifest = exportProjectBackup({
+      runtime,
+      projectRoot: sourceRoot,
+      output: join(root, 'bundle'),
+    });
+    expect(manifest.resources.some((resource) => resource.path.includes('global'))).toBe(false);
   });
-  applyProjectBackupRestore({
-    runtime: targetRuntime,
-    bundleRoot,
-    projectRoot: targetRoot,
-    proposalId: proposal.proposalId,
-  });
-  const restoredHistory = join(
-    resolveMemoryRoot(targetRuntime, targetRoot),
-    ...historyPath.split('/'),
-  );
-  expect(existsSync(restoredHistory)).toBe(true);
 
-  const second = exportProjectBackup({
-    runtime: targetRuntime,
-    projectRoot: targetRoot,
-    output: join(root, 'second-bundle'),
+  test('global selection requires explicit profile opt-in and separates shared findings', () => {
+    const { runtime, root } = globalStorageFixture();
+    writeGlobalShared(
+      runtime,
+      {
+        kind: 'experience',
+        title: 'Shared experience',
+        conclusion: 'Shared experience content.',
+        evidence: ['Global suite.'],
+        sourceRefs: ['docs/design/final.md'],
+        sourceProject: 'prj_source',
+      },
+      { log() {}, error() {} },
+    );
+    withStorageTransaction(runtime, 'global', ({ db, now }) =>
+      reconcileProfileEntry(
+        db,
+        {
+          key: 'engineering.testing-habit',
+          value: 'Run targeted tests first',
+          evidence: 'explicit',
+          confidence: 'high',
+          sourceRef: 'test:selection',
+        },
+        now,
+      ),
+    );
+    const withoutProfile = exportGlobalBackup({ runtime, output: join(root, 'no-profile') });
+    expect(withoutProfile.resources.some((resource) => resource.role === 'profile')).toBe(false);
+    expect(
+      withoutProfile.resources.some((resource) =>
+        resource.path.startsWith('records/global-shared/'),
+      ),
+    ).toBe(true);
+    const withProfile = exportGlobalBackup({
+      runtime,
+      output: join(root, 'with-profile'),
+      includeProfile: true,
+    });
+    expect(
+      withProfile.resources.some(
+        (resource) => resource.path === 'profiles/engineering.testing-habit.json',
+      ),
+    ).toBe(true);
   });
-  const retained = second.resources.find((resource) => resource.path === historyPath);
-  expect(retained?.role).toBe('closed-history');
-  expect(
-    readFileSync(join(root, 'second-bundle', 'resources', ...historyPath.split('/')), 'utf8'),
-  ).toBe(readFileSync(restoredHistory, 'utf8'));
-});
-
-test('selection includes closed-task JSON history that only exists on disk', () => {
-  const { root, runtime, projectRoot } = fixture();
-  initTask(runtime, {
-    project: projectRoot,
-    id: 'closed-source-task',
-    objective: 'Archive closed task history',
-    acceptance: ['Keep closed history exportable'],
-    nextAction: 'Archive the completed task',
-  });
-  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
-  const task = readTask(projectRoot, 'closed-source-task', memoryRoot).value;
-  task.status = 'superseded';
-  const historyPath = closedTaskHistoryPath(task);
-  const archiveFile = join(memoryRoot, ...historyPath.split('/'));
-  mkdirSync(join(archiveFile, '..'), { recursive: true });
-  writeFileSync(archiveFile, closedTaskHistoryContent(task));
-
-  const manifest = exportProjectBackup({
-    runtime,
-    projectRoot,
-    output: join(root, 'bundle'),
-  });
-  const resource = manifest.resources.find((entry) => entry.path === historyPath);
-  expect(resource?.role).toBe('closed-history');
-  expect(readFileSync(join(root, 'bundle', 'resources', ...historyPath.split('/')), 'utf8')).toBe(
-    closedTaskHistoryContent(task),
-  );
-});
-
-test('a closed working task and its archived JSON copy export as one resource', () => {
-  const { root, runtime, projectRoot } = fixture();
-  const historyPath = closeSourceTask(projectRoot, runtime);
-  const memoryRoot = resolveMemoryRoot(runtime, projectRoot);
-  const task = readTask(projectRoot, 'closed-source-task', memoryRoot).value;
-  const archiveFile = join(memoryRoot, ...historyPath.split('/'));
-  mkdirSync(join(archiveFile, '..'), { recursive: true });
-  writeFileSync(archiveFile, closedTaskHistoryContent(task));
-
-  const manifest = exportProjectBackup({
-    runtime,
-    projectRoot,
-    output: join(root, 'bundle'),
-  });
-  expect(manifest.resources.filter((resource) => resource.path === historyPath)).toHaveLength(1);
 });

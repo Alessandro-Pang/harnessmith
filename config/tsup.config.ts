@@ -47,7 +47,10 @@ export default defineConfig([
     target: 'node22',
     platform: 'node',
     bundle: true,
-    noExternal: [/.*/],
+    // Keep node: builtin imports verbatim: tsup's default removeNodeProtocol rewrites
+    // node:sqlite to bare "sqlite", which Node cannot resolve at runtime.
+    removeNodeProtocol: false,
+    noExternal: [/^(?!node:).*/],
     splitting: false,
     sourcemap: true,
     minify: true,

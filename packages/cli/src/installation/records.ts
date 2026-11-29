@@ -84,15 +84,22 @@ export function readInstallRecord(scope: Adapter): InstallRecord | null {
 }
 
 export function assertNonOverlappingAdapters(adapters: Adapter[]): void {
-  const ownership = adapters.flatMap((adapter) =>
-    [...adapter.outputs.map(({ path }) => path), adapter.record].map((path) => ({
+  const ownership = adapters.flatMap((adapter) => [
+    ...adapter.outputs.map(({ path, peers }) => ({
       adapter: adapter.name,
       path: resolve(path),
+      peers: (peers ?? []) as readonly string[],
     })),
-  );
+    { adapter: adapter.name, path: resolve(adapter.record), peers: [] as readonly string[] },
+  ]);
   for (const [index, left] of ownership.entries()) {
     for (const right of ownership.slice(index + 1)) {
       if (left.adapter === right.adapter) continue;
+      if (left.path === right.path) {
+        // Declared shared canonical instruction targets are written once and peer-protected;
+        // both sides must name each other. Any other exact or nested overlap fails closed.
+        if (left.peers.includes(right.adapter) && right.peers.includes(left.adapter)) continue;
+      }
       const overlaps =
         left.path === right.path ||
         left.path.startsWith(`${right.path}${sep}`) ||
@@ -108,29 +115,61 @@ export function assertNonOverlappingAdapters(adapters: Adapter[]): void {
   }
 }
 
+/**
+ * Another installed adapter that still owns this shared canonical output path. Only
+ * adapters declared as peers of the output are consulted; unknown paths fail closed.
+ */
+export function sharedPeerOwner(
+  output: ManagedOutput,
+  peers: Adapter[],
+  exclude: ReadonlySet<string> = new Set(),
+): { adapter: Adapter; checksum: string } | null {
+  for (const peer of peers) {
+    if (!output.peers?.includes(peer.name) || exclude.has(peer.name)) continue;
+    const owned = readInstallRecord(peer)?.outputs.find(({ path }) => path === output.path);
+    if (owned) return { adapter: peer, checksum: owned.checksum };
+  }
+  return null;
+}
+
 function outputState(
   scope: Adapter,
   output: ManagedOutput,
   record: InstallRecord | null,
+  peers: Adapter[],
 ): { action: OutputAction; state: InstallTargetState } {
   assertSafeOutputPath(scope, output, output.path);
   if (!entryExists(output.path)) return { action: 'create', state: 'missing' };
   const managed = record?.outputs.find((item) => item.path === output.path);
-  if (!managed) return { action: 'conflict', state: 'unmanaged' };
-  if (managed.checksum === digestPath(output.path)) {
-    return { action: 'replace-managed', state: 'managed' };
+  if (managed) {
+    if (managed.checksum === digestPath(output.path)) {
+      return { action: 'replace-managed', state: 'managed' };
+    }
+    return { action: 'conflict', state: 'modified' };
   }
-  return { action: 'conflict', state: 'modified' };
+  const peer = sharedPeerOwner(output, peers);
+  if (peer) {
+    // A peer-owned identical file is already managed content; differing content is modified.
+    if (peer.checksum === digestPath(output.path)) {
+      return { action: 'replace-managed', state: 'managed' };
+    }
+    return { action: 'conflict', state: 'modified' };
+  }
+  return { action: 'conflict', state: 'unmanaged' };
 }
 
-export function plannedOutputs(scope: Adapter, record: InstallRecord | null): PlannedOutput[] {
+export function plannedOutputs(
+  scope: Adapter,
+  record: InstallRecord | null,
+  peers: Adapter[] = [],
+): PlannedOutput[] {
   return scope.outputs.map((output) => ({
     path: output.path,
-    ...outputState(scope, output, record),
+    ...outputState(scope, output, record, peers),
   }));
 }
 
-export function describeInstall(adapter: Adapter): InstallPlan {
+export function describeInstall(adapter: Adapter, peers: Adapter[] = []): InstallPlan {
   const record = readInstallRecord(adapter);
   return {
     adapter: adapter.name,
@@ -140,6 +179,6 @@ export function describeInstall(adapter: Adapter): InstallPlan {
     instructions: adapter.instructions.map(({ path }) => path),
     initializeGlobalMemory: true,
     userData: adapter.userData,
-    outputs: plannedOutputs(adapter, record),
+    outputs: plannedOutputs(adapter, record, peers),
   };
 }

@@ -1,12 +1,19 @@
-import type { TaskRecord } from '../../../types.js';
+import type { TaskRecord, TaskVerifier } from '../../../types.js';
 
+/**
+ * Task transfer schema 2 (design §3.6.2 / WP7 T07-05). The brief fully carries
+ * each criterion's pre-bound verifier and the task's blockedBy list, but never
+ * carries acceptance status or evidence: restore creates a fresh local task
+ * bound to the target projectId/workspaceId/baseline and re-runs acceptance.
+ */
 export interface TaskTransferBrief {
   format: 'kyrbis-task-transfer';
-  schemaVersion: 1;
+  schemaVersion: 2;
   sourceTaskId: string;
   objective: string;
   nextAction: string;
-  acceptance: Array<{ id: string; description: string }>;
+  acceptance: Array<{ id: string; description: string; verifier?: TaskVerifier }>;
+  blockedBy: string[];
   checkpoints: Array<{ time: string; summary: string; nextAction?: string }>;
 }
 
@@ -20,11 +27,16 @@ interface ClosedTaskHistory extends Omit<TaskTransferBrief, 'format'> {
 function taskBrief(task: TaskRecord): TaskTransferBrief {
   return {
     format: 'kyrbis-task-transfer',
-    schemaVersion: 1,
+    schemaVersion: 2,
     sourceTaskId: task.id,
     objective: task.objective,
     nextAction: task.nextAction,
-    acceptance: task.acceptance.map(({ id, description }) => ({ id, description })),
+    acceptance: task.acceptance.map(({ id, description, verifier }) => ({
+      id,
+      description,
+      ...(verifier === undefined ? {} : { verifier }),
+    })),
+    blockedBy: [...task.blockedBy],
     checkpoints: task.checkpoints.map(({ time, summary, nextAction }) => ({
       time,
       summary,

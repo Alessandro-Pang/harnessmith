@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
@@ -6,6 +6,7 @@ import { withMemoryLock } from '../filesystem/memory-lock.js';
 import { writeValidated } from '../memory/core/memory-write.js';
 import {
   centralProjectMemoryRoot,
+  centralProjectTaskRoot,
   readCentralProjectRecord,
   readCentralStoreManifest,
 } from '../memory/project/central-store.js';
@@ -45,11 +46,13 @@ function entryPaths(memoryRoot: string, entries: MemoryTreeEntry[]) {
 
 function restoreCentralTasks(
   runtime: Runtime,
-  memoryRoot: string,
+  taskRoot: string,
   original: MemoryTreeEntry[],
   journal: MoveJournal,
 ): void {
-  writeValidated(memoryRoot, entryPaths(memoryRoot, original), console, { rootKind: 'project' });
+  if (original.length > 0) {
+    writeValidated(taskRoot, entryPaths(taskRoot, original), console, { rootKind: 'task' });
+  }
   writeMoveJournal(runtime, { ...journal, status: 'failed' });
 }
 
@@ -68,6 +71,10 @@ function assertCentralStoreIdentity(runtime: Runtime, journal: MoveJournal): str
     record?.projectId !== oldBinding.projectId ||
     proposal.storeId !== manifest.storeId ||
     !sameCanonicalPath(proposal.targetMemoryRoot, memoryRoot) ||
+    !sameCanonicalPath(
+      proposal.targetTaskRoot,
+      centralProjectTaskRoot(runtime, oldBinding.projectId),
+    ) ||
     !existsSync(memoryRoot)
   ) {
     throw new Error('Central store identity does not match the move journal');
@@ -87,7 +94,7 @@ function convergeProjection(runtime: Runtime, journal: MoveJournal, memoryRoot: 
     throw new Error('Projection identity conflict during project move');
   }
   if (state === 'valid') {
-    rmSync(join(oldRoot, '.agent-docs'), { force: true });
+    unlinkSync(join(oldRoot, '.agent-docs'));
   }
   const record = readProjectionRecord(runtime.stateRoot, oldRoot);
   if (record) {
@@ -111,8 +118,9 @@ export function applyCentralMove(
   hooks: MoveHooks,
 ): void {
   const memoryRoot = proposal.targetMemoryRoot;
+  const taskRoot = proposal.targetTaskRoot;
   const projection = projectionLinkState(runtime, binding, memoryRoot) === 'valid';
-  withMoveTaskLocks(proposal.oldRoot, memoryRoot, moveTaskIds(memoryRoot, proposal.oldRoot), () => {
+  withMoveTaskLocks(proposal.oldRoot, taskRoot, moveTaskIds(taskRoot, proposal.oldRoot), () => {
     hooks.beforeRebase?.();
     return withMemoryLock(memoryRoot, () => {
       // Re-verify the context inside the central owning lock.
@@ -125,12 +133,19 @@ export function applyCentralMove(
       ) {
         throw new Error('Project move context changed after proposal');
       }
-      const original = memoryTreeEntries(memoryRoot);
+      // Only the independent Task store carries checkout identity; the managed
+      // schema 2 Memory root is keyed by the stable projectId and stays intact.
+      const original = existsSync(taskRoot) ? memoryTreeEntries(taskRoot) : [];
       if (memoryTreeDigest(original) !== proposal.sourceDigest) {
         throw new Error('Project move source changed after proposal');
       }
-      const rebased = rebasedEntries(memoryRoot, proposal.oldRoot, proposal.newRoot, true);
       const newBinding = movedBinding(binding, proposal.newRoot);
+      const rebased = existsSync(taskRoot)
+        ? rebasedEntries(taskRoot, proposal.oldRoot, proposal.newRoot, true, {
+            oldWorkspaceId: binding.workspaceId,
+            newWorkspaceId: newBinding.workspaceId,
+          })
+        : [];
       const journal: MoveJournal = {
         schemaVersion: 2,
         proposalId: proposal.proposalId,
@@ -142,14 +157,16 @@ export function applyCentralMove(
         projection,
       };
       writeMoveJournal(runtime, journal);
-      writeValidated(memoryRoot, entryPaths(memoryRoot, rebased), console, { rootKind: 'project' });
+      if (rebased.length > 0) {
+        writeValidated(taskRoot, entryPaths(taskRoot, rebased), console, { rootKind: 'task' });
+      }
       const rebasedDigest = memoryTreeDigest(rebased);
       writeMoveJournal(runtime, { ...journal, rebasedDigest });
       hooks.beforeBindingPublish?.();
       try {
         publishProjectBinding(runtime.stateRoot, newBinding);
       } catch (error) {
-        restoreCentralTasks(runtime, memoryRoot, original, journal);
+        restoreCentralTasks(runtime, taskRoot, original, journal);
         throw error;
       }
       hooks.afterBindingPublish?.();
@@ -161,7 +178,7 @@ export function applyCentralMove(
         } catch {
           // Recovery converges from the pending journal.
         }
-        restoreCentralTasks(runtime, memoryRoot, original, journal);
+        restoreCentralTasks(runtime, taskRoot, original, journal);
         throw error;
       }
       convergeProjection(runtime, journal, memoryRoot);
@@ -179,10 +196,11 @@ export function applyCentralMove(
 export function recoverCentralMove(runtime: Runtime, journal: MoveJournal) {
   const proposal = journal.proposal;
   const memoryRoot = assertCentralStoreIdentity(runtime, journal);
+  const taskRoot = proposal.targetTaskRoot;
   return withMoveTaskLocks(
     proposal.oldRoot,
-    memoryRoot,
-    moveTaskIds(memoryRoot, proposal.oldRoot),
+    taskRoot,
+    moveTaskIds(taskRoot, proposal.oldRoot),
     () =>
       withMemoryLock(memoryRoot, () => {
         const oldBinding = readProjectBinding(runtime.stateRoot, proposal.oldRoot);
@@ -196,10 +214,17 @@ export function recoverCentralMove(runtime: Runtime, journal: MoveJournal) {
         if (!oldBinding && !newBinding) {
           throw new Error('Move bindings are missing; cannot recover deterministically');
         }
-        const rebased = rebasedEntries(memoryRoot, proposal.oldRoot, proposal.newRoot, true);
-        writeValidated(memoryRoot, entryPaths(memoryRoot, rebased), console, {
-          rootKind: 'project',
-        });
+        const rebased = existsSync(taskRoot)
+          ? rebasedEntries(taskRoot, proposal.oldRoot, proposal.newRoot, true, {
+              oldWorkspaceId: journal.oldBinding.workspaceId,
+              newWorkspaceId: journal.newBinding.workspaceId,
+            })
+          : [];
+        if (rebased.length > 0) {
+          writeValidated(taskRoot, entryPaths(taskRoot, rebased), console, {
+            rootKind: 'task',
+          });
+        }
         if (!newBinding) {
           publishProjectBinding(runtime.stateRoot, journal.newBinding);
         }

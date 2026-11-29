@@ -5,13 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../commands/init.js';
-import { memoryCheck } from '../commands/memory/memory.js';
 import { initTask, taskStatus } from '../commands/task/task.js';
 import { canonicalTaskLedgerId } from '../lib/contract/task-ledger.js';
 import { assertHandoffSessionId } from '../lib/memory/core/memory-handoff-identity.js';
-import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { validatePortableMemoryPaths } from '../lib/memory/core/memory-root-path-rules.js';
+import { validateMemoryRoot } from '../lib/memory/core/memory-validation.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 function fixture(): {
   root: string;
@@ -81,7 +81,7 @@ test('task init enforces the portable identity boundary before initializing proj
       id,
     );
   }
-  assert.equal(existsSync(resolveMemoryRoot(runtime, project)), false);
+  assert.equal(existsSync(join(project, '.agent-docs')), false);
 
   const boundaryId = 'a'.repeat(100);
   const task = initTask(
@@ -112,7 +112,7 @@ test('task status preserves read compatibility for safe pre-portable task ids', 
   ];
 
   for (const id of legacyIds) {
-    const directory = join(resolveMemoryRoot(runtime, project), 'working', id);
+    const directory = join(resolveTaskRoot(runtime, project), 'working', id);
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, 'task.json'), `${JSON.stringify({ ...source, id }, null, 2)}\n`);
 
@@ -128,7 +128,7 @@ test('task schema still rejects unsafe identities outside the legacy lexical con
     { project, id: 'schema-source', objective: 'Validate stored identity', acceptance: ['Valid'] },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', task.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', task.id, 'task.json');
   const baseline = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
 
   for (const id of ['', 'Uppercase', '.leading', '-leading', 'path/escape']) {
@@ -230,13 +230,15 @@ test.skipIf(process.platform === 'win32')(
   () => {
     const { project, runtime } = fixture();
     initProject(runtime, project, capturedIo());
-    writeFileSync(
-      join(resolveMemoryRoot(runtime, project), 'con.md'),
-      memoryDocument('Non-portable path'),
-    );
+    const taskRoot = resolveTaskRoot(runtime, project);
+    mkdirSync(taskRoot, { recursive: true });
+    writeFileSync(join(taskRoot, 'con.md'), memoryDocument('Non-portable path'));
     const io = capturedIo();
 
-    assert.throws(() => memoryCheck(runtime, project, io), /issue/i);
+    assert.throws(
+      () => validateMemoryRoot(taskRoot, io, { quietSuccess: true, rootKind: 'task' }),
+      /issue/i,
+    );
     assert.match(io.errors.join('\n'), /non-portable path component/i);
   },
 );

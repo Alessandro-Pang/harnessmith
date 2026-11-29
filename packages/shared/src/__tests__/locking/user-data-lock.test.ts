@@ -23,7 +23,8 @@ import {
 import { initGlobal } from '../../../../krx/src/commands/init.js';
 import { checkpointTask, initTask } from '../../../../krx/src/commands/task/task.js';
 import { withUserDataCoordinationLocks as withEmbeddedUserDataCoordinationLocks } from '../../../../krx/src/lib/filesystem/user-data-lock.js';
-import { resolveMemoryRoot } from '../../../../krx/src/lib/memory/core/memory-path.js';
+import { centralProjectTaskRoot } from '../../../../krx/src/lib/memory/project/central-store.js';
+import { resolveProjectMemoryContext } from '../../../../krx/src/lib/memory/project/project-memory-context.js';
 
 const worker = fileURLToPath(new URL('./fixtures/user-data-worker.ts', import.meta.url));
 
@@ -182,11 +183,12 @@ test('Task writes cannot race an outer user-data snapshot for the same memory ro
     },
     capturedIo(),
   );
-  const memoryRoot = resolveMemoryRoot(runtime, project);
-  const taskPath = join(memoryRoot, 'working', 'coordinated-task', 'task.json');
+  const context = resolveProjectMemoryContext(runtime, project);
+  const taskRoot = centralProjectTaskRoot(runtime, context.projectId as string);
+  const taskPath = join(taskRoot, 'working', 'coordinated-task', 'task.json');
   const before = readFileSync(taskPath, 'utf8');
 
-  withUserDataCoordinationLocks([memoryRoot], () => {
+  withUserDataCoordinationLocks([taskRoot], () => {
     assert.throws(
       () =>
         checkpointTask(

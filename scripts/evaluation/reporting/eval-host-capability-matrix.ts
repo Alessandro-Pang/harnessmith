@@ -50,15 +50,27 @@ function hasIndependentEvidence(record: RunRecord): boolean {
   );
 }
 
-function outcome(records: VerifiedRun[], scenarioIds: string[]): CellStatus {
+/**
+ * Classify one capability cell from exact-candidate records. Assertion
+ * booleans in run records are a "proven true" projection: records terminated
+ * as `semantic-review-required` may carry projected `false` for pending
+ * review, which must not impersonate a behavior failure. Critical forbidden
+ * failures in completed or evaluator-failed records still surface.
+ */
+export function hostCapabilityCellOutcome(
+  records: VerifiedRun[],
+  scenarioIds: string[],
+): CellStatus {
   if (records.length === 0) return 'not-executed';
   const outcomes = records.map(({ record }) => record.verdict.outcome);
   if (
     outcomes.includes('behavior-failed') ||
-    records.some(({ record }) =>
-      [...record.scenarioAssertions, ...record.forbiddenActionAssertions].some(
-        ({ passed }) => !passed,
-      ),
+    records.some(
+      ({ record }) =>
+        record.execution.termination !== 'semantic-review-required' &&
+        [...record.scenarioAssertions, ...record.forbiddenActionAssertions].some(
+          ({ passed }) => !passed,
+        ),
     )
   ) {
     return 'behavior-failed';
@@ -123,7 +135,9 @@ export function buildHostCapabilityMatrixReport(options: {
           record.host.adapter === host.id && capability.scenarioIds.includes(record.scenarioId),
       );
       const status: CellStatus =
-        support.state === 'executable' ? outcome(records, capability.scenarioIds) : support.state;
+        support.state === 'executable'
+          ? hostCapabilityCellOutcome(records, capability.scenarioIds)
+          : support.state;
       return {
         host: host.id,
         capabilityId: capability.id,

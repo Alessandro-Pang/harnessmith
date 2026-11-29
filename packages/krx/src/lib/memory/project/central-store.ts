@@ -99,6 +99,15 @@ export function centralProjectMemoryRoot(runtime: Runtime, projectId: string): s
   return join(projectMemoryStoreRoot(runtime), 'projects', projectId, 'agent-docs');
 }
 
+/**
+ * Independent Task v4 store root (design §4.4): file-based ledgers, progress
+ * and work-state routing live beside the schema 2 Memory root, never inside
+ * the managed SQLite layout and never inside the Memory DB.
+ */
+export function centralProjectTaskRoot(runtime: Runtime, projectId: string): string {
+  return join(projectMemoryStoreRoot(runtime), 'projects', projectId, 'tasks');
+}
+
 export function centralProjectRecordPath(runtime: Runtime, projectId: string): string {
   return join(projectMemoryStoreRoot(runtime), 'projects', projectId, 'project.json');
 }

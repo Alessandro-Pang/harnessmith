@@ -1,48 +1,64 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
-import { updateFrontmatter } from '../../contract/frontmatter.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
-import { memoryReference } from '../../memory/core/memory-path.js';
-import { centralProjectMemoryRoot } from '../../memory/project/central-store.js';
+import {
+  centralProjectMemoryRoot,
+  centralProjectTaskRoot,
+} from '../../memory/project/central-store.js';
 import {
   assertProjectMemoryContextWritable,
   resolveProjectMemoryContext,
 } from '../../memory/project/project-memory-context.js';
-import { taskBelongsToCheckout, taskPath } from '../../task/task-store.js';
+import { canonicalJsonString } from '../../memory/storage/canonical-json.js';
+import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
 import { resolveProjectRoot } from '../../workspace/project-snapshot.js';
 import {
   type BackupResourceContent,
   type InspectedBackup,
   inspectProjectBackup,
 } from '../bundle/backup-contract.js';
-import { hasCompletedTransfer } from './restore-journal.js';
-import { handoffTransferFormat, planHandoffResource } from './restore-plan-handoff.js';
-import { sensitiveTargetPath } from './restore-plan-sensitive.js';
-import {
-  fileAction,
-  identityConflicts,
-  type PlannedResource,
-  type RestoreResourceProposal,
-  type RestoreTransferPlan,
-  rejectDuplicateTargets,
-} from './restore-plan-shared.js';
-import { readTransferBrief, transferMatchesExisting, transferTaskId } from './task-restore.js';
+import type { SyncControlsProposal, SyncTypedIdentity } from '../sync/sync-contract.js';
+import { planRecordRestore } from './restore-plan-records.js';
+import type { RestoreResourceProposal, RestoreTransferPlan } from './restore-plan-shared.js';
+import { planWorkStateRestore } from './restore-plan-work-state.js';
+
+export interface RestoreRecordProposal {
+  key: string;
+  kind: 'record' | 'profile';
+  memoryId: string | null;
+  profileKey: string | null;
+  namespace: MemoryNamespace | null;
+  typedIdentity: SyncTypedIdentity | null;
+  resourcePath: string;
+  bodyPath: string | null;
+  resourceSha256: string;
+  bodySha256: string | null;
+  remoteDigest: string;
+  parentDigest: string | null;
+  localDigest: string | null;
+  action: 'create' | 'already-present' | 'conflict';
+  conflictReason?: string;
+}
 
 export interface BackupRestoreProposal {
-  schemaVersion: 1;
+  schemaVersion: 2;
   action: 'restore';
+  kind: 'records' | 'work-state';
   proposalId: string;
   bundleId: string;
   bundleDigest: string;
   sourceDigest: string;
-  sourceProjectId: string;
-  targetProjectRoot: string;
+  scope: 'project' | 'global';
+  sourceProjectId: string | null;
+  targetProjectRoot: string | null;
   targetMemoryRoot: string;
   expiresOn: string;
+  records: RestoreRecordProposal[];
+  controls: SyncControlsProposal | null;
   resources: RestoreResourceProposal[];
   conflicts: Array<{ path: string; reasonCode: string }>;
+  /** Disclosed when the bundle carries no deletion controls (design §4.6). */
+  revivalDisclosure: string | null;
 }
 
 export interface DetailedRestorePlan {
@@ -52,97 +68,27 @@ export interface DetailedRestorePlan {
   durable: Array<{ source: BackupResourceContent; targetPath: string }>;
   transfers: RestoreTransferPlan[];
   handoffs: Array<{ path: string; content: string; title: string; taskId: string }>;
+  staged: BackupResourceContent[];
 }
 
-function planTransferResource(
-  runtime: Runtime,
-  source: BackupResourceContent,
-  root: string,
-  inspected: InspectedBackup,
-  expiresOn: string,
-  memoryRoot: string,
-): PlannedResource {
-  const brief = readTransferBrief(source);
-  if (source.path !== `transfer/${brief.sourceTaskId}.json`) {
-    return {
-      proposal: {
-        path: source.path,
-        role: source.role,
-        sourceDigest: source.sha256,
-        action: 'conflict',
-        targetPath: join(memoryRoot, source.path),
-      },
-      conflict: { path: source.path, reasonCode: 'transfer-identity-mismatch' },
-    };
-  }
-  const taskId = transferTaskId(
-    inspected.manifest.bundleDigest,
-    brief.sourceTaskId,
-    brief.objective,
+const recordRoles = new Set(['durable', 'closed-history', 'sensitive-history']);
+
+function bundleHasRecords(inspected: InspectedBackup): boolean {
+  return inspected.resources.some(
+    (resource) =>
+      (recordRoles.has(resource.role) &&
+        (resource.path.startsWith('records/') || resource.path.startsWith('content/'))) ||
+      resource.role === 'profile' ||
+      resource.role === 'deletion-controls',
   );
-  const targetPath = taskPath(root, taskId, memoryRoot);
-  const proposal: BackupRestoreProposal = {
-    schemaVersion: 1,
-    action: 'restore',
-    proposalId: '',
-    bundleId: inspected.manifest.bundleId,
-    bundleDigest: inspected.manifest.bundleDigest,
-    sourceDigest: inspected.manifest.sourceDigest,
-    sourceProjectId: inspected.manifest.project.projectId,
-    targetProjectRoot: root,
-    targetMemoryRoot: memoryRoot,
-    expiresOn,
-    resources: [],
-    conflicts: [],
-  };
-  const action = existsSync(targetPath)
-    ? taskBelongsToCheckout(root, taskId, memoryRoot) &&
-      transferMatchesExisting(root, taskId, brief, memoryRoot) &&
-      hasCompletedTransfer(runtime.stateRoot, proposal, taskId)
-      ? 'already-present'
-      : 'conflict'
-    : 'transfer';
-  return {
-    proposal: {
-      path: source.path,
-      role: source.role,
-      sourceDigest: source.sha256,
-      action,
-      targetPath,
-      targetTaskId: taskId,
-    },
-    ...(action === 'conflict'
-      ? { conflict: { path: targetPath, reasonCode: 'task-target-conflict' } }
-      : { transfer: { brief, taskId, action } }),
-  };
 }
 
-function planDocumentResource(source: BackupResourceContent, memoryRoot: string): PlannedResource {
-  const targetPath =
-    source.role === 'sensitive-history'
-      ? sensitiveTargetPath(source, memoryRoot)
-      : join(memoryRoot, source.path);
-  const content =
-    source.role === 'sensitive-history'
-      ? updateFrontmatter(source.content, { status: 'archived' })
-      : source.content;
-  const planned = fileAction(memoryRoot, targetPath, content);
-  return {
-    proposal: {
-      path: source.path,
-      role: source.role,
-      sourceDigest: source.sha256,
-      action: planned.action,
-      targetPath,
-    },
-    ...(planned.action === 'create' && planned.path && planned.content !== undefined
-      ? { entry: { path: planned.path, content: planned.content } }
-      : {}),
-    ...(planned.action === 'conflict'
-      ? { conflict: { path: targetPath, reasonCode: 'target-content-conflict' } }
-      : {}),
-    ...(source.role === 'durable' ? { durable: { source, targetPath } } : {}),
-  };
+function bundleHasWorkState(inspected: InspectedBackup): boolean {
+  return inspected.resources.some(
+    (resource) =>
+      resource.role === 'transfer-brief' ||
+      /^_archive\/\d{4}\/\d{2}\/closed-tasks\//.test(resource.path),
+  );
 }
 
 export function planProjectBackupRestoreDetailed({
@@ -155,59 +101,54 @@ export function planProjectBackupRestoreDetailed({
   projectRoot: string;
 }): DetailedRestorePlan {
   const inspected = inspectProjectBackup(bundleRoot);
+  if (inspected.manifest.scope === 'global') {
+    throw new Error('Global bundles restore through backup restore --global');
+  }
   const root = resolveProjectRoot(projectRoot);
+  const expiresOn = calendarDate(runtime);
   const context = resolveProjectMemoryContext(runtime, root);
   assertProjectMemoryContextWritable(context);
-  // An unbound target restores into the bundle identity's central root; the
-  // apply transaction initializes exactly that identity before writing.
+  const projectId = context.projectId ?? inspected.manifest.project?.projectId ?? '';
   const memoryRoot = context.binding
     ? context.memoryRoot
-    : centralProjectMemoryRoot(runtime, inspected.manifest.project.projectId);
-  const expiresOn = calendarDate(runtime);
-  const conflicts = identityConflicts(runtime, inspected, root);
-  const planned = inspected.resources.map((source) => {
-    if (source.role !== 'transfer-brief') return planDocumentResource(source, memoryRoot);
-    return handoffTransferFormat(source)
-      ? planHandoffResource(runtime, source, root, inspected, memoryRoot)
-      : planTransferResource(runtime, source, root, inspected, expiresOn, memoryRoot);
-  });
-  rejectDuplicateTargets(planned);
-  const proposal: BackupRestoreProposal = {
-    schemaVersion: 1,
-    action: 'restore',
-    proposalId: '',
-    bundleId: inspected.manifest.bundleId,
-    bundleDigest: inspected.manifest.bundleDigest,
-    sourceDigest: inspected.manifest.sourceDigest,
-    sourceProjectId: inspected.manifest.project.projectId,
-    targetProjectRoot: root,
-    targetMemoryRoot: memoryRoot,
-    expiresOn,
-    resources: planned.map((resource) => resource.proposal),
-    conflicts: [...conflicts, ...planned.flatMap((resource) => resource.conflict ?? [])],
-  };
-  proposal.proposalId = sha256Text(
-    JSON.stringify({
-      schemaVersion: proposal.schemaVersion,
-      action: proposal.action,
-      bundleDigest: proposal.bundleDigest,
-      sourceProjectId: proposal.sourceProjectId,
-      targetProjectRoot: proposal.targetProjectRoot,
-      expiresOn: proposal.expiresOn,
-      resources: proposal.resources,
-      conflicts: proposal.conflicts,
-    }),
-  );
+    : centralProjectMemoryRoot(runtime, projectId);
+  const taskRoot = centralProjectTaskRoot(runtime, projectId);
+  const hasRecords = bundleHasRecords(inspected);
+  const hasWorkState = bundleHasWorkState(inspected);
+  if (!hasRecords) {
+    return planWorkStateRestore(runtime, inspected, root, taskRoot, expiresOn);
+  }
+  const recordPlan = planRecordRestore(runtime, inspected, root, memoryRoot, expiresOn);
+  if (!hasWorkState) return recordPlan;
+  // A schema 2 project carries both Memory records and an independent file-based
+  // Task store; the bundle restores both. Work-state resource proposals join the
+  // record proposal so the dry-run, conflicts and proposalId cover the whole bundle.
+  const workStatePlan = planWorkStateRestore(runtime, inspected, root, taskRoot, expiresOn);
+  const proposal = recordPlan.proposal;
+  proposal.resources = workStatePlan.proposal.resources;
+  proposal.conflicts = [...proposal.conflicts, ...workStatePlan.proposal.conflicts];
+  proposal.proposalId = sha256Text(canonicalJsonString({ ...proposal, proposalId: '' }));
   return {
-    proposal,
-    inspected,
-    entries: planned.flatMap((resource) => resource.entry ?? []),
-    durable: planned.flatMap((resource) => resource.durable ?? []),
-    transfers: planned.flatMap((resource) => resource.transfer ?? []),
-    handoffs: planned.flatMap((resource) => resource.handoff ?? []),
+    ...recordPlan,
+    entries: workStatePlan.entries,
+    transfers: workStatePlan.transfers,
+    handoffs: [],
   };
 }
 
-export function restoredMemoryReference(memoryRoot: string, path: string): string {
-  return `memory:${memoryReference(memoryRoot, path)}`;
+export function planGlobalBackupRestoreDetailed({
+  runtime,
+  bundleRoot,
+}: {
+  runtime: Runtime;
+  bundleRoot: string;
+}): DetailedRestorePlan {
+  const inspected = inspectProjectBackup(bundleRoot);
+  if (inspected.manifest.scope !== 'global') {
+    throw new Error('Global restore requires a global bundle');
+  }
+  if (!bundleHasRecords(inspected)) {
+    throw new Error('Global restore requires record resources');
+  }
+  return planRecordRestore(runtime, inspected, null, runtime.memoryHome, calendarDate(runtime));
 }

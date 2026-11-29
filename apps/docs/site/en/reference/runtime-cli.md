@@ -4,7 +4,7 @@ description: The post-install Harness CLI for docs routing, Memory, Task, reposi
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 lang: en
 ---
 
@@ -36,9 +36,10 @@ krx --help
 | Find rules relevant to the current task | `route`, `explain`, `search` | Read-only |
 | Check the install and local state | `doctor`, `health`, `validate`, `version` | Read-only |
 | Initialize memory scaffolding or inspect project context | `init`, `project` | `init` writes explicitly; `project inspect` is read-only; identity bind/reconcile apply writes explicitly |
-| Back up, inspect, and restore project Memory | `backup` | export/restore apply writes explicitly; inspect/proposal is read-only |
+| Back up, sync, restore, and erase Memory | `backup` | export/restore/sync/forget apply writes explicitly; inspect/proposal/plan is read-only |
 | Find or maintain historical leads | `memory` | Queries read-only; writes explicitly executed |
-| Continue a long-running task and verify acceptance items | `task` | Modifies the Task ledger |
+| Continue a long-running task and verify acceptance items | `task` | Modifies the Task ledger; `ready` is read-only |
+| Receive host lifecycle signals | `host signal` | Deterministic receipt/checkpoint writes; no model calls |
 | Verify a Host signal replay | `replay` | Read-only; returns non-zero when evidence is insufficient |
 | Maintain responsibilities and relationships across repositories | `repository-map` | Checks read-only; writes require explicit arguments |
 | Discover local tools and maintain device-local inventory | `tools` | `list`, `select`, `check` read-only; `refresh` requires `--apply` to write; `record` writes explicitly |
@@ -49,18 +50,20 @@ only with explicit confirmation. The sections below expand group by group.
 
 ## Bootstrap summary
 
-`bootstrap` version 2 outputs `brief` by default: it still performs the full read-only Memory validation and
-recommendation computation, but presents only the information needed for startup decisions: project/Git state,
-Memory state, at most four active tasks, at most eight recommendations, and the scan budget with reasons.
-`recommended` keeps the compatible reference strings; `recommendations` additionally provides `reasonCodes`,
-`sources`, the current `status`, and `requiresReverification`. Recommendations are stably sorted by recovery
+`bootstrap` version 3 outputs `brief` by default: it still performs the full read-only Memory validation and
+recommendation computation, but presents only the information needed for startup decisions: `projectSummary`,
+`taskSummaries` (at most four active tasks), Memory state, at most eight recommendations, and the scan budget
+with reasons. The brief is bounded by a hard 32 KiB / 400-line output budget, reads through bounded SQL and the
+derived Core, and degrades in a stable field order with `budget-exhausted/inconclusive` when over budget.
+`memoryRecommendations` is the only recommendation output and provides `reference`, `reasonCodes`
+and `requiresReverification`. Recommendations are stably sorted by recovery
 value: blocked/active core comes before maintenance candidates, and expired or closed inputs cannot crowd out
 current work. Cold leads always yield to hot work.
 
-Counts of deliberately omitted metadata/core/maintenance items, active tasks, and recommendations are reported
-via `omitted`, not confused with "no data": omission is a presentation decision, empty is a factual state, and
-the two mean different things. For audit or diagnostics, explicitly request the full structure (up to 32
-recommendations):
+Counts of deliberately omitted project.status, task.evidence, metadata/core/maintenance items, active tasks, and
+recommendations are reported via `omitted`, not confused with "no data": omission is a presentation decision,
+empty is a factual state, and the two mean different things. For audit or diagnostics, explicitly request the
+full structure (a separate 256 KiB / 4000-line budget):
 
 ```bash
 krx bootstrap --project /path/to/project --detail brief --json
@@ -133,8 +136,9 @@ krx init project /path/to/project
 krx project inspect /path/to/project --json
 ```
 
-- `init global` initializes shared global Memory: it creates only missing files, never overwrites existing
-  content, and repairs the profile route in `core.md` when needed.
+- `init global` initializes shared global Memory: it clean-installs the managed schema 2 layout (SQLite
+  metadata + Markdown bodies), creating only missing structure; legacy or occupied layouts fail closed and
+  existing content is never overwritten.
 - `init personal` initializes the personal overlay (README, AGENTS.md, the canonical Repository Map YAML, and its
   generated view), creating only missing files; existing user content is never overwritten.
 - `init project [path]` initializes the central project Memory store and optional recorded `.agent-docs` projection;
@@ -155,11 +159,19 @@ krx project reconcile --roots /path/to/work --proposal <proposalId> --yes --json
 
 ## Selective durable Memory synchronization
 
-`backup sync` provides pull-only staging/proposal/apply for local bundles. Only typed durable Memory with a valid `finding-digest` or `experience-digest` is allowed; Tasks, Handoffs, original inputs/sessions/evidence, the current core, and old acceptance evidence are excluded. It does not modify `core.md` by default. Remote deletion never deletes local content, local deletion does not automatically resurrect content, and duplicate identities, divergent changes, path collisions, secrets, or target drift block the entire project apply.
+`backup sync` provides pull-only staging/proposal/apply for the schema 2 portable records in a local bundle
+(per-record canonical metadata JSON + Markdown bodies); `backup sync-global` handles an independent global
+bundle. Conflicts are resolved by a base/local/remote three-way matrix over trusted `parentContentDigest` +
+`contentDigest`; updatedAt last-write-wins and silent field-level merges are forbidden. Deletion controls are
+ingested independently and may return controls-applied/records-blocked explicitly. Active Tasks, acceptance
+evidence, SQLite files, capture events, and verification state are never synced; remote deletion never
+resurrects locally deleted content. Apply finalizes in `records-committed → base-committed` stages, then
+rebuilds Core, invalidates the full-text index, and marks records unverified.
 
 ```bash
 krx backup sync /path/to/bundle --project /path/to/project --json
 krx backup sync /path/to/bundle --project /path/to/project --proposal <proposalId> --yes --json
+krx backup sync-global /path/to/global-bundle --json
 ```
 
 Apply requires the same proposal, recomputes staging, base, and target digests inside the Memory lock, and preserves pre-images plus a device-local journal. This is not multi-primary real-time synchronization or automatic convergence.
@@ -182,7 +194,7 @@ krx project projection create --project /path/to/project --yes --json
 krx project projection remove --project /path/to/project --yes --json
 ```
 
-`backup export` creates a non-overwriting directory bundle containing `manifest.json` and ordinary resource files. By default it selects only `distilled/`, valid archives, and active-Task transfer briefs. It excludes original `inputs/`, `sessions/`, `evidence/`, the current `core.md`, indexes, locks, credentials, and active Task ledgers. Original history enters a bundle only with explicit `--profile full --include-sensitive`, and becomes archived documents on restore. Inspect revalidates the manifest, exact resource set, path types, and all digests without writing state.
+`backup export` creates a non-overwriting directory schema 2 bundle: `manifest.json`, per-record canonical metadata JSON + Markdown bodies, and deletion controls. The default profile is durable; sensitive original history enters a bundle only with explicit `--profile full --include-sensitive`. Bundles never contain SQLite/WAL/SHM, rowids, device indexes, capture events, or verification state. `backup export-global` creates an independent global bundle (shared findings; `--include-profile` explicitly includes current profile entries). Inspect revalidates the manifest, exact resource set, path types, and all digests; any missing paired resource fails, and no state is written.
 
 ```bash
 krx backup export /path/to/project --output /path/to/new-backup --json
@@ -191,7 +203,9 @@ krx backup restore /path/to/new-backup --project /path/to/target --json
 krx backup restore /path/to/new-backup --project /path/to/target --proposal <proposalId> --yes --json
 ```
 
-Restore creates a proposal by default and writes only when the same `--proposal <id> --yes` is supplied. A changed bundle or target, content conflicts, invalid paths, unknown schemas, and digest mismatches fail closed. Active Tasks are restored only through their objective, acceptance definitions, checkpoints, and nextAction: a new Task is created with every criterion `pending`, no imported evidence, and mandatory verification in the target workspace. Distilled documents and core references are committed in the same Memory transaction. Repeated apply is idempotent only when it matches the successful local restore journal and target content has not changed.
+Restore creates a proposal by default and writes only when the same `--proposal <id> --yes` is supplied; `--global` restores a global bundle. A changed bundle or target, content conflicts, invalid paths, unknown schemas, and digest mismatches fail closed. Active Tasks are restored only through transfer: the pre-bound verifier is preserved, but every criterion resets to `pending`, no imported evidence counts toward completion, and the new projectId/workspaceId/baseline requires verification in the target workspace. Records and bodies commit through one `writeValidated` transaction. Repeated apply is idempotent only when it matches the successful local restore journal and target content has not changed.
+
+`backup forget plan` read-only enumerates privacy-erasure targets: SQLite rows, profile keys, bodies, references, indexes/cache/staging/recovery, old bundles, restore state, and sync base, and discloses unerasable copies. `backup forget apply --proposal <id> --yes` performs the erasure and retains authorized tombstones that prevent resurrection.
 
 Git backup is disabled by default. `backup remote set` only saves device configuration; `backup enable` authorizes uploads for one project, and full mode additionally requires `--include-sensitive`. `backup run` recomputes the current source digest, inspects the staging bundle, and performs a normal push to `devices/<deviceId>/main` without force. `backup status` performs no network access and reports drift, the latest attempt, and the latest success. Successful write commands trigger a best-effort enabled backup after releasing Memory locks; failure does not change the primary command result or local content.
 
@@ -206,11 +220,19 @@ krx backup restore --from /path/to/backup.git --device <deviceId> --project /pat
 
 Git restore materializes an immutable bundle from the selected device ref, fully inspects it, and retains the same proposal/apply contract. The central store remains device-local; it does not provide multi-device active Task/Handoff synchronization or bidirectional durable merge.
 
-## Host signal replay: read-only idempotent determination
+## Host signal and replay: deterministic intake, read-only idempotent determination
 
 ```bash
+krx host signal /path/to/project --stdin --command-exact "<delivering command>" --json
 krx replay verify --payload-file /absolute/replay-evidence.json --json
+krx replay signal --payload-file /absolute/signal-identity.json --json
 ```
+
+`host signal` persists a minimal signal receipt first, freezes a checkpoint second, and advances the cursor
+last; unwritable storage never reports a fake success. `--stdin` accepts only the exact managed host hook JSON
+(the outer `kyrbis codex-hook` commands manage the Codex PreCompact/SessionEnd receipt hooks), `--payload-file`
+accepts a bounded envelope, and a `--supplement-file` model supplement still goes through the typed writer.
+Real Codex delivery has not been run yet and stays not-measured.
 
 `replay verify` distinguishes `new-mutation` from `identical-replay`. A new mutation may only use a new identity
 with no previous payload; a failed or incomplete attempt must switch to a new payload. An identical replay must
@@ -235,9 +257,9 @@ confirmation.
 krx memory list /path/to/project --json
 krx memory search /path/to/project "npm cache" --json
 krx memory check /path/to/project --indexed --json
+krx memory status /path/to/project --json
 krx memory relationships /absolute/project/path --json
 krx memory maintain /path/to/project --json
-krx memory repair /path/to/project --json
 krx memory curate /path/to/project --task task-id --json
 krx memory curate /path/to/project --task task-id --apply-file /tmp/curation-selection.json --yes --json
 ```
@@ -248,10 +270,11 @@ bindings. It does not infer workstream completion from Task completion, and it d
 acceptance evidence or a source of truth. Relationships are relationships; acceptance is acceptance.
 
 `memory maintain` only reports unindexed, expired, duplicate, archivable, and supersession-relationship
-anomalies; it never deletes or rewrites on its own. Only the current metadata schema is supported; there is
+anomalies; it never deletes or rewrites on its own. Only the current schema 2 metadata is supported; there is
 no legacy-format migration command.
-`supersede` establishes supersession relationships, `archive` handles only closed content, and `promote` only
-outputs proposals to promote content to the authoritative fact layer.
+`supersede` establishes supersession relationships, `archive` handles only closed content, `close` completes
+active/blocked/proposed memories, and `promote` only outputs proposals to promote content to the authoritative
+fact layer.
 
 `memory curate` still defaults to a zero-write `proposal-only` report; Task close does not automatically execute
 candidates. Each promote, close, supersede, or archive candidate contains a stable `proposalId`, `sourceDigest`,
@@ -265,55 +288,64 @@ and does not write sources of truth. Batch reports list action, reason, validati
 proposals item by item; a single item failing forms only `partial` and cannot mark the whole batch successful.
 This execution layer is independent of the Task acceptance gate.
 
-`memory repair` is a zero-write diagnostic by default; it generates separate independent proposals only for
-partial initialization, mechanically compactable core indexes, corrupted or missing derived retrieval indexes,
-and interrupted transactions that have complete owner, proposal, target, and content digests. An actual repair
-must pass both `--proposal <sha256:...> --yes` obtained from the last diagnostic; any change to a target
-invalidates the proposal. Each proposal lists authority, exact affected paths, backup/recovery path,
-preconditions, risk, and verifier. There is no generic `clean`: unknown files, markers/backups without owner
-identity, ordinary validation failures, and failed sidecars are only reported as `inconclusive` — never deleted
-or repaired by guesswork. Active locks refuse the operation; stale locks are handled by the underlying lock
-implementation according to its owner/age contract only when a typed lock acquires the same lock — no broad
-lock-cleanup command is provided.
+Storage recovery is diagnose-first: `memory check` validates the managed layout, bodies, and derived Core
+without writing; `memory status` reports bounded capture statistics and storage state; `memory storage-init`
+clean-installs one root and rejects legacy or occupied layouts. An interrupted write is recovered only through
+`memory recover --operation <id>` for one recorded storage operation. The old `memory repair` command was
+removed; there is no generic `clean`: unknown, ownerless, or mechanically unclassifiable targets stay
+`inconclusive` — never deleted or repaired by guesswork. Active locks refuse the operation; stale locks are
+handled by the underlying lock implementation according to its owner/age contract only when a typed lock
+acquires the same lock — no broad lock-cleanup command is provided.
+
+### Source verification
+
+`memory assess` assesses source drift read-only; `memory verify` verifies document sources and records a
+device-local result (`--dry-run` assesses only); `memory reanchor` manually re-verifies and re-anchors to
+current sources; `memory corroborate --source <id> --session <id>` accumulates an independent corroborating
+source. A workspace change defaults to unverified, verification never syncs across devices, and drift is
+reported without automatic deletion.
 
 ### Saving one reviewable conclusion
 
-`capture-finding` only accepts analysis, review, or research conclusions that have sources. It is not a
-scratchpad: the command requires the conclusion, rationale, application, evidence, and source to be stated
-clearly, and verification against code, configuration, tests, or schema is still required afterwards.
+Capture goes through the fixed `memory capture` pipeline: discovery → eligibility → writer/proposal → check →
+event. It is not a scratchpad: candidates must state the conclusion, rationale, application, evidence, and
+source clearly, and verification against code, configuration, tests, or schema is still required afterwards.
 
 ```bash
-krx memory capture-finding /path/to/project \
-  --kind review --retention workstream --workstream docs-review --expires 2026-12-31 \
-  --fact-class verification-pointer \
-  --title "Documentation commands match the implementation" \
-  --conclusion "Examples must use project paths, not the project keyword" \
-  --rationale "The scope argument resolves by path; project would be treated as a relative directory" \
-  --application "Documentation examples uniformly use /path/to/project or ." \
-  --evidence "packages/krx/src/program/memory/memory.ts" \
-  --source-ref "apps/docs/site/en/reference/runtime-cli.md" \
-  --json
+krx memory discover-candidates --payload-file /absolute/turn-event.json --json
+krx memory evaluate-capture --payload-file /absolute/candidate-self-assessment.json --json
+krx memory capture /path/to/project --payload-file /absolute/turn-facts.json --json
+krx memory shared-write --payload-file /absolute/shared-finding.json --json
 ```
 
-For batches or long text, use the schema-constrained `--payload-file`; do not splice unprocessed user input into
-shell commands. `capture-finding` writes to the Memory of the corresponding scope by default, but does not
-change formal documentation, rules, or source code.
+`discover-candidates` output is only a hint and cannot be fed directly into `evaluate-capture`; the latter
+accepts one flat self-assessment per candidate. `memory capture` runs the matching typed writer per candidate
+kind and records capture events; automatic paths only produce proposal/unverified results, and self-reported
+fields never widen authority. Findings/experience reused across projects go through the explicit
+`memory shared-write` into global shared memory. For batches or long text, use the schema-constrained
+`--payload-file`; do not splice unprocessed user input into shell commands. These commands do not change
+formal documentation, rules, or source code.
 
 ### The narrow write entry points of Memory Autopilot
 
 ```text
-capture-finding     Save one sourced, reviewable analysis, review, or research conclusion
-capture-input       Save constraints, acceptance criteria, sources, or risk decisions that affect later decisions
-close-input         Remove an input from the active index after it becomes invalid or complete
-capture-experience  Maintain sourced lessons or failures with deduplication
-handoff             Create or update a task recovery snapshot in place
-close-handoff       Close the recovery snapshot after work ends
-reconcile-profile   Merge explicit, high-confidence profile items that persist across tasks
-forget-profile      Delete a profile item by exact key
-profile-autopilot   Pause or resume automatic profile reconciliation
+memory capture        Fixed capture pipeline (self-assessment typedWriter ids: capture-input / capture-finding / capture-experience)
+capture-handoff       Write a claimable schema 2 handoff snapshot
+offer-handoff         List claimable handoffs without consuming them (identity/source/age/relevance)
+accept-handoff        Atomically claim one generation; idempotent re-fetch for the same owner
+ack-handoff           Acknowledge after the recovery context confirmed delivery
+release-handoff       Manually release a claim; switching owners requires the matching owner or --reset
+close                 Complete an active/blocked/proposed memory (including handoff closure)
+profile-list          Read the current SQLite profile; supports uninitialized and never reads legacy profile.md
+reconcile-profile     Merge explicit, high-confidence profile items that persist across tasks
+forget-profile        Delete a profile item by exact key
+profile-autopilot     Pause or resume automatic profile reconciliation
 ```
 
-Note how narrow this list is: there is no entry point for "writing arbitrary free text". Free text is first
+The old commands `capture-input`, `capture-finding`, `capture-experience`, `handoff`, `close-input`, and
+`close-handoff` were removed; those names survive only as `typedWriter` enum values in the
+`evaluate-capture` self-assessment payload. Note how narrow this list is: there is no entry point for
+"writing arbitrary free text". Free text is first
 written to a task-scoped absolute JSON file, then handed to the CLI via `--payload-file`, keeping untrusted
 content out of shell interpolation. `--consume-payload-file` deletes an unchanged payload only after schema,
 target identity, domain write, and result validation all succeed; on failure it is kept for diagnostics.
@@ -385,15 +417,19 @@ credential inspection, client configuration mutation, and remote writes are deli
 ## Task: the long-running task ledger with acceptance criteria
 
 ```text
-task init        Create the goal, acceptance items, and initial next step
+task init        Create the goal, acceptance items, and initial next step (--accept may carry {description,verifier} JSON to pre-bind)
 task status      View a single task or all tasks
+task ready       Read-only list of open tasks whose blockers are all complete; never auto-starts
 task checkpoint  Append completed items, decisions, open items, and the next step
-task accept      Update acceptance item status
-task verify      Run mechanical verifiers and bind evidence
+task accept      Update acceptance items; --verifier pre-binds a mechanical verifier, --description invalidates old evidence
+task depend      Set blockedBy dependencies; missing/self/cyclic/cross-project fail closed
+task verify      Run the mechanical verifier matching the pre-bound one and bind evidence
 task close       Complete the task through the gate, or record a blocked state
 ```
 
-`task verify` can prove that a specified command/test succeeded, or that a file/diff was read and summarized;
+Tasks accept only schemaVersion 4 records in the independent `tasks/` root of the central project store;
+v3 and earlier are rejected. `task verify` must match the pre-bound verifier; it can prove that a specified
+command/test succeeded, or that a file/diff was read and summarized;
 evidence is bound to the task, criterion, HEAD, workspace, and scope at that moment. It cannot judge whether
 free-text acceptance items are semantically related to the evidence, and it is not a signature or tamper-proofing
 mechanism. High-risk predicates should be owned by the user, CI, or the host. A Task can enter `complete` only

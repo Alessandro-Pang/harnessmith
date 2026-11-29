@@ -167,7 +167,7 @@ test('setup and install initialize global memory by default, matching their prev
   const setupReport = JSON.parse(setupResult.stdout);
   assert.equal(setupReport.result, 'installed-and-healthy');
   assert.equal(setupReport.installation[0].initializeGlobalMemory, true);
-  assert.ok(existsSync(join(setupFixture.root, 'agent-docs', 'core.md')));
+  assert.ok(existsSync(join(setupFixture.root, 'agent-docs', 'metadata.sqlite')));
 
   const installFixture = fixture('kyrbis-install-default-init-');
   const installPreview = execute(installFixture.root, installFixture.project, [
@@ -189,7 +189,7 @@ test('setup and install initialize global memory by default, matching their prev
   assert.equal(installResult.status, 0, installResult.stderr);
   const installReport = JSON.parse(installResult.stdout);
   assert.equal(installReport.results[0].initializeGlobalMemory, true);
-  assert.ok(existsSync(join(installFixture.root, 'agent-docs', 'core.md')));
+  assert.ok(existsSync(join(installFixture.root, 'agent-docs', 'metadata.sqlite')));
 });
 
 test('setup text reports the shared First Value states and controlled Host task next step', () => {

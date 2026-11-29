@@ -4,7 +4,7 @@ description: Understand non-authoritative memory, task state, and the acceptance
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-09-05
+updated: 2026-11-29
 lang: en
 ---
 
@@ -94,18 +94,21 @@ verification".
 | --- | --- | --- |
 | Host-native memory | Historical leads the host recalls automatically | Input to verify only |
 | `~/.kyrbis/rules` | User-maintained personal rules and cross-repository relationships | Personal overlay; upgrades and uninstalls never overwrite it |
-| `~/.kyrbis/memory/profile.md` | Current identity, working style, and long-term preferences | The only canonical user profile in the Harness |
-| `~/.kyrbis/memory/core.md` and other global Memory | Cross-project topics and high-value distilled entry points | Never stores a second current profile |
-| `~/.kyrbis/project-memory/projects/<projectId>/agent-docs` | Inputs, sessions, work state, evidence, and distilled findings | Reviewable but non-authoritative; a checkout projection is only an entry to the same data |
+| `profile_entries` in `~/.kyrbis/memory` | Current identity, working style, and long-term preferences | The only canonical user profile in the Harness (SQLite; no profile file) |
+| Schema 2 storage and derived Core in `~/.kyrbis/memory` | Cross-project topics and high-value distilled entry points | Never stores a second current profile |
+| `~/.kyrbis/project-memory/projects/<projectId>/agent-docs` | Inputs, sessions, work state, handoffs, and distilled findings | Schema 2 SQLite metadata + Markdown bodies; reviewable but non-authoritative; a checkout projection is only an entry to the same data |
+| `~/.kyrbis/project-memory/projects/<projectId>/tasks` | Task v4 ledgers, progress, and work-state routing | Independent Task root; never written into the Memory DB |
 | `docs/`, code, tests, schemas, CI | The project's current facts and executable constraints | The authoritative layer |
 
-Inside the project's central `agent-docs` there is a further split: `core.md` is the active index; `inputs/` stores user
-input that affects decisions, `sessions/` stores handoffs, `working/` stores plans and the Task ledger, `distilled/`
-stores expensive findings with their sources, `evidence/` stores sanitized evidence manifests, and `_archive/`
-stores closed or superseded content. When reading, look at the index and metadata first; never recursively load the
-whole directory or the archive by default.
+The project's central Memory uses the managed schema 2 layout: `metadata.sqlite` pairs one-to-one with
+`content/<namespace>/<memoryId>.md` bodies, and `staging/` plus `recovery/` support explicit recovery. Core is a
+derived projection, not a hand-written index. Memories are distinguished by type: input stores user input that
+affects decisions, episode stores session experience, handoff stores claimable recovery snapshots, working
+stores plans and state, and finding/experience store expensive findings with their sources. When reading, look
+at bounded summaries and metadata first; never recursively load the whole root by default.
 
-One honest limitation must be stated: there is currently no stable session-end or compaction-before host hook, so
+One honest limitation must be stated: managed host lifecycle hooks (such as the Codex PreCompact/SessionEnd
+receipt hooks) are implemented, but real delivery is still not-measured, so
 Kyrbis cannot mechanically guarantee that a handoff is written before every context compression. The rules
 require updates on known compaction signals, when a phase completes and follow-up work remains, or when the recovery
 snapshot is insufficient, but this still falls within the host's execution boundary. What documentation can require
@@ -114,12 +117,15 @@ and what a mechanism can guarantee are two different things.
 ## Why a Task is not a to-do list
 
 A to-do list records "what you want to do"; a Task records "on what basis you can claim it is done". It is a state
-machine with an acceptance contract: objectives and acceptance items are defined at creation; checkpoints and next
-steps are written as work progresses; mechanical verifiers update the evidence; and the acceptance gate allows
-`complete` only after every required condition is satisfied.
+machine with an acceptance contract: objectives and acceptance items are defined at creation (a mechanical
+verifier can be pre-bound); checkpoints and next
+steps are written as work progresses; mechanical verifiers matching the pre-bound one update the evidence; and the
+acceptance gate allows
+`complete` only after every required condition is satisfied. `depend`/`ready` manage dependencies and readiness
+without auto-starting tasks.
 
 Concurrent writes must hold the task lock, preventing two sessions from rewriting the same ledger at once. The
-Runtime reads only schemaVersion 3 structured Tasks and evidence; v1/v2 records, transitional v3 string evidence,
+Runtime reads only schemaVersion 4 structured Tasks and evidence; v3 and earlier records
 and legacy evidence are rejected without automatic migration. Acceptance in a migrated workspace must still be
 re-verified against the current checkout, so a stale conclusion cannot continue to pass itself off as valid evidence.
 

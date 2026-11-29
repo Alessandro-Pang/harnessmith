@@ -12,7 +12,7 @@ test('risk acceptance covers the exact canonical uncovered evaluation matrix', (
     acceptedAt: '2026-08-26T09:00:00.000Z',
     authorizedBy: 'user' as const,
     reason: 'Explicitly accepted the complete uncovered matrix.',
-    uncoveredScenarios: ['claude/one', 'claude/two'],
+    uncoveredScenarios: ['claude-code/one', 'claude-code/two'],
     packageVersion: '0.7.0',
     packageArtifactSha256: 'a'.repeat(64),
   };
@@ -22,34 +22,34 @@ test('risk acceptance covers the exact canonical uncovered evaluation matrix', (
       acceptance,
       acceptance.packageArtifactSha256,
       acceptance.packageVersion,
-      ['claude/one', 'claude/two'],
+      ['claude-code/one', 'claude-code/two'],
     ),
     true,
   );
   assert.equal(
     releaseRiskAcceptanceIsValid(
-      { ...acceptance, uncoveredScenarios: ['claude/one'] },
+      { ...acceptance, uncoveredScenarios: ['claude-code/one'] },
       acceptance.packageArtifactSha256,
       acceptance.packageVersion,
-      ['claude/one', 'claude/two'],
+      ['claude-code/one', 'claude-code/two'],
     ),
     false,
   );
   assert.equal(
     releaseRiskAcceptanceIsValid(
-      { ...acceptance, uncoveredScenarios: ['claude-code/one', 'claude-code/two'] },
+      { ...acceptance, uncoveredScenarios: ['codex/one', 'codex/two'] },
       acceptance.packageArtifactSha256,
       acceptance.packageVersion,
-      ['claude/one', 'claude/two'],
+      ['claude-code/one', 'claude-code/two'],
     ),
     false,
   );
   assert.equal(
     releaseRiskAcceptanceIsValid(
-      { ...acceptance, infraBlockedScenarios: ['claude/three'] },
+      { ...acceptance, infraBlockedScenarios: ['claude-code/three'] },
       acceptance.packageArtifactSha256,
       acceptance.packageVersion,
-      ['claude/one', 'claude/two'],
+      ['claude-code/one', 'claude-code/two'],
     ),
     false,
   );

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyrbis.dev/schemas/memory-storage-operation.json",
+  "title": "Kyrbis Memory schema 2 cross-resource storage operation recovery record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "operationId",
+    "phase",
+    "memoryId",
+    "namespace",
+    "bodyPath",
+    "stagingPath",
+    "preimageExisted",
+    "contentDigest",
+    "bodyFileDigest",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "operationId": { "type": "string", "pattern": "^op_[a-f0-9]{32}$" },
+    "phase": { "enum": ["prepared", "body-replaced", "metadata-committed", "committed", "rolled-back"] },
+    "memoryId": { "type": "string", "pattern": "^mem_[a-f0-9]{32}$" },
+    "namespace": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "bodyPath": { "type": "string", "pattern": "^content/[a-z0-9_-]+/mem_[a-f0-9]{32}\\.md$" },
+    "stagingPath": { "type": "string", "pattern": "^staging/op_[a-f0-9]{32}\\.md$" },
+    "preimagePath": { "type": ["string", "null"], "pattern": "^recovery/op_[a-f0-9]{32}\\.preimage\\.md$" },
+    "preimageExisted": { "type": "boolean" },
+    "contentDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "bodyFileDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "expectedRevision": { "type": ["integer", "null"], "minimum": 1 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}

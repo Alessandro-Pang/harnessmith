@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "kind": "brief-startup-baseline",
+  "capturedAt": "2026-11-29",
+  "commit": "a5e3403c584748bdeb784ae254545228fde8b02b",
+  "node": "v22.23.2",
+  "artifact": {
+    "path": "dist/krx.mjs",
+    "bytes": 989798,
+    "sha256": "b53643a9367268abba752df105df94af5f50378943f7036ac1c1c192a644ecf8"
+  },
+  "rows": [
+    {
+      "documents": 1000,
+      "dirty": false,
+      "durationMs": 740,
+      "outputBytes": 4170,
+      "outputLines": 159,
+      "workspaceDigest": "sha256:1aa33fc03018aa25d328a9e88a37d200d3c7e539cf7a1cf7ae8f16dbe26d06d3",
+      "discoveredMetadata": 1002,
+      "discoveredTasks": 0,
+      "discoveredRecommendations": 1000,
+      "truncated": true,
+      "reasons": [
+        "Memory metadata truncated: 1002 discovered, 64 returned",
+        "Recommended reads truncated: 1000 discovered, 8 returned"
+      ],
+      "memoryState": "valid",
+      "metadataReadLimit": 64,
+      "fileOpenCalls": 3095,
+      "filesystemCalls": {
+        "openSync": 3088,
+        "readSync": 6170,
+        "readFileSync": 7,
+        "existsSync": 16180,
+        "statSync": 7,
+        "lstatSync": 23141,
+        "opendirSync": 8,
+        "readdirSync": 4
+      },
+      "scenario": "memory",
+      "activeTasks": 0
+    },
+    {
+      "documents": 1000,
+      "dirty": true,
+      "durationMs": 734,
+      "outputBytes": 4195,
+      "outputLines": 161,
+      "workspaceDigest": "sha256:06bbbfc63234bea92a0e49ebd56e292a31a473359699c7509448a7b31b89b341",
+      "discoveredMetadata": 1002,
+      "discoveredTasks": 0,
+      "discoveredRecommendations": 1000,
+      "truncated": true,
+      "reasons": [
+        "Memory metadata truncated: 1002 discovered, 64 returned",
+        "Recommended reads truncated: 1000 discovered, 8 returned"
+      ],
+      "memoryState": "valid",
+      "metadataReadLimit": 64,
+      "fileOpenCalls": 3095,
+      "filesystemCalls": {
+        "openSync": 3088,
+        "readSync": 6170,
+        "readFileSync": 7,
+        "existsSync": 16180,
+        "statSync": 7,
+        "lstatSync": 23141,
+        "opendirSync": 8,
+        "readdirSync": 4
+      },
+      "scenario": "memory",
+      "activeTasks": 0
+    },
+    {
+      "documents": 10000,
+      "dirty": false,
+      "durationMs": 5416,
+      "outputBytes": 4175,
+      "outputLines": 159,
+      "workspaceDigest": "sha256:1aa33fc03018aa25d328a9e88a37d200d3c7e539cf7a1cf7ae8f16dbe26d06d3",
+      "discoveredMetadata": 10002,
+      "discoveredTasks": 0,
+      "discoveredRecommendations": 10000,
+      "truncated": true,
+      "reasons": [
+        "Memory metadata truncated: 10002 discovered, 64 returned",
+        "Recommended reads truncated: 10000 discovered, 8 returned"
+      ],
+      "memoryState": "valid",
+      "metadataReadLimit": 64,
+      "fileOpenCalls": 30095,
+      "filesystemCalls": {
+        "openSync": 30088,
+        "readSync": 60170,
+        "readFileSync": 7,
+        "existsSync": 160180,
+        "statSync": 7,
+        "lstatSync": 230141,
+        "opendirSync": 8,
+        "readdirSync": 4
+      },
+      "scenario": "memory",
+      "activeTasks": 0
+    },
+    {
+      "documents": 10000,
+      "dirty": true,
+      "durationMs": 5879,
+      "outputBytes": 4200,
+      "outputLines": 161,
+      "workspaceDigest": "sha256:06bbbfc63234bea92a0e49ebd56e292a31a473359699c7509448a7b31b89b341",
+      "discoveredMetadata": 10002,
+      "discoveredTasks": 0,
+      "discoveredRecommendations": 10000,
+      "truncated": true,
+      "reasons": [
+        "Memory metadata truncated: 10002 discovered, 64 returned",
+        "Recommended reads truncated: 10000 discovered, 8 returned"
+      ],
+      "memoryState": "valid",
+      "metadataReadLimit": 64,
+      "fileOpenCalls": 30095,
+      "filesystemCalls": {
+        "openSync": 30088,
+        "readSync": 60170,
+        "readFileSync": 7,
+        "existsSync": 160180,
+        "statSync": 7,
+        "lstatSync": 230141,
+        "opendirSync": 8,
+        "readdirSync": 4
+      },
+      "scenario": "memory",
+      "activeTasks": 0
+    },
+    {
+      "scenario": "multi-task",
+      "documents": 0,
+      "dirty": false,
+      "activeTasks": 2,
+      "durationMs": 306,
+      "outputBytes": 3647,
+      "outputLines": 135,
+      "workspaceDigest": "sha256:1aa33fc03018aa25d328a9e88a37d200d3c7e539cf7a1cf7ae8f16dbe26d06d3",
+      "discoveredMetadata": 4,
+      "discoveredTasks": 2,
+      "discoveredRecommendations": 2,
+      "truncated": false,
+      "reasons": [],
+      "memoryState": "valid",
+      "fileOpenCalls": 50,
+      "filesystemCalls": {
+        "openSync": 43,
+        "readSync": 80,
+        "readFileSync": 7,
+        "existsSync": 467,
+        "statSync": 35,
+        "lstatSync": 275,
+        "opendirSync": 16,
+        "readdirSync": 10
+      },
+      "metadataReadLimit": 64
+    }
+  ],
+  "instrumentation": "node:fs monkey patch + syncBuiltinESMExports; counts are calls, not distinct files",
+  "packageArtifact": {
+    "filename": "kyrbis-0.9.0.tgz",
+    "bytes": 1587000,
+    "sha256": "ece2980941662f73dead28d4db0426208d16bdbf546f3cf29e63cff3593b3533",
+    "files": 388
+  }
+}

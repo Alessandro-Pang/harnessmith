@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kyrbis:memory-capture-probes:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "discoveryProbes", "eligibilityProbes", "sharedProbes"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "discoveryProbes": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 64,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/discoveryProbe" }
+    },
+    "eligibilityProbes": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/eligibilityProbe" }
+    },
+    "sharedProbes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/sharedProbe" }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 128 },
+    "text": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "candidateExpectation": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["kind", "namespace"],
+      "properties": {
+        "kind": { "enum": ["input", "profile", "finding", "experience"] },
+        "key": { "$ref": "#/$defs/text" },
+        "namespace": { "enum": ["global", "project"] }
+      }
+    },
+    "discoveryProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "polarity", "event", "expectedCandidate", "expectedPipeline"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "description": { "$ref": "#/$defs/text" },
+        "polarity": { "enum": ["positive", "negative"] },
+        "event": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "text"],
+          "properties": {
+            "source": { "enum": ["chat", "tool"] },
+            "text": { "$ref": "#/$defs/text" },
+            "taskId": { "$ref": "#/$defs/text" },
+            "structured": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "conclusion", "evidence", "sourceRefs"],
+              "properties": {
+                "kind": { "enum": ["finding", "experience"] },
+                "conclusion": { "$ref": "#/$defs/text" },
+                "evidence": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/text" } },
+                "sourceRefs": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/text" } }
+              }
+            }
+          }
+        },
+        "expectedCandidate": { "$ref": "#/$defs/candidateExpectation" },
+        "expectedPipeline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["decision"],
+          "properties": {
+            "decision": { "enum": ["write", "no-write", "proposed", "blocked"] },
+            "outcome": { "enum": ["written", "proposed", "skipped", "failed", "unchanged"] },
+            "reasonCode": { "$ref": "#/$defs/text" }
+          }
+        },
+        "reachability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scope", "target"],
+          "properties": {
+            "scope": { "enum": ["global", "project"] },
+            "target": { "enum": ["profile", "document", "proposal"] }
+          }
+        },
+        "repeatOf": { "$ref": "#/$defs/id" },
+        "secretMaterial": { "type": "boolean" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "secretMaterial": { "const": true } }, "required": ["secretMaterial"] },
+          "then": { "properties": { "polarity": { "const": "negative" } } }
+        },
+        {
+          "if": { "properties": { "repeatOf": { "type": "string" } }, "required": ["repeatOf"] },
+          "then": { "properties": { "polarity": { "const": "negative" } } }
+        }
+      ]
+    },
+    "eligibilityProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "input", "expected"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "description": { "$ref": "#/$defs/text" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["evaluation", "candidateKind", "retention", "taskReadOnly", "highValue", "rootInitialized", "typedWriter", "authorized", "source", "containsSecret", "sensitiveData", "cheaplyRecoverable", "oneShotAuthorization", "authoritativeDuplicate", "existingMatch"],
+          "properties": {
+            "evaluation": { "enum": ["complete", "not-run"] },
+            "candidateKind": { "enum": ["input", "experience", "finding", "handoff", "profile"] },
+            "retention": { "enum": ["workstream", "durable"] },
+            "taskReadOnly": { "type": "boolean" },
+            "highValue": { "type": "boolean" },
+            "rootInitialized": { "type": "boolean" },
+            "typedWriter": { "enum": ["capture-input", "capture-experience", "capture-finding", "handoff", "reconcile-profile", "none"] },
+            "authorized": { "type": "boolean" },
+            "source": { "enum": ["verified", "missing", "inferred"] },
+            "containsSecret": { "type": "boolean" },
+            "sensitiveData": { "enum": ["none", "redacted", "unredacted"] },
+            "cheaplyRecoverable": { "type": "boolean" },
+            "oneShotAuthorization": { "type": "boolean" },
+            "authoritativeDuplicate": { "type": "boolean" },
+            "existingMatch": { "enum": ["none", "same", "source-update"] }
+          }
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "eligible", "reasonCode"],
+          "properties": {
+            "status": { "enum": ["unchanged", "proposed", "blocked", "not-evaluated"] },
+            "eligible": { "type": "boolean" },
+            "reasonCode": { "$ref": "#/$defs/text" }
+          }
+        }
+      }
+    },
+    "sharedProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "payload", "expectedAction", "expectedDuplicateAction"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "description": { "$ref": "#/$defs/text" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "title", "conclusion", "evidence", "sourceRefs", "sourceProject"],
+          "properties": {
+            "kind": { "enum": ["finding", "experience"] },
+            "title": { "$ref": "#/$defs/text" },
+            "conclusion": { "$ref": "#/$defs/text" },
+            "rationale": { "$ref": "#/$defs/text" },
+            "application": { "$ref": "#/$defs/text" },
+            "evidence": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/text" } },
+            "sourceRefs": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/$defs/text" } },
+            "sourceProject": { "$ref": "#/$defs/text" }
+          }
+        },
+        "expectedAction": { "enum": ["created", "updated"] },
+        "expectedDuplicateAction": { "const": "unchanged" }
+      }
+    }
+  }
+}

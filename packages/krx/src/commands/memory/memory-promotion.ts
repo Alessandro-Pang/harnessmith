@@ -1,25 +1,24 @@
 import { existsSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
-import { assertSafePath, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
+import { assertSafePath, isPathInside } from '@kyrbis/shared/filesystem/path';
 import memoryPromotionSchema from '../../../../../template/skills/krx-harness/assets/schemas/memory-promotion.schema.json' with {
   type: 'json',
 };
-import { parseFrontmatterDocument } from '../../lib/contract/frontmatter.js';
-import {
-  isInside,
-  memoryDocumentPath,
-  memoryReference,
-  readMemoryDocument,
-} from '../../lib/memory/core/memory-path.js';
-import { validateMemoryPreflight } from '../../lib/memory/core/memory-preflight.js';
 import {
   assertPromotionTargetType,
   boundedPromotionValue,
   type MemoryPromotionOptions,
   type MemoryPromotionProposal,
-  promotionSource,
+  promotionSourceFromDocument,
 } from '../../lib/memory/finding/memory-promotion-contract.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
+import { parseBodyDocument } from '../../lib/memory/storage/memory-digest.js';
+import { readStorageBody } from '../../lib/memory/storage/storage-check.js';
+import { readDocumentRow, readDocumentSources } from '../../lib/memory/storage/storage-rows.js';
+import {
+  resolveStorageScope,
+  withStorageRead,
+} from '../../lib/memory/storage/storage-transaction.js';
+import { effectiveVerificationState } from '../../lib/memory/verification/verification-state.js';
 import { assertMatchesSchema, compileJsonSchema } from '../../lib/schema/assert-json-schema.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { createProjectGitBudget, projectGit } from '../../lib/workspace/project-git.js';
@@ -41,60 +40,76 @@ function targetDirty(project: string, reference: string): boolean | null {
   return status === null ? null : status.length > 0;
 }
 
-function promotionPaths(
-  runtime: Runtime,
-  input: string,
-  name: string,
+function resolvePromotionTarget(
+  project: string,
+  root: string,
   options: MemoryPromotionOptions,
-) {
-  if (input === 'global') throw new Error('Promotion requires a project memory scope');
-  const context = resolveProjectMemoryContext(runtime, input);
-  if (context.rootKind === 'global-personal' || !context.projectRoot) {
-    throw new Error('Promotion requires a project memory scope');
-  }
-  if (context.resolution === 'conflict') {
-    throw new Error(`Promotion requires a verified project memory scope: ${context.resolution}`);
-  }
-  const project = context.projectRoot;
-  const root = context.memoryRoot;
-  if (sameCanonicalPath(root, runtime.memoryHome)) {
-    throw new Error('Promotion requires a project memory scope');
-  }
-  // Central storage is authorized by the verified binding, not by physical
-  // parentage; the store root must still be a canonical non-symlink tree.
-  assertSafePath(root, root);
-  const source = memoryDocumentPath(root, name);
-  assertSafePath(root, source);
+): { target: string; targetReference: string } {
   const target = resolve(project, options.target);
-  if (target === project || !isInside(project, target) || isInside(root, target)) {
+  if (target === project || !isPathInside(project, target) || isPathInside(root, target)) {
     throw new Error(
-      `Promotion target must be an authoritative project path outside .agent-docs: ${target}`,
+      `Promotion target must be an authoritative project path outside the Memory root: ${target}`,
     );
   }
   assertSafePath(project, target);
   const targetReference = relative(project, target).split(sep).join('/');
   assertPromotionTargetType(options.artifactType, targetReference);
-  return { project, root, source, target, targetReference };
+  return { target, targetReference };
 }
 
-function readPromotionSource(root: string, source: string) {
-  validateMemoryPreflight(root, 'project');
-  const sourceContent = readMemoryDocument(source);
-  assertNoHighConfidenceSecret([sourceContent], 'Memory promotion source');
-  let parsed: ReturnType<typeof parseFrontmatterDocument>;
-  try {
-    parsed = parseFrontmatterDocument(sourceContent);
-  } catch {
-    throw new Error('Invalid memory promotion source frontmatter');
+function readPromotionDocument(
+  runtime: Runtime,
+  input: string,
+  scope: ReturnType<typeof resolveStorageScope>,
+  memoryId: string,
+) {
+  return withStorageRead(runtime, input, (db) => {
+    const row = readDocumentRow(db, memoryId);
+    if (!row) throw new Error(`Unknown memory document: ${memoryId}`);
+    const parsed = parseBodyDocument(
+      readStorageBody(scope.root, row.body_path),
+      'Memory promotion source',
+    );
+    const verification = effectiveVerificationState(runtime.stateRoot, scope.namespace, row, {
+      projectId: scope.context.projectId,
+      workspaceId: scope.context.workspaceId,
+    });
+    return {
+      row,
+      sourceRefs: readDocumentSources(db, memoryId),
+      body: parsed.body,
+      verificationState: verification.state,
+    };
+  });
+}
+
+function promotionUnmetConditions(
+  dirty: boolean | null,
+  sourceReport: { freshness: string; owners: string[] },
+  evidenceRefs: string[],
+  evidenceItems: string[],
+): string[] {
+  const unmetConditions = ['formal-write-authorization-required'];
+  if (dirty === true) unmetConditions.push('target-dirty');
+  else if (dirty === null) unmetConditions.push('target-dirty-unknown');
+  if (sourceReport.freshness === 'stale') unmetConditions.push('source-stale');
+  else if (sourceReport.freshness === 'unknown') unmetConditions.push('source-freshness-unknown');
+  if (evidenceRefs.length === 0 && evidenceItems.length === 0) {
+    unmetConditions.push('source-evidence-required');
   }
-  if (!parsed.found) throw new Error('Invalid memory promotion source frontmatter');
-  return promotionSource(parsed.metadata, parsed.body);
+  if (sourceReport.owners.length === 0) unmetConditions.push('source-owner-required');
+  return unmetConditions;
 }
 
+/**
+ * Schema 2 promotion: reads the managed SQLite row + narrative body and emits a
+ * proposal-only promotion. It never writes the authoritative target and never
+ * reads the legacy Markdown format.
+ */
 export function memoryPromotionProposal(
   runtime: Runtime,
   input: string,
-  name: string,
+  memoryId: string,
   options: MemoryPromotionOptions,
   io: Io = console,
 ): MemoryPromotionProposal {
@@ -107,7 +122,7 @@ export function memoryPromotionProposal(
   assertNoHighConfidenceSecret(
     [
       input,
-      name,
+      memoryId,
       options.target,
       options.artifactType,
       owner,
@@ -117,39 +132,38 @@ export function memoryPromotionProposal(
     ],
     'Memory promotion request',
   );
-  const { project, root, source, target, targetReference } = promotionPaths(
+  if (input === 'global') throw new Error('Promotion requires a project memory scope');
+  const scope = resolveStorageScope(runtime, input);
+  if (scope.rootKind !== 'project' || !scope.context.projectRoot) {
+    throw new Error('Promotion requires a project memory scope');
+  }
+  const project = scope.context.projectRoot;
+  assertSafePath(scope.root, scope.root);
+  const { target, targetReference } = resolvePromotionTarget(project, scope.root, options);
+  const { row, sourceRefs, body, verificationState } = readPromotionDocument(
     runtime,
     input,
-    name,
-    options,
+    scope,
+    memoryId,
   );
+  assertNoHighConfidenceSecret([body], 'Memory promotion source');
   const {
     title,
     description,
-    sourceRefs,
+    sourceRefs: evidenceRefs,
     evidenceItems,
     source: sourceReport,
-  } = readPromotionSource(root, source);
+  } = promotionSourceFromDocument(row, sourceRefs, body, verificationState);
   assertNoHighConfidenceSecret(
-    [title, description, ...sourceRefs, ...evidenceItems],
+    [title, description, ...evidenceRefs, ...evidenceItems],
     'Memory promotion proposal',
   );
-  const memory = memoryReference(root, source);
   const dirty = targetDirty(project, targetReference);
-  const unmetConditions = ['formal-write-authorization-required'];
-  if (dirty === true) unmetConditions.push('target-dirty');
-  else if (dirty === null) unmetConditions.push('target-dirty-unknown');
-  if (sourceReport.freshness === 'stale') unmetConditions.push('source-stale');
-  else if (sourceReport.freshness === 'unknown') unmetConditions.push('source-freshness-unknown');
-  if (sourceRefs.length === 0 && evidenceItems.length === 0) {
-    unmetConditions.push('source-evidence-required');
-  }
-  if (sourceReport.owners.length === 0) unmetConditions.push('source-owner-required');
   const proposal: MemoryPromotionProposal = {
     version: 2,
     schema: 'urn:krx-harness:schema:memory-promotion:v2',
     mode: 'proposal-only',
-    memory,
+    memory: `memory:${memoryId}`,
     source: sourceReport,
     target: {
       path: target,
@@ -162,15 +176,15 @@ export function memoryPromotionProposal(
     title,
     description,
     reason,
-    evidence: { items: evidenceItems, sourceRefs },
+    evidence: { items: evidenceItems, sourceRefs: evidenceRefs },
     verification: { command: verifier, status: 'required' },
     authorization: { formalWrite: 'not-authorized-by-proposal' },
-    unmetConditions,
+    unmetConditions: promotionUnmetConditions(dirty, sourceReport, evidenceRefs, evidenceItems),
     supersedeCandidate:
       existsSync(target) && adoptionEvidence.length > 0
         ? {
             status: 'candidate',
-            memory: `memory:${memory}`,
+            memory: `memory:${memoryId}`,
             authoritativeTarget: targetReference,
             evidence: adoptionEvidence,
             requiredLifecycle: 'owner-confirmed-typed-supersede',

@@ -13,6 +13,7 @@ import {
   scopeDigestsAreFresh,
 } from '../lib/task/task-verification-scope.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
+import { bindVerifier, exitZeroVerifier } from './helpers/task-project.js';
 
 function git(project: string, args: string[]): void {
   execFileSync('git', ['-C', project, ...args], { stdio: 'ignore' });
@@ -55,6 +56,7 @@ test('explicit scopes include ignored files and nested repository content', () =
   writeFileSync(join(project, 'ignored.txt'), 'ignored-before\n');
   commit(project, 'ignore policy');
   initialize('ignored-proof');
+  bindVerifier(runtime, project, 'ignored-proof', exitZeroVerifier(['ignored.txt']));
   verifyAcceptance(
     {
       project,
@@ -85,6 +87,7 @@ test('explicit scopes include ignored files and nested repository content', () =
   writeFileSync(join(nested, 'tracked.txt'), 'nested-before\n');
   commit(nested, 'nested baseline');
   initialize('nested-proof');
+  bindVerifier(runtime, project, 'nested-proof', exitZeroVerifier(['nested-repository']));
   verifyAcceptance(
     {
       project,
@@ -124,6 +127,7 @@ test('diff verification binds the Git workspace and explicit scope', () => {
     { project, id: 'diff-proof', objective: 'Verify diff', acceptance: ['Diff is current'] },
     capturedIo(),
   );
+  bindVerifier(runtime, project, 'diff-proof', { kind: 'diff', scopes: ['scope.txt'] });
 
   const verified = verifyAcceptance(
     {
@@ -159,6 +163,7 @@ test('diff verification fails closed outside Git', () => {
     { project, id: 'diff-nongit', objective: 'Reject diff', acceptance: ['Diff is current'] },
     capturedIo(),
   );
+  bindVerifier(runtime, project, 'diff-nongit', { kind: 'diff', scopes: ['scope.txt'] });
 
   assert.throws(
     () =>

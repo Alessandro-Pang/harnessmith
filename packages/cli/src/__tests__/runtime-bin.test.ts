@@ -39,7 +39,7 @@ test('Runtime bin executes its bundled Runtime without an installation or manage
   assert.equal(result.stderr, '');
   const report = JSON.parse(result.stdout);
   assert.equal(report.harnessVersion, '3.0.0');
-  assert.equal(report.schemaVersion, 3);
+  assert.equal(report.schemaVersion, 4);
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
 });
 

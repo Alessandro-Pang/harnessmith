@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -103,7 +104,7 @@ test('remove refuses an occupied directory and cleans an orphaned projection rec
 
   const crashed = centralFixture();
   createProjectProjection(crashed.runtime, crashed.projectRoot);
-  rmSync(crashed.link);
+  unlinkSync(crashed.link);
   expect(projectProjectionStatus(crashed.runtime, crashed.projectRoot).hasRecord).toBe(true);
   const removed = removeProjectProjection(crashed.runtime, crashed.projectRoot);
   expect(removed.valid).toBe(true);
@@ -111,5 +112,7 @@ test('remove refuses an occupied directory and cleans an orphaned projection rec
     valid: false,
     hasRecord: false,
   });
-  expect(existsSync(join(crashed.target, 'working', 'projection-task', 'task.json'))).toBe(true);
+  expect(
+    existsSync(join(crashed.target, '..', 'tasks', 'working', 'projection-task', 'task.json')),
+  ).toBe(true);
 });

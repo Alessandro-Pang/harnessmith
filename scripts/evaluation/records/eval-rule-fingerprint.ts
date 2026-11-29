@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { NpmPackageTarball } from '../../release/npm-tarball.js';
 
 export interface RuleFingerprint {
@@ -68,8 +68,20 @@ function declaredPackageFiles(root: string): Map<string, Buffer> {
     const stat = lstatSync(target);
     if (stat.isSymbolicLink())
       throw new Error(`Release package source contains symlink: ${target}`);
-    if (stat.isDirectory()) paths.push(...filesUnder(target));
-    else if (stat.isFile()) paths.push(target);
+    if (stat.isDirectory()) {
+      paths.push(...filesUnder(target));
+      // npm-packlist also includes a README found above an explicitly selected
+      // directory (for example evals/README.md for evals/memory). Model that
+      // behavior without adding source-only documentation to manifest.files.
+      for (let parent = dirname(target); parent !== root; parent = dirname(parent)) {
+        const readme = join(parent, 'README.md');
+        if (!existsSync(readme)) continue;
+        if (!lstatSync(readme).isFile()) {
+          throw new Error(`Release package README is not a regular file: ${readme}`);
+        }
+        paths.push(readme);
+      }
+    } else if (stat.isFile()) paths.push(target);
     else throw new Error(`Release package source is not a regular file: ${target}`);
   }
   return new Map(

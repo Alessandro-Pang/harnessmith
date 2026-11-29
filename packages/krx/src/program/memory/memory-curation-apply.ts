@@ -2,14 +2,15 @@ import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { memoryCheck } from '../../commands/memory/memory.js';
-import { closeHandoff } from '../../commands/memory/memory-autopilot.js';
 import { curateMemory } from '../../commands/memory/memory-curation.js';
-import { closeInput } from '../../commands/memory/memory-input-close.js';
-import { archiveMemory, supersedeMemory } from '../../commands/memory/memory-lifecycle.js';
+import {
+  archiveMemory,
+  closeMemory,
+  supersedeMemory,
+} from '../../commands/memory/memory-lifecycle.js';
 import { memoryPromotionProposal } from '../../commands/memory/memory-promotion.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
 import { withExclusiveDirectoryLock } from '../../lib/filesystem/exclusive-lock.js';
-import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
 import {
   boundedCurationSelections,
   type CurationApplyItem,
@@ -23,6 +24,7 @@ import type {
   CurationCommandOptions,
   CurationOptions,
 } from '../../lib/memory/curation/memory-curation-types.js';
+import { withStorageRead } from '../../lib/memory/storage/storage-transaction.js';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
@@ -46,47 +48,32 @@ function applyProposal(
   project: string,
   proposal: ReturnType<typeof allProposals>[number],
   selection: CurationApplySelection,
-  options: CurationOptions,
+  _options: CurationOptions,
   io: Io,
 ) {
-  const memoryRoot = resolveMemoryRoot(runtime, project);
-  const document = loadCurationDocuments(memoryRoot).find(
-    ({ reference }) => reference === proposal.reference,
+  const memoryId = referenceName(proposal.reference);
+  const document = withStorageRead(runtime, project, (db) =>
+    loadCurationDocuments(db).find(({ reference }) => reference === proposal.reference),
   );
   if (!document || document.sourceDigest !== proposal.sourceDigest) {
     throw new Error('Curation proposal source changed; regenerate the proposal');
   }
-  const name = referenceName(proposal.reference);
   if (proposal.action === 'close') {
-    if (document.kind === 'input') {
-      return closeInput(runtime, project, name, { reason: 'workstream-complete' }, io);
-    }
-    if (document.type === 'session-handoff' && document.session) {
-      return closeHandoff(
-        runtime,
-        project,
-        {
-          session: document.session,
-          outcome: options.outcome === 'user-cancel' ? 'cancelled' : 'completed',
-        },
-        io,
-      );
-    }
-    throw new Error(`Curation close has no typed lifecycle command for ${proposal.reference}`);
+    return closeMemory(runtime, project, memoryId, io);
   }
   if (proposal.action === 'archive') {
-    return archiveMemory(runtime, project, name, { force: document.status === 'active' }, io);
+    return archiveMemory(runtime, project, memoryId, { force: document.status === 'active' }, io);
   }
   if (proposal.action === 'supersede') {
     if (!selection.replacement) {
       throw new Error('Curation supersede selection requires a replacement memory');
     }
-    return supersedeMemory(runtime, project, name, referenceName(selection.replacement), io);
+    return supersedeMemory(runtime, project, memoryId, referenceName(selection.replacement), io);
   }
   if (!selection.promotion) {
     throw new Error('Curation promote selection requires formal promotion options');
   }
-  return memoryPromotionProposal(runtime, project, name, selection.promotion, io);
+  return memoryPromotionProposal(runtime, project, memoryId, selection.promotion, io);
 }
 
 function failedItem(
@@ -134,14 +121,14 @@ function passedItem(
   };
 }
 
-export function curationApplyLockRoot(runtime: Runtime, project: string): string {
+function curationApplyLockRoot(runtime: Runtime, project: string): string {
   const identity = createHash('sha256').update(project).digest('hex').slice(0, 24);
   const root = join(runtime.stateRoot, 'curation', identity);
   assertSafePath(dirname(runtime.stateRoot), root);
   return root;
 }
 
-export function applyMemoryCuration(
+function applyMemoryCuration(
   runtime: Runtime,
   project: string,
   options: CurationOptions,

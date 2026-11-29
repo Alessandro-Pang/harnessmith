@@ -20,7 +20,7 @@ test('Pi adapter installs its global rule under PI_CODING_AGENT_DIR when set', (
     },
   });
 
-  assert.equal(adapter.label, 'Pi Agent');
+  assert.equal(adapter.label, 'Pi');
   assert.equal(adapter.home, join(canonicalRoot, 'custom-pi'));
   assert.equal(adapter.instructions.length, 1);
   assert.equal(

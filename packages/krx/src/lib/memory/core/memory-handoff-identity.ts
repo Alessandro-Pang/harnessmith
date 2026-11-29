@@ -1,41 +1,16 @@
-import { createHash } from 'node:crypto';
 import {
-  isPortableIdentityComponent,
-  maximumPortableIdentityCharacters,
-} from '../../contract/portable-path-component.js';
+  assertHandoffSessionId,
+  generatedHandoffSessionId,
+  type HandoffIdentity,
+} from '../handoff/handoff-identity.js';
 
-export interface HandoffIdentity {
-  sessionBase: string;
-  generation: number;
-  sessionId: string;
-}
-
-export function assertHandoffSessionId(session: string): void {
-  if (!isPortableIdentityComponent(session, { minimumCharacters: 3 }) || session.endsWith('.md')) {
-    throw new Error(`Invalid portable session id: ${session}`);
-  }
-}
-
-function assertHandoffGeneration(generation: number): void {
-  if (!Number.isSafeInteger(generation) || generation < 1) {
-    throw new Error(`Invalid handoff generation: ${String(generation)}`);
-  }
-}
-
-export function generatedHandoffSessionId(sessionBase: string, generation: number): string {
-  assertHandoffSessionId(sessionBase);
-  assertHandoffGeneration(generation);
-  if (generation === 1) return sessionBase;
-  const suffix = `--g${generation}`;
-  if (sessionBase.length + suffix.length <= maximumPortableIdentityCharacters) {
-    return `${sessionBase}${suffix}`;
-  }
-  const digest = createHash('sha256').update(sessionBase).digest('hex').slice(0, 16);
-  const marker = `--${digest}${suffix}`;
-  const prefixLength = maximumPortableIdentityCharacters - marker.length;
-  if (prefixLength < 1) throw new Error(`Handoff generation is too large: ${generation}`);
-  return `${sessionBase.slice(0, prefixLength)}${marker}`;
-}
+/**
+ * Legacy frontmatter handoff identity reader, retained only for the file-based
+ * work-state validation rules. The pure generation identity helpers live in the
+ * schema 2 `handoff/handoff-identity.ts` owner and are re-exported here for the
+ * existing rule consumers.
+ */
+export { assertHandoffSessionId, type HandoffIdentity };
 
 export function handoffIdentityFromMetadata(metadata: Map<string, unknown>): HandoffIdentity {
   const sessionId = metadata.get('session-id');
@@ -47,7 +22,6 @@ export function handoffIdentityFromMetadata(metadata: Map<string, unknown>): Han
     throw new Error('Handoff generation identity is incomplete');
   }
   assertHandoffSessionId(storedBase);
-  assertHandoffGeneration(storedGeneration);
   if (generatedHandoffSessionId(storedBase, storedGeneration) !== sessionId) {
     throw new Error('Handoff generation identity does not match session-id');
   }

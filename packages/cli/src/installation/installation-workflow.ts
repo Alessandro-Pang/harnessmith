@@ -3,6 +3,7 @@ import { KyrbisError } from '../shared/errors.js';
 import type { Adapter, InstallOptions } from '../shared/types.js';
 import { installAll } from './install.js';
 import { uninstallAll } from './lifecycle.js';
+import { pruneEmptyHome } from './lifecycle-restore.js';
 import { type ScopeLockContext, withScopeLocks } from './operation-lock.js';
 import { installSkills, uninstallSkills } from './skills.js';
 
@@ -38,8 +39,12 @@ export function uninstallWithSkills(
   env: NodeJS.ProcessEnv,
   installedPeers: Adapter[] = [],
 ) {
-  return withScopeLocks([...adapters, ...installedPeers], () => {
-    const results = uninstallAll(adapters, options, heldScopeLocks);
+  const results = withScopeLocks([...adapters, ...installedPeers], () => {
+    const uninstallResults = uninstallAll(
+      adapters,
+      { ...options, peers: installedPeers },
+      heldScopeLocks,
+    );
     try {
       uninstallSkills(adapters, env, installedPeers);
     } catch (error) {
@@ -50,6 +55,10 @@ export function uninstallWithSkills(
         { cause: error instanceof Error ? error : undefined, reason: 'skill-uninstall-failed' },
       );
     }
-    return results;
+    return uninstallResults;
   });
+  // After the outermost lock release: drop homes left empty so skills-cli agent detection
+  // sees no ghosts. Nested uninstallAll pruning still saw the held operation locks.
+  for (const adapter of adapters) pruneEmptyHome(adapter);
+  return results;
 }

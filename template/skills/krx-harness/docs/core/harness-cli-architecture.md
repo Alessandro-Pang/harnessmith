@@ -2,7 +2,7 @@
 title: Harness CLI Architecture
 type: harness-core
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 owner: harness-cli-architecture
 ---
 
@@ -33,7 +33,7 @@ Reference 独占。
 分发模板按 Agent Skills 约定组织，由固定版本 `skills` 安装到各 Agent 的 skill 目录；Kyrbis 不判断这些目标路径。
 Adapter 只把 `template/entry/AGENTS.md` 渲染为宿主的普通 instruction file。可变 `state/`、`rules/`（个人 overlay）与
 `memory/`（跨项目记忆）默认位于 `~/.kyrbis`，可用环境变量覆盖，升级不触碰；它们不包含 Runtime 或第二份 CLI。
-外层只安装当前普通文件布局并写 `schemaVersion: 3` 单份 record，不读取或迁移旧宿主目录和记录。
+外层只安装当前普通文件布局并写 `schemaVersion: 4` 单份 record，不读取或迁移旧宿主目录和记录。
 
 ## 修改边界
 
@@ -55,20 +55,21 @@ Adapter 只把 `template/entry/AGENTS.md` 渲染为宿主的普通 instruction f
 | Task acceptance | 绑定 HEAD、workspace 和 scope 的机械证据 | 自由文本 criterion 已语义满足 |
 | Memory/Task/Handoff | typed store、权限、锁、原子性和失败回退 | 任意 Markdown 或远端写入已被授权 |
 
-宿主事件 hook 尚未提供；prompt/单元测试和 scenario contract 不能替代真实 Host Eval。没有绑定候选包的 passing
+受管宿主 PreCompact/SessionEnd hook 与确定性 `host signal` 接收已实现，但真实宿主投递仍是 not-measured；
+prompt/单元测试和 scenario contract 不能替代真实 Host Eval。没有绑定候选包的 passing
 record 时，Host 行为必须报告为 `inconclusive`；`.agent-docs/host-evals/` 不属于 Memory 扫描，需单独运行
 `pnpm run eval:validate`。
 
 “记忆适配闭环”是可审计的本地流程，不是模型权重学习；Autopilot 不得自动改写 prompt、skill、规则或源码。
-Memory repair 只在对应 owner 中定义 `diagnose-only → content-bound proposal → explicit apply → independent verifier`
-流程；Memory curation 的 promotion 只生成 proposal，不直接写入事实源。本文件不复制这些字段和状态机。
+Memory 存储使用 schema 2 的 SQLite 元数据 + Markdown 正文；中断写入只通过对应 owner 的显式存储恢复流程处理；
+Memory curation 的 promotion 只生成 proposal，不直接写入事实源。本文件不复制这些字段和状态机。
 
 ## 按需加载的 owner
 
 - CLI 参数、payload、退出码、Runtime identity 和安装记录：[`cli-contracts`](../references/cli-contracts.md)。
 - catalog/manifest、PATH/项目/宿主 evidence、Tool Inventory schema 与 reconcile 安全事务：`lib/tools/`、`commands/tools/`、`program/tools/`、`assets/data/tool-catalog.yaml` 和 `assets/schemas/tool-inventory.schema.json`；Agent 运行规则与精确命令分别归 `core/tool-routing.md` 和 [`cli-contracts`](../references/cli-contracts.md)。
 - Task、Handoff、Replay 和 acceptance evidence：[`task-and-replay-contracts`](../references/task-and-replay-contracts.md)。
-- Memory 资格、curation、repair 和维护：[`project-agent-docs`](../standards/project-agent-docs.md) 及其
+- Memory 资格、curation、存储恢复和维护：[`project-agent-docs`](../standards/project-agent-docs.md) 及其
   [`memory-contracts`](../references/memory-contracts.md)。
 - 搜索模式、索引预算和 benchmark：[`search-and-benchmarks`](../references/search-and-benchmarks.md)。
 - Prompt 正反例和规则样本：[`prompt-examples`](../references/prompt-examples.md)。

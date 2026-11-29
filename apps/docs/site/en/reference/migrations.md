@@ -4,7 +4,7 @@ description: Checks and recovery steps when upgrading Kyrbis, the Runtime, and M
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 lang: en
 ---
 
@@ -49,13 +49,17 @@ Runtime commands, ordinary instruction files, the separate
 in [Host support](/en/guide/hosts) and the layering design in [Architecture](/en/concepts/architecture).
 
 User data defaults to `~/.kyrbis` (`HARNESS_HOME` overrides it). Kyrbis does not create, read, or delete
-`~/.agents/kyrbis` or old Runtime copies inside Host directories. Move personal rules and Memory yourself, or
-point the environment overrides at their existing locations. Personal overlay initialization (`init personal`) only
-creates missing files and never overwrites existing user content.
+`~/.agents/kyrbis` or old Runtime copies inside Host directories. Move personal rules yourself, or point
+`HARNESS_PERSONAL_HOME` at their existing location. Personal overlay initialization (`init personal`) only
+creates missing files and never overwrites existing user content. Legacy Markdown Memory layouts (containing
+`profile.md`/`core.md` or the inputs/sessions directory tree) are rejected by the schema 2 storage and cannot
+continue as the current store through `HARNESS_MEMORY_HOME`; leads worth keeping must be re-captured through
+the current typed commands.
 
 ### Breaking installation-record change
 
-Only `schemaVersion: 3` single-layer, regular-file records are read. Schema 1/2, Hub links, copied Runtime trees, and
+Only `schemaVersion: 4` single-layer, regular-file records are read. Old `schemaVersion: 3` records, schema 1/2,
+Hub links, copied Runtime trees, and
 multi-layer installation chains are no longer supported: they cannot be upgraded, inspected, restored, or uninstalled
 by this version. Old files are not deleted to force adoption.
 
@@ -88,8 +92,11 @@ npx --yes --package kyrbis krx memory check /absolute/project/path --indexed --j
 ```
 
 For unknown schemas, missing owners, or broken references, keep the original directory and output first; do not
-edit JSON by hand. The current version supports only the current Memory/Task schema; there is no legacy
-metadata migration command, and old formats are never repaired by inference. Re-run the read-only check after
+edit JSON by hand. The current compatibility values are Task `schemaVersion: 4` and Memory `memorySchemaVersion: 2`
+(SQLite metadata + Markdown bodies). Legacy Markdown Memory roots, Task v3 and earlier records, and schema 1
+backup/sync bundles have rejection paths only: there is no legacy
+metadata migration command, old formats are never repaired by inference, and nothing is deleted automatically.
+Re-run the read-only check after
 upgrading to confirm the baseline:
 
 ```bash
@@ -106,11 +113,12 @@ formats automatically; it never promotes memories into formal rules or closes Ta
 
 Recommended order:
 
-1. Back up or copy `.agent-docs/` and shared Memory;
+1. Back up or copy `.agent-docs/` and shared Memory (keep them in place; do not move them into a new root);
 2. Confirm the current baseline with `memory check --indexed`;
 3. For old-format documents reported by the check, keep the original text and record affected paths and failure
    reasons;
-4. Do not rewrite metadata by guesswork; hand the decision to maintainers;
+4. Do not rewrite metadata by guesswork or copy old directories into a schema 2 root; re-capture leads worth
+   keeping through the current typed commands and hand the rest to maintainers;
 5. Run `memory check --indexed`, `task status`, and the relevant verifiers again after handling;
 6. On failure, keep the original files; do not retry against a different target.
 

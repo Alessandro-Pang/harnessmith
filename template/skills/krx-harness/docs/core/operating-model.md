@@ -2,7 +2,7 @@
 title: Agent Operating Model
 type: harness-core
 status: active
-updated: 2026-09-04
+updated: 2026-11-29
 owner: operating-model
 ---
 
@@ -41,14 +41,18 @@ owner: operating-model
 
 ## 3. 启动顺序与发现层级
 
-物理启动顺序固定为 `profile.md → 个人 AGENTS.md/cwd/Git → bootstrap(原文)`，不要把它
+物理启动顺序固定为 `profile-list(只读) → 个人 AGENTS.md/cwd/Git → bootstrap(原文)`，不要把它
 与后续的证据优先级混为一谈：
 
-1. 每个新宿主 task/thread 的首个工具调用，只完整读取一次 canonical `profile.md`（契约上限 32 条结论，无需分页）；文件缺失则继续。
-2. 再读取个人 `AGENTS.md`，确认 cwd、Git 根、工作树和就近项目规则。
+1. 首个工具调用只执行 `krx memory profile-list --json`，从 SQLite `profile_entries` 读取当前画像；uninitialized 时继续，不读 profile.md。
+2. 读取个人 `AGENTS.md`，确认 cwd、Git 根、工作树和就近项目规则。
 3. 项目根有 `README.md` 时，在项目 Memory 命令前只读取前 200 行。
-4. 运行只读 `bootstrap`，把用户当前原文原样放在末尾：它同时返回推荐的 Memory 引用和 `route.load`；
+4. 运行只读 `bootstrap`，把用户当前原文原样放在末尾：它通过有界 SQL 读取当前画像
+   （全局 `profile_entries`，契约上限 32 条结论，无需分页）、返回推荐的 Memory 引用和 `route.load`；
    按 `route.load` 顺序读取，只有命中的 owner 文档需要进入上下文，`route.ask` 非空时先提问。
+
+当前画像只存在于全局 Memory 的 SQLite `profile_entries`，Core 是派生投影；不存在可读取或可写的
+`profile.md`/`core.md` 事实源文件，含这些文件的旧 Markdown 布局会被直接拒绝，不迁移、不删除。
 
 这是工具调用顺序，不是内容可信度排序。逻辑发现仍按以下范围收窄：用户目标和边界 → 当前代码、配置、
 测试与契约 → 命中的项目/个人文档 → 必要的远程事实。全局 Memory 只读元信息与命中正文，不递归读取历史。

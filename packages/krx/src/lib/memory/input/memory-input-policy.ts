@@ -1,5 +1,3 @@
-import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-
 type InputMode = 'verbatim' | 'summary';
 const inputPurposeValues = [
   'constraint',
@@ -33,34 +31,17 @@ export interface ResolvedInputPolicy {
   workstream?: string;
 }
 
-export const maximumInputContentBytes = 1024 * 1024;
 const inputModes = new Set<InputMode>(['verbatim', 'summary']);
 export const inputPurposes = new Set<string>(inputPurposeValues);
 export const inputRetentions = new Set<string>(inputRetentionValues);
 
-export function singleLine(value: string | undefined, subject: string): string | undefined {
+function singleLine(value: string | undefined, subject: string): string | undefined {
   if (value === undefined) return undefined;
   const normalized = value.trim();
   if (!normalized || /[\r\n]/.test(normalized)) {
     throw new Error(`${subject} must be a non-empty single line`);
   }
   return normalized;
-}
-
-export function inputPayload(options: InputOptions): string {
-  const hasContent = options.content !== undefined;
-  const hasContentFile = options.contentFile !== undefined;
-  if (hasContent === hasContentFile) {
-    throw new Error('Input capture requires exactly one of content or contentFile');
-  }
-  if (hasContent) return options.content as string;
-  if (!options.contentFile?.trim()) {
-    throw new Error('Input capture requires a non-empty contentFile path');
-  }
-  return readBoundedRegularFile(options.contentFile, {
-    maxBytes: maximumInputContentBytes,
-    subject: 'Input contentFile',
-  }).content;
 }
 
 export function resolveInputPolicy(options: InputOptions): ResolvedInputPolicy {

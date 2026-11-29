@@ -35,7 +35,8 @@ export function parseMemoryCheckOutput(status: number | null, stdout: string): b
   if (status !== 0) return false;
   try {
     const value = JSON.parse(stdout);
-    return value?.version === 1 && value?.valid === true;
+    // Schema 1 Markdown roots and schema 2 managed storage both report `valid`.
+    return (value?.version === 1 || value?.version === 2) && value?.valid === true;
   } catch {
     return false;
   }

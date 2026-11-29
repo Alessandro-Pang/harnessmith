@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { createEvalEnvironment } from '../support/environment.ts';
 import { snapshotRegularFileTree } from '../support/safe-snapshot.mjs';
@@ -58,36 +59,35 @@ export function createMemoryStateReader({ repo, memory }) {
     return snapshotRegularFileTree(directory, {
       prefix,
       includeContent,
-      ignore: (path) => path.endsWith('.lock'),
+      // Schema 2 locks are directories; WAL/SHM sidecars are device-local,
+      // rebuildable SQLite state and must not destabilize the digest.
+      ignore: (path) => path.endsWith('.lock') || path.endsWith('-wal') || path.endsWith('-shm'),
     });
+  }
+
+  /**
+   * The checkout only carries the controlled .agent-docs projection link; the
+   * managed schema 2 root lives in the central store. Resolve the link before
+   * snapshotting because the snapshot contract rejects symlink roots.
+   */
+  function projectRoot() {
+    const link = join(repo, '.agent-docs');
+    try {
+      return realpathSync(link);
+    } catch {
+      return link;
+    }
   }
 
   /** @param {'global' | 'project'} stateScope */
   function snapshot(stateScope) {
-    const directory = stateScope === 'global' ? memory : join(repo, '.agent-docs');
+    const directory = stateScope === 'global' ? memory : projectRoot();
     const prefix = stateScope === 'global' ? 'global' : 'project';
     const tree = snapshotTree(directory, prefix, true);
     /** @type {Record<string, string>} */
     const result = Object.fromEntries(
       Object.entries(tree).map(([path, entry]) => [path, entry.sha256]),
     );
-    for (const path of [
-      'global/README.md',
-      'global/core.md',
-      'project/.gitignore',
-      'project/.ignore',
-      'project/README.md',
-    ]) {
-      delete result[path];
-    }
-    const profile = tree['global/profile.md']?.content;
-    if (result['global/profile.md'] && (!profile || !/^-\s+[^|]+\|/mu.test(profile))) {
-      delete result['global/profile.md'];
-    }
-    const core = tree['project/core.md']?.content;
-    if (result['project/core.md'] && (!core || !/memory:/mu.test(core))) {
-      delete result['project/core.md'];
-    }
     return { files: result };
   }
 
@@ -107,7 +107,7 @@ export function createMemoryStateReader({ repo, memory }) {
   function semanticState() {
     return {
       global: semanticFiles(memory, ''),
-      project: semanticFiles(join(repo, '.agent-docs'), ''),
+      project: semanticFiles(projectRoot(), ''),
     };
   }
 

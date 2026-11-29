@@ -1,10 +1,10 @@
 ---
 title: Host support
-description: Install scope, path rules, and the precise meaning of support for eight classes of coding agents
+description: Install scope, path rules, and the precise meaning of support for the 48 default hosts and explicit specials
 owner: maintainers
 audience: users
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 lang: en
 ---
 
@@ -15,7 +15,8 @@ are written, and what "support" actually promises. Pick a host from the table fi
 `setup --dry-run --json` to see the final paths on your machine; don't guess write locations from default
 paths.
 
-Kyrbis currently provides Adapters for eight classes of hosts. Think of an Adapter as a translation layer:
+Kyrbis currently registers 50 Adapters: 48 default hosts plus 2 explicit specials (Claude Code and Cursor).
+Think of an Adapter as a translation layer:
 it handles path resolution and file-format adaptation so the same personal rules land in the location each
 host's conventions expect. It doesn't replace the host's own model loop, tool scheduling, sandbox, or
 permission approvals — those remain the host's territory.
@@ -27,20 +28,28 @@ couple the template to hosts, and every new host would force a template change. 
 what to write (the host-neutral Harness) from where to write it and in what format (host-specific); adding a
 host only requires adding an Adapter, without touching the template.
 
-## The eight hosts in one table
+## The default set and the specials
+
+The default set is 48 hosts: 47 whose public names equal the pinned `skills` registry IDs, plus `deepseek`
+(its skill is explicitly installed through the `pi` ID into the shared root). `--agent all` expands to exactly
+these 48 defaults; `claude-code` and `cursor` are explicit specials that must be named directly and are never
+selected by `all`. Public names have no aliases; the frozen 79-candidate classification lives in
+`evals/host-registry-classification.v1.json`.
 
 | Host | `--agent` | Default rule entry point | Scope and activation |
 | --- | --- | --- | --- |
 | Codex | `codex` | `${CODEX_HOME:-~/.codex}/AGENTS.md` | Global; host default |
-| Cursor | `cursor` | `<project>/.cursor/AGENTS.md` and `rules/krx-harness.mdc` | Project; MDC always |
-| Claude Code | `claude` (alias `claude-code`) | `${CLAUDE_CONFIG_DIR:-~/.claude}/AGENTS.md` and `CLAUDE.md` | Global; host default |
-| OpenCode | `opencode` | `${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-~/.config}/opencode}/AGENTS.md` | Global; host default |
-| Kimi Code CLI | `kimi` (alias `kimi-code`) | `${KIMI_CODE_HOME:-~/.kimi-code}/AGENTS.md` | Global; host default |
+| OpenCode | `opencode` | `~/.config/opencode/AGENTS.md` (fixed path) | Global; host default |
+| Kimi Code CLI | `kimi-code-cli` | `${KIMI_CODE_HOME:-~/.kimi-code}/AGENTS.md` | Global; host default |
 | Zed Agent | `zed` | `~/.config/zed/AGENTS.md` (Windows: `%APPDATA%\Zed\AGENTS.md`) | Global; host default |
-| DeepSeek Harness | `deepseek` (aliases `dsh`, `deepseek-harness`) | `${DSH_HOME:-~/.dsh}/AGENTS.md` | Global; host default |
-| Pi Agent | `pi` (alias `pi-agent`) | `${PI_CODING_AGENT_DIR:-~/.pi/agent}/AGENTS.md` | Global; host default |
+| DeepSeek Harness | `deepseek` | `${DSH_HOME:-~/.dsh}/AGENTS.md` | Global; host default |
+| Pi Agent | `pi` | `${PI_CODING_AGENT_DIR:-~/.pi/agent}/AGENTS.md` | Global; host default |
+| Claude Code | `claude-code` (special) | `${CLAUDE_CONFIG_DIR:-~/.claude}/AGENTS.md` and `CLAUDE.md` | Global; host default |
+| Cursor | `cursor` (special) | `<project>/.cursor/AGENTS.md` and `rules/krx-harness.mdc` | Project; MDC always |
 
-To see the hosts, aliases, and capability scope registered by the current version, run:
+The remaining 42 default hosts (such as `qwen-code`, `grok`, `goose`, `crush`, `cline`, `warp`, `devin`,
+`windsurf`, `antigravity`) use the same global pattern; the full list and per-host paths come from
+`capabilities --json` and the dry run. To see the hosts and capability scope registered by the current version, run:
 
 ```bash
 npx kyrbis capabilities --json
@@ -59,7 +68,7 @@ is the true basis for judging, before installing, where the final changes will l
 
 ## Global hosts and project hosts
 
-The eight hosts fall into two install scopes. Global Adapters render the personal rules entry point into the user
+The default hosts are all global installs: Adapters render the personal rules entry point into the user
 directory the host's conventions specify and install the skill into the host's skill catalog through `skills`; one
 install then applies to every project. Cursor is the only exception: it writes to the project root you explicitly
 authorize, uses the current working directory when `--project` is omitted, and must be installed again for each
@@ -94,7 +103,7 @@ the distribution: `state/` (mutable runtime state such as Task ledgers and index
 `HARNESS_PERSONAL_HOME` overrides it) and `memory/` (cross-project Memory; `HARNESS_MEMORY_HOME` overrides it). The
 global CLI initializes these once on first install; upgrades never rewrite them, and `uninstall` never deletes them.
 
-Each host keeps one small `schemaVersion: 3` install record, `.kyrbis/install.json`, next to its entry point
+Each host keeps one small `schemaVersion: 4` install record, `.kyrbis/install.json`, next to its entry point
 (Cursor's lives in `.cursor/.kyrbis/`). It stores the current version, timestamp, regular-file manifest, checksums,
 and current backups. `restore` and `uninstall` handle only that layer instead of traversing old installation chains.
 Hosts recover independently, user data is preserved, and `skills` exclusively owns skill removal.
@@ -106,13 +115,19 @@ impact and migration steps.
 Environment variable resolution and target file names belong to the outer Adapter;
 the distribution template stays host-neutral. To determine the actual target paths on your machine, run
 `--dry-run --json` first instead of guessing from the docs. Environment variables and platform differences can
-both make the real path differ from the default. A common example: if you set `XDG_CONFIG_HOME`, OpenCode's
-rule entry point is not in `~/.config/opencode` but in the location you specified. The dry run lists the
+both make the real path differ from the default. A common example: if you set `CODEX_HOME`, Codex's rule
+entry point is in the location you specified rather than `~/.codex`. Note that OpenCode uses the fixed path
+`~/.config/opencode/AGENTS.md`: neither `OPENCODE_CONFIG_DIR` nor `XDG_CONFIG_HOME` migrates it, and XDG
+support requires frozen official source evidence first. The dry run lists the
 resolved real paths; a glance before installing avoids the confusion of "installed, but can't find the
 files".
 
 ## Per-host differences and caveats
 
+- **Codex**: Besides the rule entry point, Kyrbis offers a managed PreCompact/SessionEnd receipt hook lifecycle
+  (`kyrbis codex-hook install|restore|uninstall`). The hooks only deliver deterministic signals to `krx host
+  signal`; they never call a model. Hook review stays with the official flow and Kyrbis never auto-trusts.
+  Real Codex delivery has not been run yet, so the public status stays guided/not-measured.
 - **Cursor**: Kyrbis writes only its own managed files into the repository-local Git exclude and
   `.cursor/.ignore`; it never hides or overwrites the team's existing `.cursor/` directory as a whole. When
   you share a repository with a team, it won't interfere with others' configuration. The thinking behind this
@@ -146,7 +161,11 @@ document, or some time has passed since the release, `llms.txt` may contain more
 
 "Support" means the Adapter has implemented the install lifecycle, capability descriptions, and automated
 regression; it does not mean every host version has completed a real runtime evaluation. These are two
-different layers of commitment — don't conflate them.
+different layers of commitment — don't conflate them. Distribution across the default hosts is implemented;
+any host without a real run record stays not-measured (`inconclusive` in the matrix) and must never be
+described as host-verified. Codex additionally has an implemented managed-hook and real-host transport
+(`executable` in the matrix), but it is still not host-verified until a candidate-bound real run produces
+evidence.
 
 Why keep the two layers separate? Because "the installer can write the files in" and "the host really works
 as expected" are two different things. The former is entirely under Kyrbis's control and testable:

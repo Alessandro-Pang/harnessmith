@@ -1,22 +1,27 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { relative } from 'node:path';
-import type { TaskRecord } from '../../../types.js';
-import { parseFrontmatter } from '../../contract/frontmatter.js';
-import { listFiles } from '../../filesystem/file-discovery.js';
-import { toPosixPath } from '../../filesystem/posix-path.js';
-import { readTask, taskBelongsToCheckout } from '../../task/task-store.js';
-import type { BackupContentClass, BackupProfile } from './backup-contract.js';
-import { isArchivedSensitiveHistoryPath } from './backup-contract.js';
+import { readProfileEntries } from '../../memory/profile/profile-store.js';
+import { canonicalJsonFile } from '../../memory/storage/canonical-json.js';
+import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
+import { parseBodyDocument } from '../../memory/storage/memory-digest.js';
+import { type MemoryNamespace, projectNamespace } from '../../memory/storage/memory-identity.js';
+import { readStorageBody } from '../../memory/storage/storage-check.js';
+import { boundedAll } from '../../memory/storage/storage-db.js';
+import { type DocumentRow, metadataWithSources } from '../../memory/storage/storage-rows.js';
 import {
-  handoffTransferContent,
-  handoffTransferPath,
-  parseActiveHandoffTransfer,
-} from './handoff-transfer.js';
-import {
-  closedTaskHistoryContent,
-  closedTaskHistoryPath,
-  taskTransferContent,
-} from './task-transfer.js';
+  type BackupContentClass,
+  type BackupProfile,
+  type BackupScope,
+  canonicalDeletionControls,
+  type DeletionControlEntry,
+  type DeletionControlsFile,
+  deletionControlDigest,
+  deletionControlsPath,
+  profileResourcePath,
+  recordBodyResourcePath,
+  recordContentClass,
+  recordMetadataPath,
+} from './backup-contract.js';
+
+export { selectWorkStateResources } from './backup-work-state.js';
 
 export interface SelectedBackupResource {
   path: string;
@@ -24,143 +29,151 @@ export interface SelectedBackupResource {
   content: string;
 }
 
-function sensitivePath(path: string): boolean {
-  return ['inputs/', 'sessions/', 'evidence/'].some((prefix) => path.startsWith(prefix));
+/** Export budget: each record consumes a metadata/body pair. */
+export const maximumBackupRecords = 4_096;
+
+function scopeNamespaces(scope: BackupScope, projectId: string | null): MemoryNamespace[] {
+  if (scope === 'global') return ['global:shared', 'global'];
+  if (!projectId) throw new Error('Project backup selection requires a projectId');
+  return [projectNamespace(projectId)];
 }
 
-const closedTaskHistoryFilePattern = /^_archive\/\d{4}\/\d{2}\/closed-tasks\/[^/]+\.json$/;
-
-function collectWorkingTasks(projectRoot: string, memoryRoot: string): Map<string, TaskRecord> {
-  const workingRoot = `${memoryRoot}/working`;
-  const tasks = new Map<string, TaskRecord>();
-  for (const file of existsSync(workingRoot)
-    ? listFiles(workingRoot, {
-        maxDepth: 4,
-        maxEntries: 2_000,
-        maxDurationMs: 10_000,
-      })
-    : []) {
-    if (!file.endsWith('/task.json')) continue;
-    const path = toPosixPath(relative(memoryRoot, file));
-    const taskId = path.split('/')[1];
-    if (!taskId) continue;
-    // Foreign-checkout Tasks sharing the central root are not this export's.
-    if (!taskBelongsToCheckout(projectRoot, taskId, memoryRoot)) continue;
-    tasks.set(taskId, readTask(projectRoot, taskId, memoryRoot).value);
-  }
-  return tasks;
+function selectDocumentRows(
+  db: SqliteConnection,
+  namespaces: readonly MemoryNamespace[],
+): DocumentRow[] {
+  return boundedAll<DocumentRow>(
+    db,
+    `SELECT * FROM memory_documents
+     WHERE namespace IN (${namespaces.map(() => '?').join(', ')})
+     ORDER BY namespace, memory_id LIMIT ?`,
+    [...namespaces, maximumBackupRecords + 1],
+    maximumBackupRecords + 1,
+  );
 }
 
-function handoffBriefResource(
-  path: string,
-  content: string,
-  tasks: Map<string, TaskRecord>,
-): SelectedBackupResource {
-  const brief = parseActiveHandoffTransfer(path, content);
-  const task = tasks.get(brief.sourceTaskId);
-  if (!task) {
-    throw new Error(`Active handoff references unknown task: ${path} (${brief.sourceTaskId})`);
+function selectDeletionControls(
+  db: SqliteConnection,
+  namespaces: readonly MemoryNamespace[],
+): DeletionControlEntry[] {
+  const rows = boundedAll<{
+    namespace: string;
+    memory_id: string;
+    typed_identity: string;
+    parent_content_digest: string | null;
+    content_digest: string;
+    deleted_at: string;
+  }>(
+    db,
+    `SELECT namespace, memory_id, typed_identity, parent_content_digest, content_digest, deleted_at
+     FROM deletion_controls
+     WHERE namespace IN (${namespaces.map(() => '?').join(', ')})
+     ORDER BY namespace, memory_id LIMIT ?`,
+    [...namespaces, maximumBackupRecords + 1],
+    maximumBackupRecords + 1,
+  );
+  if (rows.length > maximumBackupRecords) {
+    throw new Error('Backup deletion-control budget exceeded');
   }
-  if (task.status === 'complete' || task.status === 'superseded') {
-    throw new Error(`Active handoff references closed task: ${path} (${task.id})`);
-  }
-  if (brief.nextAction.trim() !== task.nextAction.trim()) {
-    throw new Error(`Active handoff next action does not match task ${task.id}: ${path}`);
-  }
-  return {
-    path: handoffTransferPath(path),
-    role: 'transfer-brief',
-    content: handoffTransferContent(brief),
-  };
-}
-
-function selectSessionResources(
-  path: string,
-  file: string,
-  profile: BackupProfile,
-  tasks: Map<string, TaskRecord>,
-): SelectedBackupResource[] {
-  const content = readFileSync(file, 'utf8');
-  const resources: SelectedBackupResource[] = [];
-  const metadata = parseFrontmatter(content);
-  const status = metadata.get('status');
-  if (metadata.get('type') === 'session-handoff' && (status === 'active' || status === 'blocked')) {
-    resources.push(handoffBriefResource(path, content, tasks));
-  }
-  if (profile === 'full') {
-    resources.push({ path, role: 'sensitive-history', content });
-  }
-  return resources;
-}
-
-function selectMemoryFileResource(
-  path: string,
-  file: string,
-  profile: BackupProfile,
-): SelectedBackupResource | undefined {
-  if (isArchivedSensitiveHistoryPath(path)) {
-    return profile === 'full'
-      ? { path, role: 'sensitive-history', content: readFileSync(file, 'utf8') }
-      : undefined;
-  }
-  if (path.startsWith('distilled/') && path.endsWith('.md')) {
-    return { path, role: 'durable', content: readFileSync(file, 'utf8') };
-  }
-  if (path.startsWith('_archive/') && path.endsWith('.md')) {
-    return { path, role: 'closed-history', content: readFileSync(file, 'utf8') };
-  }
-  if (closedTaskHistoryFilePattern.test(path)) {
-    return { path, role: 'closed-history', content: readFileSync(file, 'utf8') };
-  }
-  if (profile === 'full' && sensitivePath(path) && path.endsWith('.md')) {
-    return { path, role: 'sensitive-history', content: readFileSync(file, 'utf8') };
-  }
-  return undefined;
-}
-
-function taskHistoryOrTransferResource(task: TaskRecord): SelectedBackupResource {
-  if (task.status === 'complete' || task.status === 'superseded') {
+  return rows.map((row) => {
+    const typed = JSON.parse(row.typed_identity) as DeletionControlEntry['typedIdentity'];
     return {
-      path: closedTaskHistoryPath(task),
-      role: 'closed-history',
-      content: closedTaskHistoryContent(task),
+      namespace: row.namespace as MemoryNamespace,
+      memoryId: row.memory_id,
+      typedIdentity: typed,
+      ...(row.parent_content_digest === null
+        ? {}
+        : { parentContentDigest: row.parent_content_digest }),
+      contentDigest: row.content_digest,
+      deletedAt: row.deleted_at,
     };
-  }
-  return {
-    path: `transfer/${task.id}.json`,
-    role: 'transfer-brief',
-    content: taskTransferContent(task),
-  };
+  });
 }
 
-export function selectBackupResources(
-  projectRoot: string,
-  memoryRoot: string,
+/**
+ * Schema 2 portable selection from the SQLite store (design §3.6.2). Durable
+ * distilled records and closed history are default; sensitive history requires
+ * the full profile. Profiles only enter an explicit global bundle. Project
+ * selection never reads global namespaces.
+ */
+export function selectStorageBackupResources(
+  db: SqliteConnection,
+  root: string,
+  scope: BackupScope,
+  projectId: string | null,
   profile: BackupProfile,
+  includeProfile: boolean,
 ): SelectedBackupResource[] {
-  const resources: SelectedBackupResource[] = [];
-  const selectedPaths = new Set<string>();
-  const push = (resource: SelectedBackupResource): void => {
-    if (selectedPaths.has(resource.path)) return;
-    selectedPaths.add(resource.path);
-    resources.push(resource);
-  };
-  const tasks = collectWorkingTasks(projectRoot, memoryRoot);
-  for (const file of listFiles(memoryRoot, {
-    maxDepth: 32,
-    maxEntries: 10_000,
-    maxDurationMs: 10_000,
-  })) {
-    const path = toPosixPath(relative(memoryRoot, file));
-    if (path.startsWith('sessions/') && path.endsWith('.md')) {
-      for (const resource of selectSessionResources(path, file, profile, tasks)) push(resource);
-      continue;
-    }
-    const resource = selectMemoryFileResource(path, file, profile);
-    if (resource) push(resource);
+  const namespaces = scopeNamespaces(scope, projectId);
+  const rows = selectDocumentRows(db, namespaces);
+  if (rows.length > maximumBackupRecords) {
+    throw new Error(`Backup record budget exceeded: at most ${maximumBackupRecords} records`);
   }
-  for (const task of tasks.values()) {
-    push(taskHistoryOrTransferResource(task));
+  const resources: SelectedBackupResource[] = [];
+  for (const row of rows) {
+    const metadata = metadataWithSources(db, row);
+    const body = readStorageBody(root, row.body_path);
+    const parsed = parseBodyDocument(body, `Backup body ${row.body_path}`);
+    if (parsed.memoryId !== row.memory_id) {
+      throw new Error(`Backup body identity drift: ${row.body_path}`);
+    }
+    const role =
+      scope === 'global' && row.namespace === 'global'
+        ? 'sensitive-history'
+        : recordContentClass(metadata);
+    if (role === 'sensitive-history' && profile !== 'full') continue;
+    const { revision: _revision, ...portable } = metadata;
+    resources.push(
+      {
+        path: recordMetadataPath(metadata.namespace, metadata.memoryId),
+        role,
+        content: canonicalJsonFile(portable),
+      },
+      {
+        path: recordBodyResourcePath(metadata.namespace, metadata.memoryId),
+        role,
+        content: body,
+      },
+    );
+  }
+  if (scope === 'global' && includeProfile) {
+    for (const entry of readProfileEntries(db)) {
+      const portable = {
+        schemaVersion: 2 as const,
+        key: entry.key,
+        value: entry.value,
+        evidence: entry.evidence,
+        confidence: entry.confidence,
+        sourceRef: entry.source_ref,
+        createdAt: entry.created_at,
+        updatedAt: entry.updated_at,
+        ...(entry.parent_content_digest === null
+          ? {}
+          : { parentContentDigest: entry.parent_content_digest }),
+        contentDigest: entry.content_digest,
+      };
+      resources.push({
+        path: profileResourcePath(entry.key),
+        role: 'profile',
+        content: canonicalJsonFile(portable),
+      });
+    }
+  }
+  const controls = selectDeletionControls(db, namespaces);
+  if (controls.length > 0) {
+    const file: DeletionControlsFile = {
+      format: 'kyrbis-deletion-controls',
+      schemaVersion: 2,
+      kind: 'deletion-controls',
+      controls: canonicalDeletionControls(controls),
+      controlDigest: '',
+    };
+    file.controlDigest = deletionControlDigest(file);
+    resources.push({
+      path: deletionControlsPath,
+      role: 'deletion-controls',
+      content: canonicalJsonFile(file),
+    });
   }
   return resources.sort((left, right) => left.path.localeCompare(right.path));
 }

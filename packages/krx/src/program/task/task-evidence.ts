@@ -17,7 +17,7 @@ export function registerTaskEvidenceCommand(
     .option('--project <path>', 'project path', process.cwd())
     .requiredOption('--id <id>', 'task identifier')
     .requiredOption('--criterion <id>', 'acceptance criterion identifier')
-    .requiredOption('--type <type>', 'command, test, file, or diff')
+    .option('--type <type>', 'command, test, file, or diff (must match the pre-bound verifier)')
     .option('--command <executable>', 'executable for command or test evidence')
     .addOption(new Option('--arg <value>', 'executable argument').argParser(collect).default([]))
     .addOption(new Option('--scope <path>', 'freshness scope').argParser(collect).default([]))

@@ -1,32 +1,33 @@
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
+import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
-import type { Runtime } from '../../../types.js';
-import { parseFrontmatterDocument } from '../../contract/frontmatter.js';
 import { isPortablePathComponent } from '../../contract/portable-path-component.js';
-import { isAtxHeading, parseAtxHeading } from '../../documentation/markdown-heading.js';
-import { calendarDate } from '../../filesystem/calendar-date.js';
-import {
-  assertHandoffSessionId,
-  handoffIdentityFromMetadata,
-} from '../../memory/core/memory-handoff-identity.js';
-import { type HandoffOptions, renderHandoff } from '../../memory/handoff/memory-handoff.js';
+import { assertHandoffSessionId } from '../../memory/handoff/handoff-identity.js';
+import type { HandoffStorageOptions } from '../../memory/handoff/handoff-store-options.js';
+import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
+import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
+import { readStorageBody } from '../../memory/storage/storage-check.js';
+import { boundedAll } from '../../memory/storage/storage-db.js';
+import { type DocumentRow, metadataWithSources } from '../../memory/storage/storage-rows.js';
 import { assertPortableTaskId } from '../../task/task-model.js';
 import type { BackupResourceContent } from './backup-contract.js';
 
 /**
- * Backup-only Handoff transfer contract (ADR-0002 §5.3). Active/blocked replace
- * handoffs are exported as a sanitised brief carrying only the structured
- * metadata needed to continue work: objective, next action, task identity and
- * a source digest. Sensitive section bodies never enter the brief. Restore
- * binds the brief to the new Task created from the coordinated task transfer;
- * a handoff alone never constructs a Task.
+ * Backup-only Handoff transfer contract (design §3.6.2 / WP1 Task/Backup
+ * integration). Active/blocked schema 2 handoffs are exported as a sanitised
+ * brief carrying only the structured metadata needed to continue work:
+ * objective, next action, task identity and a source digest. Sensitive section
+ * bodies never enter the brief. Restore re-captures the handoff through the
+ * schema 2 storage writer bound to the new Task created from the coordinated
+ * task transfer; a handoff alone never constructs a Task.
  */
 export interface HandoffTransferBrief {
   format: 'kyrbis-handoff-transfer';
   schemaVersion: 1;
   sourceTaskId: string;
+  /** Schema 2 body path of the source handoff (content/<namespace-id>/<memoryId>.md). */
   sourcePath: string;
+  /** Stable workstream identifier used to re-capture the handoff on restore. */
   sessionId: string;
   objective: string;
   nextAction: string;
@@ -35,7 +36,7 @@ export interface HandoffTransferBrief {
 }
 
 const maximumBriefFieldCharacters = 4000;
-const canonicalSessionPath = /^sessions\/(\d{4})\/(\d{2})\/(\d{2})\/([^/]+)\.md$/;
+const canonicalBodyPath = /^content\/([a-z0-9_-]+)\/(mem_[a-f0-9]{32})\.md$/;
 
 const briefKeys = new Set([
   'format',
@@ -54,78 +55,83 @@ function portableSourcePath(path: string): boolean {
   return path.split('/').every((component) => isPortablePathComponent(component));
 }
 
-function requiredSection(body: string, title: string, sourcePath: string): string {
+/** Extract one `## <Label>` narrative section from a schema 2 handoff body. */
+function bodySection(body: string, label: string): string {
   const lines = body.split(/\r?\n/);
-  const indexes = lines.flatMap((line, index) => (isAtxHeading(line, 1, title) ? [index] : []));
-  const [index] = indexes;
-  if (indexes.length !== 1 || index === undefined || lines[index] !== `# ${title}`) {
-    throw new Error(
-      `Active handoff cannot be transferred: ${sourcePath} (non-canonical or missing # ${title})`,
-    );
-  }
-  const end = lines.findIndex(
-    (line, lineIndex) => lineIndex > index && parseAtxHeading(line)?.level === 1,
-  );
-  const content = lines
-    .slice(index + 1, end < 0 ? lines.length : end)
+  const start = lines.indexOf(`## ${label}`);
+  if (start < 0) return '';
+  const end = lines.findIndex((line, index) => index > start && /^#{1,2} /.test(line));
+  return lines
+    .slice(start + 1, end < 0 ? lines.length : end)
     .join('\n')
     .trim();
-  if (!content || content.length > maximumBriefFieldCharacters) {
-    throw new Error(
-      `Active handoff cannot be transferred: ${sourcePath} (# ${title} is empty or too large)`,
-    );
-  }
-  return content;
+}
+
+function parseJsonArray(value: string): string[] {
+  const parsed: unknown = JSON.parse(value);
+  return Array.isArray(parsed)
+    ? parsed.filter((item): item is string => typeof item === 'string')
+    : [];
 }
 
 /**
- * Minimal backup-specific read of an active/blocked replace handoff. Only the
- * canonical objective and next sections are extracted; facts, decisions,
- * verification, open items and completed history are never read into a brief.
+ * Read active/blocked schema 2 handoffs from the managed store and produce
+ * sanitised transfer briefs. Only objective/next/task identity are carried; the
+ * narrative facts, decisions, verification and open sections never leave.
  */
-export function parseActiveHandoffTransfer(
-  sourcePath: string,
-  content: string,
-): HandoffTransferBrief {
-  const fail = (reason: string): Error =>
-    new Error(`Active handoff cannot be transferred: ${sourcePath} (${reason})`);
-  if (!canonicalSessionPath.test(sourcePath) || !portableSourcePath(sourcePath)) {
-    throw fail('non-canonical sessions path');
+export function activeHandoffTransferBriefs(
+  db: SqliteConnection,
+  root: string,
+  namespace: MemoryNamespace,
+): HandoffTransferBrief[] {
+  const rows = boundedAll<DocumentRow>(
+    db,
+    `SELECT * FROM memory_documents
+     WHERE namespace = ? AND type = 'handoff' AND status IN ('active', 'blocked')
+     ORDER BY updated_at DESC, memory_id LIMIT 256`,
+    [namespace],
+  );
+  const briefs: HandoffTransferBrief[] = [];
+  for (const row of rows) {
+    const metadata = metadataWithSources(db, row);
+    const taskRef = metadata.sourceRefs.find((ref) => ref.startsWith('task:'));
+    if (!taskRef) continue;
+    const taskId = taskRef.slice('task:'.length);
+    try {
+      assertPortableTaskId(taskId);
+    } catch {
+      continue;
+    }
+    const sessionBase = parseJsonArray(row.relevance_workstreams)[0];
+    if (!sessionBase) continue;
+    try {
+      assertHandoffSessionId(sessionBase);
+    } catch {
+      continue;
+    }
+    const body = readStorageBody(root, row.body_path);
+    const objective = bodySection(body, 'Objective') || row.summary;
+    const nextAction = bodySection(body, 'Next');
+    if (!objective.trim() || !nextAction.trim()) continue;
+    if (
+      objective.length > maximumBriefFieldCharacters ||
+      nextAction.length > maximumBriefFieldCharacters
+    ) {
+      continue;
+    }
+    briefs.push({
+      format: 'kyrbis-handoff-transfer',
+      schemaVersion: 1,
+      sourceTaskId: taskId,
+      sourcePath: row.body_path,
+      sessionId: sessionBase,
+      objective,
+      nextAction,
+      status: row.status as 'active' | 'blocked',
+      sourceDigest: sha256Text(body),
+    });
   }
-  const document = parseFrontmatterDocument(content);
-  const metadata = document.metadata;
-  if (metadata.get('type') !== 'session-handoff' || metadata.get('memory-kind') !== 'episode') {
-    throw fail('not a typed session handoff');
-  }
-  if (metadata.get('snapshot-mode') !== 'replace') throw fail('unsupported snapshot mode');
-  const status = metadata.get('status');
-  if (status !== 'active' && status !== 'blocked') throw fail('not an active or blocked handoff');
-  let sessionId: string;
-  try {
-    sessionId = handoffIdentityFromMetadata(metadata).sessionId;
-  } catch {
-    throw fail('invalid session identity');
-  }
-  const taskId = metadata.get('task-id');
-  if (typeof taskId !== 'string' || !taskId.trim()) throw fail('missing task binding');
-  try {
-    assertPortableTaskId(taskId);
-  } catch {
-    throw fail('invalid task binding');
-  }
-  const objective = requiredSection(document.body, '当前目标', sourcePath);
-  const nextAction = requiredSection(document.body, '下一步', sourcePath);
-  return {
-    format: 'kyrbis-handoff-transfer',
-    schemaVersion: 1,
-    sourceTaskId: taskId,
-    sourcePath,
-    sessionId,
-    objective,
-    nextAction,
-    status,
-    sourceDigest: sha256Text(content),
-  };
+  return briefs;
 }
 
 export function handoffTransferPath(sourcePath: string): string {
@@ -140,9 +146,11 @@ export function handoffTransferContent(brief: HandoffTransferBrief): string {
 export function readHandoffTransferBrief(resource: BackupResourceContent): HandoffTransferBrief {
   const invalid = (): Error => new Error(`Invalid handoff transfer brief: ${resource.path}`);
   const value = JSON.parse(resource.content) as Record<string, unknown>;
+  if (value.schemaVersion !== 1) {
+    throw new UnsupportedSchemaError('Handoff transfer brief', value.schemaVersion, 1);
+  }
   if (
     value.format !== 'kyrbis-handoff-transfer' ||
-    value.schemaVersion !== 1 ||
     Object.keys(value).some((key) => !briefKeys.has(key)) ||
     typeof value.sourceTaskId !== 'string' ||
     typeof value.sourcePath !== 'string' ||
@@ -159,8 +167,7 @@ export function readHandoffTransferBrief(resource: BackupResourceContent): Hando
   ) {
     throw invalid();
   }
-  const session = canonicalSessionPath.exec(value.sourcePath);
-  if (!session || !portableSourcePath(value.sourcePath) || session[4] !== value.sessionId) {
+  if (!canonicalBodyPath.test(value.sourcePath) || !portableSourcePath(value.sourcePath)) {
     throw invalid();
   }
   try {
@@ -183,29 +190,24 @@ export function readHandoffTransferBrief(resource: BackupResourceContent): Hando
 }
 
 /**
- * Renders the restored replace handoff under a fresh bundle-scoped session
- * identity bound to the new Task. The source task stays a textual historical
- * pointer; it never becomes a live task reference.
+ * Schema 2 capture options for the restored handoff, bound to the new Task under
+ * a fresh bundle-scoped workstream identity. The source task stays a textual
+ * historical pointer; it never becomes a live task reference.
  */
-export function restoredHandoffDocument(
-  runtime: Runtime,
+export function restoredHandoffOptions(
   brief: HandoffTransferBrief,
   newTaskId: string,
-  projectRoot: string,
-  memoryRoot: string,
   bundleDigest: string,
-): { path: string; content: string; title: string } {
-  const date = calendarDate(runtime);
+): HandoffStorageOptions {
   const sessionBase = `restore-${createHash('sha256')
     .update(`${bundleDigest}\0${brief.sourcePath}`)
     .digest('hex')
     .slice(0, 12)}`;
   assertHandoffSessionId(sessionBase);
-  const title = `Restore ${brief.sourceTaskId}`;
-  const options: HandoffOptions = {
+  return {
     session: sessionBase,
     taskId: newTaskId,
-    title,
+    title: `Restore ${brief.sourceTaskId}`,
     objective: brief.objective,
     completed: `Restored from backup transfer brief. Source task ${brief.sourceTaskId} is a historical pointer only; re-verify acceptance in this workspace.`,
     next: brief.nextAction,
@@ -213,20 +215,5 @@ export function restoredHandoffDocument(
     status: brief.status,
     scope: [],
     sourceRefs: [`task:${newTaskId}`],
-  };
-  const content = renderHandoff(
-    runtime,
-    options,
-    { sessionBase, generation: 1, sessionId: sessionBase },
-    projectRoot,
-    date,
-    date,
-  );
-  // calendarDate guarantees a YYYY-MM-DD shape; split it straight into the
-  // canonical session path without an unreachable defensive branch.
-  return {
-    path: join(memoryRoot, 'sessions', ...date.split('-'), `${sessionBase}.md`),
-    content,
-    title,
   };
 }

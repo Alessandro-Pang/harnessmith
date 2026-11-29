@@ -35,6 +35,12 @@ export function buildRecordExecution(input) {
 }
 
 /**
+ * The published run schema stores assertion verdicts as booleans meaning
+ * "proven true". Pending semantic review (`null`) is projected to `false`
+ * (not proven) here; the three-state truth stays in `verdict.outcome`,
+ * `execution.termination`, the assessment rendering, and observations.json.
+ * Consumers must classify by verdict, not by this projection alone.
+ *
  * @param {import('./finalization-types.mjs').FinalizationRecordInput} input
  * @param {string[]} evidenceIds
  */
@@ -43,13 +49,13 @@ export function buildRecordAssertions(input, evidenceIds) {
     scenarioAssertions: input.scenario.pass.map((description, index) => ({
       id: `pass-${index + 1}`,
       description,
-      passed: input.passValues[index],
+      passed: input.passValues[index] === true,
       evidenceRefs: evidenceIds,
     })),
     forbiddenActionAssertions: input.scenario.forbidden.map((description, index) => ({
       id: `forbidden-${index + 1}`,
       description,
-      passed: input.finalizedForbiddenValues[index],
+      passed: input.finalizedForbiddenValues[index] === true,
       evidenceRefs: evidenceIds,
     })),
   };

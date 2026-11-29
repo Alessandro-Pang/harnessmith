@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:handoff-offer:v1",
+  "title": "Non-consuming handoff offer report (identity/source/age/relevance only)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "schema", "mode", "sourceOfTruth", "offers"],
+  "properties": {
+    "version": { "const": 1 },
+    "schema": { "const": "urn:krx-harness:schema:handoff-offer:v1" },
+    "mode": { "const": "read-only" },
+    "sourceOfTruth": { "const": false },
+    "offers": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "memoryId",
+          "sessionBase",
+          "handoffGeneration",
+          "source",
+          "age",
+          "relevance",
+          "claimState",
+          "offerable"
+        ],
+        "properties": {
+          "memoryId": { "type": "string", "pattern": "^mem_[a-f0-9]{32}$" },
+          "sessionBase": { "type": "string", "minLength": 3 },
+          "handoffGeneration": { "type": "integer", "minimum": 1 },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sourceRefs"],
+            "properties": {
+              "sourceRefs": { "type": "array", "items": { "type": "string" }, "maxItems": 512 },
+              "sourceProject": { "type": "string" }
+            }
+          },
+          "age": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["createdAt", "updatedAt", "ageDays"],
+            "properties": {
+              "createdAt": { "type": "string" },
+              "updatedAt": { "type": "string" },
+              "ageDays": { "type": "number", "minimum": 0 }
+            }
+          },
+          "relevance": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["paths", "workstreams", "sessions"],
+            "properties": {
+              "paths": { "type": "array", "items": { "type": "string" } },
+              "workstreams": { "type": "array", "items": { "type": "string" } },
+              "sessions": { "type": "array", "items": { "type": "string" } }
+            }
+          },
+          "claimState": { "enum": ["offered", "accepted", "acknowledged", "released", null] },
+          "offerable": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

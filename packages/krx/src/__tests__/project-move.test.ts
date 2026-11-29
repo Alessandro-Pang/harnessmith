@@ -9,6 +9,8 @@ import { resolveProjectMemoryContext } from '../lib/memory/project/project-memor
 import { readProjectBinding } from '../lib/memory/project/project-registry-files.js';
 import { applyProjectMove } from '../lib/project/project-move.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
+import { bindVerifier } from './helpers/task-project.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -38,6 +40,7 @@ test('central move rebases Tasks and invalidates old acceptance evidence', () =>
     nextAction: 'Reverify after move',
   });
   writeFileSync(join(oldRoot, 'proof.txt'), 'proof\n');
+  bindVerifier(runtime, oldRoot, 'move-task', { kind: 'file', file: 'proof.txt' });
   verifyAcceptance(
     {
       project: oldRoot,
@@ -50,6 +53,8 @@ test('central move rebases Tasks and invalidates old acceptance evidence', () =>
     runtime,
   );
   const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const taskRoot = resolveTaskRoot(runtime, oldRoot);
+  const oldWorkspaceId = readProjectBinding(runtime.stateRoot, oldRoot)?.workspaceId;
 
   const from = relative(process.cwd(), oldRoot);
   const to = relative(process.cwd(), newRoot);
@@ -75,14 +80,18 @@ test('central move rebases Tasks and invalidates old acceptance evidence', () =>
   expect(readProjectBinding(runtime.stateRoot, newRoot)).toBeDefined();
   expect(resolveProjectMemoryContext(runtime, newRoot).memoryRoot).toBe(centralRoot);
   const task = JSON.parse(
-    readFileSync(join(centralRoot, 'working', 'move-task', 'task.json'), 'utf8'),
+    readFileSync(join(taskRoot, 'working', 'move-task', 'task.json'), 'utf8'),
   ) as {
     projectRoot: string;
-    acceptance: Array<{ status: string; evidence: Array<{ cwd?: string }> }>;
+    workspaceId: string;
+    acceptance: Array<{ status: string; evidence: Array<{ cwd?: string; workspaceId?: string }> }>;
   };
   expect(task.projectRoot).toBe(newRoot);
+  expect(task.workspaceId).not.toBe(oldWorkspaceId);
+  expect(task.workspaceId).toBe(readProjectBinding(runtime.stateRoot, newRoot)?.workspaceId);
   expect(task.acceptance[0]?.status).toBe('inconclusive');
   expect(task.acceptance[0]?.evidence[0]?.cwd).toBe(oldRoot);
+  expect(task.acceptance[0]?.evidence[0]?.workspaceId).toBe(oldWorkspaceId);
   expect(() =>
     closeTask({ project: newRoot, id: 'move-task', summary: 'Must fail' }, capturedIo(), runtime),
   ).toThrow(/stale|not passed|evidence/i);
@@ -104,6 +113,7 @@ test('central move keeps the store root and only changes checkout binding and Ta
     nextAction: 'Reverify after move',
   });
   const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const taskRoot = resolveTaskRoot(runtime, oldRoot);
 
   const proposal = command(runtime, [
     'project',
@@ -137,7 +147,7 @@ test('central move keeps the store root and only changes checkout binding and Ta
   expect(existsSync(join(newRoot, '.agent-docs'))).toBe(false);
   expect(existsSync(join(oldRoot, '.agent-docs'))).toBe(false);
   const task = JSON.parse(
-    readFileSync(join(centralRoot, 'working', 'central-move-task', 'task.json'), 'utf8'),
+    readFileSync(join(taskRoot, 'working', 'central-move-task', 'task.json'), 'utf8'),
   ) as { projectRoot: string };
   expect(task.projectRoot).toBe(newRoot);
 });
@@ -156,9 +166,10 @@ test('move rejects a target inside the central Memory root without deleting eith
     nextAction: 'Reject containment',
   });
   const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const taskRoot = resolveTaskRoot(runtime, oldRoot);
   const newRoot = join(centralRoot, 'nested-checkout');
   mkdirSync(newRoot, { recursive: true });
-  const ledger = join(centralRoot, 'working', 'containment-task', 'task.json');
+  const ledger = join(taskRoot, 'working', 'containment-task', 'task.json');
   const before = readFileSync(ledger, 'utf8');
 
   expect(() =>
@@ -183,7 +194,7 @@ test('central move excludes stale Task read-modify-write during rebase', () => {
     acceptance: ['Keep one checkout identity'],
     nextAction: 'Verify lock order',
   });
-  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const taskRoot = resolveTaskRoot(runtime, oldRoot);
   const proposal = command(runtime, [
     'project',
     'move',
@@ -211,7 +222,7 @@ test('central move excludes stale Task read-modify-write during rebase', () => {
     }),
   ).toThrow(/lock|busy/i);
   const task = JSON.parse(
-    readFileSync(join(centralRoot, 'working', 'central-lock-task', 'task.json'), 'utf8'),
+    readFileSync(join(taskRoot, 'working', 'central-lock-task', 'task.json'), 'utf8'),
   ) as { projectRoot: string };
   expect(task.projectRoot).toBe(oldRoot);
   expect(readProjectBinding(runtime.stateRoot, newRoot)).toBeUndefined();

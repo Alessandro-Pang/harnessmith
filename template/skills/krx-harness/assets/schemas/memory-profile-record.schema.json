@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyrbis.dev/schemas/memory-profile-record.json",
+  "title": "Kyrbis Memory schema 2 current profile record (no narrative body; device-local revision excluded)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "key",
+    "value",
+    "evidence",
+    "confidence",
+    "sourceRef",
+    "createdAt",
+    "updatedAt",
+    "contentDigest"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "key": { "type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$", "maxLength": 100 },
+    "value": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "evidence": { "enum": ["explicit", "observed", "inferred"] },
+    "confidence": { "enum": ["high", "medium", "low"] },
+    "sourceRef": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "parentContentDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "contentDigest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+  }
+}

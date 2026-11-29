@@ -2,7 +2,7 @@
 title: Runtime Observability
 type: harness-core
 status: active
-updated: 2026-09-04
+updated: 2026-11-29
 owner: observability
 ---
 
@@ -19,7 +19,8 @@ Harness 提供宿主中立的轻量审计接收、存储和汇总层，不接管
 凭据或用户内容。payload 字段、大小上限和 secret 检查由 CLI reference 与 schema 执行。
 
 `operation` 可表示 `model`、`tool`、`memory`、`task`、`policy`、`lifecycle` 或 `other`。这只是统一的
-可观测事件类型，不意味着 Harness 已获得稳定的 session-end、compaction-before 或权限决策 hook。
+可观测事件类型；受管宿主生命周期 receipt hook 由外层安装器提供，但真实投递仍是 not-measured，
+Harness 不声称能自动观察未接入的 Host 行为。
 
 需要记录、查询或维护事件时加载 [CLI contracts reference](../references/cli-contracts.md)；只有领域命令成功且结果
 校验完成后才消费输入，校验或写入失败时保留 payload 供诊断。

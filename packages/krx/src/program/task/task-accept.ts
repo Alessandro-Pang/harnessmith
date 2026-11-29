@@ -13,18 +13,21 @@ export function registerTaskAcceptanceCommand(
 ): void {
   taskOptions(task.command('accept').description('update an acceptance criterion'), {
     acceptance: true,
-  }).action(
-    run((options: TaskCliOptions) => {
-      assertRuntimeCanMutate(runtime);
-      const { status, ...taskOptions } = options;
-      return updateAcceptance(
-        {
-          ...taskOptions,
-          ...(status === undefined ? {} : { status: status as AcceptanceStatus }),
-        },
-        io,
-        runtime,
-      );
-    }),
-  );
+  })
+    .option('--verifier <json>', 'pre-bind the mechanical verifier {kind,command,args,scopes}')
+    .option('--description <text>', 'change the criterion description (invalidates old evidence)')
+    .action(
+      run((options: TaskCliOptions) => {
+        assertRuntimeCanMutate(runtime);
+        const { status, ...taskOptions } = options;
+        return updateAcceptance(
+          {
+            ...taskOptions,
+            ...(status === undefined ? {} : { status: status as AcceptanceStatus }),
+          },
+          io,
+          runtime,
+        );
+      }),
+    );
 }

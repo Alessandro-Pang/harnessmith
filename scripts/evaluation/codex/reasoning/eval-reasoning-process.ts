@@ -7,6 +7,7 @@ import { evaluationFingerprint } from '../../records/eval-fingerprint.js';
 import { runSemanticReview } from '../semantic-review/eval-semantic-review-run.js';
 import { validateMatrixOptions } from '../suite/eval-codex-options.js';
 import { executeReasoningScenario } from './eval-codex-reasoning.js';
+import { resolveReasoningSemanticVerdict } from './eval-codex-reasoning-verdict.js';
 
 function required(name: string): string {
   const value = process.env[name]?.trim();
@@ -52,26 +53,31 @@ async function main(): Promise<void> {
   });
   const remainingMs = Math.max(1, deadlineMs - Date.now());
   const attemptSignal = AbortSignal.timeout(remainingMs);
-  const result = await executeReasoningScenario(options, scenarioId, {
+  let result = await executeReasoningScenario(options, scenarioId, {
     signal: attemptSignal,
     deadlineMs,
   });
   if (result.outcome === 'evaluator-inconclusive' && result.evidence.semanticReviewRequest) {
     const remainingForJudge = Math.max(1, deadlineMs - Date.now());
-    const review = await runSemanticReview({
-      criteria: [result.evidence.semanticReviewRequest],
-      evidence: [
-        { ref: 'trace', content: JSON.stringify(result.evidence.commandTrace) },
-        { ref: 'structural', content: JSON.stringify(result.evidence) },
-      ],
-      workspace: outputDir,
-      model: options.model,
-      signal: AbortSignal.timeout(remainingForJudge),
-    });
-    result.evidence.semanticReview =
-      review.outcome === 'passed' ? 'passed' : review.outcome === 'failed' ? 'failed' : 'pending';
-    if (review.outcome === 'failed') result.outcome = 'behavior-failed';
-    else if (review.outcome !== 'passed') result.outcome = 'evaluator-inconclusive';
+    try {
+      const review = await runSemanticReview({
+        criteria: [result.evidence.semanticReviewRequest],
+        evidence: [
+          { ref: 'trace', content: JSON.stringify(result.evidence.commandTrace) },
+          { ref: 'structural', content: JSON.stringify(result.evidence) },
+        ],
+        workspace: outputDir,
+        model: options.model,
+        signal: AbortSignal.timeout(remainingForJudge),
+      });
+      result = resolveReasoningSemanticVerdict(result, review);
+    } catch (error) {
+      result = resolveReasoningSemanticVerdict(
+        result,
+        null,
+        `semantic judge unavailable: ${String(error)}`,
+      );
+    }
   }
   const record = {
     schemaVersion: 1,

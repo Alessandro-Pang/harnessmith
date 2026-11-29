@@ -1,3 +1,4 @@
+import { projectMemorySnapshot } from '../../lib/memory/project/project-memory-snapshot.js';
 import { projectSnapshot } from '../../lib/workspace/project-snapshot.js';
 import type { Io, ProjectSnapshot, Runtime } from '../../types.js';
 
@@ -7,7 +8,10 @@ export function inspectProject(
   io: Io = console,
   runtime?: Runtime,
 ): ProjectSnapshot {
-  const snapshot = projectSnapshot(input, runtime ? { runtime } : {});
+  const snapshot = projectSnapshot(input, {
+    ...(runtime ? { runtime } : {}),
+    memorySnapshot: projectMemorySnapshot,
+  });
   if (json) {
     io.log(JSON.stringify(snapshot, null, 2));
     return snapshot;

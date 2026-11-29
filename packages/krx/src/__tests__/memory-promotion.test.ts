@@ -1,90 +1,59 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { onTestFinished, test } from 'vitest';
-import { initProject } from '../commands/init.js';
-import { resolveMemoryRoot } from '../commands/memory/memory.js';
+import { test } from 'vitest';
 import { memoryPromotionProposal } from '../commands/memory/memory-promotion.js';
-import { findingDigest } from '../lib/memory/finding/memory-finding.js';
 import { assertPromotionTargetType } from '../lib/memory/finding/memory-promotion-contract.js';
-import { capturedIo, harnessRuntime } from './helpers/harness.js';
+import { withStorageTransaction } from '../lib/memory/storage/storage-transaction.js';
+import { writeValidatedDocument } from '../lib/memory/storage/write-validated.js';
+import { capturedIo } from './helpers/harness.js';
+import { storageFixture, testDocument } from './helpers/memory-storage.js';
 
-function memoryDocument(title: string): string {
-  return [
-    '---',
-    `title: ${title}`,
-    `description: ${title} memory`,
-    'type: analytical-finding',
-    'memory-kind: distilled',
-    'status: active',
-    'owners: [test-owner]',
-    'created: 2026-08-19',
-    'updated: 2026-08-19',
-    'project: test',
-    'tags: [test]',
-    'scope: []',
-    'source-refs: [docs/source.md]',
-    'source-of-truth: false',
-    'schema-version: 1',
-    'finding-schema-version: 2',
-    'finding-kind: analysis',
-    'fact-class: settled-fact',
-    `finding-digest: sha256:${findingDigest('analysis', 'Stable finding.')}`,
-    'retention: durable',
-    `document-purpose: ${title}`,
-    'document-purpose-schema-version: 1',
-    '---',
-    '',
-    '# 结论',
-    '',
-    'Stable finding.',
-    '',
-    '# 理由',
-    '',
-    'The behavior is stable and reusable.',
-    '',
-    '# 应用',
-    '',
-    'Maintain the contract in project documentation.',
-    '',
-    '# 证据',
-    '',
-    '- Reproduced by the focused fixture.',
-    '',
-  ].join('\n');
+function seedFinding(
+  fixture: ReturnType<typeof storageFixture>,
+  overrides: Parameters<typeof testDocument>[1] = {},
+  body = '# 结论\n\nStable finding.\n\n# 证据\n\n- Reproduced by the focused fixture.\n',
+): string {
+  const input = testDocument(
+    fixture.namespace,
+    {
+      type: 'finding',
+      kind: 'distilled',
+      status: 'active',
+      title: 'Finding',
+      summary: 'Expensive finding',
+      sourceRefs: ['docs/source.md', 'owner:test-owner'],
+      ...overrides,
+    },
+    body,
+  );
+  withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ root, db, now }) =>
+    writeValidatedDocument(root, db, input, { now }),
+  );
+  return input.metadata.memoryId;
+}
+
+function options(target = 'docs/finding.md') {
+  return {
+    target,
+    artifactType: 'docs' as const,
+    owner: 'docs-owner',
+    reason: 'The finding should become a team-maintained contract.',
+    verifier: 'pnpm run check:docs',
+  };
 }
 
 test('memory promotion produces a proposal without writing authoritative docs', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harness-memory-promotion-'));
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const project = join(root, 'project');
-  mkdirSync(project, { recursive: true });
+  const fixture = storageFixture();
+  const { runtime, projectRoot: project } = fixture;
   execFileSync('git', ['-C', project, 'init', '-q']);
-  const runtime = harnessRuntime(root);
-  initProject(runtime, project, capturedIo());
-  const memoryRoot = resolveMemoryRoot(runtime, project);
-  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
-  const memory = join(memoryRoot, 'distilled', 'finding.md');
-  writeFileSync(memory, memoryDocument('Finding'));
+  const memoryId = seedFinding(fixture);
   mkdirSync(join(project, 'docs'), { recursive: true });
   writeFileSync(join(project, 'docs', 'source.md'), 'Source evidence.\n');
   const target = join(project, 'docs', 'finding.md');
 
-  const proposal = memoryPromotionProposal(
-    runtime,
-    project,
-    'distilled/finding',
-    {
-      target: 'docs/finding.md',
-      artifactType: 'docs',
-      owner: 'docs-owner',
-      reason: 'The finding should become a team-maintained contract.',
-      verifier: 'pnpm run check:docs',
-    },
-    capturedIo(),
-  );
+  const proposal = memoryPromotionProposal(runtime, project, memoryId, options(), capturedIo());
 
   assert.equal(proposal.version, 2);
   assert.equal(proposal.mode, 'proposal-only');
@@ -115,14 +84,8 @@ test('memory promotion produces a proposal without writing authoritative docs', 
       memoryPromotionProposal(
         runtime,
         project,
-        'distilled/finding',
-        {
-          target: '../outside-memory.md',
-          artifactType: 'docs',
-          owner: 'docs-owner',
-          reason: 'Invalid target.',
-          verifier: 'pnpm run check:docs',
-        },
+        memoryId,
+        options('../outside-memory.md'),
         capturedIo(),
       ),
     /authoritative project path/,
@@ -132,14 +95,8 @@ test('memory promotion produces a proposal without writing authoritative docs', 
       memoryPromotionProposal(
         runtime,
         project,
-        'distilled/finding',
-        {
-          target: 'packages/cli/src/runtime.ts',
-          artifactType: 'docs',
-          owner: 'docs-owner',
-          reason: 'Mislabeled target.',
-          verifier: 'pnpm run check:docs',
-        },
+        memoryId,
+        { ...options('packages/cli/src/runtime.ts'), reason: 'Mislabeled target.' },
         capturedIo(),
       ),
     /artifact type.*target/i,
@@ -150,13 +107,10 @@ test('memory promotion produces a proposal without writing authoritative docs', 
   const adopted = memoryPromotionProposal(
     runtime,
     project,
-    'distilled/finding',
+    memoryId,
     {
-      target: 'docs/finding.md',
-      artifactType: 'docs',
-      owner: 'docs-owner',
+      ...options(),
       reason: 'The finding is now carried by the formal document.',
-      verifier: 'pnpm run check:docs',
       adoptionEvidence: ['docs/finding.md#finding'],
     },
     capturedIo(),
@@ -168,7 +122,7 @@ test('memory promotion produces a proposal without writing authoritative docs', 
   ]);
   assert.deepEqual(adopted.supersedeCandidate, {
     status: 'candidate',
-    memory: 'memory:distilled/finding',
+    memory: `memory:${memoryId}`,
     authoritativeTarget: 'docs/finding.md',
     evidence: ['docs/finding.md#finding'],
     requiredLifecycle: 'owner-confirmed-typed-supersede',
@@ -209,4 +163,20 @@ test('memory promotion produces a proposal without writing authoritative docs', 
     'lint',
     'ci',
   ]);
+});
+
+test('promotion gates stale, unsourced and unowned documents with unmet conditions', () => {
+  const fixture = storageFixture();
+  const { runtime, projectRoot: project } = fixture;
+  execFileSync('git', ['-C', project, 'init', '-q']);
+  const memoryId = seedFinding(
+    fixture,
+    { status: 'superseded', sourceRefs: [] },
+    '# 结论\n\nStale finding without evidence.\n',
+  );
+  const proposal = memoryPromotionProposal(runtime, project, memoryId, options(), capturedIo());
+  assert.ok(proposal.unmetConditions.includes('source-stale'));
+  assert.ok(proposal.unmetConditions.includes('source-evidence-required'));
+  assert.ok(proposal.unmetConditions.includes('source-owner-required'));
+  assert.equal(proposal.source.freshness, 'stale');
 });

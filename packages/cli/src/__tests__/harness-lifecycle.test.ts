@@ -49,8 +49,8 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
 
   // User data defaults to ~/.kyrbis; no legacy hub is created or required.
   const userData = join(root, '.kyrbis');
-  assert.ok(existsSync(join(userData, 'memory', 'README.md')));
-  assert.ok(existsSync(join(userData, 'memory', 'profile.md')));
+  assert.ok(existsSync(join(userData, 'memory', 'metadata.sqlite')));
+  assert.equal(existsSync(join(userData, 'memory', 'profile.md')), false);
   assert.ok(existsSync(join(userData, 'rules', 'AGENTS.md')));
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);
 
@@ -68,7 +68,7 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   assert.match(harness(['task', '--help']), /manage long-running task ledgers/);
   const version = JSON.parse(harness(['version', '--json']));
   assert.equal(version.harnessVersion, '3.0.0');
-  assert.equal(version.schemaVersion, 3);
+  assert.equal(version.schemaVersion, 4);
   assert.equal(JSON.parse(harness(['health', '--json'])).healthy, true);
 
   harness(['init', 'project', project]);
@@ -87,7 +87,8 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
     association.binding.projectId,
     'agent-docs',
   );
-  assert.ok(existsSync(join(centralMemory, 'core.md')));
+  assert.ok(existsSync(join(centralMemory, 'metadata.sqlite')));
+  assert.equal(existsSync(join(centralMemory, 'core.md')), false);
   assert.equal(existsSync(join(centralMemory, '.gitignore')), false);
   assert.equal(existsSync(join(centralMemory, '.ignore')), false);
   writeFileSync(join(project, 'verification.txt'), 'verification scope\n');
@@ -112,6 +113,23 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
     'lifecycle',
     '--summary',
     'Checkpoint recorded',
+  ]);
+  harness([
+    'task',
+    'accept',
+    '--project',
+    project,
+    '--id',
+    'lifecycle',
+    '--criterion',
+    'criterion-1',
+    '--verifier',
+    JSON.stringify({
+      kind: 'test',
+      command: process.execPath,
+      args: ['-e', 'process.exit(0)'],
+      scopes: ['verification.txt'],
+    }),
   ]);
   harness([
     'task',
@@ -147,9 +165,16 @@ test('packaged Harness completes project memory and task lifecycle', { timeout: 
   const validation = harness(['validate', '--project', project, '--json']);
   assert.equal(JSON.parse(validation).valid, true);
 
-  const taskPath = join(centralMemory, 'working', 'lifecycle', 'task.json');
+  const centralTaskRoot = join(
+    userData,
+    'project-memory',
+    'projects',
+    association.binding.projectId,
+    'tasks',
+  );
+  const taskPath = join(centralTaskRoot, 'working', 'lifecycle', 'task.json');
   const invalidTask = JSON.parse(readFileSync(taskPath, 'utf8'));
-  invalidTask.acceptance[0].status = 'pending';
+  invalidTask.acceptance[0].status = 'not-a-valid-status';
   writeFileSync(taskPath, `${JSON.stringify(invalidTask, null, 2)}\n`);
   const invalid = spawnSync(
     process.execPath,
@@ -177,8 +202,8 @@ test('HARNESS_HOME relocates user data without a managed hub', { timeout: 90_000
   const env = lifecycleEnv(root, { HARNESS_HOME: userData });
   run(process.execPath, [installer, '--agent', 'codex'], { cwd: root, env });
 
-  assert.ok(existsSync(join(userData, 'memory', 'README.md')));
-  assert.ok(existsSync(join(userData, 'memory', 'profile.md')));
+  assert.ok(existsSync(join(userData, 'memory', 'metadata.sqlite')));
+  assert.equal(existsSync(join(userData, 'memory', 'profile.md')), false);
   assert.ok(existsSync(join(userData, 'rules', 'AGENTS.md')));
   assert.equal(existsSync(join(root, '.kyrbis')), false);
   assert.equal(existsSync(join(root, '.agents', 'harnessmith')), false);

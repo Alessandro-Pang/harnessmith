@@ -59,11 +59,17 @@ export function hostAdapter(
   userData: UserDataPaths,
   {
     instructionFiles = ['AGENTS.md'],
+    instructionHome,
+    instructionPeers,
     project,
     renderInstructions = [],
     localIgnoreFiles,
   }: {
     instructionFiles?: string[];
+    /** Canonical instruction directory when it lives outside the adapter home (shared targets). */
+    instructionHome?: string;
+    /** Adapters sharing the canonical instruction target; removal is peer-protected. */
+    instructionPeers?: AgentName[];
     project?: string;
     renderInstructions?: Array<{ path: string; render: (content: string) => string }>;
     localIgnoreFiles?: IgnoreFile[];
@@ -73,22 +79,28 @@ export function hostAdapter(
   // Entry files are the shared cross-host markdown entry; host-native rule formats (e.g.
   // Cursor's .mdc) are selected through the same renderer via renderInstructions below.
   const renderEntry = instructionRenderer('markdown');
+  const targetHome = instructionHome ?? home;
   const instructions: Instruction[] = [
     ...instructionFiles.map(
       (file): Instruction => ({
-        path: join(home, file),
+        path: join(targetHome, file),
         render: renderEntry,
       }),
     ),
     ...renderInstructions.map(({ path, render }): Instruction => ({ path, render })),
   ];
   const outputs: ManagedOutput[] = instructions.map(
-    (instruction): ManagedOutput => ({ path: instruction.path }),
+    (instruction): ManagedOutput => ({
+      path: instruction.path,
+      ...(instructionHome && instructionHome !== home ? { root: instructionHome } : {}),
+      ...(instructionPeers ? { peers: instructionPeers } : {}),
+    }),
   );
   return {
     scope: 'adapter',
     name,
     label: definition.label,
+    skillsAgentId: definition.skillsAgentId ?? name,
     home,
     userData,
     record: join(home, '.kyrbis', 'install.json'),

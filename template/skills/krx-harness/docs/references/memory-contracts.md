@@ -2,7 +2,7 @@
 title: Project Memory Contracts
 type: harness-reference
 status: active
-updated: 2026-11-21
+updated: 2026-11-29
 owner: project-agent-docs
 ---
 
@@ -12,66 +12,64 @@ owner: project-agent-docs
 [Project Memory Standard](../standards/project-agent-docs.md) 的资格、授权和可见性规则。这里的 schema、预算和命令
 仍以当前 CLI、测试和 schema 为事实源，文档示例不能替代验证。
 
-## Metadata
+## Schema 2 Metadata
 
-所有托管 Markdown 至少包含以下字段；新 writer 不得静默补猜缺失的语义：
+每个 Memory root 是一份受管布局：`metadata.sqlite`（含 -wal/-shm，仅设备本机）+ `content/<namespace-id>/<memoryId>.md`
+身份 frontmatter + 叙事正文 + `staging/` + `recovery/`。结构化元数据只存 SQLite；旧元数据 frontmatter 已移除，但每份正文仍必须包含唯一且合法的 `schemaVersion: 2` 与 `memoryId` 身份 frontmatter，并与 DB 行匹配。canonical record 契约由
+`assets/schemas/memory-record.schema.json` 拥有，关键字段：
 
-```yaml
-title: "标题"
-description: "这份记忆帮助后续 Agent 回答什么"
-type: "user-input | session-handoff | working-note | distilled-memory | evidence-manifest | agent-memory-index | analytical-finding | operational-experience | user-profile"
-memory-kind: "input | episode | working | distilled | evidence | index"
-status: "active | blocked | complete | superseded | archived"
-owners: ["owner"]
-created: "YYYY-MM-DD"
-updated: "YYYY-MM-DD"
-project: "project-key"
-tags: ["stable-keyword"]
-scope: ["repo/relative/path"]
-source-refs: ["docs/path.md", "commit:<sha>", "session:<id>"]
-source-of-truth: false
-schema-version: 1
-```
+- `schemaVersion: 2`、`memoryId`（`mem_` + 32 位 hex）、`type: input|finding|experience|handoff|working|episode`、
+  `kind: input|episode|working|distilled`、`status: active|blocked|proposed|complete|superseded|archived`。
+- `namespace`（`global`、`global:shared` 或 `project:<projectId>`）、`disclosure: project|shared|deny`、
+  `relevance`（paths/workstreams/sessions）、`sourceRefs`、可选 `sourceProject`、`factClass`、
+  `retention: workstream|durable`、`expiresAt`。
+- `bodyPath` 与 DB 行一一对应；`contentDigest` 绑定 canonical metadata + 正文，`semanticDigest` 只用于查重，
+  `parentContentDigest` 是同步三方比较的可信 base。设备本地 revision、capture events 与 verification 不进入 portable record。
 
-新建 `input` 使用 input schema v2，另含 `input-purpose`、`retention`、来源和 verbatim 标记；
-`retention: workstream` 必须绑定稳定 `workstream`。episode 可以带稳定 session identity。只支持当前
-schema；缺失分类保持 `unclassified`，不通过推断修补，也没有旧格式迁移命令。
+写入统一走 `writeValidated`：staging/pre-image → prepared → body-replaced → metadata-committed → committed，
+提交前故障回滚、提交后故障 roll-forward；中断操作只通过 `memory recover --operation <id>` 显式恢复。
+写入后校验目标、正文 digest 和全根 schema；任何后续成功命令都不能覆盖前一条执行失败。
 
-当前 typed schema 版本为：`input-schema-version: 2`、`document-purpose-schema-version: 1`、
-`finding-schema-version: 2` 和 `experience-schema-version: 2`。`analytical-finding` 还必须声明
-`finding-kind: analysis|review|research` 与 `fact-class: settled-fact|current-state|verification-pointer|recovery-state|formal-fact`；
-finding 不能自称 `formal-fact`，durable finding 不能保存 `current-state` 或 `recovery-state`。
+## 已移除的旧格式（只拒绝，不迁移）
+
+以下旧契约不再是当前事实源，遇到时 fail closed，不读取、不转换、不删除：
+
+- frontmatter 元数据（`schema-version: 1`）与旧 typed 版本字段 `input-schema-version: 2`、
+  `document-purpose-schema-version: 1`、`finding-schema-version: 2`、`experience-schema-version: 2`。
+- 旧 type 名 `analytical-finding`、`operational-experience`、`user-profile` 等；当前 type 枚举见上。
+- 旧命令 `capture-input`、`capture-finding`、`capture-experience`、`handoff`、`close-input`、`close-handoff`、
+  `memory repair`；统一由 `memory capture`、`memory capture-handoff`、`memory close` 与存储恢复替代。
+  这些名字仅保留在 `evaluate-capture` 自评 payload 的 `typedWriter` 枚举中，不是可执行命令。
+- 手写 `core.md` 入口与 `profile.md` 画像文件；Core 是派生投影，画像在 `profile_entries`。
+  旧 `close-input` 对 `core.md` 可达引用的手工维护随之移除，input 关闭走 `memory close`。
 
 ## Input payload
 
 输入模式必须显式选择（`mode: verbatim|summary`）：`verbatim` 只允许用户原始字节，`summary` 才能包含 Agent 的概括、补全或上下文拼接。
-标题可以概括，但不能用标题或摘要伪造用户原话。`capture-input` 的 payload 使用 `title`、`content` 或
-`contentFile`、`source`、`mode`、`purpose`、`retention`，以及可选的 `workstream`、`scope`、`sourceRefs`；
-字段命名、source 枚举、文件消费和重试方式由 [CLI contracts](cli-contracts.md) 约束。当前用户消息的 source 固定为 `chat`。
-
-`close-input` 只关闭绑定工作流已结束的 input，并更新 `.agent-docs/core.md` 的可达引用；它不能把一次性授权重新变成
-durable 规则，也不能代替事实源或 Task/Handoff 的关闭门禁。
+标题可以概括，但不能用标题或摘要伪造用户原话。input writer 接受 `title`、`content` 或 `contentFile`、`source`、
+`mode`、`purpose`、`retention`，以及可选 `workstream`、`scope`、`sourceRefs`；`purpose` 只接受
+`constraint|acceptance|source|risk-decision|explicit-retain`，`retention: workstream` 必须绑定稳定 workstream。
+当前用户消息的 source 固定为 `chat`。字段命名、文件消费和重试方式由 [CLI contracts](cli-contracts.md) 约束。
 
 自动产生的自由文本必须由非 shell 文件能力写入 task-scoped 绝对 JSON，再通过 `--payload-file` 传递；禁止 shell
 插值、重定向或命令替换。不确定的文本、secret、Token、Cookie、验证码、私钥和未脱敏生产数据拒绝写入。
 
 ## Typed experience 与 finding
 
-`capture-experience` 只接受 typed `lesson` 或 `failure`。新文档必须有非空 `conclusion`、`rationale`、
-`application`、`evidence` 和来源引用；证据与来源必须是有界单行，不能把完整日志或源码复制进正文。
+经验与高价值分析经 `memory capture` 管线或显式 `memory shared-write`（global shared）写入。新记录必须有非空
+结论、理由、应用、证据和来源引用；证据与来源必须是有界单行，不能把完整日志或源码复制进正文。
 
 来源引用必须保持可追溯边界：项目文件使用相对路径，跨对象来源使用带非空载荷的 typed pointer（例如
-`task:<id>`、`memory:<relative-path>`、`verifier:<command>`）。绝对路径、主机路径遍历和空指针会被 writer 拒绝；
+`task:<id>`、`memory:<memoryId>`、`verifier:<command>`）。绝对路径、主机路径遍历和空指针会被 writer 拒绝；
 引用本身不等于事实证明，仍需由对应 verifier 或事实源重新核验。
 
-`capture-finding` 只接受 `analysis`、`review`、`research`，并显式标注 `settled-fact`、`current-state`、
-`verification-pointer`、`recovery-state` 或 `formal-fact`。非权威 finding 不得标为 `formal-fact`；易漂移的
-current/recovery state 只能保存重取状态的 verifier pointer。`durable` finding 进入 `distilled`，`workstream`
-finding 进入 `working` 并绑定 expiry。
+finding 只接受 `analysis`、`review`、`research`，并显式标注 `fact-class: settled-fact|current-state|verification-pointer|recovery-state|formal-fact`。
+非权威 finding 不得标为 `formal-fact`；易漂移的 current/recovery state 只能保存重取状态的 verifier pointer，
+durable finding 不能保存 `current-state` 或 `recovery-state`。`durable` finding 进入 `distilled` kind，
+`workstream` finding 进入 `working` 并绑定 expiry。
 
-新 typed 文档必须声明与 title 对齐的 `document-purpose`，description 必须包含同一主题；低信息 legacy 文档只
-能带 warning 继续读取。lesson/finding 以结论 digest 去重，合并来源和证据，不追加重复流水；写入后校验目标、
-索引和全根 schema。
+新 typed 文档必须声明与 title 对齐的 purpose，description 必须包含同一主题。lesson/finding 以 semanticDigest 去重，
+合并来源和证据，不追加重复流水。
 
 ## Eligibility 与结果
 
@@ -86,12 +84,21 @@ payload 是 Agent 对单个候选的扁平自评，不是 `discover-candidates` 
 `packages/krx/src/program/memory/memory-capture-eligibility.ts`（payload schema）拥有，本文件不穷举。
 
 `discover-candidates` 的候选只给出 `kind`、`retention`、`purpose` 等线索；Agent 需把 `kind` 映射为 `candidateKind`、
-选定 `typedWriter`，并自行补齐来源、价值、授权与 root 状态。
+选定 `typedWriter`，并自行补齐来源、价值、授权与 root 状态。`memory capture` 把 discovery → eligibility →
+writer/proposal → check → event 固定为一条管线；自动路径只产生 proposal/unverified，自报 origin/authorized/source
+不能扩权。
 
 资格结果使用 `unchanged`、`proposed`、`blocked`、`not-evaluated`；实际 writer 返回 `created`、`updated`、
 `unchanged`。每个结果带稳定 `reasonCode`：没有运行资格判断必须是 `not-evaluated`，缺少 writer 或未初始化的
 高价值候选是 `proposed`，冲突、敏感信息、来源缺失或校验失败是 `blocked`。完全重复才可 `unchanged`；新来源交给
 原 typed writer 合并。
+
+## Source verification
+
+`memory assess` 只读评估来源漂移；`memory verify` 校验文档来源并记录设备本机结果（`--dry-run` 只评估）；
+`memory reanchor` 人工重新核验并锚定当前来源；`memory corroborate` 在既有记录上累积独立佐证来源。
+正文、canonical metadata、source-refs、外部来源 digest 或 workspaceId 漂移都会使 verification 失效；
+换 workspace 默认 unverified，verification 不跨设备同步，人工纠正在索引重建后保留。漂移只报告，不自动判错或删除。
 
 ## Promotion、curation 与 relationships
 
@@ -110,25 +117,23 @@ promotion 仍只生成正式 proposal，close/supersede/archive 走各自 typed 
 <project> --json` 只读汇总 Task、phase/workstream、Memory、session 与 owner，报告 orphan task reference 和
 cross-workstream binding，不创建新的权威状态层。
 
-## Maintenance 与 repair
+## Maintenance 与存储恢复
 
-`core.md` 使用 host-neutral 预算：soft limit 160 行或 24 KiB，hard limit 240 行或 48 KiB，单条入口最多 512
-UTF-8 bytes；每条非占位 bullet 只有一个 canonical `memory:` pointer，同一引用不重复。超限只产生压缩候选，不能
-自动删除被引用正文。`working` 必须有 expiry；维护报告只读，不自动删除、关闭或归档。
+Core 是只读派生投影，从不写盘；`memory check` 校验 SQLite integrity/foreign key、DB 行与正文 memoryId/contentDigest
+对应、missing/orphan content、非法链接、Core 可达与 recovery-required。`working` 必须有 expiry；维护报告只读，
+不自动删除、关闭或归档。
 
 维护 candidate 必须带 category、outcome、reason code、证据、suggested action、风险和 eligibility 状态；
 `none`、`proposed`、`unchanged`、`not-evaluated`、`inconclusive` 与 execution failure 分开表示。扫描必须声明
-文件数、单文件、总字节、深度和时间预算；截断时未命中只能是 `inconclusive`。
+条目、单文件、总字节和时间预算；截断时未命中只能是 `inconclusive`。
 
-托管 Markdown 拒绝 symlink、特殊文件、路径碰撞和越界路径；写入使用 SafePath、secret scan、共享 lock、原子
-替换和失败回滚。`.agent-docs/host-evals/` 不参加 Memory 扫描，需单独运行 `pnpm run eval:validate`。
+`memory storage-init` 只对一个 root 做干净安装；legacy/occupied 布局直接拒绝。`memory recover --operation <id>`
+只恢复一条有完整记录的存储操作，复用 identity、SafePath、lock、atomic write 和 rollback。没有通用 repair/clean
+命令：unknown、ownerless、身份不完整或无法机械归类的目标保持 `inconclusive`。active lock 直接拒绝，stale
+lock 只能由同一 typed lock acquisition 回收。
 
-`memory repair` 必须按 `diagnose-only → content-bound proposal → explicit apply → independent verifier` 分阶段。
-partial initialization、core index、derived index、exact orphan marker 和 interrupted transaction restore 是不同
-action；proposal 记录 authority、精确目标、backup/recovery、前置条件、风险和 verifier。apply 同时要求精确
-`--proposal` 与 `--yes`，复用 identity、SafePath、lock、atomic write 和 rollback。active lock 直接拒绝，stale
-lock 只能由同一 typed lock acquisition 回收；unknown、ownerless、身份不完整或无法机械归类的目标保持 `inconclusive`。
+托管布局拒绝 symlink、特殊文件、路径碰撞和越界路径；目录 0700、文件 0600（可表达 POSIX mode 的平台）。
+`.agent-docs/host-evals/` 不参加 Memory 扫描，需单独运行 `pnpm run eval:validate`。
 
-维护、替代和归档命令都必须保留失败路径；任何后续成功命令都不能覆盖前一条执行失败。详细 Task/Handoff
-证据与 replay 由 [task and replay contracts](task-and-replay-contracts.md) 拥有，CLI 字段由 [CLI contracts](cli-contracts.md)
-拥有。
+维护、替代和归档命令都必须保留失败路径。详细 Task/Handoff 证据与 replay 由
+[task and replay contracts](task-and-replay-contracts.md) 拥有，CLI 字段由 [CLI contracts](cli-contracts.md) 拥有。

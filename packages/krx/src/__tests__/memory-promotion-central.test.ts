@@ -1,76 +1,25 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, expect, test } from 'vitest';
+import { expect, test } from 'vitest';
 import { memoryPromotionProposal } from '../commands/memory/memory-promotion.js';
-import { findingDigest } from '../lib/memory/finding/memory-finding.js';
-import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
-import { initializeProjectMemory } from '../lib/project/project-memory.js';
-import { capturedIo, harnessRuntime } from './helpers/harness.js';
+import { withStorageTransaction } from '../lib/memory/storage/storage-transaction.js';
+import { writeValidatedDocument } from '../lib/memory/storage/write-validated.js';
+import { capturedIo } from './helpers/harness.js';
+import { storageFixture, testDocument } from './helpers/memory-storage.js';
 
-const roots: string[] = [];
-afterEach(() => {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
-
-function findingDocument(): string {
-  return [
-    '---',
-    'title: Central finding',
-    'description: Central finding memory',
-    'type: analytical-finding',
-    'memory-kind: distilled',
-    'status: active',
-    'owners: [test-owner]',
-    'created: 2026-11-22',
-    'updated: 2026-11-22',
-    'project: checkout',
-    'tags: [test]',
-    'scope: []',
-    'source-refs: [docs/source.md]',
-    'source-of-truth: false',
-    'schema-version: 1',
-    'finding-schema-version: 2',
-    'finding-kind: analysis',
-    'fact-class: settled-fact',
-    `finding-digest: sha256:${findingDigest('analysis', 'Stable central finding.')}`,
-    'retention: durable',
-    'document-purpose: Central finding',
-    'document-purpose-schema-version: 1',
-    '---',
-    '',
-    '# 结论',
-    '',
-    'Stable central finding.',
-    '',
-    '# 理由',
-    '',
-    'The behavior is stable and reusable.',
-    '',
-    '# 应用',
-    '',
-    'Maintain the contract in project documentation.',
-    '',
-    '# 证据',
-    '',
-    '- Reproduced by the focused fixture.',
-    '',
-  ].join('\n');
-}
-
-function centralFixture() {
-  const root = mkdtempSync(join(tmpdir(), 'kyrbis-promotion-central-'));
-  roots.push(root);
-  const runtime = harnessRuntime(root);
-  const projectRoot = join(root, 'checkout');
-  mkdirSync(projectRoot, { recursive: true });
-  initializeProjectMemory(runtime, projectRoot);
-  const memoryRoot = resolveProjectMemoryContext(runtime, projectRoot).memoryRoot;
-  mkdirSync(join(memoryRoot, 'distilled'), { recursive: true });
-  writeFileSync(join(memoryRoot, 'distilled', 'finding.md'), findingDocument());
-  mkdirSync(join(projectRoot, 'docs'), { recursive: true });
-  writeFileSync(join(projectRoot, 'docs', 'source.md'), 'Source evidence.\n');
-  return { root, runtime, projectRoot, memoryRoot };
+function seedCentralFinding(fixture: ReturnType<typeof storageFixture>): string {
+  const input = testDocument(fixture.namespace, {
+    type: 'finding',
+    kind: 'distilled',
+    status: 'active',
+    title: 'Central finding',
+    summary: 'Central finding memory',
+    sourceRefs: ['docs/source.md', 'owner:test-owner'],
+  });
+  withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ root, db, now }) =>
+    writeValidatedDocument(root, db, input, { now }),
+  );
+  return input.metadata.memoryId;
 }
 
 function promotionOptions(target = 'docs/finding.md') {
@@ -84,15 +33,13 @@ function promotionOptions(target = 'docs/finding.md') {
 }
 
 test('a central durable finding promotes into the checkout project scope', () => {
-  const { runtime, projectRoot } = centralFixture();
+  const fixture = storageFixture();
+  const { runtime, projectRoot } = fixture;
+  const memoryId = seedCentralFinding(fixture);
+  mkdirSync(join(projectRoot, 'docs'), { recursive: true });
+  writeFileSync(join(projectRoot, 'docs', 'source.md'), 'Source evidence.\n');
   const io = capturedIo();
-  const proposal = memoryPromotionProposal(
-    runtime,
-    projectRoot,
-    'distilled/finding',
-    promotionOptions(),
-    io,
-  );
+  const proposal = memoryPromotionProposal(runtime, projectRoot, memoryId, promotionOptions(), io);
   expect(proposal.mode).toBe('proposal-only');
   expect(proposal.target.path).toBe(join(projectRoot, 'docs', 'finding.md'));
   expect(proposal.target.reference).toBe('docs/finding.md');
@@ -101,34 +48,21 @@ test('a central durable finding promotes into the checkout project scope', () =>
   expect(io.logs.length).toBe(1);
 });
 
-test('promotion rejects global scope and conflicting central contexts', () => {
-  const { root, runtime, projectRoot } = centralFixture();
+test('promotion rejects global scope and targets outside the checkout', () => {
+  const fixture = storageFixture();
+  const { runtime, projectRoot } = fixture;
+  const memoryId = seedCentralFinding(fixture);
   expect(() =>
-    memoryPromotionProposal(runtime, 'global', 'profile', promotionOptions(), capturedIo()),
+    memoryPromotionProposal(runtime, 'global', memoryId, promotionOptions(), capturedIo()),
   ).toThrow(/project memory scope/i);
-
-  rmSync(join(runtime.harnessHome, 'project-memory', '.kyrbis-store.json'), { force: true });
   expect(() =>
     memoryPromotionProposal(
       runtime,
       projectRoot,
-      'distilled/finding',
-      promotionOptions(),
-      capturedIo(),
-    ),
-  ).toThrow(/conflict|scope/i);
-  expect(existsSync(join(root, 'checkout', 'docs', 'finding.md'))).toBe(false);
-});
-
-test('central promotion still rejects targets outside the checkout', () => {
-  const { runtime, projectRoot } = centralFixture();
-  expect(() =>
-    memoryPromotionProposal(
-      runtime,
-      projectRoot,
-      'distilled/finding',
+      memoryId,
       promotionOptions('../outside.md'),
       capturedIo(),
     ),
   ).toThrow(/authoritative project path/i);
+  expect(existsSync(join(projectRoot, 'docs', 'finding.md'))).toBe(false);
 });

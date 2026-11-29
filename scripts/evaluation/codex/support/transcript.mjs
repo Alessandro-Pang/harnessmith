@@ -88,6 +88,10 @@ export function visibleAgentMessages(stdout) {
 /**
  * Applies the explicit semantic-review ledger to assertion values.
  * `null` means that no response prose is authoritative evidence.
+ * Registered semantic assertions route every mechanical pre-check result
+ * (true or false) to the Judge; only deterministic assertions keep their
+ * mechanical verdict. A missing Judge therefore stays inconclusive instead of
+ * failing closed on a non-authoritative regex or auto-passing on a keyword hit.
  *
  * @param {import('./types.mjs').AssertionEvaluationInput} input
  * @returns {import('./types.mjs').AssertionEvaluation}
@@ -126,7 +130,7 @@ export function evaluateScenarioAssertions({ scenario, passes, forbiddens }) {
       if (value === null && !semanticIds.has(id)) {
         throw new Error(`unregistered semantic requirement: ${id}`);
       }
-      return semanticIds.has(id) && value === true ? null : value;
+      return semanticIds.has(id) ? null : value;
     });
   const passValues = values(passList, 'pass');
   const forbiddenValues = values(forbiddenList, 'forbidden');

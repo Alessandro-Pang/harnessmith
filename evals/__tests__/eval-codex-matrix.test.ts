@@ -405,7 +405,11 @@ process.stdout.write('{"type":"turn.completed","usage":{"input_tokens":12}}\\n')
   );
   assert.equal(record.schemaVersion, 6);
   assert.equal(record.execution.tier, 'L3');
-  assert.equal(record.verdict.outcome, 'behavior-failed');
+  // The mechanical pre-check fails, but pass-1 is a registered semantic
+  // assertion: without a real Judge the routed review stays inconclusive
+  // instead of failing closed on a non-authoritative pre-check.
+  assert.equal(record.verdict.outcome, 'evaluator-inconclusive');
+  assert.equal(record.execution.termination, 'semantic-review-required');
 });
 
 test('scenario executor passes the exact matrix contract to one isolated scenario process', async () => {

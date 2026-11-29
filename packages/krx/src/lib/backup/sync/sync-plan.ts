@@ -1,55 +1,66 @@
-import { join } from 'node:path';
-import { assertSafePath } from '@kyrbis/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
 import { calendarDate } from '../../filesystem/calendar-date.js';
 import {
   assertProjectMemoryContextWritable,
   resolveProjectMemoryContext,
 } from '../../memory/project/project-memory-context.js';
+import { canonicalJsonString, sha256Text } from '../../memory/storage/canonical-json.js';
+import { openStorageDb } from '../../memory/storage/storage-db.js';
+import { StorageFailureError } from '../../memory/storage/storage-errors.js';
+import { detectStorageLayout } from '../../memory/storage/storage-layout.js';
 import { resolveProjectRoot } from '../../workspace/project-snapshot.js';
 import {
   type BackupResourceContent,
   type InspectedBackup,
   inspectProjectBackup,
 } from '../bundle/backup-contract.js';
-import { inspectDurableCandidate, scanLocalMemory } from './sync-allowlist.js';
+import { readSyncBase } from './sync-base.js';
 import {
   maximumSyncDurableBytes,
   maximumSyncProposalBytes,
   maximumSyncResources,
-  type SyncIdentity,
+  type SyncConflict,
   type SyncProposal,
   syncBaseDigest,
   syncStagingDigest,
 } from './sync-contract.js';
-import { readSyncBase, syncJournalFor, writeSyncJournal } from './sync-journal.js';
-import {
-  identityDuplicateConflicts,
-  type PlannedResource,
-  planDurableResource,
-  remoteDeletedResources,
-  syncIdentityConflicts,
-} from './sync-matrix.js';
+import { syncJournalFor, writeSyncJournal } from './sync-journal.js';
+import { syncIdentityConflicts } from './sync-matrix.js';
+import { type LocalState, planBundleRecords, readLocalState } from './sync-plan-records.js';
 import { writeSyncStaging } from './sync-staging.js';
 
 export interface DetailedSyncPlan {
   proposal: SyncProposal;
   inspected: InspectedBackup;
-  durable: BackupResourceContent[];
-  entries: Array<{ path: string; content: string }>;
+  staged: BackupResourceContent[];
 }
 
-export function planProjectBackupSyncDetailed({
-  runtime,
-  bundleRoot,
-  projectRoot,
-}: {
-  runtime: Runtime;
-  bundleRoot: string;
-  projectRoot: string;
-}): DetailedSyncPlan {
-  const inspected = inspectProjectBackup(bundleRoot);
+interface SyncTarget {
+  root: string | null;
+  memoryRoot: string;
+  projectId: string | null;
+  storeId: string | null;
+  workspaceId: string | null;
+  conflicts: SyncConflict[];
+}
+
+function resolveSyncTarget(
+  runtime: Runtime,
+  inspected: InspectedBackup,
+  projectRoot: string | undefined,
+): SyncTarget {
+  if (inspected.manifest.scope === 'global') {
+    if (projectRoot) throw new Error('Global sync does not take --project');
+    return {
+      root: null,
+      memoryRoot: runtime.memoryHome,
+      projectId: null,
+      storeId: null,
+      workspaceId: null,
+      conflicts: [],
+    };
+  }
+  if (!projectRoot) throw new Error('Project sync requires --project');
   const root = resolveProjectRoot(projectRoot);
   const context = resolveProjectMemoryContext(runtime, root);
   assertProjectMemoryContextWritable(context);
@@ -58,78 +69,111 @@ export function planProjectBackupSyncDetailed({
       'Sync requires an initialized central project Memory context; use restore for a new project',
     );
   }
-  const memoryRoot = context.memoryRoot;
-  const durable = inspected.resources.filter((resource) => resource.role === 'durable');
-  const baseEntries = readSyncBase(runtime.stateRoot, root)?.entries ?? {};
-  const local = scanLocalMemory(memoryRoot);
-  const conflicts = syncIdentityConflicts(runtime, inspected, root);
-  if (durable.reduce((sum, resource) => sum + resource.bytes, 0) > maximumSyncDurableBytes) {
-    conflicts.push({ path: memoryRoot, reasonCode: 'sync-budget-exceeded' });
+  return {
+    root,
+    memoryRoot: context.memoryRoot,
+    projectId: context.projectId,
+    storeId: context.storeId,
+    workspaceId: context.workspaceId,
+    conflicts: syncIdentityConflicts(runtime, inspected, root),
+  };
+}
+
+function assertSyncLayout(memoryRoot: string, scope: 'project' | 'global'): void {
+  const layout = detectStorageLayout(memoryRoot);
+  if (
+    layout === 'legacy' ||
+    layout === 'occupied' ||
+    (scope === 'project' && layout !== 'managed')
+  ) {
+    throw new StorageFailureError(
+      layout === 'legacy' ? 'storage-inconsistent' : 'layout-occupied',
+      `Sync target is not a managed schema 2 layout: ${memoryRoot}`,
+    );
   }
-  if (durable.length > maximumSyncResources) {
-    conflicts.push({ path: memoryRoot, reasonCode: 'sync-budget-exceeded' });
+}
+
+export function planBackupSyncDetailed({
+  runtime,
+  bundleRoot,
+  projectRoot,
+}: {
+  runtime: Runtime;
+  bundleRoot: string;
+  projectRoot?: string;
+}): DetailedSyncPlan {
+  const inspected = inspectProjectBackup(bundleRoot);
+  const scope = inspected.manifest.scope;
+  const target = resolveSyncTarget(runtime, inspected, projectRoot);
+  assertSyncLayout(target.memoryRoot, scope);
+  const base = readSyncBase(runtime.stateRoot, scope, target.projectId ?? undefined);
+  // A fresh global device has an absent root: local state is empty and apply
+  // initializes the managed layout inside the owning transaction.
+  const layout = detectStorageLayout(target.memoryRoot);
+  const db =
+    layout === 'managed' ? openStorageDb(target.memoryRoot, { readOnly: true }) : undefined;
+  let plan: ReturnType<typeof planBundleRecords>;
+  try {
+    const local: LocalState = db
+      ? readLocalState(db, scope, target.projectId, base)
+      : { documents: new Map(), profiles: new Map(), base };
+    plan = planBundleRecords(inspected, local, db);
+  } finally {
+    db?.close();
   }
-  const candidates: Array<{ resource: BackupResourceContent; identity: SyncIdentity | null }> = [];
-  const planned: PlannedResource[] = [];
-  for (const resource of durable) {
-    const targetPath = join(memoryRoot, ...resource.path.split('/'));
-    assertSafePath(memoryRoot, targetPath);
-    const inspection = inspectDurableCandidate(memoryRoot, targetPath, resource);
-    const identity = inspection.ok ? inspection.identity : null;
-    candidates.push({ resource, identity });
-    planned.push(planDurableResource(resource, targetPath, identity, local, baseEntries));
+  const conflicts = [...target.conflicts, ...plan.conflicts];
+  if (plan.records.length > maximumSyncResources) {
+    conflicts.push({ path: target.memoryRoot, reasonCode: 'sync-budget-exceeded' });
   }
-  planned.push(...remoteDeletedResources(baseEntries, durable, local, memoryRoot));
-  const pathCollisions = new Set(
-    planned
-      .filter((resource) => resource.conflict?.reasonCode === 'path-collision')
-      .map((resource) => resource.resource.path),
-  );
-  conflicts.push(
-    ...planned.flatMap((resource) => resource.conflict ?? []),
-    ...identityDuplicateConflicts(candidates, local, memoryRoot, pathCollisions),
-  );
-  const stagingDigest = syncStagingDigest(durable.map(({ path, sha256 }) => ({ path, sha256 })));
-  const expiresOn = calendarDate(runtime);
+  if (plan.staged.reduce((sum, resource) => sum + resource.bytes, 0) > maximumSyncDurableBytes) {
+    conflicts.push({ path: target.memoryRoot, reasonCode: 'sync-budget-exceeded' });
+  }
   const proposal: SyncProposal = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     action: 'sync',
     proposalId: '',
     bundleId: inspected.manifest.bundleId,
     bundleDigest: inspected.manifest.bundleDigest,
     sourceDigest: inspected.manifest.sourceDigest,
-    sourceProjectId: inspected.manifest.project.projectId,
-    projectId: context.projectId,
-    storeId: context.storeId,
-    workspaceId: context.workspaceId,
+    scope,
+    sourceProjectId: inspected.manifest.project?.projectId ?? null,
+    projectId: target.projectId,
+    storeId: target.storeId,
+    workspaceId: target.workspaceId,
     provider: 'local-bundle',
-    remoteRevision: inspected.manifest.bundleDigest,
-    rootKind: 'central-project',
-    targetProjectRoot: root,
-    targetMemoryRoot: memoryRoot,
-    stagingDigest,
-    baseDigest: syncBaseDigest(baseEntries),
-    expiresOn,
-    resources: planned.map((resource) => resource.resource),
+    rootKind: scope === 'project' ? 'central-project' : 'global-personal',
+    targetProjectRoot: target.root,
+    targetMemoryRoot: target.memoryRoot,
+    stagingDigest: syncStagingDigest(plan.staged.map(({ path, sha256 }) => ({ path, sha256 }))),
+    baseDigest: syncBaseDigest(base),
+    expiresOn: calendarDate(runtime),
+    records: plan.records,
+    controls: plan.controls,
     conflicts,
-    excludedResources: inspected.resources.length - durable.length,
+    excludedResources: plan.excludedResources,
   };
-  proposal.proposalId = sha256Text(JSON.stringify({ ...proposal, proposalId: '' }));
-  // Front guard: a proposal that cannot be re-read within the staging budget
-  // must be rejected before anything is staged, never staged-then-unreadable.
+  proposal.proposalId = sha256Text(canonicalJsonString({ ...proposal, proposalId: '' }));
   if (
     Buffer.byteLength(`${JSON.stringify(proposal, null, 2)}\n`, 'utf8') > maximumSyncProposalBytes
   ) {
     throw new Error(
-      `Sync proposal exceeds the ${maximumSyncProposalBytes} byte staging budget; at most ${maximumSyncResources} durable resources are supported`,
+      `Sync proposal exceeds the ${maximumSyncProposalBytes} byte staging budget; at most ${maximumSyncResources} records are supported`,
     );
   }
-  return {
-    proposal,
-    inspected,
-    durable,
-    entries: planned.flatMap((resource) => resource.entry ?? []),
-  };
+  return { proposal, inspected, staged: plan.staged };
+}
+
+function stageAndJournal(
+  runtime: Runtime,
+  plan: DetailedSyncPlan,
+  bundleRoot: string,
+): SyncProposal {
+  writeSyncStaging(runtime.stateRoot, plan.proposal, plan.staged, bundleRoot);
+  writeSyncJournal(
+    runtime.stateRoot,
+    syncJournalFor(plan.proposal, plan.proposal.conflicts.length > 0 ? 'conflict' : 'pending'),
+  );
+  return plan.proposal;
 }
 
 /** Read-only plan for memory; staging and the pending journal live in state. */
@@ -138,11 +182,12 @@ export function planProjectBackupSync(options: {
   bundleRoot: string;
   projectRoot: string;
 }): SyncProposal {
-  const plan = planProjectBackupSyncDetailed(options);
-  writeSyncStaging(options.runtime.stateRoot, plan.proposal, plan.durable, options.bundleRoot);
-  writeSyncJournal(
-    options.runtime.stateRoot,
-    syncJournalFor(plan.proposal, plan.proposal.conflicts.length > 0 ? 'conflict' : 'pending'),
-  );
-  return plan.proposal;
+  return stageAndJournal(options.runtime, planBackupSyncDetailed(options), options.bundleRoot);
+}
+
+export function planGlobalBackupSync(options: {
+  runtime: Runtime;
+  bundleRoot: string;
+}): SyncProposal {
+  return stageAndJournal(options.runtime, planBackupSyncDetailed(options), options.bundleRoot);
 }

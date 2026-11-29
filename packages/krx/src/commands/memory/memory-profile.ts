@@ -1,31 +1,38 @@
-import { join } from 'node:path';
+import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import {
-  parseFrontmatter,
-  parseFrontmatterDocument,
-  updateFrontmatter,
-} from '../../lib/contract/frontmatter.js';
-import { calendarDate } from '../../lib/filesystem/calendar-date.js';
-import {
-  isCanonicalUserProfileRecord,
   maximumUserProfileKeyLength,
-  maximumUserProfileRecords,
-  parseUserProfileRecord,
-  parseUserProfileRecords,
   userProfileKeyPattern,
 } from '../../lib/filesystem/user-profile-record.js';
-import { readMemoryDocument } from '../../lib/memory/core/memory-path.js';
 import {
   type MemoryWriteCandidate,
   type MemoryWriteResult,
   output,
-  validateUnchanged,
-  writeValidated,
 } from '../../lib/memory/core/memory-write.js';
-import { withGlobalMemoryTransaction } from '../../lib/memory/lifecycle/global-memory.js';
+import { registeredDimension } from '../../lib/memory/profile/dimension-registry.js';
+import {
+  forgetProfileEntry,
+  profileAutopilotState,
+  profileCapacity,
+  readProfileEntries,
+  reconcileProfileEntry,
+  setProfileAutopilotState,
+} from '../../lib/memory/profile/profile-store.js';
+import { memorySchemaVersion } from '../../lib/memory/storage/memory-identity.js';
+import { storageDbPath } from '../../lib/memory/storage/storage-db.js';
+import { StorageFailureError } from '../../lib/memory/storage/storage-errors.js';
+import { detectStorageLayout } from '../../lib/memory/storage/storage-layout.js';
+import {
+  withStorageRead,
+  withStorageTransaction,
+} from '../../lib/memory/storage/storage-transaction.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
+/**
+ * Schema 2 profile commands: the current profile lives only in the global
+ * root's `profile_entries`. `profile.md` is neither read nor written.
+ */
 type ProfileEvidence = 'explicit' | 'observed';
 type Confidence = 'high' | 'medium' | 'low';
 
@@ -35,6 +42,8 @@ export interface ProfileOptions {
   evidence: ProfileEvidence;
   confidence: Confidence;
   userDirected?: boolean;
+  sourceRef?: string;
+  expectedDigest?: string;
   json?: boolean;
 }
 
@@ -48,55 +57,64 @@ export interface ProfileAutopilotOptions {
   json?: boolean;
 }
 
-function assertProfileKey(key: string): void {
-  if (!userProfileKeyPattern.test(key) || key.length > maximumUserProfileKeyLength) {
-    throw new Error(
-      'Profile key must be 1-100 characters using lowercase ASCII letters, digits, dots, or hyphens',
-    );
-  }
+export interface ProfileListReport {
+  version: 1;
+  state: 'uninitialized' | 'ready';
+  autopilot: 'enabled' | 'paused' | null;
+  entries: ReturnType<typeof readProfileEntries>;
 }
 
-function profileAutopilotState(content: string): 'enabled' | 'paused' {
-  const state = parseFrontmatter(content).get('profile-autopilot');
-  if (state === undefined || state === 'enabled') return 'enabled';
-  if (state === 'paused') return 'paused';
-  throw new Error(`Invalid profile autopilot state: ${String(state)}`);
+/** Read-only current-profile projection used by hosts that start without the entry file. */
+export function listProfile(
+  runtime: Runtime,
+  { json = false }: { json?: boolean } = {},
+  io: Io = console,
+): ProfileListReport {
+  const layout = detectStorageLayout(runtime.memoryHome);
+  // Only a genuinely absent root is uninitialized. Legacy Markdown fails closed
+  // with the unified unsupported-schema contract and an occupied layout is a
+  // storage error; neither is silently reported as an empty profile, and this
+  // read never creates, migrates or repairs anything.
+  if (layout === 'legacy') {
+    throw new UnsupportedSchemaError('Memory root layout', 'legacy-markdown', memorySchemaVersion);
+  }
+  if (layout === 'occupied') {
+    throw new StorageFailureError(
+      'layout-occupied',
+      `Memory root is not a managed schema 2 layout: ${runtime.memoryHome}`,
+    );
+  }
+  if (layout === 'absent') {
+    const report: ProfileListReport = {
+      version: 1,
+      state: 'uninitialized',
+      autopilot: null,
+      entries: [],
+    };
+    if (json) io.log(JSON.stringify(report, null, 2));
+    return report;
+  }
+  const report = withStorageRead(
+    runtime,
+    'global',
+    (db): ProfileListReport => ({
+      version: 1,
+      state: 'ready',
+      autopilot: profileAutopilotState(db),
+      entries: readProfileEntries(db),
+    }),
+  );
+  if (json) io.log(JSON.stringify(report, null, 2));
+  else {
+    for (const entry of report.entries) {
+      io.log(`${entry.key} | ${entry.value} | ${entry.evidence} | ${entry.confidence}`);
+    }
+  }
+  return report;
 }
 
 function profileResult(action: MemoryWriteCandidate['action'], path: string): MemoryWriteCandidate {
   return { version: 1, action, kind: 'profile', path, reference: 'memory:profile' };
-}
-
-interface ProfileForgetCandidate {
-  content: string;
-  removed: number;
-}
-
-function prepareProfileForgetCandidate(
-  current: string,
-  key: string,
-  date: string,
-): ProfileForgetCandidate {
-  assertNoHighConfidenceSecret([current], 'User profile');
-  const parsed = parseFrontmatterDocument(current);
-  if (!parsed.found) throw new Error('User profile is missing YAML frontmatter');
-  const records = parseUserProfileRecords(parsed.body);
-  const removableLines = new Set(
-    records
-      .filter((record) => record.key === key && isCanonicalUserProfileRecord(record))
-      .map((record) => record.lineIndex),
-  );
-  if (removableLines.size === 0) return { content: current, removed: 0 };
-  const body = `${parsed.body
-    .split(/\r?\n/)
-    .filter((_, index) => !removableLines.has(index))
-    .join('\n')
-    .replace(/\n+$/, '')}\n`;
-  const prefix = current.slice(0, current.length - parsed.body.length);
-  return {
-    content: updateFrontmatter(`${prefix}${body}`, { updated: date }),
-    removed: removableLines.size,
-  };
 }
 
 export function reconcileProfile(
@@ -106,19 +124,10 @@ export function reconcileProfile(
 ): MemoryWriteResult {
   assertRuntimeCanMutate(runtime);
   assertNoHighConfidenceSecret(
-    [options.key, options.conclusion, options.evidence, options.confidence],
+    [options.key, options.conclusion, options.evidence, options.confidence, options.sourceRef],
     'User profile',
   );
-  assertProfileKey(options.key);
-  const conclusion = options.conclusion.trim();
-  if (
-    !conclusion ||
-    conclusion.length > 200 ||
-    conclusion.includes('|') ||
-    /[\r\n]/.test(conclusion)
-  ) {
-    throw new Error('Profile conclusion must be a single line with 1-200 characters and no pipe');
-  }
+  registeredDimension(options.key);
   if (!['explicit', 'observed'].includes(options.evidence)) {
     throw new Error('Automatic profile reconciliation accepts only explicit or observed evidence');
   }
@@ -130,40 +139,48 @@ export function reconcileProfile(
       'Automatic profile reconciliation requires explicit evidence with high confidence',
     );
   }
-  const date = calendarDate(runtime);
-  const path = join(runtime.memoryHome, 'profile.md');
-  const result = withGlobalMemoryTransaction(runtime, () => {
-    const current = readMemoryDocument(path);
-    if (profileAutopilotState(current) === 'paused' && !options.userDirected) {
-      throw new Error('User profile autopilot is paused');
-    }
-    const semanticEntry = `- ${options.key} | ${conclusion} | ${options.evidence} | ${options.confidence}`;
-    const entry = `${semanticEntry} | ${date}`;
-    const parsed = parseFrontmatterDocument(current);
-    const bodyLines = parsed.body.split(/\r?\n/);
-    const existingRecord = bodyLines
-      .map((line, index) => ({ index, record: parseUserProfileRecord(line, index) }))
-      .find(({ record }) => record?.key === options.key);
-    const index = existingRecord?.index ?? -1;
-    const existingSemanticEntry = existingRecord?.record?.semanticEntry;
-    const action =
-      index < 0 ? 'created' : existingSemanticEntry === semanticEntry ? 'unchanged' : 'updated';
-    if (action !== 'unchanged') {
-      if (index < 0) {
-        const entryCount = parseUserProfileRecords(parseFrontmatterDocument(current).body).length;
-        if (entryCount >= maximumUserProfileRecords) {
-          throw new Error('User profile capacity is 32 active entries; remove one before adding');
+  let result: MemoryWriteCandidate;
+  try {
+    result = withStorageTransaction(runtime, 'global', ({ root, db, now }) => {
+      const reconciled = reconcileProfileEntry(
+        db,
+        {
+          key: options.key,
+          value: options.conclusion,
+          evidence: options.evidence,
+          confidence: options.confidence,
+          sourceRef: options.sourceRef ?? `explicit:${now.slice(0, 10)}`,
+          ...(options.userDirected === undefined ? {} : { userDirected: options.userDirected }),
+          ...(options.expectedDigest === undefined
+            ? {}
+            : { expectedDigest: options.expectedDigest }),
+        },
+        now,
+      );
+      if (reconciled.action === 'blocked') {
+        if (reconciled.reasonCode === 'profile-paused') {
+          throw new Error('User profile autopilot is paused');
         }
-        bodyLines.push(entry);
-      } else bodyLines[index] = entry;
-      const prefix = current.slice(0, current.length - parsed.body.length);
-      const content = updateFrontmatter(`${prefix}${bodyLines.join('\n').replace(/\n+$/, '')}\n`, {
-        updated: date,
-      });
-      writeValidated(runtime.memoryHome, [{ path, content }], io, { rootKind: 'global' });
-    } else validateUnchanged(runtime.memoryHome, io, { rootKind: 'global' });
-    return profileResult(action, path);
-  });
+        if (reconciled.reasonCode === 'capacity-blocked') {
+          throw new Error(
+            `User profile capacity is ${profileCapacity} active entries; remove one before adding`,
+          );
+        }
+        throw new Error(
+          'Automatic profile reconciliation requires explicit evidence with high confidence',
+        );
+      }
+      if (reconciled.action === 'conflict') {
+        throw new Error(`User profile conflict: ${options.key} changed since the expected digest`);
+      }
+      return profileResult(reconciled.action, storageDbPath(root));
+    });
+  } catch (error) {
+    if (error instanceof Error && /Invalid profile autopilot state/.test(error.message)) {
+      throw new Error('Memory preflight failed: invalid profile autopilot state');
+    }
+    throw error;
+  }
   return output(result, Boolean(options.json), io);
 }
 
@@ -177,19 +194,9 @@ export function setProfileAutopilot(
   if (!['enabled', 'paused'].includes(options.state)) {
     throw new Error(`Invalid profile autopilot state: ${options.state}`);
   }
-  const date = calendarDate(runtime);
-  const path = join(runtime.memoryHome, 'profile.md');
-  const result = withGlobalMemoryTransaction(runtime, () => {
-    const current = readMemoryDocument(path);
-    const action = profileAutopilotState(current) === options.state ? 'unchanged' : 'updated';
-    if (action !== 'unchanged') {
-      const content = updateFrontmatter(current, {
-        'profile-autopilot': options.state,
-        updated: date,
-      });
-      writeValidated(runtime.memoryHome, [{ path, content }], io, { rootKind: 'global' });
-    } else validateUnchanged(runtime.memoryHome, io, { rootKind: 'global' });
-    return profileResult(action, path);
+  const result = withStorageTransaction(runtime, 'global', ({ root, db }) => {
+    const action = setProfileAutopilotState(db, options.state);
+    return profileResult(action, storageDbPath(root));
   });
   return output(result, Boolean(options.json), io);
 }
@@ -201,35 +208,24 @@ export function removeProfileEntry(
 ): MemoryWriteResult {
   assertRuntimeCanMutate(runtime);
   assertNoHighConfidenceSecret([options.key], 'User profile forget request');
-  assertProfileKey(options.key);
-  const date = calendarDate(runtime);
-  const path = join(runtime.memoryHome, 'profile.md');
-  let prepared: ProfileForgetCandidate | undefined;
-  const result = withGlobalMemoryTransaction(
-    runtime,
-    () => {
-      if (!prepared) throw new Error('Profile forget candidate was not prepared');
-      if (prepared.removed === 0) {
-        return profileResult('unchanged', path);
-      }
-      writeValidated(runtime.memoryHome, [{ path, content: prepared.content }], io, {
-        rootKind: 'global',
-      });
-      const persisted = parseUserProfileRecords(
-        parseFrontmatterDocument(readMemoryDocument(path)).body,
-      );
-      if (persisted.some((record) => record.key === options.key)) {
-        throw new Error(`Profile forget postcondition failed: ${options.key}`);
-      }
-      return profileResult('updated', path);
-    },
-    [],
-    {
-      preflightContentOverrides: () => {
-        prepared = prepareProfileForgetCandidate(readMemoryDocument(path), options.key, date);
-        return new Map([[path, prepared.content]]);
-      },
-    },
-  );
+  if (
+    !userProfileKeyPattern.test(options.key) ||
+    options.key.length > maximumUserProfileKeyLength
+  ) {
+    throw new Error(
+      'Profile key must be 1-100 characters using lowercase ASCII letters, digits, dots, or hyphens',
+    );
+  }
+  const result = withStorageTransaction(runtime, 'global', ({ root, db, now }) => {
+    const removed = forgetProfileEntry(db, options.key, now);
+    if (!removed) return profileResult('unchanged', storageDbPath(root));
+    const persisted = db
+      .prepare('SELECT COUNT(*) AS total FROM profile_entries WHERE key = ?')
+      .get(options.key) as { total: number };
+    if (persisted.total !== 0) {
+      throw new Error(`Profile forget postcondition failed: ${options.key}`);
+    }
+    return profileResult('updated', storageDbPath(root));
+  });
   return output(result, Boolean(options.json), io);
 }

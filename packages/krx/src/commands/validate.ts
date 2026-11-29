@@ -7,6 +7,9 @@ import addFormatsModule from 'ajv-formats';
 import { validateDocs } from '../lib/documentation/docs-validation.js';
 import { listFiles } from '../lib/filesystem/file-discovery.js';
 import { addCheck as check } from '../lib/filesystem/validation-report.js';
+import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
+import { projectMemorySnapshot } from '../lib/memory/project/project-memory-snapshot.js';
+import { boundCentralTaskRoot } from '../lib/task/task-root.js';
 import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
 import type { Io, Runtime, ValidationReport, ValidationSummary } from '../types.js';
 
@@ -59,8 +62,8 @@ function validateVersion(runtime: Runtime, report: ValidationReport): void {
     const manifest = JSON.parse(readFileSync(path, 'utf8'));
     const compatible =
       typeof manifest.harnessVersion === 'string' &&
-      manifest.schemaVersion === 3 &&
-      manifest.memorySchemaVersion === 1 &&
+      manifest.schemaVersion === 4 &&
+      manifest.memorySchemaVersion === 2 &&
       manifest.node === '>=22.20.0';
     check(
       report,
@@ -75,7 +78,7 @@ function validateVersion(runtime: Runtime, report: ValidationReport): void {
 }
 
 function validateProject(runtime: Runtime, input: string, report: ValidationReport): void {
-  const project = projectSnapshot(input, { runtime });
+  const project = projectSnapshot(input, { runtime, memorySnapshot: projectMemorySnapshot });
   check(
     report,
     'project-git',
@@ -91,7 +94,19 @@ function validateProject(runtime: Runtime, input: string, report: ValidationRepo
     project.memory.initialized ? 'Project memory initialized' : 'Project memory is partial',
     project.memory.root,
   );
-  const working = join(project.memory.root, 'working');
+  // Task v4 ledgers live in the independent central Task root beside the
+  // managed Memory root, never inside the Memory layout. Without a bound
+  // central identity the Task store is unavailable; a checkout-local
+  // `.agent-docs` is never read as a Task fallback.
+  const context = resolveProjectMemoryContext(runtime, input);
+  let taskRoot: string;
+  try {
+    taskRoot = boundCentralTaskRoot(runtime, context);
+  } catch (error) {
+    check(report, 'task-store', 'warning', errorMessage(error), project.root);
+    return;
+  }
+  const working = join(taskRoot, 'working');
   if (!existsSync(working)) return;
   const ajv = new Ajv2020({ allErrors: true, strict: true });
   addFormats(ajv);

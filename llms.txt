@@ -1,8 +1,9 @@
 # Kyrbis
 
-> Kyrbis is a cross-host Personal Harness distribution and work-state control plane for Codex, Cursor,
-> Claude Code, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek Harness, and Pi Agent.
-> This file is an operational guide for an LLM helping a user install or initialize it.
+> Kyrbis is a cross-host Personal Harness distribution and work-state control plane. Its default set covers
+> 48 hosts, including Codex, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek Harness, and Pi Agent; Claude Code
+> and Cursor are explicit special adapters. This file is an operational guide for an LLM helping a user
+> install or initialize it.
 
 Project: <https://www.npmjs.com/package/kyrbis>
 Release channel: npm registry (`latest` dist-tag)
@@ -23,9 +24,9 @@ node bin/kyrbis.mjs --help
 For a source checkout, use `node bin/kyrbis.mjs` (outer installer) and `node bin/krx.mjs` (Runtime)
 after the local build above. For normal installation, run `npm install -g kyrbis` once. The package
 registers two commands: `kyrbis` runs only the outer installer commands (setup/install, adopt, status,
-restore, uninstall, capabilities, diagnostics, export, import), and `krx` runs all Runtime commands
+restore, uninstall, capabilities, diagnostics, export, import, codex-hook), and `krx` runs all Runtime commands
 (bootstrap, route, explain, search, health, doctor, validate, version, init, project, memory, task, backup,
-replay, repository-map, tools, audit). For one-off execution without a global install, use
+replay, host, repository-map, tools, audit). For one-off execution without a global install, use
 `npx --yes kyrbis ...` for the outer installer and `npx --yes --package kyrbis krx ...` for the
 Runtime. Both commands execute code bundled in the same npm package; the Runtime bundle is `dist/krx.mjs`
 at the package root. The Runtime is never copied into a user directory. `kyrbis --version` reports the
@@ -35,6 +36,13 @@ with `command -v krx` (`where.exe krx` on Windows) and prefer `npx --yes --packa
 absolute path inside the installed package.
 
 ## Supported agents and destinations
+
+The default set is the 48 hosts whose public IDs equal the pinned skills-cli registry IDs (47 same-name hosts
+plus `deepseek`, whose skill is explicitly installed through the `pi` ID into the shared root). `--agent all`
+expands to exactly these defaults. `claude-code` and `cursor` are explicit special adapters: they are never
+selected by `all` and must be named directly. Public names have no aliases; the frozen 79-candidate
+classification lives in `evals/host-registry-classification.v1.json`. Hosts without a real run remain
+not-measured; distribution never proves host behavior.
 
 The Harness is distributed as one Agent Skill named `krx-harness` (a `SKILL.md` entry point with `docs/` and
 `assets/`; no scripts and no Runtime copy inside the skill). Installing and uninstalling the skill is delegated
@@ -52,15 +60,18 @@ at `~/.kyrbis/state/`, personal rules at `~/.kyrbis/rules/` (`HARNESS_PERSONAL_H
 Memory at `~/.kyrbis/memory/` (`HARNESS_MEMORY_HOME`). The global CLI initializes these once; upgrades and
 uninstall never rewrite or delete them. One npm package version serves every installed host at once.
 
-Records are per host: each `<host-home>/.kyrbis/install.json` stores only the current schema 3 regular-file
+Records are per host: each `<host-home>/.kyrbis/install.json` stores only the current schema 4 regular-file
 outputs, checksums, and backups. Restore and uninstall operate on that single layer; they do not traverse old
 installation chains. Hosts recover independently, user data is preserved, and skill removal is delegated to `skills`.
 
-Schema 1/2, pre-hub Runtime trees, and Hub-linked installations are incompatible with this version. They are not
-automatically upgraded, inspected, restored, or uninstalled. Kyrbis does not move or delete the old directories.
-Existing users must back up personal data and remove the old installation with its original version, or manually move
-known managed artifacts and records aside before running setup. Old personal rules and Memory can be kept at their
-existing paths through `HARNESS_PERSONAL_HOME` and `HARNESS_MEMORY_HOME`.
+Schema 1/2/3 install records, pre-hub Runtime trees, and Hub-linked installations are incompatible with this
+version. They are not automatically upgraded, inspected, restored, or uninstalled. Kyrbis does not move or
+delete the old directories. The Runtime likewise rejects legacy Markdown Memory roots (for example ones
+containing `profile.md` or `core.md`), Task schemaVersion 3 or earlier, and schema 1 backup bundles; there is
+no migration or fallback path. Existing users must back up personal data and remove the old installation
+with its original version, or manually move known managed artifacts and records aside before running setup.
+Old personal rules can be kept at their existing paths through `HARNESS_PERSONAL_HOME`; Memory data must be
+re-created through the current schema 2 commands, not copied from old layouts.
 
 Host-file and skill transactions are separate. If skill installation fails after the Host commit, the command reports
 partial completion and leaves the Host installation intact; it must not claim an overall rollback or complete install.
@@ -69,32 +80,35 @@ Uninstall finishes Host-file removal before skill removal.
 - `codex`
   - Instructions: `$CODEX_HOME/AGENTS.md` (rendered copy), default `~/.codex/AGENTS.md`
   - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
-- `claude`
+  - Managed PreCompact/SessionEnd receipt hooks are available through `kyrbis codex-hook install|restore|uninstall`;
+    they feed the deterministic `krx host signal` intake. Hook review stays with the official Codex flow, and real
+    hook delivery is not-measured: never report it as verified host behavior.
+- `claude-code` (explicit special; not selected by `all`)
   - Active instructions: `$CLAUDE_CONFIG_DIR/CLAUDE.md` (rendered copy), default `~/.claude/CLAUDE.md`
   - Also rendered: `$CLAUDE_CONFIG_DIR/AGENTS.md`
   - Harness skill: `~/.claude/skills/krx-harness` (managed by `skills`)
-- `cursor`
+- `cursor` (explicit special; not selected by `all`)
   - Active project rule: `<project>/.cursor/rules/krx-harness.mdc` (rendered copy with frontmatter)
   - Also rendered: `<project>/.cursor/AGENTS.md`
   - Harness skill: `<project>/.agents/skills/krx-harness` (managed by `skills`)
   - Cursor installation is project-scoped. Resolve `--project` to the intended repository; Kyrbis
     automatically uses its Git root when possible.
 - `opencode`
-  - Instructions: `$OPENCODE_CONFIG_DIR/AGENTS.md` when set (rendered copy)
-  - Default instructions: `${XDG_CONFIG_HOME:-~/.config}/opencode/AGENTS.md` (rendered copy)
+  - Instructions: fixed at `~/.config/opencode/AGENTS.md` (rendered copy)
+  - Neither `OPENCODE_CONFIG_DIR` nor `XDG_CONFIG_HOME` migrates this destination; XDG support requires
+    frozen official source evidence first
   - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
-- `kimi`
-  - Alias: `kimi-code`
+- `kimi-code-cli`
   - Instructions: `$KIMI_CODE_HOME/AGENTS.md` (rendered copy), default `~/.kimi-code/AGENTS.md`
   - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
   - Supports Kimi Code CLI `0.12.0` or newer; does not target legacy Python `kimi-cli` data at `~/.kimi/`
 - `zed`
   - Instructions: `~/.config/zed/AGENTS.md` (rendered copy; Windows: `%APPDATA%\Zed\AGENTS.md`)
   - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
-- `deepseek` (aliases: `dsh`, `deepseek-harness`)
+- `deepseek` (default set; skill installed through the explicit `skillsAgentId: pi`)
   - Official coordinates: `deepseek-ai/deepseek-harness`, package `@deepseek-ai/dsh`, executable `dsh`
   - Instructions: `$DSH_HOME/AGENTS.md` when set to a non-empty value; otherwise `~/.dsh/AGENTS.md`
-  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness`
+  - Harness skill: installed by `skills` at `~/.agents/skills/krx-harness` (shared root, explicit `pi` mapping)
   - Contract source: `@deepseek-ai/dsh-agent-instructions` user-global baseline only
   - Validated revision (maintainer manual + install lifecycle tests):
     `@deepseek-ai/dsh@0.1.1-rc.2`, `@deepseek-ai/dsh-agent-instructions@0.1.1-rc.2`, upstream tag
@@ -106,7 +120,7 @@ Uninstall finishes Host-file removal before skill removal.
     patches; `settings.yaml`; credentials; permissions, sandbox, tool allowlists, and approval
   - Do not tell the user that installing the file enforces DSH security controls or verifies a real
     Session baseline; file presence is not Host Eval evidence
-- `pi` (alias: `pi-agent`)
+- `pi`
   - Official coordinates: `@earendil-works/pi-coding-agent`, executable `pi`
   - Instructions: `$PI_CODING_AGENT_DIR/AGENTS.md` when set to a non-empty value; otherwise
     `~/.pi/agent/AGENTS.md`
@@ -121,12 +135,18 @@ Uninstall finishes Host-file removal before skill removal.
   - Do not tell the user that installing the file enforces Pi security controls; Pi has no built-in
     permission system and runs with user process permissions; file presence is not Host Eval evidence
 
+The remaining default hosts (for example `qwen-code`, `grok`, `goose`, `crush`, `cline`, `warp`, `devin`,
+`windsurf`, `antigravity`) follow the same global pattern: one rendered `AGENTS.md` (or the host's documented
+rules path) plus the shared `skills`-managed skill. `kyrbis capabilities --json` reports each adapter's scope,
+activation, ownership, and permission boundary; hosts that merely read a compatibility path are not written.
+
 ## LLM installation protocol
 
 1. Verify the runtime with `node --version`. Stop and explain the requirement if Node.js is older than 22.20.
-2. Determine the exact agent selection from the user's request. Accepted values are `codex`, `cursor`,
-   `claude`, `claude-code`, `opencode`, `kimi`, `kimi-code`, `zed`, `deepseek`, `dsh`, `deepseek-harness`,
-   `pi`, `pi-agent`, and `all`. Never infer `all` from an ambiguous request.
+2. Determine the exact agent selection from the user's request. Accepted values are the 48 default host IDs
+   (for example `codex`, `opencode`, `kimi-code-cli`, `zed`, `deepseek`, `pi`, `qwen-code`), the explicit
+   specials `claude-code` and `cursor`, and `all` (which expands to the 48 defaults only). Public names have
+   no aliases. Never infer `all` from an ambiguous request.
 3. If Cursor is selected, determine the intended project path. Ask the user if more than one repository is
    plausible. Prefer an absolute path.
 4. Preview the shared first-use plan before writing:
@@ -213,15 +233,21 @@ unfinished work, or redacted evidence:
 ```bash
 krx init project <absolute-project-path>
 krx memory check <absolute-project-path>
-krx memory repair <absolute-project-path> --json
+krx memory status <absolute-project-path> --json
 krx validate --project <absolute-project-path>
 ```
 
-`memory repair` is diagnose-only by default. Apply exactly one content-bound repair with both
-`--proposal <sha256:...> --yes`; never substitute a generic clean command. Unknown files, ownerless markers or
-backups, failed sidecars without a typed transaction, and unclassified validation failures remain unchanged and
-`inconclusive`. A repair must report exact paths, authority, backup/recovery, risk, prerequisites, and an independent
-verifier. Active locks fail closed; stale locks are handled only by the typed lock acquisition contract.
+Project memory lives in the central schema 2 store (SQLite metadata + Markdown bodies); `init project` does
+not create or modify any project-root ignore files. An existing real `<project>/.agent-docs` directory is
+unmanaged content and fails closed. The optional controlled root projection is created only through
+`krx project projection create --project <path> --yes`.
+
+Memory storage is diagnose-first: `memory check` validates the managed layout, bodies, and derived Core
+without writing; `memory status` reports bounded capture statistics and storage state. `memory storage-init`
+clean-installs one root and rejects legacy or occupied layouts. An interrupted write is recovered only through
+`memory recover --operation <id>` for one recorded storage operation; there is no generic repair or clean
+command, and unknown or ownerless targets remain `inconclusive`. Active locks fail closed; stale locks are
+handled only by the typed lock acquisition contract.
 
 `memory curate <project> --task <id>` is proposal-only by default. Explicit apply selects one to sixteen exact,
 unexpired proposal identities and requires `--yes`; source digest, authoritative workspace, Task, reference, cycle,
@@ -229,9 +255,10 @@ or date drift fails closed. Close, supersede, and archive delegate to typed life
 the formal promotion proposal and does not write a source of truth. Batch output is per-item, preserves recovery paths,
 reports remaining proposals, and cannot substitute for the independent Task acceptance gate.
 
-If project-memory need is uncertain, ask the user. Do not initialize `.agent-docs` merely because the command
-exists. Initialization creates `.agent-docs/.gitignore` and `.agent-docs/.ignore` with `*`; it does not modify
-the project-root `.gitignore` or `.ignore`.
+If project-memory need is uncertain, ask the user. Do not initialize project memory merely because the command
+exists. Initialization creates the central store context; it does not modify the project-root `.gitignore` or
+`.ignore`, and it does not write a checkout `.agent-docs` directory unless the controlled projection is
+explicitly requested.
 
 ## Safety decisions
 
@@ -279,5 +306,5 @@ kyrbis uninstall --agent codex
 - `<agent-home>/.kyrbis/install.json` exists and `status` reports every host output as `managed`.
 - `krx version --json` exits successfully through the global Runtime command.
 - If shared global memory was initialized, global memory check, `doctor`, and `health --json` pass.
-- If project memory was initialized, both `.agent-docs`-local ignore files contain `*` and project validation
-  passes without requiring changes to project-root ignore files.
+- If project memory was initialized, the central schema 2 store validates and project validation passes
+  without requiring changes to project-root ignore files.

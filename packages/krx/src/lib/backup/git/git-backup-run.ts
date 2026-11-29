@@ -1,69 +1,135 @@
 import { randomUUID } from 'node:crypto';
-import { cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Runtime } from '../../../types.js';
 import { exportProjectBackup, inspectProjectBackup } from '../bundle/backup-export.js';
 import { backupGit } from './git-backup-command.js';
+import { commitBundle, remoteRefCommit } from './git-backup-commit.js';
 import { withGitBackupOperation } from './git-backup-operation.js';
 import { requiredGitBackupState } from './git-backup-project.js';
 import { fetchRemoteState, unchangedResult } from './git-backup-run-fetch.js';
+import { publicationEntriesFromInspected } from './git-backup-run-remote.js';
 import {
+  ambiguousPushOutcome,
   assertRunAuthorized,
   failedState,
   runResult,
   successfulState,
 } from './git-backup-run-state.js';
-import type { GitBackupAttempt } from './git-backup-store.js';
+import { type GitBackupAttempt, writeGitBackupState } from './git-backup-store.js';
 
-function commitBundle(
-  checkout: string,
+interface PublicationSnapshot {
+  manifest: ReturnType<typeof exportProjectBackup>;
+  entries: ReturnType<typeof publicationEntriesFromInspected>;
+}
+
+function snapshotAndFetch(
+  runtime: Runtime,
+  state: ReturnType<typeof requiredGitBackupState>,
+  projectRoot: string,
+  operationId: string,
   staging: string,
-  sourceDigest: string,
+  checkout: string,
+  validation: string,
+  ref: string,
   deadline: number,
-  env: NodeJS.ProcessEnv,
   hooksPath: string,
-): string {
-  const allowed = new Set(['.git', 'manifest.json', 'resources']);
-  for (const entry of readdirSync(checkout)) {
-    if (!allowed.has(entry)) throw new Error(`Unexpected remote backup entry: ${entry}`);
+  setStage: (stage: GitBackupAttempt['stage']) => void,
+): { unchanged: ReturnType<typeof runResult> } | { ready: PublicationSnapshot } {
+  const manifest = exportProjectBackup({
+    runtime,
+    projectRoot,
+    output: staging,
+    profile: state.profile,
+    includeSensitive: state.includeSensitive,
+  });
+  // Export only creates a pending publication; the published base never
+  // advances before the remote commit and bundleDigest are confirmed.
+  writeGitBackupState(runtime.stateRoot, {
+    ...state,
+    updatedAt: new Date().toISOString(),
+    pendingPublication: {
+      bundleId: manifest.bundleId,
+      sourceDigest: manifest.sourceDigest,
+      bundleDigest: manifest.bundleDigest,
+      createdAt: new Date().toISOString(),
+    },
+  });
+  setStage('inspect');
+  const inspected = inspectProjectBackup(staging);
+  const entries = publicationEntriesFromInspected(inspected);
+  setStage('fetch');
+  const { remoteCommit, current } = fetchRemoteState(
+    runtime,
+    state,
+    ref,
+    checkout,
+    deadline,
+    hooksPath,
+  );
+  const unchanged = unchangedResult(
+    runtime,
+    state,
+    operationId,
+    current,
+    manifest.sourceDigest,
+    ref,
+    remoteCommit,
+    checkout,
+    validation,
+    projectRoot,
+  );
+  if (unchanged) return { unchanged };
+  return { ready: { manifest, entries } };
+}
+
+function pushAndConfirm(
+  runtime: Runtime,
+  state: ReturnType<typeof requiredGitBackupState>,
+  projectRoot: string,
+  operationId: string,
+  checkout: string,
+  ref: string,
+  deadline: number,
+  hooksPath: string,
+  commit: string,
+  snapshot: PublicationSnapshot,
+  hooks: { beforePush?: () => void; afterPush?: () => void },
+) {
+  hooks.beforePush?.();
+  assertRunAuthorized(runtime, state);
+  backupGit(
+    ['-C', checkout, 'push', 'origin', `HEAD:refs/heads/${ref}`],
+    deadline,
+    runtime.env,
+    hooksPath,
+  );
+  // Test seam: a throw here simulates a lost push response after the remote
+  // already accepted the commit.
+  hooks.afterPush?.();
+  const confirmed = remoteRefCommit(runtime, state.remoteUrl, ref, deadline, hooksPath);
+  if (confirmed !== commit) {
+    throw new Error(
+      `Git backup push confirmation failed: remote ${ref} does not carry commit ${commit}`,
+    );
   }
-  rmSync(join(checkout, 'manifest.json'), { force: true });
-  rmSync(join(checkout, 'resources'), { recursive: true, force: true });
-  cpSync(join(staging, 'manifest.json'), join(checkout, 'manifest.json'));
-  cpSync(join(staging, 'resources'), join(checkout, 'resources'), { recursive: true });
-  backupGit(
-    ['-C', checkout, '-c', 'core.autocrlf=false', 'add', '-f', '--', 'manifest.json', 'resources'],
-    deadline,
-    env,
-    hooksPath,
-  );
-  backupGit(
-    [
-      '-C',
-      checkout,
-      '-c',
-      'user.name=Kyrbis Backup',
-      '-c',
-      'user.email=kyrbis@localhost',
-      '-c',
-      'commit.gpgsign=false',
-      'commit',
-      '--quiet',
-      '-m',
-      `backup: ${sourceDigest}`,
-    ],
-    deadline,
-    env,
-    hooksPath,
-  );
-  return backupGit(['-C', checkout, 'rev-parse', 'HEAD'], deadline, env, hooksPath);
+  const next = successfulState(runtime, state, operationId, {
+    projectRoot,
+    bundleId: snapshot.manifest.bundleId,
+    sourceDigest: snapshot.manifest.sourceDigest,
+    bundleDigest: snapshot.manifest.bundleDigest,
+    ref,
+    commit,
+    entries: snapshot.entries,
+  });
+  return runResult('uploaded', next, ref, snapshot.manifest.sourceDigest);
 }
 
 function runGitBackupOperation(
   runtime: Runtime,
   projectRoot: string,
-  hooks: { beforePush?: () => void },
+  hooks: { beforePush?: () => void; afterPush?: () => void },
 ) {
   assertRuntimeCanMutate(runtime);
   const state = requiredGitBackupState(runtime, projectRoot);
@@ -79,66 +145,62 @@ function runGitBackupOperation(
   const deadline = Date.now() + 30_000;
   const ref = `devices/${state.deviceId}/main`;
   let stage: GitBackupAttempt['stage'] = 'snapshot';
+  let pushedCommit: string | undefined;
   try {
-    const manifest = exportProjectBackup({
+    const prepared = snapshotAndFetch(
       runtime,
+      state,
       projectRoot,
-      output: staging,
-      profile: state.profile,
-      includeSensitive: state.includeSensitive,
-    });
-    stage = 'inspect';
-    inspectProjectBackup(staging);
-    stage = 'fetch';
-    const { remoteCommit, current } = fetchRemoteState(
-      runtime,
-      state,
-      ref,
-      checkout,
-      deadline,
-      hooksPath,
-    );
-    const unchanged = unchangedResult(
-      runtime,
-      state,
       operationId,
-      current,
-      manifest.sourceDigest,
-      ref,
-      remoteCommit,
+      staging,
       checkout,
       validation,
+      ref,
+      deadline,
+      hooksPath,
+      (next) => {
+        stage = next;
+      },
     );
-    if (unchanged) return unchanged;
+    if ('unchanged' in prepared) return prepared.unchanged;
     stage = 'commit';
     const commit = commitBundle(
       checkout,
       staging,
-      manifest.sourceDigest,
+      prepared.ready.manifest.sourceDigest,
       deadline,
       runtime.env,
       hooksPath,
     );
+    pushedCommit = commit;
     stage = 'push';
-    hooks.beforePush?.();
-    assertRunAuthorized(runtime, state);
-    backupGit(
-      ['-C', checkout, 'push', 'origin', `HEAD:refs/heads/${ref}`],
-      deadline,
-      runtime.env,
-      hooksPath,
-    );
-    const next = successfulState(
+    return pushAndConfirm(
       runtime,
       state,
+      projectRoot,
       operationId,
-      manifest.sourceDigest,
-      manifest.bundleDigest,
+      checkout,
       ref,
+      deadline,
+      hooksPath,
       commit,
+      prepared.ready,
+      hooks,
     );
-    return runResult('uploaded', next, ref, manifest.sourceDigest);
   } catch (error) {
+    if (stage === 'push' && pushedCommit) {
+      const verified = ambiguousPushOutcome(
+        runtime,
+        state,
+        operationId,
+        ref,
+        deadline,
+        hooksPath,
+        pushedCommit,
+        error,
+      );
+      if (verified) return verified;
+    }
     failedState(runtime, state, operationId, stage, error);
     throw error;
   } finally {
@@ -151,7 +213,7 @@ function runGitBackupOperation(
 export function runGitBackup(
   runtime: Runtime,
   projectRoot: string,
-  hooks: { beforePush?: () => void } = {},
+  hooks: { beforePush?: () => void; afterPush?: () => void } = {},
 ) {
   return withGitBackupOperation(runtime, projectRoot, () =>
     runGitBackupOperation(runtime, projectRoot, hooks),

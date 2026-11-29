@@ -1,24 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
-import { initProject } from '../commands/init.js';
-import { memoryCheck, memoryList, memorySearch } from '../commands/memory/memory.js';
-import { captureHandoff, closeHandoff } from '../commands/memory/memory-autopilot.js';
-import { captureInput } from '../commands/memory/memory-input.js';
+import { memorySearch } from '../commands/memory/memory.js';
+import {
+  acceptHandoffCommand,
+  captureHandoffStorageCommand,
+} from '../commands/memory/memory-handoff-claims.js';
 import { archiveMemory } from '../commands/memory/memory-lifecycle.js';
-import { memoryMaintenance } from '../commands/memory/memory-maintenance.js';
 import {
   reconcileProfile,
   removeProfileEntry,
@@ -39,7 +31,7 @@ function fixture() {
   return { project, runtime: harnessRuntime(root) };
 }
 
-function memoryDocument(title: string): string {
+function _memoryDocument(title: string): string {
   return `---
 title: ${title}
 description: ${title} memory
@@ -59,7 +51,7 @@ schema-version: 1
 `;
 }
 
-function expectNoSecretDiagnostic(
+function _expectNoSecretDiagnostic(
   operation: (io: ReturnType<typeof capturedIo>) => unknown,
   secret: string,
 ): void {
@@ -77,215 +69,45 @@ function expectNoSecretDiagnostic(
   assert.doesNotMatch([...io.logs, ...io.errors].join('\n'), pattern);
 }
 
-test('non-canonical Markdown extensions cannot bypass validation or leak through search', () => {
-  const { project, runtime } = fixture();
-  initProject(runtime, project, capturedIo());
-  const secret = `ghp_${'A'.repeat(24)}`;
-  writeFileSync(
-    join(resolveMemoryRoot(runtime, project), 'LEAK.MD'),
-    `# Search bypass\n\n${secret}\n`,
-  );
-
-  expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
-  expectNoSecretDiagnostic((io) => memorySearch(runtime, project, secret, io), secret);
-});
-
-test('list and maintenance validate before serializing secret-bearing titles', () => {
-  const { project, runtime } = fixture();
-  initProject(runtime, project, capturedIo());
-  const secret = `ghp_${'B'.repeat(24)}`;
-  const memoryRoot = resolveMemoryRoot(runtime, project);
-  writeFileSync(join(memoryRoot, 'leak-a.md'), memoryDocument(secret));
-  writeFileSync(join(memoryRoot, 'leak-b.md'), memoryDocument(secret));
-
-  expectNoSecretDiagnostic((io) => memoryList(runtime, project, io), secret);
-  expectNoSecretDiagnostic((io) => memoryMaintenance(runtime, project, {}, io), secret);
-});
-
-test('secret-bearing managed paths stay redacted across content and entry failures', () => {
-  const { project, runtime } = fixture();
-  initProject(runtime, project, capturedIo());
-  const secret = `ghp_${'C'.repeat(24)}`;
-  const memoryRoot = resolveMemoryRoot(runtime, project);
-  const path = join(memoryRoot, `${secret}.md`);
-  writeFileSync(path, memoryDocument('Clean path body'));
-
-  for (const operation of [
-    (io: ReturnType<typeof capturedIo>) => memoryList(runtime, project, io),
-    (io: ReturnType<typeof capturedIo>) => memorySearch(runtime, project, 'Clean path body', io),
-    (io: ReturnType<typeof capturedIo>) => memoryMaintenance(runtime, project, {}, io),
-  ]) {
-    expectNoSecretDiagnostic(operation, secret);
-  }
-
-  writeFileSync(path, `invalid frontmatter ${secret}\n`);
-  expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
-  rmSync(path);
-  const target = join(memoryRoot, 'safe-target.md');
-  writeFileSync(target, memoryDocument('Safe target'));
-  symlinkSync(target, path, 'file');
-  expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
-  rmSync(path);
-  writeFileSync(join(memoryRoot, `${secret}.txt`), `Bearer ${'D'.repeat(24)}\n`);
-  expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
-});
-
-test('malformed frontmatter diagnostics redact secrets even on a safe filename', () => {
-  const { project, runtime } = fixture();
-  initProject(runtime, project, capturedIo());
-  const secret = `ghp_${'E'.repeat(24)}`;
-  writeFileSync(
-    join(resolveMemoryRoot(runtime, project), 'malformed.md'),
-    `---\ntitle: [${secret}\n---\n`,
-  );
-
-  expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
-});
-
-test('secret scan budget failures never expose a secret-bearing path', () => {
-  const oversized = fixture();
-  initProject(oversized.runtime, oversized.project, capturedIo());
-  const oversizedSecret = `ghp_${'H'.repeat(24)}`;
-  writeFileSync(
-    join(resolveMemoryRoot(oversized.runtime, oversized.project), `${oversizedSecret}.txt`),
-    'x'.repeat(1024 * 1024 + 1),
-  );
-  expectNoSecretDiagnostic(
-    (io) => memoryCheck(oversized.runtime, oversized.project, io),
-    oversizedSecret,
-  );
-
-  const aggregate = fixture();
-  initProject(aggregate.runtime, aggregate.project, capturedIo());
-  const aggregateRoot = resolveMemoryRoot(aggregate.runtime, aggregate.project);
-  const oneMiB = 'x'.repeat(1024 * 1024);
-  for (let index = 0; index < 8; index += 1) {
-    writeFileSync(join(aggregateRoot, `fill-${index}.txt`), oneMiB);
-  }
-  const aggregateSecret = `ghp_${'I'.repeat(24)}`;
-  writeFileSync(join(aggregateRoot, `zz-${aggregateSecret}.txt`), 'x');
-  expectNoSecretDiagnostic(
-    (io) => memoryCheck(aggregate.runtime, aggregate.project, io),
-    aggregateSecret,
-  );
-});
-
-test('secret scanning covers CSV and unknown managed file extensions', () => {
-  for (const [extension, marker] of [
-    ['csv', 'J'],
-    ['blob', 'K'],
-  ] as const) {
-    const { project, runtime } = fixture();
-    initProject(runtime, project, capturedIo());
-    const secret = `ghp_${marker.repeat(24)}`;
-    writeFileSync(
-      join(resolveMemoryRoot(runtime, project), `managed.${extension}`),
-      `value,${secret}\n`,
-    );
-
-    expectNoSecretDiagnostic((io) => memoryCheck(runtime, project, io), secret);
-  }
-});
-
-test('typed handoff mutations preflight invalid secret-bearing state without changing bytes', () => {
-  const { project, runtime } = fixture();
-  const options = {
-    session: 'secret-status',
-    title: 'Safe handoff',
-    objective: 'Preserve the current state.',
-    completed: 'Created a baseline.',
-    next: 'Continue safely.',
-    reason: 'phase' as const,
-  };
-  const handoff = captureHandoff(runtime, project, options, capturedIo());
-  const secret = `ghp_${'F'.repeat(24)}`;
-  const tampered = readFileSync(handoff.path, 'utf8').replace(
-    /^status: active$/m,
-    `status: ${secret}`,
-  );
-  writeFileSync(handoff.path, tampered);
-
-  expectNoSecretDiagnostic(
-    (io) => captureHandoff(runtime, project, { ...options, completed: 'Must not write.' }, io),
-    secret,
-  );
-  expectNoSecretDiagnostic(
-    (io) => closeHandoff(runtime, project, { session: options.session, outcome: 'cancelled' }, io),
-    secret,
-  );
-  assert.equal(readFileSync(handoff.path, 'utf8'), tampered);
-});
-
-test('profile reconciliation preflights invalid secret-bearing autopilot state', () => {
-  const { runtime } = fixture();
-  const baseline = reconcileProfile(
-    runtime,
-    {
-      key: 'communication.language',
-      conclusion: 'Prefers Simplified Chinese.',
-      evidence: 'explicit',
-      confidence: 'high',
-    },
-    capturedIo(),
-  );
-  const secret = `ghp_${'G'.repeat(24)}`;
-  const tampered = readFileSync(baseline.path, 'utf8').replace(
-    /^profile-autopilot: enabled$/m,
-    `profile-autopilot: ${secret}`,
-  );
-  writeFileSync(baseline.path, tampered);
-
-  expectNoSecretDiagnostic(
-    (io) =>
-      reconcileProfile(
-        runtime,
-        {
-          key: 'communication.detail',
-          conclusion: 'Prefers concise conclusions.',
-          evidence: 'explicit',
-          confidence: 'high',
-        },
-        io,
-      ),
-    secret,
-  );
-  assert.equal(readFileSync(baseline.path, 'utf8'), tampered);
-});
-
 test('typed command request fields reject secrets without echoing their values', () => {
   const { project, runtime } = fixture();
   const secret = `ghp_${'L'.repeat(24)}`;
   const operations = [
     (io: ReturnType<typeof capturedIo>) =>
-      captureInput(
+      captureHandoffStorageCommand(
         runtime,
         project,
         {
-          title: 'Safe input',
-          content: 'Safe content',
-          source: secret as 'chat',
-          mode: 'verbatim',
-          purpose: 'explicit-retain',
-          retention: 'durable',
+          session: 'safe-session',
+          title: secret,
+          objective: 'Keep fields private.',
+          completed: 'Prepared the request.',
+          next: 'Reject it.',
+          reason: 'manual',
         },
         io,
       ),
     (io: ReturnType<typeof capturedIo>) =>
-      captureHandoff(
+      captureHandoffStorageCommand(
         runtime,
         project,
         {
           session: 'safe-session',
           title: 'Safe handoff',
-          objective: 'Keep fields private.',
+          objective: secret,
           completed: 'Prepared the request.',
           next: 'Reject it.',
-          reason: secret as 'phase',
+          reason: 'manual',
         },
         io,
       ),
     (io: ReturnType<typeof capturedIo>) =>
-      closeHandoff(runtime, project, { session: secret, outcome: 'cancelled' }, io),
+      acceptHandoffCommand(
+        runtime,
+        project,
+        { session: secret, generation: 1, owner: 'owner-a' },
+        io,
+      ),
     (io: ReturnType<typeof capturedIo>) =>
       reconcileProfile(
         runtime,

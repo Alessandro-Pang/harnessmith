@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { supportedAgentNames } from '../../packages/cli/src/adapters/adapter-registry.js';
+import { defaultAgentNames } from '../../packages/cli/src/adapters/adapter-registry.js';
 import { withTemporaryWorkspace } from '../../packages/cli/src/temporary-resources/temporary-resource.js';
 
 type Check = (condition: unknown, message: string) => void;
@@ -29,8 +29,8 @@ export function checkAdapterSet(
   check: Check,
 ): void {
   check(
-    JSON.stringify(actual) === JSON.stringify(supportedAgentNames),
-    `${subject} did not cover every registered adapter: ${actual.join(', ')}`,
+    JSON.stringify(actual) === JSON.stringify(defaultAgentNames),
+    `${subject} did not cover every default adapter: ${actual.join(', ')}`,
   );
 }
 

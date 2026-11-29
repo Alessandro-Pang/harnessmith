@@ -172,7 +172,7 @@ test('the entry runs one unconditional startup command; the skill is the discove
 });
 
 test('startup rules retain progressive project discovery without copying its command sequence', () => {
-  const profile = agents.indexOf('profile.md');
+  const profile = agents.indexOf('profile-list');
   const personal = agents.indexOf('AGENTS.md', profile + 1);
   const bootstrap = agents.indexOf('bootstrap', personal + 1);
   assert.ok(profile >= 0 && personal > profile && bootstrap > personal);
@@ -190,12 +190,12 @@ test('startup rules retain progressive project discovery without copying its com
 test('startup requires a standalone bounded profile read as the first tool call', () => {
   assert.match(
     agents,
-    /首个工具调用.*只能.*profile\.md.*不得.*项目.*命令|首个工具调用.*只包含.*profile\.md.*不得.*合并/s,
+    /首个工具调用.*只能.*profile-list.*不得.*项目.*命令|首个工具调用.*只.*profile-list.*不得.*合并/s,
   );
 });
 
 test('operating model makes physical startup order explicit and distinct from logical discovery', () => {
-  assert.match(operatingModel, /物理.*启动.*顺序.*profile\.md.*AGENTS\.md.*bootstrap/s);
+  assert.match(operatingModel, /物理.*启动.*顺序.*profile-list.*AGENTS\.md.*bootstrap/s);
 });
 
 test('CLI architecture points at current source ownership and not stale package paths', () => {
@@ -222,7 +222,7 @@ test('CLI and search references keep low-frequency schemas, diagnostics, and rec
     'audit record',
     'task verify',
     'repository-map',
-    'memory repair',
+    'memory recover',
     'install-context.json',
     'recovery path',
   ]) {
@@ -302,7 +302,7 @@ test('background sidecars stay quiet while explicit Memory requests remain audit
 
 test('documentation states the real host-hook and source-of-truth boundaries', () => {
   assert.match(projectMemory, /Memory.*非权威|非权威.*Memory/s);
-  assert.match(architecture, /宿主事件 hook.*尚未提供/s);
+  assert.match(architecture, /PreCompact\/SessionEnd hook.*真实宿主投递仍是 not-measured/s);
   assert.match(architecture, /真实 Host Eval/s);
 });
 

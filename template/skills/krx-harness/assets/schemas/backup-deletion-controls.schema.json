@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:kyrbis:schema:backup-deletion-controls:v2",
+  "title": "Kyrbis portable deletion controls schema 2 (non-body tombstones; no sensitive narrative)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "schemaVersion", "kind", "controls", "controlDigest"],
+  "properties": {
+    "format": { "const": "kyrbis-deletion-controls" },
+    "schemaVersion": { "const": 2 },
+    "kind": { "const": "deletion-controls" },
+    "controls": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/control" }
+    },
+    "controlDigest": { "$ref": "#/$defs/digest" }
+  },
+  "$defs": {
+    "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace", "memoryId", "typedIdentity", "contentDigest", "deletedAt"],
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "pattern": "^(global|global:shared|project:prj_[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$"
+        },
+        "memoryId": { "type": "string", "pattern": "^mem_[a-f0-9]{32}$" },
+        "typedIdentity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "kind"],
+          "properties": {
+            "type": { "enum": ["input", "finding", "experience", "handoff", "working", "episode"] },
+            "kind": { "enum": ["input", "episode", "working", "distilled"] }
+          }
+        },
+        "parentContentDigest": { "$ref": "#/$defs/digest" },
+        "contentDigest": { "$ref": "#/$defs/digest" },
+        "deletedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}

@@ -1,0 +1,1125 @@
+{
+  "schemaVersion": 1,
+  "skillsRegistry": {
+    "package": "skills",
+    "version": "1.7.6",
+    "sourcePath": "node_modules/skills/docs/agents.md",
+    "repositoryUrl": "https://github.com/vercel-labs/skills",
+    "idCount": 79,
+    "digest": {
+      "algorithm": "sha256",
+      "canonicalization": "compact-json-array-of-ids-in-supported-agents-table-order-plus-lf",
+      "value": "sha256:202d94a2ddc7924d740686bb3c12e5cba78135b85daf3cf936b0698e5d946720"
+    }
+  },
+  "decisionSource": {
+    "path": "docs/design/2026-11-28-final-optimization-plan.md",
+    "section": "4.7"
+  },
+  "counts": {
+    "registryIds": 79,
+    "eligible": 47,
+    "excluded": 32,
+    "extensions": 1,
+    "defaultSet": 48
+  },
+  "reasonCodes": {
+    "dual-admission-verified": "全局 Skill 安装目标与宿主官方定义的用户全局 AGENTS.md 默认自动加载契约均于 2026-11-28 核验通过（双准入）",
+    "explicit-shared-extension": "用户显式加入的注册表外默认扩展；skillsAgentId=pi 仅用于调用 skills-cli 安装到共享 ~/.agents/skills，并附 DSH 官方发现证据",
+    "user-excluded-special": "用户明确排除，保留 special 适配但不进入默认集合；显式排除不等于否定宿主的其它原生规则能力",
+    "no-global-skill-target": "没有全局 Skill 安装目标，未通过双准入",
+    "not-independent-agent-host": "非独立 Agent/模型宿主或通用编排、平台工具",
+    "project-only-or-non-agents-global": "项目-only、手工规则清单或全局使用其它专用文件",
+    "host-config-change-or-discontinued": "需要额外修改宿主设置/自定义指令目录，或当前产品已停服",
+    "product-discontinued": "产品已终止服务，不提供本期默认支持",
+    "unverified-insufficient-evidence": "官方身份或全局 AGENTS.md 证据不足，保持 unverified 不合格"
+  },
+  "entries": [
+    {
+      "id": "aider-desk",
+      "label": "AiderDesk",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.aider-desk/rules/AGENTS.md",
+      "globalSkillsPath": "~/.aider-desk/skills",
+      "evidenceUrls": [
+        "https://github.com/magiksoft/aider-desk/blob/417b3e5e7fb09a8952427d142ed024a45a3aa250/src/main/task/task.ts"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "amp",
+      "label": "Amp",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/amp/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "~/.config/AGENTS.md"
+      ],
+      "globalSkillsPath": "~/.config/agents/skills",
+      "evidenceUrls": [
+        "https://ampcode.com/docs/customize/agents-md"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "replit",
+      "label": "Replit",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.config/agents/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "universal",
+      "label": "Universal",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "not-independent-agent-host",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.config/agents/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity App/IDE",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.gemini/AGENTS.md",
+      "globalSkillsPath": "~/.gemini/antigravity/skills",
+      "evidenceUrls": [
+        "https://antigravity.google/docs/rules/"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "与 antigravity-cli 共享 ~/.gemini/AGENTS.md 指令目标；instruction transaction 按 canonical target 去重"
+    },
+    {
+      "id": "antigravity-cli",
+      "label": "Antigravity CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.gemini/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "~/.gemini/config/AGENTS.md"
+      ],
+      "globalSkillsPath": "~/.gemini/antigravity-cli/skills",
+      "evidenceUrls": [
+        "https://antigravity.google/docs/rules/"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "与 antigravity 共享 ~/.gemini/AGENTS.md 指令目标；instruction transaction 按 canonical target 去重"
+    },
+    {
+      "id": "astrbot",
+      "label": "AstrBot",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "not-independent-agent-host",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.astrbot/data/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "autohand-code",
+      "label": "Autohand Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.autohand/AGENTS.md",
+      "globalSkillsPath": "~/.autohand/skills",
+      "evidenceUrls": [
+        "https://docs.autohand.ai/working-with-autohand-code/agents-md"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "augment",
+      "label": "Augment Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.augment/rules/AGENTS.md",
+      "globalSkillsPath": "~/.augment/skills",
+      "evidenceUrls": [
+        "https://docs.augmentcode.com/cli/rules"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "bob",
+      "label": "IBM Bob",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.bob/AGENTS.md",
+      "globalSkillsPath": "~/.bob/skills",
+      "evidenceUrls": [
+        "https://bob.ibm.com/docs/shell/configuration/configuring"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "claude-code",
+      "label": "Claude Code",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "user-excluded-special",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.claude/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "openclaw",
+      "label": "OpenClaw",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.openclaw/workspace/AGENTS.md",
+      "globalSkillsPath": "~/.openclaw/skills",
+      "evidenceUrls": [
+        "https://docs.openclaw.ai/concepts/agent-workspace"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "cline",
+      "label": "Cline",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.agents/AGENTS.md",
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://docs.cline.bot/features/cline-rules"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${CODEX_HOME:-~/.codex}/AGENTS.md",
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://developers.openai.com/codex/guides/agents-md/"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "dexto",
+      "label": "Dexto",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "host-config-change-or-discontinued",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "fx",
+      "label": "fx",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${FX_HOME:-~/.fx}/AGENTS.md",
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://fx.sh/docs/configure-fx/project-instructions"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "kimi-code-cli",
+      "label": "Kimi Code CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${KIMI_CODE_HOME:-~/.kimi-code}/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "~/.agents/AGENTS.md"
+      ],
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://moonshotai.github.io/kimi-code/en/customization/agents"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "loaf",
+      "label": "Loaf",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "not-independent-agent-host",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "pi",
+      "label": "Pi",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${PI_CODING_AGENT_DIR:-~/.pi/agent}/AGENTS.md",
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/configuration.md"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "sarvam-code",
+      "label": "Sarvam Code",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "unverified-insufficient-evidence",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "官方身份或全局 AGENTS.md 证据不足；保持不合格，以后只能凭新的官方证据重新评审"
+    },
+    {
+      "id": "warp",
+      "label": "Warp",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.agents/AGENTS.md",
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://docs.warp.dev/agents/cli/configuration"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "zed",
+      "label": "Zed Agent",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/zed/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "%APPDATA%\\Zed\\AGENTS.md"
+      ],
+      "globalSkillsPath": "~/.agents/skills",
+      "evidenceUrls": [
+        "https://zed.dev/docs/ai/instructions"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "codearts-agent",
+      "label": "CodeArts Agent",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.codeartsdoer/AGENTS.md",
+      "globalSkillsPath": "~/.codeartsdoer/skills",
+      "evidenceUrls": [
+        "https://support.huaweicloud.com/usermanual-codeartsagent/codeartsagent_ug_0019.html"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "codebuddy",
+      "label": "CodeBuddy Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.codebuddy/rules/AGENTS.md",
+      "globalSkillsPath": "~/.codebuddy/skills",
+      "evidenceUrls": [
+        "https://codebuddy.cn/docs/cli/codebuddy-dir"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "codemaker",
+      "label": "Codemaker",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "unverified-insufficient-evidence",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.codemaker/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "官方身份或全局 AGENTS.md 证据不足；保持不合格，以后只能凭新的官方证据重新评审"
+    },
+    {
+      "id": "codestudio",
+      "label": "BoldCreate（原 Code Studio）",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.boldcreate/AGENTS.md",
+      "globalSkillsPath": "~/.codestudio/skills",
+      "evidenceUrls": [
+        "https://docs.boldcreate.ai/cli/extensibility/project-context-and-instruction-files"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "更名产品（原 Code Studio）；沿用 skills-cli 原 ID，实现时锁定已核验的当前/legacy Skill 兼容路径"
+    },
+    {
+      "id": "command-code",
+      "label": "Command Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.commandcode/AGENTS.md",
+      "globalSkillsPath": "~/.commandcode/skills",
+      "evidenceUrls": [
+        "https://commandcode.ai/docs/memory"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "continue",
+      "label": "Continue",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.continue/rules/AGENTS.md",
+      "globalSkillsPath": "~/.continue/skills",
+      "evidenceUrls": [
+        "https://github.com/continuedev/continue/blob/main/core/config/markdown/loadMarkdownRules.ts"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "cortex",
+      "label": "Snowflake Cortex Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.snowflake/cortex/AGENTS.md",
+      "globalSkillsPath": "~/.snowflake/cortex/skills",
+      "evidenceUrls": [
+        "https://docs.snowflake.com/en/user-guide/cortex-code/cortex-code-desktop/instruction-files"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "crush",
+      "label": "Crush",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${XDG_CONFIG_HOME:-~/.config}/AGENTS.md",
+      "globalSkillsPath": "~/.config/crush/skills",
+      "evidenceUrls": [
+        "https://crush.charm.land/advanced/global-context/"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "cursor",
+      "label": "Cursor",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "user-excluded-special",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.cursor/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "deepagents",
+      "label": "Deep Agents Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.deepagents/agent/AGENTS.md",
+      "globalSkillsPath": "~/.deepagents/agent/skills",
+      "evidenceUrls": [
+        "https://docs.langchain.com/oss/deepagents/code/memory-and-skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "devin",
+      "label": "Devin CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/devin/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "%APPDATA%\\devin\\AGENTS.md"
+      ],
+      "globalSkillsPath": "~/.config/devin/skills",
+      "evidenceUrls": [
+        "https://docs.devin.ai/cli/extensibility/rules"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "与 windsurf 共享当前 Devin 指令路径"
+    },
+    {
+      "id": "droid",
+      "label": "Factory Droid",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.factory/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "~/.agents/",
+        "~/.agent/"
+      ],
+      "globalSkillsPath": "~/.factory/skills",
+      "evidenceUrls": [
+        "https://docs.factory.com/harness/agents-md"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "eve",
+      "label": "Eve",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "no-global-skill-target",
+      "globalAgentsPath": null,
+      "globalSkillsPath": null,
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "firebender",
+      "label": "Firebender",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "product-discontinued",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.firebender/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "forgecode",
+      "label": "ForgeCode",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/forge/AGENTS.md",
+      "globalSkillsPath": "~/.forge/skills",
+      "evidenceUrls": [
+        "https://github.com/tailcallhq/forgecode/blob/main/README.md"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "路径是 ~/forge/AGENTS.md（不是 ~/.forge）；实现前复核路径漂移"
+    },
+    {
+      "id": "gemini-cli",
+      "label": "Gemini CLI",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "host-config-change-or-discontinued",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.gemini/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "github-copilot",
+      "label": "GitHub Copilot",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "host-config-change-or-discontinued",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.copilot/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "goose",
+      "label": "goose",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/goose/AGENTS.md",
+      "globalSkillsPath": "~/.config/goose/skills",
+      "evidenceUrls": [
+        "https://goose-docs.ai/docs/guides/context-engineering/using-goosehints"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "grok",
+      "label": "Grok Build",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${GROK_HOME:-~/.grok}/AGENTS.md",
+      "globalSkillsPath": "~/.grok/skills",
+      "evidenceUrls": [
+        "https://docs.x.ai/build/features/project-rules"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "hermes-agent",
+      "label": "Hermes Agent",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.hermes/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "inference-sh",
+      "label": "inference.sh",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "not-independent-agent-host",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.inferencesh/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "jazz",
+      "label": "Jazz CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.agents/AGENTS.md",
+      "globalSkillsPath": "~/.jazz/skills",
+      "evidenceUrls": [
+        "https://github.com/lvndry/jazz/blob/main/docs/concepts/agents.md"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "junie",
+      "label": "Junie CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.junie/AGENTS.md",
+      "globalSkillsPath": "~/.junie/skills",
+      "evidenceUrls": [
+        "https://junie.jetbrains.com/docs/guidelines-and-memory.html"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "iflow-cli",
+      "label": "iFlow CLI",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "host-config-change-or-discontinued",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.iflow/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "kilo",
+      "label": "Kilo Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/kilo/AGENTS.md",
+      "globalSkillsPath": "~/.kilo/skills",
+      "evidenceUrls": [
+        "https://kilo.ai/docs/customize/custom-instructions"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "kimchi",
+      "label": "Kimchi Coding CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/kimchi/harness/AGENTS.md",
+      "globalSkillsPath": "~/.config/kimchi/harness/skills",
+      "evidenceUrls": [
+        "https://github.com/getkimchi/kimchi"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "kiro-cli",
+      "label": "Kiro CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.kiro/steering/AGENTS.md",
+      "globalSkillsPath": "~/.kiro/skills",
+      "evidenceUrls": [
+        "https://kiro.dev/docs/cli/steering/"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "kode",
+      "label": "Kode",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.kode/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "lingma",
+      "label": "Lingma",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.lingma/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "mcpjam",
+      "label": "MCPJam",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "not-independent-agent-host",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.mcpjam/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "minimax-code",
+      "label": "MiniMax Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${MINIMAX_DATA_DIR:-~/.minimax}/AGENTS.md",
+      "globalSkillsPath": "~/.minimax/skills",
+      "evidenceUrls": [
+        "https://github.com/MiniMax-AI/minimax-code/blob/main/packages/local-runtime-v2/src/service/turn-system/persistence/global-instructions.ts"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "mistral-vibe",
+      "label": "Mistral Vibe",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${VIBE_HOME:-~/.vibe}/AGENTS.md",
+      "globalSkillsPath": "~/.vibe/skills",
+      "evidenceUrls": [
+        "https://docs.mistral.ai/vibe/code/cli/agents"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "moxby",
+      "label": "Moxby",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "unverified-insufficient-evidence",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.moxby/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "官方身份或全局 AGENTS.md 证据不足；保持不合格，以后只能凭新的官方证据重新评审"
+    },
+    {
+      "id": "mux",
+      "label": "Xum（原 Mux）",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.xum/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "~/.mux/AGENTS.md"
+      ],
+      "globalSkillsPath": "~/.mux/skills",
+      "evidenceUrls": [
+        "https://xum.cdr.dev/agents/instruction-files"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "更名产品（Xum，原 Mux）；旧 Mux 路径为 ~/.mux/AGENTS.md；沿用 skills-cli 原 ID"
+    },
+    {
+      "id": "opencode",
+      "label": "OpenCode",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/opencode/AGENTS.md",
+      "globalSkillsPath": "~/.config/opencode/skills",
+      "evidenceUrls": [
+        "https://opencode.ai/docs/rules/"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "OPENCODE_CONFIG_DIR 不得迁移该 always-on 指令入口"
+    },
+    {
+      "id": "openhands",
+      "label": "OpenHands",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.openhands/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "ona",
+      "label": "Ona",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.ona/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "posit-assistant",
+      "label": "Posit Assistant",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.posit/assistant/AGENTS.md",
+      "globalSkillsPath": "~/.posit/assistant/skills",
+      "evidenceUrls": [
+        "https://assistant.posit.co/docs/features/memory"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "qoder",
+      "label": "Qoder CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.qoder/AGENTS.md",
+      "globalSkillsPath": "~/.qoder/skills",
+      "evidenceUrls": [
+        "https://docs.qoder.com/cli/memory"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "qoder-cn",
+      "label": "Qoder CLI CN",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.qoder-cn/AGENTS.md",
+      "globalSkillsPath": "~/.qoder-cn/skills",
+      "evidenceUrls": [
+        "https://docs.qoder.cn/en/cli/memory"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "qwen-code",
+      "label": "Qwen Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${QWEN_HOME:-~/.qwen}/AGENTS.md",
+      "globalSkillsPath": "~/.qwen/skills",
+      "evidenceUrls": [
+        "https://github.com/QwenLM/qwen-code/blob/main/packages/core/src/memory/memoryDiscovery.ts"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "reasonix",
+      "label": "Reasonix",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "${REASONIX_HOME:-~/.reasonix}/AGENTS.md",
+      "globalSkillsPath": "~/.reasonix/skills",
+      "evidenceUrls": [
+        "https://github.com/esengine/DeepSeek-Reasonix/blob/main-v2/docs/SESSION_MEMORY_RETRIEVAL.md"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "rovodev",
+      "label": "Rovo Dev CLI",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.rovodev/AGENTS.md",
+      "globalSkillsPath": "~/.rovodev/skills",
+      "evidenceUrls": [
+        "https://support.atlassian.com/rovo/docs/use-memory-in-rovo-dev-cli/"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "roo",
+      "label": "Roo Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.roo/rules/AGENTS.md",
+      "globalSkillsPath": "~/.roo/skills",
+      "evidenceUrls": [
+        "https://docs.roocode.com/features/custom-instructions"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "tabnine-cli",
+      "label": "Tabnine CLI",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.tabnine/agent/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "terramind",
+      "label": "Terramind",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "unverified-insufficient-evidence",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.terramind/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "官方身份或全局 AGENTS.md 证据不足；保持不合格，以后只能凭新的官方证据重新评审"
+    },
+    {
+      "id": "tinycloud",
+      "label": "Tinycloud",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "not-independent-agent-host",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.tinycloud/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "trae",
+      "label": "Trae",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.trae/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "trae-cn",
+      "label": "Trae CN",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.trae-cn/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "windsurf",
+      "label": "Devin Desktop（原 Windsurf）",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.config/devin/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "%APPDATA%\\devin\\AGENTS.md"
+      ],
+      "globalSkillsPath": "~/.codeium/windsurf/skills",
+      "evidenceUrls": [
+        "https://docs.devin.ai/cli/extensibility/rules"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "更名产品（Devin Desktop，原 Windsurf）；与 devin 共享当前 Devin 指令路径；沿用 skills-cli 原 ID"
+    },
+    {
+      "id": "zcode",
+      "label": "ZCode",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.zcode/AGENTS.md",
+      "globalSkillsPath": "~/.zcode/skills",
+      "evidenceUrls": [
+        "https://zcode.z.ai/en/docs/agents"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "zencoder",
+      "label": "Zencoder",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.zencoder/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "zenflow",
+      "label": "Zenflow",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "not-independent-agent-host",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.zencoder/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "neovate",
+      "label": "Neovate Code",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "dual-admission-verified",
+      "globalAgentsPath": "~/.neovate/AGENTS.md",
+      "globalSkillsPath": "~/.neovate/skills",
+      "evidenceUrls": [
+        "https://neovateai.dev/docs/rules"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "pochi",
+      "label": "Pochi",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.pochi/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "promptscript",
+      "label": "PromptScript",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "no-global-skill-target",
+      "globalAgentsPath": null,
+      "globalSkillsPath": null,
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    },
+    {
+      "id": "adal",
+      "label": "AdaL",
+      "eligible": false,
+      "default": false,
+      "reasonCode": "project-only-or-non-agents-global",
+      "globalAgentsPath": null,
+      "globalSkillsPath": "~/.adal/skills",
+      "evidenceUrls": [
+        "https://github.com/vercel-labs/skills"
+      ],
+      "verifiedAt": "2026-11-28"
+    }
+  ],
+  "extensions": [
+    {
+      "id": "deepseek",
+      "label": "DeepSeek Harness",
+      "inRegistry": false,
+      "skillsAgentId": "pi",
+      "eligible": true,
+      "default": true,
+      "reasonCode": "explicit-shared-extension",
+      "globalAgentsPath": "${DSH_HOME:-~/.dsh}/AGENTS.md",
+      "alternateGlobalAgentsPaths": [
+        "${DSH_AGENTS_HOME:-~/.agents}/AGENTS.md"
+      ],
+      "globalSkillsPath": "${DSH_AGENTS_HOME:-~/.agents}/skills",
+      "evidenceUrls": [
+        "https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/context/agent-instructions/README.md",
+        "https://deepseek-harness.github.io/deepseek-harness/en/reference/subsystems/skills"
+      ],
+      "verifiedAt": "2026-11-28",
+      "note": "DSH 处于 developer preview；默认声明必须绑定已核验版本/revision，版本漂移需重新验证。skillsAgentId=pi 只是显式安装调用映射，不宣称 skills-cli 已提供 DeepSeek ID"
+    }
+  ]
+}

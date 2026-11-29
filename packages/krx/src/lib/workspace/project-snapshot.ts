@@ -1,19 +1,7 @@
-import { createHash } from 'node:crypto';
-import {
-  closeSync,
-  constants,
-  existsSync,
-  lstatSync,
-  openSync,
-  readlinkSync,
-  readSync,
-  statSync,
-} from 'node:fs';
-import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
-import { digestPath } from '@kyrbis/shared/filesystem/digest';
+import { existsSync, statSync } from 'node:fs';
+import { basename, dirname, join, parse, resolve } from 'node:path';
 import { canonicalPath } from '@kyrbis/shared/filesystem/path';
-import type { ProjectSnapshot, Runtime } from '../../types.js';
-import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
+import type { ProjectSnapshot } from '../../types.js';
 import {
   createProjectGitBudget,
   type ProjectGitBudget,
@@ -22,8 +10,28 @@ import {
   projectGitRaw,
 } from './project-git.js';
 import { packageManager, packageScripts } from './project-package.js';
+import {
+  localWorkspaceDigest,
+  type WorkspaceDigestReport,
+  workspaceDigest,
+  workspaceDigestByteLimit,
+  workspaceDigestFileLimit,
+} from './project-workspace-digest.js';
 
 export type { ProjectSnapshotOptions } from './project-git.js';
+export {
+  workspaceDigestByteLimit,
+  workspaceDigestFileLimit,
+} from './project-workspace-digest.js';
+
+export const statusRawByteLimit = 1024 * 1024;
+
+export interface ProjectSnapshotBudgetResult {
+  snapshot: ProjectSnapshot;
+  workspace: WorkspaceDigestReport;
+  statusRawBytes: number;
+  statusRawByteLimit: number;
+}
 
 function projectLocation(
   input: string,
@@ -54,116 +62,6 @@ export function resolveProjectRoot(
   return projectLocation(input, createProjectGitBudget(options)).root;
 }
 
-const workspaceBudget = {
-  maxFiles: 100_000,
-  maxBytes: 512 * 1024 * 1024,
-  maxFileBytes: 128 * 1024 * 1024,
-  maxDurationMs: 30_000,
-};
-
-function hashFile(path: string, hash: ReturnType<typeof createHash>, deadline: number): number {
-  const stat = lstatSync(path);
-  if (stat.size > workspaceBudget.maxFileBytes) throw new Error('Workspace file budget exceeded');
-  const descriptor = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
-  const buffer = Buffer.allocUnsafe(64 * 1024);
-  let bytes = 0;
-  try {
-    while (true) {
-      if (Date.now() > deadline) throw new Error('Workspace digest time budget exceeded');
-      const length = readSync(descriptor, buffer, 0, buffer.length, null);
-      if (length === 0) return bytes;
-      bytes += length;
-      if (bytes > workspaceBudget.maxFileBytes) throw new Error('Workspace file budget exceeded');
-      hash.update(buffer.subarray(0, length));
-    }
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
-function changedPaths(status: Buffer): string[] {
-  const entries = status.toString('utf8').split('\0');
-  const paths = new Set<string>();
-  for (let index = 0; index < entries.length; index += 1) {
-    const entry = entries[index];
-    if (!entry) continue;
-    const state = entry.slice(0, 2);
-    paths.add(entry.slice(3));
-    const renamedPath = entries[index + 1];
-    if (/[RC]/.test(state) && renamedPath) {
-      index += 1;
-      paths.add(renamedPath);
-    }
-  }
-  return [...paths].sort();
-}
-
-function workspaceDigest(root: string, budget: ProjectGitBudget): string | null {
-  const status = projectGitRaw(
-    root,
-    ['status', '--porcelain=v1', '-z', '--untracked-files=all'],
-    budget,
-  );
-  const indexState = projectGitRaw(
-    root,
-    ['diff', '--cached', '--raw', '--no-abbrev', '-z'],
-    budget,
-  );
-  if (!status || !indexState) return null;
-  try {
-    const hash = createHash('sha256');
-    const deadline = Date.now() + workspaceBudget.maxDurationMs;
-    let bytes = status.length + indexState.length;
-    const paths = changedPaths(status);
-    if (paths.length > workspaceBudget.maxFiles) return null;
-    hash.update('harness-workspace-v1\0');
-    hash.update(status);
-    hash.update('\0index\0');
-    hash.update(indexState);
-    for (const name of paths) {
-      if (Date.now() > deadline) return null;
-      hash.update(`path:${name}\0`);
-      const path = resolve(root, name);
-      const route = relative(root, path);
-      if (route === '..' || route.startsWith(`..${sep}`) || isAbsolute(route)) {
-        hash.update('unsafe\0');
-        continue;
-      }
-      if (!existsSync(path)) {
-        hash.update('missing\0');
-        continue;
-      }
-      const stat = lstatSync(path);
-      if (stat.isFile()) {
-        hash.update(`file:${stat.mode & 0o777}:${stat.size}\0`);
-        bytes += hashFile(path, hash, deadline);
-        if (bytes > workspaceBudget.maxBytes) return null;
-      } else if (stat.isSymbolicLink()) {
-        hash.update(`symlink:${readlinkSync(path)}\0`);
-      } else if (stat.isDirectory()) hash.update('directory\0');
-      else hash.update('other\0');
-    }
-    return `sha256:${hash.digest('hex')}`;
-  } catch {
-    return null;
-  }
-}
-
-function localWorkspaceDigest(root: string): string | null {
-  try {
-    const digest = digestPath(root, {
-      exclude: (path) =>
-        path === '.git' ||
-        path.startsWith(`.git${sep}`) ||
-        path === '.agent-docs' ||
-        path.startsWith(`.agent-docs${sep}`),
-    });
-    return digest ? `sha256:${digest}` : null;
-  } catch {
-    return null;
-  }
-}
-
 function nearestAgents(start: string, stop: string): string[] {
   const files: string[] = [];
   let current = resolve(start);
@@ -177,53 +75,52 @@ function nearestAgents(start: string, stop: string): string[] {
   return files;
 }
 
-function snapshotMemory(root: string, runtime?: Runtime): ProjectSnapshot['memory'] {
-  if (runtime) {
-    const context = resolveProjectMemoryContext(runtime, root);
-    const memoryRoot = context.memoryRoot;
-    const exists = existsSync(memoryRoot);
-    return {
-      root: memoryRoot,
-      exists,
-      initialized:
-        context.resolution !== 'conflict' &&
-        exists &&
-        existsSync(join(memoryRoot, 'README.md')) &&
-        existsSync(join(memoryRoot, 'core.md')),
-    };
-  }
-  // Without a runtime only a projection symlink can expose Memory; a real
-  // directory at the projection path is unmanaged content, never read.
+function snapshotMemory(root: string, options: ProjectSnapshotOptions): ProjectSnapshot['memory'] {
+  if (options.memorySnapshot) return options.memorySnapshot(root, options.runtime);
+  // No Memory provider injected: report the conventional projection path as
+  // uninitialized. Callers that need the real Memory state inject the
+  // memory-owned provider; the workspace area never reads Memory itself.
   const link = join(root, '.agent-docs');
-  let projected = false;
-  try {
-    projected = lstatSync(link).isSymbolicLink() && existsSync(link);
-  } catch {
-    // Absent link: nothing is projected.
-  }
-  return {
-    root: link,
-    exists: existsSync(link),
-    initialized:
-      projected && existsSync(join(link, 'README.md')) && existsSync(join(link, 'core.md')),
-  };
+  return { root: link, exists: existsSync(link), initialized: false };
 }
 
-export function projectSnapshot(
-  input = process.cwd(),
-  options: ProjectSnapshotOptions = {},
-): ProjectSnapshot {
+function computeProjectSnapshot(
+  input: string,
+  options: ProjectSnapshotOptions,
+): ProjectSnapshotBudgetResult {
   const budget = createProjectGitBudget(options);
   const { requested, repository, root } = projectLocation(input, budget);
-  const status = repository ? projectGit(root, ['status', '--short'], budget) : null;
+  const statusRaw = repository ? projectGitRaw(root, ['status', '--short'], budget) : null;
+  const status = statusRaw?.toString('utf8').trim() ?? null;
+  const statusRawBytes = statusRaw?.length ?? 0;
   const branch = repository ? projectGit(root, ['branch', '--show-current'], budget) : null;
   const head = repository ? projectGit(root, ['rev-parse', '--short=12', 'HEAD'], budget) : null;
-  const workspace = budget.exhausted
-    ? null
-    : repository
-      ? workspaceDigest(root, budget)
-      : localWorkspaceDigest(root);
-  return {
+  let workspace: WorkspaceDigestReport;
+  if (budget.exhausted) {
+    workspace = {
+      status: 'unavailable',
+      digest: null,
+      changedFiles: 0,
+      bytesHashed: 0,
+      fileLimit: workspaceDigestFileLimit,
+      byteLimit: workspaceDigestByteLimit,
+      reason: 'Git budget exhausted before the workspace digest could be computed',
+    };
+  } else if (repository) {
+    workspace = workspaceDigest(root, budget);
+  } else {
+    const digest = localWorkspaceDigest(root);
+    workspace = {
+      status: digest ? 'ok' : 'unavailable',
+      digest,
+      changedFiles: 0,
+      bytesHashed: 0,
+      fileLimit: workspaceDigestFileLimit,
+      byteLimit: workspaceDigestByteLimit,
+      reason: digest ? null : 'Local workspace digest is unavailable',
+    };
+  }
+  const snapshot: ProjectSnapshot = {
     requested,
     root,
     name: basename(root),
@@ -231,11 +128,11 @@ export function projectSnapshot(
     branch,
     head,
     dirty: status === null ? null : status.length > 0,
-    workspaceDigest: workspace,
+    workspaceDigest: workspace.digest,
     status: status ? status.split(/\r?\n/) : [],
     agents: nearestAgents(requested, root),
     docs: existsSync(join(root, 'docs')),
-    memory: snapshotMemory(root, options.runtime),
+    memory: snapshotMemory(root, options),
     packageManager: packageManager(root),
     packageScripts: packageScripts(root),
     manifests: [
@@ -247,4 +144,24 @@ export function projectSnapshot(
       'Taskfile.yml',
     ].filter((name) => existsSync(join(root, name))),
   };
+  return { snapshot, workspace, statusRawBytes, statusRawByteLimit };
+}
+
+/**
+ * Snapshot plus the structured workspace/status budget report. Bootstrap uses
+ * this so the workspace digest is computed once and shared with task acceptance
+ * freshness, and budget exhaustion is reported instead of hidden behind a null.
+ */
+export function projectSnapshotWithBudget(
+  input = process.cwd(),
+  options: ProjectSnapshotOptions = {},
+): ProjectSnapshotBudgetResult {
+  return computeProjectSnapshot(input, options);
+}
+
+export function projectSnapshot(
+  input = process.cwd(),
+  options: ProjectSnapshotOptions = {},
+): ProjectSnapshot {
+  return computeProjectSnapshot(input, options).snapshot;
 }

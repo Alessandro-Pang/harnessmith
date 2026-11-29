@@ -5,16 +5,15 @@ import { readGitBackupState } from './git-backup-store.js';
 
 const taskWrites = new Set(['init', 'checkpoint', 'accept', 'verify', 'close']);
 const memoryWrites = new Set([
-  'capture-input',
-  'capture-experience',
-  'capture-finding',
-  'handoff',
-  'close-handoff',
-  'close-input',
+  'capture',
+  'capture-handoff',
+  'shared-write',
+  'recover',
   'supersede',
   'archive',
+  'close',
 ]);
-const confirmedMemoryWrites = new Set(['repair', 'curate']);
+const confirmedMemoryWrites = new Set(['curate']);
 
 function option(args: string[], name: string): string | undefined {
   const index = args.indexOf(name);

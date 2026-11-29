@@ -16,7 +16,7 @@
 | UI/Figma/设计系统 | `<path>` |
 | API/数据库/部署 | `<path>` |
 | 发布或迁移 | `<path>` |
-| 历史输入、交接或工作状态 | `.agent-docs/core.md`，再按 `memory:` 引用读取 |
+| 历史输入、交接或工作状态 | 中央项目 Memory：`krx bootstrap` 摘要，再按 `memory:` 引用读取（可选 `.agent-docs` projection） |
 
 ## 验证与完成
 

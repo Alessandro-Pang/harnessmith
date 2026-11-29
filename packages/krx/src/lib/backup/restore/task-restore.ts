@@ -1,128 +1,26 @@
-import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Runtime, TaskRecord } from '../../../types.js';
-import { toSlug } from '../../contract/slug.js';
+import type { Io, Runtime, TaskRecord } from '../../../types.js';
+import { withMemoryLock } from '../../filesystem/memory-lock.js';
 import { escapeCoreLabel, upsertCoreReference } from '../../memory/core/memory-core.js';
-import { assertPortableTaskId, now, progressDocument } from '../../task/task-model.js';
-import { readTask, taskDirectory, taskPath } from '../../task/task-store.js';
+import { readMemoryDocument } from '../../memory/core/memory-path.js';
+import { validateMemoryPreflight } from '../../memory/core/memory-preflight.js';
+import { writeValidated } from '../../memory/core/memory-write.js';
+import { captureHandoffStorage } from '../../memory/handoff/handoff-store.js';
+import { centralProjectTaskRoot } from '../../memory/project/central-store.js';
+import { resolveProjectMemoryContext } from '../../memory/project/project-memory-context.js';
+import { initializeTaskStoreSkeleton } from '../../project/task-store-skeleton.js';
+import { now, progressDocument } from '../../task/task-model.js';
+import { readTask, taskDirectory, taskPath, writeTaskWithProgress } from '../../task/task-store.js';
 import { projectSnapshot } from '../../workspace/project-snapshot.js';
-import type { BackupResourceContent } from '../bundle/backup-contract.js';
+import type { BackupResourceContent, InspectedBackup } from '../bundle/backup-contract.js';
+import { readHandoffTransferBrief, restoredHandoffOptions } from '../bundle/handoff-transfer.js';
 import type { TaskTransferBrief } from '../bundle/task-transfer.js';
-
-const briefKeys = new Set([
-  'format',
-  'schemaVersion',
-  'sourceTaskId',
-  'objective',
-  'nextAction',
-  'acceptance',
-  'checkpoints',
-]);
-
-function exactKeys(value: Record<string, unknown>, allowed: Set<string>): boolean {
-  return Object.keys(value).every((key) => allowed.has(key));
-}
-
-export function readTransferBrief(resource: BackupResourceContent): TaskTransferBrief {
-  const value = JSON.parse(resource.content) as Record<string, unknown>;
-  if (
-    value.format !== 'kyrbis-task-transfer' ||
-    value.schemaVersion !== 1 ||
-    !exactKeys(value, briefKeys) ||
-    typeof value.sourceTaskId !== 'string' ||
-    typeof value.objective !== 'string' ||
-    !value.objective.trim() ||
-    typeof value.nextAction !== 'string' ||
-    !Array.isArray(value.acceptance) ||
-    value.acceptance.length === 0 ||
-    !Array.isArray(value.checkpoints)
-  ) {
-    throw new Error(`Invalid task transfer brief: ${resource.path}`);
-  }
-  assertPortableTaskId(value.sourceTaskId);
-  const criterionIds = new Set<string>();
-  const acceptance = value.acceptance.map((candidate) => {
-    if (typeof candidate !== 'object' || candidate === null) {
-      throw new Error(`Invalid transfer acceptance: ${resource.path}`);
-    }
-    const item = candidate as Record<string, unknown>;
-    if (
-      !exactKeys(item, new Set(['id', 'description'])) ||
-      typeof item.id !== 'string' ||
-      !item.id ||
-      criterionIds.has(item.id) ||
-      typeof item.description !== 'string' ||
-      !item.description.trim()
-    ) {
-      throw new Error(`Invalid transfer acceptance: ${resource.path}`);
-    }
-    criterionIds.add(item.id);
-    return { id: item.id, description: item.description };
-  });
-  const checkpoints = value.checkpoints.map((candidate) => {
-    if (typeof candidate !== 'object' || candidate === null) {
-      throw new Error(`Invalid transfer checkpoint: ${resource.path}`);
-    }
-    const item = candidate as Record<string, unknown>;
-    if (
-      !exactKeys(item, new Set(['time', 'summary', 'nextAction'])) ||
-      typeof item.time !== 'string' ||
-      typeof item.summary !== 'string' ||
-      (item.nextAction !== undefined && typeof item.nextAction !== 'string')
-    ) {
-      throw new Error(`Invalid transfer checkpoint: ${resource.path}`);
-    }
-    return {
-      time: item.time,
-      summary: item.summary,
-      ...(typeof item.nextAction === 'string' ? { nextAction: item.nextAction } : {}),
-    };
-  });
-  return {
-    format: 'kyrbis-task-transfer',
-    schemaVersion: 1,
-    sourceTaskId: value.sourceTaskId,
-    objective: value.objective,
-    nextAction: value.nextAction,
-    acceptance,
-    checkpoints,
-  };
-}
-
-export function transferTaskId(
-  bundleDigest: string,
-  sourceTaskId: string,
-  objective: string,
-): string {
-  const digest = createHash('sha256').update(`${bundleDigest}\0${sourceTaskId}`).digest('hex');
-  const slug = toSlug(objective, { fallback: 'task', normalize: false, localeLowercase: true });
-  const id = `transfer-${digest.slice(0, 12)}-${slug}`;
-  assertPortableTaskId(id);
-  return id;
-}
-
-export function transferMatchesExisting(
-  projectRoot: string,
-  newTaskId: string,
-  brief: TaskTransferBrief,
-  memoryRoot: string,
-): boolean {
-  const task = readTask(projectRoot, newTaskId, memoryRoot).value;
-  return (
-    task.status === 'in_progress' &&
-    task.checkpoints.length === 0 &&
-    task.objective === brief.objective &&
-    task.nextAction === brief.nextAction &&
-    task.acceptance.length === brief.acceptance.length &&
-    task.acceptance.every(
-      (criterion, index) =>
-        criterion.status === 'pending' &&
-        criterion.evidence.length === 0 &&
-        criterion.id === brief.acceptance[index]?.id &&
-        criterion.description === brief.acceptance[index]?.description,
-    )
-  );
-}
+import {
+  readTransferBrief,
+  transferMatchesExisting,
+  transferTaskId,
+} from './task-transfer-brief.js';
 
 export function transferredTaskEntries(
   runtime: Runtime,
@@ -132,21 +30,33 @@ export function transferredTaskEntries(
   core: string,
   memoryRoot: string,
 ): { entries: Array<{ path: string; content: string }>; core: string; task: TaskRecord } {
+  // Restore binds a fresh local identity: the target binding's projectId and
+  // workspaceId plus the target baseline. Source acceptance status, evidence
+  // and dependency edges are never inherited; blockedBy resets to empty because
+  // source task ids do not exist in the target store.
+  const context = resolveProjectMemoryContext(runtime, projectRoot);
+  if (context.resolution !== 'bound' || !context.projectId || !context.workspaceId) {
+    throw new Error('Task restore requires a bound central project identity');
+  }
   const created = now();
   const snapshot = projectSnapshot(projectRoot);
   const task: TaskRecord = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     id: newTaskId,
     objective: brief.objective,
     status: 'in_progress',
     created,
     updated: created,
     projectRoot,
+    projectId: context.projectId,
+    workspaceId: context.workspaceId,
     nextAction: brief.nextAction,
     baseline: { branch: snapshot.branch, head: snapshot.head, dirty: snapshot.dirty },
-    acceptance: brief.acceptance.map(({ id, description }) => ({
+    blockedBy: [],
+    acceptance: brief.acceptance.map(({ id, description, verifier }) => ({
       id,
       description,
+      ...(verifier === undefined ? {} : { verifier }),
       status: 'pending',
       evidence: [],
     })),
@@ -182,4 +92,121 @@ export function transferredTaskEntries(
     ),
     task,
   };
+}
+
+const closedTaskHistoryResource = /^_archive\/\d{4}\/\d{2}\/closed-tasks\/[^/]+\.json$/;
+
+function isTaskTransfer(resource: BackupResourceContent): boolean {
+  if (resource.role !== 'transfer-brief') return false;
+  try {
+    return (JSON.parse(resource.content) as { format?: unknown }).format === 'kyrbis-task-transfer';
+  } catch {
+    return false;
+  }
+}
+
+function isHandoffTransfer(resource: BackupResourceContent): boolean {
+  if (resource.role !== 'transfer-brief') return false;
+  try {
+    return (
+      (JSON.parse(resource.content) as { format?: unknown }).format === 'kyrbis-handoff-transfer'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Restore the file-based Task work-state into the independent central Task store
+ * (`projects/<id>/tasks`), never the schema 2 Memory root (WP1 Task/Backup
+ * integration). Active transfer briefs create fresh local Tasks bound to the
+ * target identity; closed history is archived beside them; active handoff briefs
+ * are re-captured through the schema 2 storage writer after the Tasks exist.
+ * Idempotent: an exactly matching existing transfer is left untouched.
+ */
+export function restoreTaskWorkState(
+  runtime: Runtime,
+  inspected: InspectedBackup,
+  projectRoot: string,
+  io: Io,
+): { taskIds: string[]; handoffs: number } {
+  const context = resolveProjectMemoryContext(runtime, projectRoot);
+  if (context.resolution !== 'bound' || !context.projectId) {
+    throw new Error('Task restore requires a bound central project identity');
+  }
+  const taskRoot = centralProjectTaskRoot(runtime, context.projectId);
+  initializeTaskStoreSkeleton(runtime, projectRoot, taskRoot);
+  const bundleDigest = inspected.manifest.bundleDigest;
+  const taskIds: string[] = [];
+  const transferBriefs = new Map<string, TaskTransferBrief>();
+  const core = readMemoryDocument(join(taskRoot, 'core.md'));
+
+  for (const resource of inspected.resources) {
+    if (!isTaskTransfer(resource)) continue;
+    const brief = readTransferBrief(resource);
+    if (resource.path !== `transfer/${brief.sourceTaskId}.json`) {
+      throw new Error(`Restore has conflicts: ${resource.path} (transfer-identity-mismatch)`);
+    }
+    transferBriefs.set(brief.sourceTaskId, brief);
+    const taskId = transferTaskId(bundleDigest, brief.sourceTaskId, brief.objective);
+    const targetPath = taskPath(projectRoot, taskId, taskRoot);
+    if (existsSync(targetPath)) {
+      if (!transferMatchesExisting(projectRoot, taskId, brief, taskRoot)) {
+        throw new Error(`Restore has conflicts: ${targetPath} (task-target-conflict)`);
+      }
+      taskIds.push(taskId);
+      continue;
+    }
+    const restored = transferredTaskEntries(runtime, projectRoot, brief, taskId, core, taskRoot);
+    const progressFile = join(taskDirectory(projectRoot, taskId, taskRoot), 'progress.md');
+    const progressContent =
+      restored.entries[1]?.content ?? progressDocument(restored.task, runtime.owner);
+    writeTaskWithProgress(targetPath, restored.task, progressFile, progressContent, io, taskRoot);
+    taskIds.push(taskId);
+  }
+
+  const closedHistory = inspected.resources.filter((resource) =>
+    closedTaskHistoryResource.test(resource.path),
+  );
+  if (closedHistory.length > 0) {
+    withMemoryLock(
+      taskRoot,
+      () => {
+        validateMemoryPreflight(taskRoot, 'task');
+        const entries = closedHistory
+          .filter((resource) => !existsSync(join(taskRoot, resource.path)))
+          .map((resource) => ({ path: join(taskRoot, resource.path), content: resource.content }));
+        if (entries.length > 0) writeValidated(taskRoot, entries, io, { rootKind: 'task' });
+      },
+      [],
+      { requireExisting: true },
+    );
+  }
+
+  let handoffs = 0;
+  for (const resource of inspected.resources) {
+    if (!isHandoffTransfer(resource)) continue;
+    const brief = readHandoffTransferBrief(resource);
+    const taskBrief = transferBriefs.get(brief.sourceTaskId);
+    if (!taskBrief) {
+      throw new Error(`Restore has conflicts: ${resource.path} (handoff-task-transfer-missing)`);
+    }
+    if (brief.nextAction.trim() !== taskBrief.nextAction.trim()) {
+      throw new Error(`Restore has conflicts: ${resource.path} (handoff-task-drift)`);
+    }
+    const taskId = transferTaskId(bundleDigest, brief.sourceTaskId, taskBrief.objective);
+    const readTaskBinding = (id: string) => {
+      const task = readTask(projectRoot, id, taskRoot).value;
+      return { status: task.status, nextAction: task.nextAction };
+    };
+    captureHandoffStorage(
+      runtime,
+      projectRoot,
+      restoredHandoffOptions(brief, taskId, bundleDigest),
+      io,
+      { readTaskBinding },
+    );
+    handoffs += 1;
+  }
+  return { taskIds, handoffs };
 }

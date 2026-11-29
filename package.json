@@ -67,7 +67,7 @@
     "format:check": "biome format --config-path config/biome.json packages scripts evals bin .husky config apps/docs/site/.vitepress package.json tsconfig.json",
     "commitlint": "commitlint --config config/commitlint.config.mjs",
     "build": "pnpm run build:emit && pnpm run typecheck",
-    "build:emit": "node scripts/build/clean-dist.mjs && tsup --config config/tsup.config.ts && tsc -p config/tsconfig.public-api.json",
+    "build:emit": "node scripts/build/build-emit.mjs",
     "check": "pnpm run lint && pnpm run format:check && pnpm run lint:md && pnpm run typecheck && pnpm run quality:dead-code && pnpm run quality:secrets",
     "check:docs": "node --import tsx scripts/preflight/preflight.ts docs",
     "docs:dev": "vitepress dev apps/docs/site",

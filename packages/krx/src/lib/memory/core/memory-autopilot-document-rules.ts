@@ -70,7 +70,7 @@ function validateReservedDocumentIdentity(
   const expected =
     name === 'README.md' || name === 'core.md'
       ? { type: 'agent-memory-index', kind: 'index', status: 'active' }
-      : name === 'profile.md' && rootKind !== 'project'
+      : name === 'profile.md' && rootKind !== 'project' && rootKind !== 'task'
         ? { type: 'user-profile', kind: 'distilled', status: 'active' }
         : undefined;
   if (!expected) return 0;
@@ -127,20 +127,23 @@ function validateCoreStructure(
     'Recent Handoffs',
     'User Profile',
   ] as const;
-  const counts = new Map(
-    sections.map((section) => [
-      section,
-      lines.filter((line) => isAtxHeading(line, 2, section)).length,
-    ]),
-  );
-  for (const section of sections) {
+  const taskSections = [
+    'Active Work',
+    'Blocked / Waiting',
+    'Recent Checkpoints',
+    'Recovery Handoffs',
+  ] as const;
+  const counted = (section: string) =>
+    lines.filter((line) => isAtxHeading(line, 2, section)).length;
+  const counts = new Map(sections.map((section) => [section, counted(section)]));
+  for (const section of [...sections, ...taskSections]) {
     for (const line of lines.filter((line) => isAtxHeading(line, 2, section))) {
       if (line !== `## ${section}`) {
         io.error(`Memory core section must use its canonical heading: ${section}: ${path}`);
         failures += 1;
       }
     }
-    if ((counts.get(section) || 0) > 1) {
+    if (counted(section) > 1) {
       io.error(`Memory core section must appear exactly once: ${section}: ${path}`);
       failures += 1;
     }
@@ -154,17 +157,28 @@ function validateCoreStructure(
     active === 1 && important === 1 && distilled === 1 && recent === 1 && profile === 0;
   const globalShape =
     profile === 1 && active === 0 && important === 0 && distilled === 0 && recent === 0;
+  // The independent Task work-state core routes active work, blockers,
+  // checkpoints and Memory-side handoff claims; it is not a Memory fact index.
+  const taskShape =
+    active === 1 &&
+    important === 0 &&
+    distilled === 0 &&
+    recent === 0 &&
+    profile === 0 &&
+    taskSections.every((section) => counted(section) === 1);
   const validShape =
     rootKind === 'project'
       ? projectShape
       : rootKind === 'global'
         ? globalShape
-        : projectShape !== globalShape;
+        : rootKind === 'task'
+          ? taskShape
+          : projectShape !== globalShape;
   if (!validShape) {
     io.error(`Memory core does not match the ${rootKind} managed section layout: ${path}`);
     failures += 1;
   }
-  failures += validateMemoryCoreContract(path, content, body, io);
+  failures += validateMemoryCoreContract(path, content, body, io, rootKind);
   return failures;
 }
 

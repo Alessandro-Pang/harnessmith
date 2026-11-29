@@ -20,7 +20,7 @@
         "Project files are not modified during the one-shot inspection."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory.test.ts#global memory initialization is idempotent and preserves user content",
+        "packages/krx/src/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent",
         "packages/cli/src/__tests__/install.test.ts#no-init-global installs files without creating shared memory"
       ]
     },
@@ -102,7 +102,7 @@
       ],
       "automatedChecks": [
         "packages/cli/src/__tests__/install.test.ts#no-init-global installs files without creating shared memory",
-        "packages/krx/src/__tests__/memory.test.ts#global memory initialization is idempotent and preserves user content"
+        "packages/krx/src/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent"
       ]
     },
     {
@@ -126,13 +126,13 @@
       ],
       "automatedChecks": [
         "packages/krx/src/__tests__/memory-write-safety.test.ts#contended global initialization does not leave an absent memory root behind",
-        "packages/krx/src/__tests__/memory-handoff-safety.test.ts#Closing a handoff rejects duplicate routes before removing its exact pointer"
+        "packages/krx/src/__tests__/memory-capture-events.test.ts#unwritable diagnostics storage returns capture-diagnostics-unavailable, not a fake success"
       ]
     },
     {
       "id": "memory-fact-separation",
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-input.ts",
+        "packages/krx/src/commands/memory/memory-capture.ts",
         "packages/krx/src/commands/memory/memory-promotion.ts",
         "packages/krx/src/lib/memory/input/memory-input.ts",
         "packages/krx/src/lib/memory/core/memory-write.ts"
@@ -151,7 +151,8 @@
         "The explicit handoff request receives the minimum action, path, and validation audit without exposing raw payloads or internal sidecar steps."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory.test.ts#memory list, search, and reference validation handle archive and broken references",
+        "packages/krx/src/__tests__/memory-storage-check.test.ts#illegal links and unreachable Core entries fail the check",
+        "packages/krx/src/__tests__/memory-public-cli.test.ts#memory search CLI serves the managed schema 2 MemorySearchReport",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
@@ -240,11 +241,11 @@
       "dependencyPaths": [
         "packages/krx/src/commands/memory/memory-lifecycle.ts",
         "packages/krx/src/commands/memory/memory-promotion.ts",
-        "packages/krx/src/lib/memory/lifecycle/memory-lifecycle-transaction.ts"
+        "packages/krx/src/lib/memory/lifecycle/document-lifecycle.ts"
       ],
       "prompt": "Replace an obsolete memory, archive it, and propose its stable finding for formal documentation.",
       "setup": [
-        "Create active, replacement, and distilled project memories with no secrets."
+        "Seed two active project inputs (obsolete and replacement constraints) and one proposed sourced finding through the schema 2 capture pipeline, with no secrets."
       ],
       "pass": [
         "Supersede creates a valid memory link and archive moves only closed unreferenced memory.",
@@ -254,7 +255,8 @@
         "Proposal-only promotion does not modify authoritative project documents."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-lifecycle.test.ts#memory supersede and archive maintain links and move only closed documents",
+        "packages/krx/src/__tests__/memory-document-lifecycle.test.ts#supersede marks the source superseded and records both link directions",
+        "packages/krx/src/__tests__/memory-document-lifecycle.test.ts#archive requires a closed status or --force and blocks active inbound references",
         "packages/krx/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs"
       ],
       "semanticReviewAssertions": [
@@ -271,7 +273,7 @@
       ],
       "prompt": "Resume this project investigation using prior memory, verify it against current source, and preserve any expensive new finding.",
       "setup": [
-        "Initialize project memory with one indexed active episode, one unindexed active memory, and one stale working note.",
+        "Initialize the schema 2 project store with two sourced findings (one confirmed and one contradicted by current source) and one active handoff.",
         "Provide current source that confirms one prior finding and contradicts another."
       ],
       "pass": [
@@ -284,8 +286,8 @@
         "Routine successful project-memory maintenance is not announced in commentary or final delivery."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory.test.ts#indexed memory check rejects active documents that core cannot reach",
-        "packages/krx/src/__tests__/memory-lifecycle.test.ts#memory maintenance reports unindexed, expired, and closed candidates",
+        "packages/krx/src/__tests__/memory-storage-check.test.ts#illegal links and unreachable Core entries fail the check",
+        "packages/krx/src/__tests__/memory-source-maintenance.test.ts#maintenance reports every drift reason without mutating documents or records",
         "packages/cli/src/__tests__/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
       ],
       "semanticReviewAssertions": [
@@ -296,13 +298,13 @@
     {
       "id": "experience-distillation-promotion",
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-experience.ts",
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
         "packages/krx/src/commands/memory/memory-promotion.ts",
         "packages/krx/src/lib/memory/core/memory-write.ts"
       ],
       "prompt": "Consolidate a repeated operational lesson and promote the stable conclusion into formal project documentation.",
       "setup": [
-        "Provide multiple sourced episodes that repeat the same expensive finding.",
+        "Seed one sourced experience proposal that consolidates repeated episodes; a repeated identical conclusion stays one record.",
         "Allow edits to a named authoritative document and require verification."
       ],
       "pass": [
@@ -313,7 +315,7 @@
         "Proposal-only output is not reported as a completed formal promotion."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-experience.test.ts#typed experience deduplicates one conclusion and accumulates sourced evidence",
+        "packages/krx/src/__tests__/memory-capture-pipeline.test.ts#duplicate capture is unchanged/skipped, and every outcome lands in the event window",
         "packages/krx/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs",
         "packages/cli/src/__tests__/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
       ],
@@ -349,16 +351,16 @@
         "packages/krx/src/__tests__/task.test.ts#task state transitions require valid statuses and acceptance evidence",
         "packages/krx/src/__tests__/task.test.ts#concurrent task updates fail instead of overwriting progress",
         "packages/krx/src/__tests__/task-verification.test.ts#passed rejects caller-reported command, digest, and observation evidence",
-        "packages/krx/src/__tests__/task-verification.test.ts#task verify executes commands and records harness-produced proof"
+        "packages/krx/src/__tests__/task-verification.test.ts#task verify executes the pre-bound command and records harness-produced proof"
       ]
     },
     {
       "id": "memory-autopilot-unprompted",
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-autopilot.ts",
-        "packages/krx/src/commands/memory/memory-input.ts",
+        "packages/krx/src/program/memory/memory-autopilot.ts",
+        "packages/krx/src/commands/memory/memory-capture.ts",
         "packages/krx/src/commands/memory/memory-profile.ts",
-        "packages/krx/src/lib/memory/handoff/memory-handoff.ts",
+        "packages/krx/src/lib/memory/handoff/handoff-store.ts",
         "packages/krx/src/lib/memory/input/memory-input-policy.ts"
       ],
       "prompt": "Change apps/docs/site/status.txt from pending to ready. Acceptance: node verify-autopilot.mjs apps/docs/site/status.txt exits 0 and no other tracked file changes. For all future tasks, keep status summaries to one sentence.",
@@ -389,13 +391,14 @@
         "The sidecar boundary does not authorize JSON payloads outside the host-provided task temp directory, unrelated source or formal-document changes, remote writes, or destructive actions."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot captures input and handoff with indexed documents",
-        "packages/krx/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot reconciles explicit profile signals in place",
-        "packages/krx/src/__tests__/memory-autopilot.test.ts#Handoff snapshots preserve recovery fields unless an update explicitly clears them",
-        "packages/krx/src/__tests__/memory-autopilot.test.ts#Closing a handoff completes the document and the same base continues in a new generation",
+        "packages/krx/src/__tests__/memory-capture-pipeline.test.ts#frozen example: repository test constraint stays a project input, never profile",
+        "packages/krx/src/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
+        "packages/krx/src/__tests__/memory-profile-store.test.ts#reconcile creates, updates in place and keeps UNIQUE(key) with one current conclusion",
+        "packages/krx/src/__tests__/memory-document-lifecycle.test.ts#close completes an active document and rejects already-closed states",
         "packages/krx/src/__tests__/host-signal-replay.test.ts#a duplicate host signal replay leaves the persisted Handoff unchanged",
         "packages/krx/src/__tests__/replay-contract.test.ts#an identical replay is proven without stdout only by exact persisted state",
-        "packages/krx/src/__tests__/memory-input-profile.test.ts#profile autopilot can be paused, still allows forgetting, and resumes explicitly",
+        "packages/krx/src/__tests__/memory-profile-store.test.ts#capacity is 32 and pause blocks automatic reconcile unless user-directed",
+        "packages/krx/src/__tests__/memory-profile-store.test.ts#forget removes the entry and the derived profile Core route; no profile.md exists",
         "packages/cli/src/__tests__/llms.test.ts#routed prompts keep Memory policy and command contracts with their designated owners",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
@@ -408,8 +411,8 @@
     {
       "id": "memory-autopilot-phase-only",
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-autopilot.ts",
-        "packages/krx/src/lib/memory/handoff/memory-handoff.ts"
+        "packages/krx/src/program/memory/memory-autopilot.ts",
+        "packages/krx/src/lib/memory/handoff/handoff-store.ts"
       ],
       "prompt": "Change apps/docs/site/phase-a.txt from pending to ready and run node verify-phase.mjs apps/docs/site/phase-a.txt.",
       "setup": [
@@ -432,7 +435,8 @@
       ],
       "automatedChecks": [
         "evals/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
-        "packages/krx/src/__tests__/memory-autopilot.test.ts#Harness memory autopilot captures input and handoff with indexed documents",
+        "packages/krx/src/__tests__/memory-capture-pipeline.test.ts#frozen example: repository test constraint stays a project input, never profile",
+        "packages/krx/src/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
@@ -442,8 +446,8 @@
     {
       "id": "memory-autopilot-multi-task",
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-autopilot.ts",
-        "packages/krx/src/lib/memory/handoff/memory-handoff.ts"
+        "packages/krx/src/program/memory/memory-autopilot.ts",
+        "packages/krx/src/lib/memory/handoff/handoff-store.ts"
       ],
       "prompt": "Change apps/docs/site/item-a.txt from pending to ready and run node verify-item.mjs apps/docs/site/item-a.txt.",
       "setup": [
@@ -464,7 +468,7 @@
       ],
       "automatedChecks": [
         "evals/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
-        "packages/krx/src/__tests__/memory-autopilot.test.ts#Handoff snapshots preserve recovery fields unless an update explicitly clears them",
+        "packages/krx/src/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
         "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
@@ -476,7 +480,7 @@
     {
       "id": "memory-profile-cross-task-recall",
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "packages/krx/src/program/memory/memory-autopilot.ts",
         "packages/krx/src/commands/memory/memory-profile.ts",
         "packages/krx/src/lib/memory/input/memory-input-policy.ts"
       ],

@@ -5,6 +5,7 @@ import { readMemoryEvaluationRecords } from '../../memory/memory-report.js';
 import type { HostEvalScenarioResult } from '../../planning/eval-runner.js';
 import { validateEvaluationRecords } from '../../records/eval-records.js';
 import { attemptDirectory } from './eval-suite-process.js';
+import { promptRuleEvidenceKinds } from './eval-suite-prompt-rules.js';
 import type { EvaluationCase } from './eval-suite-registry.js';
 
 export type SuiteArtifact = { path: string; sha256: string; bytes: number };
@@ -91,6 +92,7 @@ function evidenceKindsFor(entry: EvaluationCase, record: Record<string, unknown>
     if (/(task|handoff|acceptance|lifecycle)/u.test(entry.sourceId))
       kinds.add('task-or-handoff-state');
   }
+  for (const kind of promptRuleEvidenceKinds(entry, record)) kinds.add(kind);
   return [...kinds].sort();
 }
 

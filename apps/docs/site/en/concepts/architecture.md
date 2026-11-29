@@ -4,15 +4,16 @@ description: Kyrbis's layering, data flow, component boundaries, and key trade-o
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 lang: en
 ---
 
 # Architecture
 
 Kyrbis is a **cross-host distribution and work-state control layer for a personal Harness**. It safely connects
-host-neutral rules, docs, and a local Runtime into Codex, Cursor, Claude Code, OpenCode, Kimi Code CLI, Zed Agent,
-DeepSeek Harness, and Pi Agent, but it does not replace these hosts' agent runtimes. The host runs the agent; Kyrbis safely brings your way of
+host-neutral rules, docs, and a local Runtime into 48 default hosts (including Codex, OpenCode, Kimi Code CLI,
+Zed Agent, DeepSeek Harness, and Pi Agent) plus the explicit specials Claude Code and Cursor, but it does not
+replace these hosts' agent runtimes. The host runs the agent; Kyrbis safely brings your way of
 working in and keeps it going.
 
 Public capabilities come in three states: **Implemented** means both code and executable evidence exist; **Delegated to
@@ -56,7 +57,7 @@ capabilities stay in the distribution template.**
 
 The outer `packages/cli/src/` contains the CLI, Adapters, safe paths, operation locks, staging, backups, the current
 install record, and restore/uninstall transactions. A multi-host Host-file operation fully preflights every Adapter
-before writing; failure rolls back committed steps in reverse order. Only current schema 3 records are read; old
+before writing; failure rolls back committed steps in reverse order. Only current schema 4 records are read; old
 layouts are not migrated. The dry-run preview in [Getting started](/en/guide/getting-started) is a product of this layer.
 
 ### 2. Guidance & Context: help the agent find the right information
@@ -94,9 +95,11 @@ system.
 
 ### 3. Work State: keep leads and task contracts across sessions
 
-The embedded Runtime maintains non-authoritative Memory and the Task ledger in the project's `.agent-docs/`: Memory is
-for rediscovering experience; Task records objectives, status, checkpoints, next steps, acceptance criteria, and
-evidence. Concurrent writes hold the task lock, and `complete` is possible only through the acceptance gate.
+The embedded Runtime maintains non-authoritative Memory and the Task ledger in the central project store: Memory
+uses schema 2 SQLite metadata + Markdown bodies for rediscovering experience; Task uses an independent `tasks/`
+root in the same store, accepts only schemaVersion 4, and records objectives, status, checkpoints, next steps,
+acceptance criteria, and evidence. A checkout `.agent-docs/` is only an optional controlled projection.
+Concurrent writes hold the task lock, and `complete` is possible only through the acceptance gate.
 
 This layer does not automatically promote Memory into rules or source code. Sustainable learning requires a proposal,
 verification, and an explicit write target, so historical inference never pollutes the source of truth. Memory capture
@@ -182,27 +185,34 @@ When path substitution is detected it fails closed. Better to refuse than to let
 
 `packages/cli/src/adapters/adapter-registry.ts` is the single manifest of host identity and capabilities;
 `createAdapter()` attaches the same `capabilities` after resolving paths, and they appear in dry-run, install result,
-and status JSON. The CLI's `all` expansion, interactive selection, capabilities output, and the Eval `host.adapter`
+and status JSON. The default set is 48 hosts: 47 whose public names equal the pinned `skills` registry IDs, plus
+`deepseek` (the only explicit `skillsAgentId: pi` mapping); `claude-code` and `cursor` are explicit specials outside
+`all`. The CLI's `all` expansion, interactive selection, capabilities output, and the Eval `host.adapter`
 enumeration all derive from or align with this manifest — there is no second list requiring manual sync.
 `host.adapter.enum` in `evals/run.schema.json` is a committed artifact generated from the registry: when adding a
 built-in Adapter, first register it in the registry, then add path resolution in
 `packages/cli/src/adapters/adapters.ts`, and run `pnpm run eval:schema:generate`; preflight / `eval:schema:check`
-reject generated-artifact drift. The shared lifecycle is covered by the `adapter-conformance` suite; no dynamic plugin
-loading is introduced.
+reject generated-artifact drift. The 79-candidate classification is frozen in
+`evals/host-registry-classification.v1.json`. The shared lifecycle is covered by the `adapter-conformance` suite;
+no dynamic plugin loading is introduced.
+
+The table lists representative Adapters (the full 48-default list comes from `capabilities --json`):
 
 | Adapter | Scope | Rules entry | Native activation | Permission owner |
 | --- | --- | --- | --- | --- |
 | Codex | global | Markdown | host-default | host |
-| Claude Code | global | Markdown | host-default | host |
+| Claude Code (special) | global | Markdown | host-default | host |
 | OpenCode | global | Markdown | host-default | host |
 | Kimi Code CLI | global | Markdown | host-default | host |
 | Zed Agent | global | Markdown | host-default | host |
 | DeepSeek Harness | global | Markdown | host-default | host |
 | Pi Agent | global | Markdown | host-default | host |
-| Cursor | project | AGENTS.md + MDC | MDC always | host |
+| Cursor (special) | project | AGENTS.md + MDC | MDC always | host |
 
 "Support" means the Adapter lifecycle, capability description, and regression tests exist; it does not mean every host
-version has completed real-run evaluation. Per-item status is defined by the
+version has completed real-run evaluation. Hosts without a real run stay not-measured. Codex additionally has
+managed PreCompact/SessionEnd receipt hooks and deterministic `krx host signal` intake; real delivery likewise
+stays not-measured. Per-item status is defined by the
 [capability claims—evidence matrix](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml).
 
 ### DeepSeek Harness contract source and validation boundary
@@ -281,9 +291,11 @@ persisted data contracts. Keeping them apart lets the project state clearly whet
 "Runtime behavior changed," or "the persisted format needs migration." The three kinds of change have completely
 different verification costs and should not be squeezed into one number.
 
-Old Task data can be migrated deterministically, but a loose old `passed` is downgraded to `inconclusive` and must be
-mechanically re-verified. Memory metadata is upgraded only through explicit proposal-first commands, never silently
-overwriting original records.
+Old formats have rejection paths only: Task v3 and earlier records, legacy Markdown Memory layouts, and schema 1
+backup bundles are never migrated, converted, or deleted automatically. Cross-device transfer preserves the
+pre-bound verifier but resets acceptance to pending, requiring mechanical re-verification in the new workspace.
+Stable Memory conclusions still reach formal sources of truth through explicit proposal-first promotion, never
+silently overwriting original records.
 
 ## What it is not today
 

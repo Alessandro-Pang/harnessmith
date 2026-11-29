@@ -95,7 +95,7 @@ npx kyrbis restore --agent codex
 npx kyrbis uninstall --agent codex
 ```
 
-`restore` restores the backups named by the current `schemaVersion: 3` record. `uninstall` restores that record's
+`restore` restores the backups named by the current `schemaVersion: 4` record. `uninstall` restores that record's
 backups and removes its current instruction files and record; `skills remove` handles the skill. Neither traverses old
 Hub, Runtime-tree, or record chains. Both verify current files, backup relationships, and path boundaries before writing;
 neither deletes `.agent-docs`, the personal overlay, or `~/.kyrbis` user data. Hosts recover independently.

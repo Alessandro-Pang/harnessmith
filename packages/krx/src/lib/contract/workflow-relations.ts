@@ -73,22 +73,10 @@ export function otherTaskOwners(sourceRefs: string[], task: string): string[] {
   return taskReferences(sourceRefs).filter((owner) => owner !== task);
 }
 
-export function assertHandoffTaskTransition(
-  previousTask: string | undefined,
-  currentTask: string | undefined,
-  reason: string,
-): void {
-  if (previousTask && currentTask && previousTask !== currentTask && reason !== 'multi-task') {
-    throw new Error(
-      `Checkpoint reason multi-task is required for Handoff task transition from ${previousTask} to ${currentTask}`,
-    );
-  }
-}
-
 function lifecycleRole(
   document: MemoryRelationInput,
 ): WorkflowRelationReport['memory'][number]['lifecycleRole'] {
-  if (document.type === 'session-handoff') return 'recovery-state';
+  if (document.type === 'handoff') return 'recovery-state';
   if (document.kind === 'distilled') return 'durable-knowledge';
   if (document.kind === 'input' && document.workstream) return 'workstream-state';
   if (document.kind === 'working') return 'task-progress';

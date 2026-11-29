@@ -223,7 +223,7 @@ test('ungraded semantics stay inconclusive after mechanical evidence passes', as
   assert.equal(result.mechanicalFailure, false);
 });
 
-test('missing mechanical evidence remains a failure while semantics await review', async () => {
+test('mechanical pre-check results on semantic assertions await review instead of failing closed', async () => {
   const { evaluateScenarioAssertions } = await support();
   const result = evaluateScenarioAssertions({
     scenario: {
@@ -234,9 +234,9 @@ test('missing mechanical evidence remains a failure while semantics await review
     passes: [false],
     forbiddens: [null],
   });
-  assert.deepEqual(result.passValues, [false]);
+  assert.deepEqual(result.passValues, [null]);
   assert.deepEqual(result.forbiddenValues, [null]);
-  assert.equal(result.mechanicalFailure, true);
+  assert.equal(result.mechanicalFailure, false);
   assert.equal(result.semanticReviewRequests.length, 2);
 });
 

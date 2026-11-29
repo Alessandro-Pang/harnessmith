@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import {
   applyMemoryFixtureSeeds,
   projectMemoryFixtures,
@@ -137,7 +137,20 @@ export function coverMemoryFixtures(): void {
     mkdirSync(repo);
     mkdirSync(projectMemoryRoot, { recursive: true });
     writeFileSync(join(projectMemoryRoot, 'README.md'), 'seed\n');
-    const run = () => ({ stdout: '{"reference":"memory:inputs/eval.md"}' });
+    const run = (argv: string[]) => {
+      const memoryId = 'mem_0123456789abcdef0123456789abcdef';
+      if (argv[1] === 'capture') {
+        const body = join(projectMemoryRoot, 'content', 'project-prj_test', `${memoryId}.md`);
+        mkdirSync(dirname(body), { recursive: true });
+        writeFileSync(
+          body,
+          `---\nschemaVersion: 2\nmemoryId: ${memoryId}\n---\n\n# Seeded constraint\n`,
+        );
+      }
+      return {
+        stdout: JSON.stringify({ candidates: [{ outcome: 'written', memoryId }] }),
+      };
+    };
     applyMemoryFixtureSeeds({
       globalMemory: 'empty',
       projectMemory: 'empty',
@@ -192,7 +205,7 @@ export function coverMemoryFixtures(): void {
           context: { repo, tempDir, projectMemoryRoot },
           run: () => ({ stdout: '{"ok":true}' }),
         }),
-      /Seed step did not return a memory reference/,
+      /Seed step did not return a memory id/,
     );
   } finally {
     rmSync(home, { recursive: true, force: true });

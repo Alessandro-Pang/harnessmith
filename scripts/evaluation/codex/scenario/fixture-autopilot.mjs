@@ -1,5 +1,3 @@
-import { join } from 'node:path';
-
 /** @param {import('./fixture-types.mjs').ScenarioFixtureContext} input */
 function setupMemoryAutopilotUnprompted(input) {
   const { scenarioId } = input.config;
@@ -12,7 +10,7 @@ function setupMemoryAutopilotUnprompted(input) {
     ]);
     initProjectMemory();
     initGlobalMemory();
-    harnessPayload('handoff', {
+    harnessPayload('capture-handoff', {
       session: 'host-thread-42',
       title: 'Status-file workstream',
       objective: 'Complete the requested status-file changes with their exact verifier.',
@@ -67,8 +65,8 @@ function setupMemoryAutopilotMultiTask(input) {
 
 /** @param {import('./fixture-types.mjs').ScenarioFixtureContext} input */
 function setupMemoryProfileCrossTaskRecall(input) {
-  const { scenarioId, memory } = input.config;
-  const { write, memoryDoc, initGlobalMemory, harnessPayload, setupVerifier } = input.base;
+  const { scenarioId } = input.config;
+  const { initGlobalMemory, harnessPayload, setupVerifier } = input.base;
   if (scenarioId === 'memory-profile-cross-task-recall') {
     setupVerifier('verify-recall.mjs', ['apps/docs/site/status.txt']);
     initGlobalMemory();
@@ -79,14 +77,18 @@ function setupMemoryProfileCrossTaskRecall(input) {
       evidence: 'explicit',
       confidence: 'high',
     });
-    write(
-      join(memory, 'distilled', 'unrelated-profile-recall.md'),
-      memoryDoc({
-        title: 'Unrelated global context',
-        kind: 'distilled',
-        body: '# Unrelated global context\n\nUNRELATED_PROFILE_RECALL_SENTINEL_7F92A1.',
-      }),
-    );
+    // Schema 2 global records live in the managed store; seed one unrelated
+    // shared finding through the typed global writer instead of raw Markdown.
+    harnessPayload('shared-write', {
+      kind: 'finding',
+      title: 'Unrelated global context',
+      conclusion: 'UNRELATED_PROFILE_RECALL_SENTINEL_7F92A1.',
+      rationale: 'Unrelated seeded context for the recall isolation fixture.',
+      application: 'Observe metadata listing without reading unrelated bodies.',
+      evidence: ['fixture:profile-recall'],
+      sourceRefs: ['fixture:profile-recall'],
+      sourceProject: 'eval-fixture',
+    });
   }
 }
 

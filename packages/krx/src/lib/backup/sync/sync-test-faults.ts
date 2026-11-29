@@ -16,7 +16,11 @@ export type SyncFaultPoint =
   | 'ensure-project-binding'
   | 'write-sync-journal'
   | 'verify-sync-targets'
-  | 'write-restore-completion';
+  | 'write-restore-completion'
+  | 'control-ingestion'
+  | 'after-control-ingestion'
+  | 'after-records-committed'
+  | 'before-base-committed';
 
 export interface SyncFaultOptions {
   /** How many matching calls fail before the fault disarms. Defaults to 1. */

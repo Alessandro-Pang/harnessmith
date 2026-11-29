@@ -2,7 +2,7 @@
 title: Agent Execution Loop
 type: harness-core
 status: active
-updated: 2026-09-13
+updated: 2026-11-29
 owner: operating-model
 ---
 
@@ -30,7 +30,9 @@ frame → observe → decide → act → verify → deliver
 
 1. 检查本回合是否产生跨回合仍有价值的约束、昂贵结论、失败经验、未完成状态或恢复信息。
 2. 先将回合事实结构化（可用 `memory discover-candidates` 生成候选线索），再按 `memory-contracts.md` 的扁平自评 schema
-   为每个候选单独写 payload 并运行 `memory evaluate-capture`——候选输出不能直接当作它的输入；通过后只使用对应 typed writer：用户约束用 `capture-input`，高价值分析用 `capture-finding`，可复用经验或失败经验用 `capture-experience`，未完成工作用 `handoff`。
+   为每个候选单独写 payload 并运行 `memory evaluate-capture`——候选输出不能直接当作它的输入；通过后由 `memory capture`
+   执行固定管线，按候选类型选择对应 typed writer（自评 `typedWriter` 标识：input→capture-input、finding→capture-finding、
+   experience→capture-experience），未完成工作用 `memory capture-handoff` 写入可认领的交接快照。
 3. 用户明确表达跨任务默认或纠正时，按 `user-profile-memory` owner 调用 `reconcile-profile`；单次行为只能保留为候选或
    `proposed`，不得升级为画像事实。
 4. 写入后立即运行最小 `memory check` 或对应 verifier；失败保留 `blocked`/`proposed` 和恢复路径，不能把发现候选当成已沉淀。

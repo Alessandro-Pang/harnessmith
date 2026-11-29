@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { onTestFinished, test } from 'vitest';
 import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
-import { supportedAgentNames } from '../adapters/adapter-registry.js';
+import { defaultAgentNames, supportedAgentNames } from '../adapters/adapter-registry.js';
 import { createAdapter } from '../adapters/adapters.js';
 import { executeCommand } from '../application/command-executor.js';
-import { createDiagnosticsReport } from '../diagnostics/diagnostics.js';
+import { createDiagnosticsReport, diagnosticsMaxAdapters } from '../diagnostics/diagnostics.js';
 import { installAll } from '../installation/install.js';
 
 const packageRoot = dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))));
@@ -83,7 +83,7 @@ test('diagnostics summarizes healthy installed runtime checks without returning 
 test('a failed adapter remains visible when another adapter is collected successfully', () => {
   const { root, env } = fixture('kyrbis-diagnostics-partial-');
   const codex = createAdapter('codex', { env });
-  const claude = createAdapter('claude', { env });
+  const claude = createAdapter('claude-code', { env });
   mkdirSync(dirname(codex.record), { recursive: true });
   writeFileSync(codex.record, '{invalid');
 
@@ -92,7 +92,7 @@ test('a failed adapter remains visible when another adapter is collected success
   assert.equal(report.collectionResult, 'partial');
   assert.equal(report.failures.length, 1);
   assert.equal(elementAt(report.failures, 0).adapter, 'codex');
-  assert.equal(elementAt(report.adapters, 1).adapter, 'claude');
+  assert.equal(elementAt(report.adapters, 1).adapter, 'claude-code');
 });
 
 test('diagnostics command previews JSON without persisting a report', async () => {
@@ -155,12 +155,45 @@ test('diagnostics schema rejects unknown fields and documents owner, purpose, an
   assert.equal(existsSync(join(root, 'diagnostics.json')), false);
 });
 
-test('diagnostics schema accepts the complete registered adapter set', () => {
+test('diagnostics schema accepts the complete registered adapter set in one bounded report', () => {
   const { root, env } = fixture('kyrbis-diagnostics-all-adapters-');
   const adapters = supportedAgentNames.map((agent) => createAdapter(agent, { env, project: root }));
-  const report = createDiagnosticsReport(adapters, { env, project: root });
   const ajv = new Ajv2020({ allErrors: true, strict: false });
-  assert.equal(report.adapters.length, 8);
-  assert.equal(report.budget.maxAdapters, 8);
+  // The hard cap covers the whole registry (defaults plus explicit specials), so every
+  // registered name validates in a single report instead of caller-side batching.
+  assert.ok(adapters.length <= diagnosticsMaxAdapters);
+  const report = createDiagnosticsReport(adapters, { env, project: root });
+  assert.equal(report.adapters.length, supportedAgentNames.length);
+  assert.equal(report.budget.maxAdapters, diagnosticsMaxAdapters);
   assert.equal(ajv.validate(schema, report), true, JSON.stringify(ajv.errors));
+});
+
+test('diagnostics --agent all collects the 48 default adapters without specials', async () => {
+  const { root, env } = fixture('kyrbis-diagnostics-agent-all-');
+  const logs: string[] = [];
+  const status = await executeCommand(
+    'diagnostics',
+    { agent: ['all'], project: root, json: true },
+    {
+      env,
+      io: { log: (value) => logs.push(String(value)) },
+      input: new PassThrough(),
+      output: new PassThrough(),
+    },
+  );
+
+  assert.equal(status, 0);
+  assert.equal(logs.length, 1);
+  const report = JSON.parse(elementAt(logs, 0)) as ReturnType<typeof createDiagnosticsReport>;
+  const ajv = new Ajv2020({ allErrors: true, strict: false });
+  assert.equal(ajv.validate(schema, report), true, JSON.stringify(ajv.errors));
+  assert.equal(defaultAgentNames.length, 48);
+  assert.deepEqual(
+    report.adapters.map(({ adapter }) => adapter),
+    [...defaultAgentNames],
+  );
+  assert.equal(report.collectionResult, 'complete');
+  assert.equal(report.failures.length, 0);
+  assert.equal(report.budget.truncated, false);
+  assert.equal(report.budget.maxAdapters, diagnosticsMaxAdapters);
 });

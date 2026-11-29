@@ -18,6 +18,9 @@ export interface TaskCliOptions {
   scope?: string[];
   file?: string;
   timeoutMs?: number;
+  blockedBy?: string[];
+  verifier?: string;
+  description?: string;
 }
 
 export function collect(value: string, previous: string[] = []): string[] {

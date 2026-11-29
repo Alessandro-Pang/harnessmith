@@ -1,4 +1,5 @@
 import type { KyrbisCommand } from '../app/program.js';
+import { executeCodexHook } from '../hooks/codex-hook-command.js';
 import {
   executePortableConfigExport,
   executePortableConfigImport,
@@ -18,6 +19,7 @@ export async function executeCommand(
   if (interactive) startInteractive(context.output);
   if (commandRoute(command) === 'direct') {
     if (command === 'capabilities') return executeCapabilities(options, context);
+    if (command === 'codex-hook') return executeCodexHook(options, context);
     if (command === 'export') return executePortableConfigExport(options, context);
     return executePortableConfigImport(options, context);
   }

@@ -60,7 +60,7 @@ npx kyrbis restore --agent codex
 npx kyrbis uninstall --agent codex
 ```
 
-`restore` 恢复当前 `schemaVersion: 3` 记录指向的备份；`uninstall` 恢复当前记录中的备份并移除当前指令和记录，skill 的移除同样交给 `skills`（`skills remove`）。两者只处理一层普通文件，不再追溯历史 Hub、Runtime 副本或旧 record 链。它们先验证当前文件、备份关系和路径边界，不会删除共享或项目里的 `.agent-docs`、你维护的 personal overlay，以及 `~/.kyrbis` 用户数据。卸载或恢复一个宿主不影响其他宿主。
+`restore` 恢复当前 `schemaVersion: 4` 记录指向的备份；`uninstall` 恢复当前记录中的备份并移除当前指令和记录，skill 的移除同样交给 `skills`（`skills remove`）。两者只处理一层普通文件，不再追溯历史 Hub、Runtime 副本或旧 record 链。它们先验证当前文件、备份关系和路径边界，不会删除共享或项目里的 `.agent-docs`、你维护的 personal overlay，以及 `~/.kyrbis` 用户数据。卸载或恢复一个宿主不影响其他宿主。
 
 Host 文件与 skill 是独立事务。Host 已成功移除、skill 随后失败时，文件不会假装恢复；命令会明确提示 skill 可能仍在。旧版本记录必须由原版本卸载或在备份后手工处理，当前命令不会接管，详见[迁移指南](/reference/migrations)。
 

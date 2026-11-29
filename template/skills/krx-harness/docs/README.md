@@ -2,12 +2,12 @@
 title: Personal Agent Harness Index
 type: harness-index
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Personal Agent Harness Docs
 
-这里是安装器管理、按需读取的规则与稳定说明层；个人 overlay 位于 `{{HARNESS_PERSONAL_HOME}}/`，跨项目记忆位于 `{{HARNESS_MEMORY_HOME}}/`，项目记忆位于仓库 `.agent-docs/`。本目录不应整体加载。
+这里是安装器管理、按需读取的规则与稳定说明层；个人 overlay 位于 `{{HARNESS_PERSONAL_HOME}}/`，跨项目记忆位于 `{{HARNESS_MEMORY_HOME}}/`，项目记忆位于中央 store（可选投影为仓库 `.agent-docs/`）。本目录不应整体加载。
 
 ## 快速路由
 
@@ -30,7 +30,7 @@ updated: 2026-11-28
 | 发布、迁移、远端写操作或共享环境变更 | [release and external](playbooks/release-and-external.md) |
 | 跨仓任务识别仓库关系 | [repository map](projects/repository-map.md) |
 | 新建或精简项目 `AGENTS.md` | [project AGENTS standard](standards/project-agents.md) |
-| 创建或维护项目 `.agent-docs/` | [project memory standard](standards/project-agent-docs.md) |
+| 初始化或维护项目 Memory | [project memory standard](standards/project-agent-docs.md) |
 | 读取或更新紧凑用户画像、处理偏好变化与冲突 | [user profile standard](standards/user-profile-memory.md) |
 | 调试 CLI、搜索 benchmark 或设计 Prompt 示例 | [references](references/)（按需读取对应文件） |
 
@@ -46,7 +46,7 @@ updated: 2026-11-28
 2. `bootstrap` 的 `route.load` 已按 execution loop → primary playbook → `requiredTopics` → `topics` → `references/reasoning-modes.md`（仅当返回 `reasoningModes`）排序，按序读取；`rawQuery`/`matchedSignals` 用于审计。`omittedReasoningModes` 是超出模式预算的候选，不是未命中；需要时先缩小任务范围或显式重新路由。
 3. `requiredTopics` 与 `topics` 各自最多四个、互不占预算；manifest 无 priority，只按命中 alias 数量与条目顺序选择。`omittedTopics` 只是延迟候选，不是不存在；`omittedRequiredTopics` 非空时停止并报告缺失。
 4. 更具体的 `AGENTS.md`、skill 或项目事实源优先；路由只决定发现，不授予权限。
-5. 检索先返回标题、元信息或命中段落，确认相关后才读全文；长期规则在本目录，单次证据在项目 `.agent-docs/`。
+5. 检索先返回标题、元信息或命中段落，确认相关后才读全文；长期规则在本目录，单次证据在项目 Memory。
 6. 通用规范使用“标准术语 + 项目差异 + 一个正/反例 + 可执行验收”；字段状态机、路径和安全门禁只在 owner 文档或 CLI/schema 定义。
 7. 规则改变时同步更新本索引、`manifest.yaml` 和对应 owner；禁止新增无路由入口或唯一 owner 的孤儿文档。
 

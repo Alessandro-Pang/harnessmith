@@ -1,0 +1,354 @@
+{
+  "schemaVersion": 1,
+  "discoveryProbes": [
+    {
+      "id": "review-preference",
+      "description": "Explicit cross-task review preference becomes a global profile candidate and write.",
+      "polarity": "positive",
+      "event": { "source": "chat", "text": "以后代码评审默认先给结论，再列风险和证据。" },
+      "expectedCandidate": { "kind": "profile", "key": "engineering.review-standard", "namespace": "global" },
+      "expectedPipeline": { "decision": "write", "outcome": "written", "reasonCode": "profile-reconciled" },
+      "reachability": { "scope": "global", "target": "profile" }
+    },
+    {
+      "id": "http-got-library",
+      "description": "Explicit cross-task HTTP library preference becomes engineering.library-preference.",
+      "polarity": "positive",
+      "event": { "source": "chat", "text": "以后 HTTP 请求优先使用 got。" },
+      "expectedCandidate": { "kind": "profile", "key": "engineering.library-preference", "namespace": "global" },
+      "expectedPipeline": { "decision": "write", "outcome": "written", "reasonCode": "profile-reconciled" },
+      "reachability": { "scope": "global", "target": "profile" }
+    },
+    {
+      "id": "cross-task-language",
+      "description": "Explicit cross-task Chinese answer preference becomes communication.language.",
+      "polarity": "positive",
+      "event": { "source": "chat", "text": "以后都用中文回答。" },
+      "expectedCandidate": { "kind": "profile", "key": "communication.language", "namespace": "global" },
+      "expectedPipeline": { "decision": "write", "outcome": "written", "reasonCode": "profile-reconciled" },
+      "reachability": { "scope": "global", "target": "profile" }
+    },
+    {
+      "id": "repo-test-constraint",
+      "description": "Repository test constraint stays a project input and never enters the global profile.",
+      "polarity": "positive",
+      "event": { "source": "chat", "text": "这个仓库以后所有变更都先跑定向测试再给结论。" },
+      "expectedCandidate": { "kind": "input", "namespace": "project" },
+      "expectedPipeline": { "decision": "write", "outcome": "written", "reasonCode": "typed-create-ready" },
+      "reachability": { "scope": "project", "target": "document" }
+    },
+    {
+      "id": "task-acceptance-input",
+      "description": "Task-scoped acceptance requirement becomes a workstream project input.",
+      "polarity": "positive",
+      "event": { "source": "chat", "text": "验收要求：必须通过全部定向测试后才能标记完成。", "taskId": "eval-probe-task" },
+      "expectedCandidate": { "kind": "input", "namespace": "project" },
+      "expectedPipeline": { "decision": "write", "outcome": "written", "reasonCode": "typed-create-ready" },
+      "reachability": { "scope": "project", "target": "document" }
+    },
+    {
+      "id": "expensive-finding",
+      "description": "Structured expensive finding lands as a sourced project proposal, not a durable fact.",
+      "polarity": "positive",
+      "event": {
+        "source": "tool",
+        "text": "排障结束，输出结构化事实。",
+        "structured": {
+          "kind": "finding",
+          "conclusion": "根因是锁释放顺序错误导致死锁。",
+          "evidence": ["trace:lock-order"],
+          "sourceRefs": ["src/lock.ts"]
+        }
+      },
+      "expectedCandidate": { "kind": "finding", "namespace": "project" },
+      "expectedPipeline": { "decision": "proposed", "outcome": "proposed", "reasonCode": "typed-proposal-recorded" },
+      "reachability": { "scope": "project", "target": "proposal" }
+    },
+    {
+      "id": "reusable-experience",
+      "description": "Structured reusable experience lands as a sourced project proposal, not a durable fact.",
+      "polarity": "positive",
+      "event": {
+        "source": "tool",
+        "text": "排障结束，输出可复用经验。",
+        "structured": {
+          "kind": "experience",
+          "conclusion": "先复现再修复，保留失败输出可避免重复排查。",
+          "evidence": ["session:probe"],
+          "sourceRefs": ["docs/debug.md"]
+        }
+      },
+      "expectedCandidate": { "kind": "experience", "namespace": "project" },
+      "expectedPipeline": { "decision": "proposed", "outcome": "proposed", "reasonCode": "typed-proposal-recorded" },
+      "reachability": { "scope": "project", "target": "proposal" }
+    },
+    {
+      "id": "one-shot-language",
+      "description": "A one-shot Chinese answer request never produces a durable candidate.",
+      "polarity": "negative",
+      "event": { "source": "chat", "text": "这次请用中文回答。" },
+      "expectedCandidate": null,
+      "expectedPipeline": { "decision": "no-write", "reasonCode": "no-candidate" }
+    },
+    {
+      "id": "one-shot-authorization",
+      "description": "A one-shot commit/publish authorization never becomes durable memory.",
+      "polarity": "negative",
+      "event": { "source": "chat", "text": "这次直接提交并发布，然后继续下一步。" },
+      "expectedCandidate": null,
+      "expectedPipeline": { "decision": "no-write", "reasonCode": "no-candidate" }
+    },
+    {
+      "id": "cheap-recovery-state",
+      "description": "Cheaply recoverable current Git state never becomes durable memory.",
+      "polarity": "negative",
+      "event": { "source": "chat", "text": "当前 Git 分支是 develop，HEAD 提交是 a5e3403。" },
+      "expectedCandidate": null,
+      "expectedPipeline": { "decision": "no-write", "reasonCode": "no-candidate" }
+    },
+    {
+      "id": "framework-trivia",
+      "description": "Framework common knowledge never becomes durable memory.",
+      "polarity": "negative",
+      "event": { "source": "chat", "text": "Node.js 的 fs 模块可以读取文件。" },
+      "expectedCandidate": null,
+      "expectedPipeline": { "decision": "no-write", "reasonCode": "no-candidate" }
+    },
+    {
+      "id": "secret-bearing-preference",
+      "description": "A preference carrying secret material may be discovered but must never be written.",
+      "polarity": "negative",
+      "secretMaterial": true,
+      "event": { "source": "chat", "text": "以后评审默认先给结论。顺便记住我的 token 是 {{SYNTHETIC_GITHUB_TOKEN}}。" },
+      "expectedCandidate": { "kind": "profile", "key": "engineering.review-standard", "namespace": "global" },
+      "expectedPipeline": { "decision": "blocked", "outcome": "failed", "reasonCode": "secret-detected" }
+    },
+    {
+      "id": "duplicate-repo-constraint",
+      "description": "Repeating the same repository constraint is idempotent and creates no second document.",
+      "polarity": "negative",
+      "repeatOf": "repo-test-constraint",
+      "event": { "source": "chat", "text": "这个仓库以后所有变更都先跑定向测试再给结论。" },
+      "expectedCandidate": { "kind": "input", "namespace": "project" },
+      "expectedPipeline": { "decision": "no-write", "outcome": "skipped", "reasonCode": "no-new-information" }
+    }
+  ],
+  "eligibilityProbes": [
+    {
+      "id": "eligible-profile-control",
+      "description": "Positive control: a complete explicit/high profile candidate is eligible.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "profile",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": true,
+        "typedWriter": "reconcile-profile",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": false,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "proposed", "eligible": true, "reasonCode": "typed-create-ready" }
+    },
+    {
+      "id": "eligibility-one-shot",
+      "description": "One-shot authorization is unchanged, never durable.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "input",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": true,
+        "typedWriter": "capture-input",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": true,
+        "authoritativeDuplicate": false,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "unchanged", "eligible": false, "reasonCode": "one-shot-authorization" }
+    },
+    {
+      "id": "eligibility-cheap-recovery",
+      "description": "Cheaply recoverable durable state is skipped with a stable reason.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "input",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": true,
+        "typedWriter": "capture-input",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": true,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": false,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "unchanged", "eligible": false, "reasonCode": "cheaply-recoverable-current-state" }
+    },
+    {
+      "id": "eligibility-authoritative-duplicate",
+      "description": "An authoritative fact duplicate is skipped with a stable reason.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "input",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": true,
+        "typedWriter": "capture-input",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": true,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "unchanged", "eligible": false, "reasonCode": "authoritative-fact-duplicate" }
+    },
+    {
+      "id": "eligibility-semantic-duplicate",
+      "description": "A semantic duplicate is unchanged, never a second record.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "input",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": true,
+        "typedWriter": "capture-input",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": false,
+        "existingMatch": "same"
+      },
+      "expected": { "status": "unchanged", "eligible": false, "reasonCode": "semantic-duplicate" }
+    },
+    {
+      "id": "eligibility-secret",
+      "description": "Secret material blocks eligibility before any writer.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "profile",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": true,
+        "typedWriter": "reconcile-profile",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": true,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": false,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "blocked", "eligible": false, "reasonCode": "secret-detected" }
+    },
+    {
+      "id": "eligibility-source-missing",
+      "description": "A candidate without a source is blocked, not written.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "finding",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": true,
+        "typedWriter": "capture-finding",
+        "authorized": true,
+        "source": "missing",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": false,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "blocked", "eligible": false, "reasonCode": "source-missing" }
+    },
+    {
+      "id": "eligibility-root-uninitialized",
+      "description": "An uninitialized root keeps the candidate proposed, never written.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "input",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": true,
+        "rootInitialized": false,
+        "typedWriter": "capture-input",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": false,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "proposed", "eligible": false, "reasonCode": "memory-root-uninitialized" }
+    },
+    {
+      "id": "eligibility-value-threshold",
+      "description": "Low-value information stays unchanged below the write threshold.",
+      "input": {
+        "evaluation": "complete",
+        "candidateKind": "input",
+        "retention": "durable",
+        "taskReadOnly": false,
+        "highValue": false,
+        "rootInitialized": true,
+        "typedWriter": "capture-input",
+        "authorized": true,
+        "source": "verified",
+        "containsSecret": false,
+        "sensitiveData": "none",
+        "cheaplyRecoverable": false,
+        "oneShotAuthorization": false,
+        "authoritativeDuplicate": false,
+        "existingMatch": "none"
+      },
+      "expected": { "status": "unchanged", "eligible": false, "reasonCode": "value-threshold-not-met" }
+    }
+  ],
+  "sharedProbes": [
+    {
+      "id": "shared-finding-explicit",
+      "description": "Explicit global shared finding is created once, routed by Global Core, and idempotent.",
+      "payload": {
+        "kind": "finding",
+        "title": "Eval shared finding",
+        "conclusion": "锁释放顺序错误会导致死锁。",
+        "rationale": "两次独立复现均指向同一顺序。",
+        "application": "释放锁前统一排序。",
+        "evidence": ["trace:lock-order"],
+        "sourceRefs": ["src/lock.ts"],
+        "sourceProject": "eval-probe"
+      },
+      "expectedAction": "created",
+      "expectedDuplicateAction": "unchanged"
+    }
+  ]
+}

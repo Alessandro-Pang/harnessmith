@@ -24,7 +24,7 @@ test('maintenance mutations never initialize a missing project memory root', () 
 
     assert.throws(
       () => operation(project),
-      /memory root.*does not exist|memory document.*does not exist/i,
+      /unbound|does not exist|not a managed schema 2|Unknown memory document/i,
     );
     assert.equal(existsSync(memoryRoot), false);
   }

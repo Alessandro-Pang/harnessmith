@@ -8,8 +8,13 @@ import {
   diagnosticsMaxCommandBytes,
 } from './diagnostics-runtime.js';
 
-/** Must stay aligned with diagnostics-report.schema.json adapters/budget maxItems and maximum. */
-export const diagnosticsMaxAdapters = 8;
+/**
+ * Hard fanout cap; must stay aligned with diagnostics-report.schema.json adapters maxItems
+ * and budget.maxAdapters maximum. Sized above the full registered set (48 default adapters
+ * plus 2 explicit specials) so `--agent all` fits one bounded report; anything larger still
+ * fails closed. Per-command byte/time budgets and the failures cap stay unchanged.
+ */
+export const diagnosticsMaxAdapters = 64;
 /** Must stay aligned with diagnostics-report.schema.json failures maxItems. */
 export const diagnosticsMaxFailures = 20;
 

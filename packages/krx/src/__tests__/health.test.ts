@@ -4,14 +4,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
-import { initGlobal } from '../commands/init.js';
 import { createHealthReport } from '../lib/health/health.js';
+import { initializeStorageRoot } from '../lib/memory/storage/storage-layout.js';
+import { withStorageTransaction } from '../lib/memory/storage/storage-transaction.js';
+import { writeValidatedDocument } from '../lib/memory/storage/write-validated.js';
 import {
   assertRuntimeCanMutate,
   resolveRuntimeIdentity,
   verifyRuntimeIdentity,
 } from '../runtime.js';
 import { capturedIo, harnessRuntime, sourceHarnessRoot } from './helpers/harness.js';
+import { testDocument } from './helpers/memory-storage.js';
 
 function temporaryRoot(): string {
   const root = mkdtempSync(join(tmpdir(), 'harness-health-'));
@@ -185,7 +188,7 @@ test('health fails when the skill manifest or personal rules are missing', () =>
   );
 });
 
-test('health rejects empty global and project memory roots', () => {
+test('health rejects uninitialized global and project memory roots', () => {
   const root = temporaryRoot();
   const runtime = harnessRuntime(root);
   mkdirSync(runtime.memoryHome, { recursive: true });
@@ -196,9 +199,9 @@ test('health rejects empty global and project memory roots', () => {
   const globalMemory = report.checks.find(({ id }) => id === 'global-memory');
   const projectMemory = report.checks.find(({ id }) => id === 'project-memory');
   assert.equal(globalMemory?.status, 'failed');
-  assert.match(globalMemory?.message ?? '', /required memory entr/i);
+  assert.match(globalMemory?.message ?? '', /not initialized|occupied/i);
   assert.equal(projectMemory?.status, 'failed');
-  assert.match(projectMemory?.message ?? '', /required memory entr/i);
+  assert.match(projectMemory?.message ?? '', /not initialized|occupied|conflict/i);
 });
 
 test('health reports an invalid installation manifest without throwing', () => {
@@ -237,38 +240,23 @@ test('health reports an incompatible installation schema', () => {
   assert.match(check?.message ?? '', /schema is incompatible/i);
 });
 
-test('health fails an otherwise valid memory root when an active document is unindexed', () => {
+test('health fails a managed memory root when an active document is not core-reachable', () => {
   const root = temporaryRoot();
   const runtime = harnessRuntime(root);
-  initGlobal(runtime, capturedIo());
-  writeFileSync(
-    join(runtime.memoryHome, 'unindexed.md'),
-    [
-      '---',
-      'title: Unindexed memory',
-      'description: Active memory omitted from the core index',
-      'type: evidence-manifest',
-      'memory-kind: working',
-      'status: active',
-      'owners: [test-owner]',
-      'created: 2026-08-25',
-      'updated: 2026-08-25',
-      'expires: 2026-09-25',
-      'project: global',
-      'tags: [test]',
-      'scope: []',
-      'source-refs: []',
-      'source-of-truth: false',
-      'schema-version: 1',
-      '---',
-      '',
-      'Unindexed fixture.',
-    ].join('\n'),
-  );
+  initializeStorageRoot(runtime.memoryHome);
+  const input = testDocument('global', { title: 'Unreachable active memory' });
+  withStorageTransaction(runtime, 'global', ({ root: memoryRoot, db, now }) => {
+    writeValidatedDocument(memoryRoot, db, input, { now });
+    // Break the derived Core projection: the active row loses its route.
+    db.prepare('DELETE FROM core_entries WHERE memory_id = ?').run(input.metadata.memoryId);
+  });
 
   const check = createHealthReport(runtime).checks.find(({ id }) => id === 'global-memory');
 
   assert.equal(check?.status, 'failed');
-  assert.match(check?.message ?? '', /active memory document.*unindexed/i);
-  assert.deepEqual(check?.details, ['unindexed.md']);
+  assert.match(check?.message ?? '', /issue/i);
+  assert.equal(
+    check?.details?.some((detail) => detail.includes('active document not core-reachable')),
+    true,
+  );
 });

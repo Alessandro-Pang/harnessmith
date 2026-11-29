@@ -84,7 +84,7 @@ test('commit rechecks staged destinations when a parent becomes a symlink', () =
 
 test('host outputs are independently rendered regular instruction files', () => {
   const { home, userData, env } = fixture('kyrbis-render-');
-  const adapter: Adapter = hostAdapter('claude', home, userData, {
+  const adapter: Adapter = hostAdapter('claude-code', home, userData, {
     instructionFiles: ['AGENTS.md', 'CLAUDE.md'],
   });
 

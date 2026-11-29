@@ -2,7 +2,7 @@
 title: Harness CLI Contracts
 type: harness-reference
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 owner: harness-cli-architecture
 ---
 
@@ -26,7 +26,7 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 
 ## Schema 与 Runtime 身份
 
-- version --json 返回 harnessVersion、schemaVersion、memorySchemaVersion 和 Node 契约；当前兼容值为 schemaVersion: 3、memorySchemaVersion: 1、node: >=22.20.0。未知 schema 必须 fail closed。`krx --version` 报告 Runtime harnessVersion；npm 包版本由 `kyrbis --version` 报告。
+- version --json 返回 harnessVersion、schemaVersion、memorySchemaVersion 和 Node 契约；当前兼容值为 schemaVersion: 4、memorySchemaVersion: 2、node: >=22.20.0。未知 schema 必须 fail closed。`krx --version` 报告 Runtime harnessVersion；npm 包版本由 `kyrbis --version` 报告。
 - Runtime 只从当前 npm 包内的 `dist/krx.mjs` 启动，以根 package manifest 与包内 skill manifest 的组合结构证明 standalone 身份；不读取安装记录或 install-context.json，不依赖 source-tree 文件位置字面值。
 - personal、memory、state 与 repository paths 只由当前环境变量或 `~/.kyrbis` 默认位置决定；旧安装上下文不能改变路径。
 - 任何写入命令先做 Runtime identity、SafePath、领域 schema 和 owner 状态校验；只读命令不得借此获得写入资格。
@@ -34,7 +34,8 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 ## 命令与输出
 
 - bootstrap --project <path> --detail brief|full [--intent <intent>] --json [query...] 只读地汇总项目与 Memory 启动信息；
-  brief 是默认边界，不能把省略或截断解释为不存在。带 query 时在同一命令内完成文档路由：`route.load` 为按序读取的绝对路径，
+  brief 是默认边界（version 3：projectSummary/taskSummaries，32 KiB/400 行硬输出预算，full 为独立有界诊断路径），
+  不能把省略或截断解释为不存在。带 query 时在同一命令内完成文档路由：`route.load` 为按序读取的绝对路径，
   `route.ask` 非空表示 unmatched、歧义或 required topic 被预算省略，必须先提问；不带 query 时 `route` 为 `null`。
   `skill` 字段指向已安装的 `SKILL.md`。
 - health --project <path> --json 聚合 Runtime、installation、global memory、audit 和可选 project memory；
@@ -72,19 +73,21 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 
 ## 项目 Memory Bundle 与身份关联
 
-- `backup export <project> --output <new-directory>` 创建目录型 `kyrbis-project-backup`；默认选择 distilled、合法归档和 active Task transfer brief，不包含原始 inputs/sessions/evidence、core、索引、锁、凭据或 active Task ledger。`--profile full` 还必须同时提供 `--include-sensitive` 才能选择原始历史。
-- `backup inspect <bundle>` 只读校验 manifest schema、资源全集、普通文件身份、路径碰撞、逐文件 digest 和 bundle digest，不初始化 state 或 Memory。
-- `backup restore <bundle> --project <path>` 默认只生成本地 proposal；apply 必须同时提供同一个 `--proposal <id> --yes`，并在锁内重新 inspect 与计算目标。内容或身份冲突、目标 drift、未知 schema、非法路径和 digest 篡改全部 fail closed。
-- active Task 只通过 transfer brief 恢复：新 Task 使用不同 ID，所有 acceptance 为 pending、evidence 为空，旧 ledger/evidence 不支持完成。正文、归档、新 Task progress 与 core 由同一个 `writeValidated` 事务提交；幂等重放需要匹配设备本地 restore journal 与未变化的目标内容。
+- `backup export <project> --output <new-directory>` 创建 create-only 的 schema 2 目录型 bundle：逐记录 canonical metadata JSON + Markdown 正文、manifest 与 deletion-controls。默认 durable profile；`--profile full` 还必须同时提供 `--include-sensitive` 才能选择敏感历史。bundle 永不含 SQLite/WAL/SHM、rowid、本机索引、capture events 或 verification。
+- `backup export-global --output <new-directory>` 创建独立全局 bundle（shared findings；`--include-profile` 显式带入当前画像条目）。项目 backup 默认不包含全局数据。
+- `backup inspect <bundle>` 只读校验 manifest schema、资源全集、普通文件身份、路径碰撞、逐文件 digest 和 bundle digest；缺失任一对应资源即失败，不初始化 state 或 Memory。
+- `backup restore [bundle] --project <path>`（或 `--global`）默认只生成本地 proposal；apply 必须同时提供同一个 `--proposal <id> --yes`，并在锁内重新 inspect 与计算目标。内容或身份冲突、目标 drift、未知 schema、非法路径和 digest 篡改全部 fail closed。
+- active Task 只通过 transfer 恢复：保留预绑定 verifier，但所有 acceptance 重置 pending、evidence 为空，并绑定新 projectId/workspaceId/baseline，旧 ledger/evidence 不支持完成。记录与正文经 `writeValidated` 提交；幂等重放需要匹配设备本地 restore journal 与未变化的目标内容。
 - `project list/status` 只读本机 binding；`project bind <projectId>` 只能显式绑定已知身份。`project reconcile --roots <paths...>` 对指定 roots 做有界发现，只有唯一 remote 候选进入 apply，未命中和多候选保持未关联。apply 仍需成对的 proposalId 与 yes。
 - projectId 是 Memory 关联身份，workspaceId 是具体 checkout 的执行实例，二者都不替代 `projectRoot + HEAD + workspaceDigest + scopeDigest` 的验收新鲜度。绝对路径 binding、registry、restore journal 和索引只写 per-device state，不能进入 bundle 或共享正文。
 - `backup remote set <url> --project <path>` 只写设备级 Git remote 配置，不开启上传；`backup enable` 逐项目启用，`--profile full` 必须同时提供 `--include-sensitive`。`backup disable` 停止上传但不删除本地或远端历史。
-- `backup run` 在 Memory 锁内生成一致快照、锁外 inspect 与执行有界 Git 操作，只普通 push `devices/<deviceId>/main`，non-fast-forward、离线和 secret 校验失败均不得覆盖本地或远端内容。`backup status` 不联网，重算 sourceDigest 并报告 drift、lastAttempt 和 lastSuccess。
+- `backup run` 在 Memory 锁内生成一致快照、锁外 inspect 与执行有界 Git 操作，只普通 push `devices/<deviceId>/main`；只有 push 成功并确认 remoteCommit/bundleDigest 才推进 published base，non-fast-forward、离线、响应丢失和 secret 校验失败均不推进。`backup status` 不联网，重算 sourceDigest 并报告 drift、lastAttempt 和 lastSuccess。
 - 成功的受控写命令在释放 Memory 锁后 best-effort 触发已启用备份，失败不改变主命令退出码或本地内容；`backup` 命令和只读命令不触发。`backup restore --from <url> --device <id>` 只物化不可变 bundle 并完整 inspect，之后仍走 proposal/apply 与新 Task transfer。
 - 项目 Memory 只使用中央 projectMemoryStore 与 schema 2 binding；没有 legacy 布局、迁移命令或旧记录回退。初始化通过同一事务创建 binding、store manifest、project record 和 Memory 脚手架，已有 checkout `.agent-docs` 实体目录直接拒绝且不读取、不移动、不删除。`project store init` 只初始化共享 store manifest，central context 或 projection 冲突均禁止写入。
 - `project move` 只重绑定中央项目的 checkout 并 rebase Task，旧 evidence 原文/cwd 不改，active Task 的 passed 变 inconclusive。`project projection create/remove` 必须显式 `--yes` 并匹配本机 record、projectId/storeId/target；普通 symlink 不因此获得豁免。
-- `backup sync <bundle> --project <path>` 仅对 typed durable finding/experience 生成 pull-only proposal；staging、base、项目身份、路径、secret 与 digest 全部复检。apply 必须同一 proposal+yes，在锁内重算并一次 writeValidated，默认不改 core；冲突整项目拒绝，删除互不传播，pre-image/journal 保存在 per-device state。
-- 当前只实现 Git BackupProvider。`kyrbis-project-backup`、manifest、sourceDigest、bundleDigest 和 restore proposal 保持 provider-neutral；未来其他存储方式须先通过独立 ADR，再新增实现，不在当前 CLI 或 npm exports 中预留未经实现的入口。
+- `backup sync <bundle> --project <path>` 与 `backup sync-global <bundle>` 对 schema 2 portable records 生成 pull-only proposal；staging、base、项目身份、路径、secret 与 digest 全部复检。apply 必须同一 proposal+yes，按 base/local/remote 的可信 parentContentDigest + contentDigest 三方矩阵处理冲突（禁止 updatedAt last-write-wins 与字段级静默合并），deletion controls 独立 ingestion；`records-committed → base-committed` 分阶段 finalization，apply 后重建 Core、失效全文索引并置 unverified。冲突可明确返回 controls-applied/records-blocked，pre-image/journal 保存在 per-device state。
+- `backup forget plan` 只读枚举目标正文、SQLite 行、画像 key、引用、索引/cache/staging/recovery、旧 bundle、restore 与 sync base 及不可清除副本；`backup forget apply --proposal <id> --yes` 才执行擦除，保留经授权的 tombstone 防复活。
+- 当前只实现 Git BackupProvider。bundle、manifest、sourceDigest、bundleDigest 和 restore proposal 保持 provider-neutral；未来其他存储方式须先通过独立 ADR，再新增实现，不在当前 CLI 或 npm exports 中预留未经实现的入口。
 
 ## 搜索与索引
 
@@ -100,8 +103,8 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 自由文本先由宿主的非 shell 文件能力写入 task-scoped 绝对 JSON，再以 `--payload-file` 传入独立 CLI 进程。
 CLI 依次校验文件身份、schema、目标身份和领域条件；禁止把不可信文本放入 shell 参数、重定向或命令替换。
 
-`capture-input` 的 JSON payload 必须使用 `sourceRefs`（复数命名）；不得使用 `sourceRef`。`source` 只接受
-`chat`、`file`、`meeting`、`link`、`other`。
+input writer（经 `memory capture` 管线）的 JSON payload 必须使用 `sourceRefs`（复数命名）；不得使用 `sourceRef`。
+`source` 只接受 `chat`、`file`、`meeting`、`link`、`other`。
 
 `--consume-payload-file` 只有在领域命令成功且托管结果完成校验后才删除文件。读取成功、schema 通过或部分
 写入失败都不代表消费成功；失败时保留文件，重试按 owner 文档生成新 payload 路径。
@@ -120,8 +123,12 @@ criterion，也不证明语义相关性；精确字段、执行与路径边界�
 
 ## Memory 与 Repository Map 入口
 
-- memory evaluate-capture 是只读资格判断；memory repair 的
-  分阶段协议、分类与 backup/recovery 边界由 memory-contracts.md 独占，本文件不复制。
+- memory evaluate-capture 是只读资格判断；memory capture 是固定沉淀管线；`memory recover --operation <id>`
+  只恢复一条有完整记录的存储操作；旧 `memory repair` 已移除。storage-init/recover 的分类与 backup/recovery
+  边界由 memory-contracts.md 独占，本文件不复制。
+- `host signal <scope>` 与 `replay verify/signal` 是确定性信号接收与只读 replay 分类；外层安装器的
+  受管 hook 生命周期命令管理 PreCompact/SessionEnd receipt hooks。
+  真实宿主投递保持 not-measured；字段与状态机由 task-and-replay-contracts.md 独占。
 - repository-map 把 personal canonical YAML、generated Markdown 和 runtime verification state 分离；
   check/maintain 默认只读，render --write、内置 discover ... --apply 和 verify --record 才写入。
   schema、命令和预算见 repository-map-contracts.md。
@@ -130,7 +137,7 @@ criterion，也不证明语义相关性；精确字段、执行与路径边界�
 
 ## 安装、回滚与恢复
 
-外层 Adapter 只向宿主写入普通 instruction files，并写入 `schemaVersion: 3` 单份当前 record；旧 Hub、
+外层 Adapter 只向宿主写入普通 instruction files，并写入 `schemaVersion: 4` 单份当前 record；旧 Hub、
 pre-hub Runtime 树、symbolic-link 布局与历史 record 链没有读取或迁移路径。路径 containment 与用户文件保护
 仍然必需，每次 install/restore/uninstall 只保留一个文件回滚事务。任何 rollback、恢复或清理失败都必须保留并
 报告精确 recovery path，不能声称整体已回滚或已清理。Host 文件与 `skills` 管理的 skill 是独立事务；后者失败

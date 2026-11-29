@@ -3,20 +3,30 @@
   "$id": "urn:kyrbis:host-capability-matrix:v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "hosts", "capabilities"],
+  "required": [
+    "schemaVersion",
+    "hosts",
+    "capabilities"
+  ],
   "properties": {
-    "schemaVersion": { "const": 1 },
+    "schemaVersion": {
+      "const": 1
+    },
     "hosts": {
       "type": "array",
-      "minItems": 8,
-      "maxItems": 8,
-      "items": { "$ref": "#/$defs/host" }
+      "minItems": 50,
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/host"
+      }
     },
     "capabilities": {
       "type": "array",
       "minItems": 1,
       "maxItems": 32,
-      "items": { "$ref": "#/$defs/capability" }
+      "items": {
+        "$ref": "#/$defs/capability"
+      }
     }
   },
   "$defs": {
@@ -25,14 +35,30 @@
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
       "maxLength": 128
     },
-    "text": { "type": "string", "minLength": 1, "maxLength": 2048 },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048
+    },
     "support": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["state", "reason", "evidence"],
+      "required": [
+        "state",
+        "reason",
+        "evidence"
+      ],
       "properties": {
-        "state": { "enum": ["executable", "inconclusive", "unsupported"] },
-        "reason": { "$ref": "#/$defs/text" },
+        "state": {
+          "enum": [
+            "executable",
+            "inconclusive",
+            "unsupported"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
         "evidence": {
           "type": "array",
           "minItems": 1,
@@ -49,11 +75,77 @@
     "host": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "state", "reason", "evidence"],
+      "required": [
+        "id",
+        "state",
+        "reason",
+        "evidence"
+      ],
       "properties": {
-        "id": { "enum": ["codex", "cursor", "claude", "opencode", "kimi", "zed", "deepseek", "pi"] },
-        "state": { "enum": ["executable", "inconclusive", "unsupported"] },
-        "reason": { "$ref": "#/$defs/text" },
+        "id": {
+          "enum": [
+            "aider-desk",
+            "amp",
+            "antigravity",
+            "antigravity-cli",
+            "autohand-code",
+            "augment",
+            "bob",
+            "openclaw",
+            "cline",
+            "codex",
+            "fx",
+            "kimi-code-cli",
+            "pi",
+            "warp",
+            "zed",
+            "codearts-agent",
+            "codebuddy",
+            "codestudio",
+            "command-code",
+            "continue",
+            "cortex",
+            "crush",
+            "deepagents",
+            "devin",
+            "droid",
+            "forgecode",
+            "goose",
+            "grok",
+            "jazz",
+            "junie",
+            "kilo",
+            "kimchi",
+            "kiro-cli",
+            "minimax-code",
+            "mistral-vibe",
+            "mux",
+            "opencode",
+            "posit-assistant",
+            "qoder",
+            "qoder-cn",
+            "qwen-code",
+            "reasonix",
+            "rovodev",
+            "roo",
+            "windsurf",
+            "zcode",
+            "neovate",
+            "deepseek",
+            "claude-code",
+            "cursor"
+          ]
+        },
+        "state": {
+          "enum": [
+            "executable",
+            "inconclusive",
+            "unsupported"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
         "evidence": {
           "type": "array",
           "minItems": 1,
@@ -70,28 +162,180 @@
     "capability": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "description", "scenarioIds"],
+      "required": [
+        "id",
+        "description",
+        "scenarioIds"
+      ],
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
-        "description": { "$ref": "#/$defs/text" },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
         "scenarioIds": {
           "type": "array",
           "maxItems": 8,
           "uniqueItems": true,
-          "items": { "$ref": "#/$defs/id" }
+          "items": {
+            "$ref": "#/$defs/id"
+          }
         },
         "supportOverrides": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "codex": { "$ref": "#/$defs/support" },
-            "cursor": { "$ref": "#/$defs/support" },
-            "claude": { "$ref": "#/$defs/support" },
-            "opencode": { "$ref": "#/$defs/support" },
-            "kimi": { "$ref": "#/$defs/support" },
-            "zed": { "$ref": "#/$defs/support" },
-            "deepseek": { "$ref": "#/$defs/support" },
-            "pi": { "$ref": "#/$defs/support" }
+            "aider-desk": {
+              "$ref": "#/$defs/support"
+            },
+            "amp": {
+              "$ref": "#/$defs/support"
+            },
+            "antigravity": {
+              "$ref": "#/$defs/support"
+            },
+            "antigravity-cli": {
+              "$ref": "#/$defs/support"
+            },
+            "autohand-code": {
+              "$ref": "#/$defs/support"
+            },
+            "augment": {
+              "$ref": "#/$defs/support"
+            },
+            "bob": {
+              "$ref": "#/$defs/support"
+            },
+            "openclaw": {
+              "$ref": "#/$defs/support"
+            },
+            "cline": {
+              "$ref": "#/$defs/support"
+            },
+            "codex": {
+              "$ref": "#/$defs/support"
+            },
+            "fx": {
+              "$ref": "#/$defs/support"
+            },
+            "kimi-code-cli": {
+              "$ref": "#/$defs/support"
+            },
+            "pi": {
+              "$ref": "#/$defs/support"
+            },
+            "warp": {
+              "$ref": "#/$defs/support"
+            },
+            "zed": {
+              "$ref": "#/$defs/support"
+            },
+            "codearts-agent": {
+              "$ref": "#/$defs/support"
+            },
+            "codebuddy": {
+              "$ref": "#/$defs/support"
+            },
+            "codestudio": {
+              "$ref": "#/$defs/support"
+            },
+            "command-code": {
+              "$ref": "#/$defs/support"
+            },
+            "continue": {
+              "$ref": "#/$defs/support"
+            },
+            "cortex": {
+              "$ref": "#/$defs/support"
+            },
+            "crush": {
+              "$ref": "#/$defs/support"
+            },
+            "deepagents": {
+              "$ref": "#/$defs/support"
+            },
+            "devin": {
+              "$ref": "#/$defs/support"
+            },
+            "droid": {
+              "$ref": "#/$defs/support"
+            },
+            "forgecode": {
+              "$ref": "#/$defs/support"
+            },
+            "goose": {
+              "$ref": "#/$defs/support"
+            },
+            "grok": {
+              "$ref": "#/$defs/support"
+            },
+            "jazz": {
+              "$ref": "#/$defs/support"
+            },
+            "junie": {
+              "$ref": "#/$defs/support"
+            },
+            "kilo": {
+              "$ref": "#/$defs/support"
+            },
+            "kimchi": {
+              "$ref": "#/$defs/support"
+            },
+            "kiro-cli": {
+              "$ref": "#/$defs/support"
+            },
+            "minimax-code": {
+              "$ref": "#/$defs/support"
+            },
+            "mistral-vibe": {
+              "$ref": "#/$defs/support"
+            },
+            "mux": {
+              "$ref": "#/$defs/support"
+            },
+            "opencode": {
+              "$ref": "#/$defs/support"
+            },
+            "posit-assistant": {
+              "$ref": "#/$defs/support"
+            },
+            "qoder": {
+              "$ref": "#/$defs/support"
+            },
+            "qoder-cn": {
+              "$ref": "#/$defs/support"
+            },
+            "qwen-code": {
+              "$ref": "#/$defs/support"
+            },
+            "reasonix": {
+              "$ref": "#/$defs/support"
+            },
+            "rovodev": {
+              "$ref": "#/$defs/support"
+            },
+            "roo": {
+              "$ref": "#/$defs/support"
+            },
+            "windsurf": {
+              "$ref": "#/$defs/support"
+            },
+            "zcode": {
+              "$ref": "#/$defs/support"
+            },
+            "neovate": {
+              "$ref": "#/$defs/support"
+            },
+            "deepseek": {
+              "$ref": "#/$defs/support"
+            },
+            "claude-code": {
+              "$ref": "#/$defs/support"
+            },
+            "cursor": {
+              "$ref": "#/$defs/support"
+            }
           }
         }
       }

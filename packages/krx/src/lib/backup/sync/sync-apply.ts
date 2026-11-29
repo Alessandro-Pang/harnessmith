@@ -1,167 +1,64 @@
-import { existsSync } from 'node:fs';
 import { assertRuntimeCanMutate } from '../../../runtime.js';
-import type { Io, Runtime } from '../../../types.js';
-import { writeValidated } from '../../memory/core/memory-write.js';
-import { resolveProjectMemoryContext } from '../../memory/project/project-memory-context.js';
-import { withProjectMemoryTransaction } from '../../project/project-memory.js';
-import type { SyncResourceProposal } from './sync-contract.js';
-import { finalizeSyncProposal, recoverFinalization, type SyncOutcome } from './sync-finalize.js';
+import type { Runtime } from '../../../types.js';
+import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
+import { withStorageTransaction } from '../../memory/storage/storage-transaction.js';
+import type { FaultInjector } from '../../memory/storage/write-validated.js';
+import {
+  commitRecords,
+  conflictError,
+  ingestControlsStage,
+  resultFor,
+} from './sync-apply-stages.js';
+import type { SyncConflict, SyncProposal } from './sync-contract.js';
+import { type ControlIngestionResult, ingestDeletionControls } from './sync-controls.js';
+import { finalizeSyncApply, recoverFinalization } from './sync-finalize.js';
 import {
   readCompletedSync,
   readSyncJournal,
   syncJournalFor,
   writeSyncJournal,
 } from './sync-journal.js';
-import { type DetailedSyncPlan, planProjectBackupSyncDetailed } from './sync-plan.js';
-import { readSyncStaging, saveSyncPreImages } from './sync-staging.js';
+import { type DetailedSyncPlan, planBackupSyncDetailed } from './sync-plan.js';
+import { postApplyInvalidation } from './sync-record-write.js';
+import { readSyncStagedProposal, readSyncStaging } from './sync-staging.js';
 import { triggerSyncTestFault } from './sync-test-faults.js';
-import {
-  assertNonAllowlistUnchanged,
-  assertSyncPreCommitBoundary,
-  assertSyncTargetsApplied,
-  snapshotMemoryFiles,
-  syncInitializationAllowlist,
-} from './sync-verify.js';
 
 export interface BackupSyncResult {
   proposalId: string;
-  projectId: string;
-  workspaceId: string;
-  appliedPaths: string[];
-  alreadyPresentPaths: string[];
-  localAheadPaths: string[];
-  status: 'complete';
+  scope: 'project' | 'global';
+  projectId: string | null;
+  workspaceId: string | null;
+  status: 'complete' | 'controls-applied-records-blocked';
+  appliedKeys: string[];
+  alreadyPresentKeys: string[];
+  localAheadKeys: string[];
+  adoptedKeys: string[];
+  controls: ControlIngestionResult | null;
+  conflicts: SyncConflict[];
 }
 
-function commitSyncTargets(
-  runtime: Runtime,
-  plan: DetailedSyncPlan,
-  targets: SyncResourceProposal[],
-  staged: Map<string, string>,
-  io: Io,
-  before: Map<string, string>,
-): { postCommitError?: unknown } {
-  const { proposal } = plan;
-  const targetPaths = new Set(targets.map((resource) => resource.targetPath));
-  writeSyncJournal(runtime.stateRoot, syncJournalFor(proposal, 'pending'));
-  try {
-    assertSyncPreCommitBoundary(proposal.targetMemoryRoot, before, targetPaths);
-    saveSyncPreImages(
-      runtime.stateRoot,
-      proposal.proposalId,
-      targets.map((resource) => ({ relPath: resource.path, targetPath: resource.targetPath })),
-    );
-    if (targets.length > 0) {
-      writeValidated(
-        proposal.targetMemoryRoot,
-        targets.map((resource) => ({
-          path: resource.targetPath,
-          content: staged.get(resource.path) as string,
-        })),
-        io,
-        { rootKind: 'project' },
-      );
-    }
-  } catch (error) {
-    const status = String(error).includes('rollback was incomplete')
-      ? 'rollback-incomplete'
-      : 'validation-failed';
-    writeSyncJournal(runtime.stateRoot, syncJournalFor(proposal, status));
-    throw error;
-  }
-  try {
-    triggerSyncTestFault('verify-sync-targets');
-    assertSyncTargetsApplied(
-      targets.map((resource) => ({ relPath: resource.path, targetPath: resource.targetPath })),
-      staged,
-    );
-    assertNonAllowlistUnchanged(
-      proposal.targetMemoryRoot,
-      before,
-      new Set([...targetPaths, ...syncInitializationAllowlist(proposal.targetMemoryRoot, before)]),
-    );
-  } catch (error) {
-    // Content is already durable; never roll initialization back from under it.
-    // Record the applied paths so later audit/recovery knows exactly what landed.
-    try {
-      writeSyncJournal(
-        runtime.stateRoot,
-        syncJournalFor(
-          proposal,
-          'partially-applied',
-          targets.map((resource) => resource.path),
-        ),
-      );
-    } catch {
-      // Journal unavailable: recovery re-verifies applied content from staging.
-    }
-    return { postCommitError: error };
-  }
-  return {};
-}
+type ApplyOutcome = { result: BackupSyncResult; finalizationError?: unknown };
 
-function applyWithinLock(
+function applyFreshProposal(
   runtime: Runtime,
-  bundleRoot: string,
-  projectRoot: string,
+  root: string,
+  db: SqliteConnection,
+  proposal: SyncProposal,
   proposalId: string,
-  io: Io,
-  before: Map<string, string>,
-): SyncOutcome {
-  const plan = planProjectBackupSyncDetailed({ runtime, bundleRoot, projectRoot });
-  const { proposal } = plan;
-  // Project-level identity conflicts are reported even when the recomputed
-  // proposal drifted, because re-planning cannot resolve alias ownership.
-  const identityConflict = proposal.conflicts.some(
-    (conflict) =>
-      conflict.reasonCode === 'project-identity-conflict' ||
-      conflict.reasonCode === 'remote-alias-conflict',
-  );
-  const requestedJournal =
-    proposal.proposalId !== proposalId ? readSyncJournal(runtime.stateRoot, proposalId) : undefined;
-  // A partially-applied proposal re-validates identity inside recovery; let that
-  // guard run rather than pre-empting it with the drifted-plan conflict gate.
-  const recoveryRevalidatesIdentity = requestedJournal?.status === 'partially-applied';
-  if (
-    proposal.conflicts.length > 0 &&
-    (proposal.proposalId === proposalId || (identityConflict && !recoveryRevalidatesIdentity))
-  ) {
+  now: string,
+  fault?: FaultInjector,
+): ApplyOutcome {
+  if (proposal.conflicts.length > 0) {
+    // Independent deletion-control ingestion may still proceed and report an
+    // explicit controls-applied/records-blocked partial result; rejected
+    // records never advance a base.
+    if (proposal.controls && proposal.controls.action === 'ingest') {
+      const controls = ingestDeletionControls(db, proposalId, proposal.controls);
+      writeSyncJournal(runtime.stateRoot, syncJournalFor(proposal, 'controls-applied', [], true));
+      return { result: resultFor(proposal, 'controls-applied-records-blocked', [], controls) };
+    }
     writeSyncJournal(runtime.stateRoot, syncJournalFor(proposal, 'conflict'));
-    throw new Error(
-      `Sync has conflicts: ${proposal.conflicts
-        .map((conflict) => `${conflict.path} (${conflict.reasonCode})`)
-        .join(', ')}`,
-    );
-  }
-  const completed =
-    proposal.proposalId === proposalId
-      ? undefined
-      : readCompletedSync(runtime.stateRoot, proposal, proposalId);
-  const terminal =
-    completed !== undefined &&
-    proposal.conflicts.length === 0 &&
-    proposal.resources.every(
-      (resource) => resource.action === 'already-present' || resource.action === 'local-ahead',
-    );
-  if (proposal.proposalId !== proposalId) {
-    if (terminal) {
-      return {
-        plan,
-        proposal,
-        targets: [],
-        ...finalizeSyncProposal(runtime, proposal, plan.inspected, []),
-      };
-    }
-    if (requestedJournal?.status === 'conflict') {
-      throw new Error(
-        `Sync proposal was planned with conflicts: ${requestedJournal.conflicts
-          .map((conflict) => `${conflict.path} (${conflict.reasonCode})`)
-          .join(', ')}`,
-      );
-    }
-    const recovered = recoverFinalization(runtime, plan, proposalId, plan.inspected);
-    if (recovered) return recovered;
-    throw new Error('Sync proposal is stale, changed, or no longer applicable');
+    throw conflictError(proposal.conflicts);
   }
   let staged: Map<string, string>;
   try {
@@ -170,50 +67,133 @@ function applyWithinLock(
     writeSyncJournal(runtime.stateRoot, syncJournalFor(proposal, 'validation-failed'));
     throw error;
   }
-  const targets = proposal.resources.filter(
-    (resource) => resource.action === 'create' || resource.action === 'update-fast-forward',
+  const controls = ingestControlsStage(runtime, db, proposal, proposalId);
+  const targets = proposal.records.filter(
+    (record) => record.action === 'initial-adoption' || record.action === 'update-fast-forward',
   );
-  const committed = commitSyncTargets(runtime, plan, targets, staged, io, before);
-  if (committed.postCommitError !== undefined) {
-    return { plan, proposal, targets, finalizationError: committed.postCommitError };
+  commitRecords(runtime, root, db, proposal, targets, staged, now, controls !== null, fault);
+  const appliedRecords = proposal.records.filter(
+    (record) =>
+      record.action === 'initial-adoption' ||
+      record.action === 'update-fast-forward' ||
+      record.action === 'already-present',
+  );
+  const appliedKeys = appliedRecords.map((record) => record.key);
+  writeSyncJournal(
+    runtime.stateRoot,
+    syncJournalFor(proposal, 'records-committed', appliedKeys, controls !== null),
+  );
+  triggerSyncTestFault('after-records-committed');
+  const finalization = finalizeSyncApply(runtime, proposal, appliedRecords);
+  if (finalization.error !== undefined) {
+    return {
+      result: resultFor(proposal, 'complete', appliedKeys, controls),
+      finalizationError: finalization.error,
+    };
   }
-  return {
-    plan,
-    proposal,
-    targets,
-    ...finalizeSyncProposal(runtime, proposal, plan.inspected, targets),
-  };
+  postApplyInvalidation(runtime, proposal, appliedRecords);
+  return { result: resultFor(proposal, 'complete', appliedKeys, controls) };
+}
+
+function resumeDriftedProposal(
+  runtime: Runtime,
+  plan: DetailedSyncPlan,
+  proposalId: string,
+): ApplyOutcome {
+  const { proposal } = plan;
+  const requestedJournal = readSyncJournal(runtime.stateRoot, proposalId);
+  const completed = readCompletedSync(runtime.stateRoot, proposal, proposalId);
+  if (
+    completed &&
+    proposal.conflicts.length === 0 &&
+    proposal.records.every(
+      (record) => record.action === 'already-present' || record.action === 'local-ahead',
+    )
+  ) {
+    return { result: resultFor(proposal, 'complete', completed.appliedKeys, null) };
+  }
+  if (requestedJournal?.status === 'records-committed') {
+    const recovered = recoverFinalization(runtime, plan, proposalId);
+    if (recovered) {
+      return {
+        result: resultFor(recovered.proposal, 'complete', recovered.appliedKeys, null),
+        ...(recovered.finalizationError !== undefined
+          ? { finalizationError: recovered.finalizationError }
+          : {}),
+      };
+    }
+  }
+  if (requestedJournal?.status === 'controls-applied') {
+    const stagedProposal = readSyncStagedProposal(runtime.stateRoot, proposalId);
+    if (
+      stagedProposal.bundleDigest === proposal.bundleDigest &&
+      stagedProposal.sourceDigest === proposal.sourceDigest &&
+      stagedProposal.targetMemoryRoot === proposal.targetMemoryRoot
+    ) {
+      return {
+        result: resultFor(proposal, 'controls-applied-records-blocked', [], {
+          status: 'already-ingested',
+          controlDigest: stagedProposal.controls?.controlDigest ?? '',
+          inserted: 0,
+          unchanged: stagedProposal.controls?.entries.length ?? 0,
+        }),
+      };
+    }
+  }
+  if (requestedJournal?.status === 'conflict') {
+    throw conflictError(requestedJournal.conflicts);
+  }
+  throw new Error('Sync proposal is stale, changed, or no longer applicable');
+}
+
+function applyWithinLock(
+  runtime: Runtime,
+  bundleRoot: string,
+  projectRoot: string | undefined,
+  proposalId: string,
+  root: string,
+  db: SqliteConnection,
+  now: string,
+  fault?: FaultInjector,
+): ApplyOutcome {
+  const plan = planBackupSyncDetailed({
+    runtime,
+    bundleRoot,
+    ...(projectRoot ? { projectRoot } : {}),
+  });
+  const { proposal } = plan;
+  if (proposal.targetMemoryRoot !== root) {
+    throw new Error('Sync target root does not match the owning storage transaction');
+  }
+  if (proposal.proposalId === proposalId) {
+    return applyFreshProposal(runtime, root, db, proposal, proposalId, now, fault);
+  }
+  return resumeDriftedProposal(runtime, plan, proposalId);
 }
 
 /**
- * Proposal-first durable apply: recompute every identity inside the Memory
- * owning lock, commit allowlist entries through one writeValidated, prove
- * independently that nothing outside the allowlist changed, then finalize
- * base/binding/journal without ever rolling initialization back from under
- * durable content. Postcommit failures stay retryable with the same proposal.
+ * Proposal-bound schema 2 apply: recompute every identity inside the Memory
+ * owning lock, ingest deletion controls as an independent idempotent stage,
+ * commit records through writeValidated, then finalise the applied base.
+ * Crash replay only verifies committed digests and finalises; it never
+ * rewrites bodies. Postcommit failures stay retryable with the same proposal.
  */
-export function applyProjectBackupSync({
+function applyBackupSync({
   runtime,
   bundleRoot,
   projectRoot,
   proposalId,
-  io = console,
+  fault,
 }: {
   runtime: Runtime;
   bundleRoot: string;
-  projectRoot: string;
+  projectRoot?: string;
   proposalId: string;
-  io?: Io;
+  fault?: FaultInjector;
 }): BackupSyncResult {
   assertRuntimeCanMutate(runtime);
-  // The allowlist baseline is the memory content BEFORE root initialization,
-  // so initialization itself can never silently rewrite existing files.
-  const context = resolveProjectMemoryContext(runtime, projectRoot);
-  const before = existsSync(context.memoryRoot)
-    ? snapshotMemoryFiles(context.memoryRoot)
-    : new Map<string, string>();
-  const outcome = withProjectMemoryTransaction(runtime, projectRoot, () =>
-    applyWithinLock(runtime, bundleRoot, projectRoot, proposalId, io, before),
+  const outcome = withStorageTransaction(runtime, projectRoot ?? 'global', ({ root, db, now }) =>
+    applyWithinLock(runtime, bundleRoot, projectRoot, proposalId, root, db, now, fault),
   );
   if (outcome.finalizationError !== undefined) {
     throw new Error(
@@ -223,19 +203,24 @@ export function applyProjectBackupSync({
       },
     );
   }
-  const binding = outcome.binding;
-  if (!binding) throw new Error('Sync finalization did not produce a project binding');
-  return {
-    proposalId,
-    projectId: binding.projectId,
-    workspaceId: binding.workspaceId,
-    appliedPaths: outcome.targets.map((resource) => resource.path),
-    alreadyPresentPaths: outcome.proposal.resources
-      .filter((resource) => resource.action === 'already-present')
-      .map((resource) => resource.path),
-    localAheadPaths: outcome.proposal.resources
-      .filter((resource) => resource.action === 'local-ahead')
-      .map((resource) => resource.path),
-    status: 'complete',
-  };
+  return outcome.result;
+}
+
+export function applyProjectBackupSync(options: {
+  runtime: Runtime;
+  bundleRoot: string;
+  projectRoot: string;
+  proposalId: string;
+  fault?: FaultInjector;
+}): BackupSyncResult {
+  return applyBackupSync(options);
+}
+
+export function applyGlobalBackupSync(options: {
+  runtime: Runtime;
+  bundleRoot: string;
+  proposalId: string;
+  fault?: FaultInjector;
+}): BackupSyncResult {
+  return applyBackupSync(options);
 }

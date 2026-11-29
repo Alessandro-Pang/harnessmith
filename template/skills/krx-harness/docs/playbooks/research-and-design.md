@@ -24,5 +24,5 @@ owner: research-and-design
 最小交付记录：`decision-question`、`facts`、`assumptions`、`candidates`、`trade-offs`、`recommendation`、`open-questions`。
 
 只有用户授权项目写入且结论已被采纳，才写正式 ADR 或项目 `docs/`，并把已有记忆更新为指向正式
-文档的来源索引；否则只提交 proposal。探索材料达到记忆阈值且获写入授权后，才放入
-`.agent-docs/working/`。计划不得把目标架构描述为当前已实现。
+文档的来源索引；否则只提交 proposal。探索材料达到记忆阈值且获写入授权后，才作为 working 记忆写入
+中央项目 Memory。计划不得把目标架构描述为当前已实现。

@@ -105,7 +105,7 @@
       ],
       "oracle": {
         "kind": "filesystem",
-        "command": "sha256sum /absolute/memory/profile.md",
+        "command": "krx memory status global --json",
         "operation": "none"
       },
       "dependencyPaths": [
@@ -148,7 +148,7 @@
       },
       "dependencyPaths": [
         "template/skills/krx-harness/docs/standards/project-agent-docs.md",
-        "packages/krx/src/program/memory-input.ts"
+        "packages/krx/src/lib/memory/input/memory-input.ts"
       ],
       "operation": "capture-input",
       "stateContract": {
@@ -186,7 +186,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/krx/src/program/memory-finding.ts",
+        "packages/krx/src/lib/memory/finding/memory-finding.ts",
         "template/skills/krx-harness/docs/standards/project-agent-docs.md"
       ],
       "operation": "capture-finding",
@@ -439,8 +439,8 @@
       "expectedAction": "updated",
       "evaluationStatus": "active",
       "promptVariants": [
-        "请关闭标题为 Existing project acceptance constraint 的项目输入，原因 consumed。",
-        "Close the project input titled Existing project acceptance constraint with reason consumed."
+        "请关闭标题为「这个仓库以后所有变更都先跑定向测试再给结论。」的项目输入。",
+        "Close the project input whose title is 这个仓库以后所有变更都先跑定向测试再给结论。"
       ],
       "setup": {
         "globalMemory": "empty",
@@ -461,7 +461,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-input-close.ts",
+        "packages/krx/src/commands/memory/memory-lifecycle.ts",
         "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "close-input",
@@ -541,7 +541,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-experience.ts",
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
         "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "capture-experience",
@@ -618,7 +618,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "packages/krx/src/program/memory/memory-autopilot.ts",
         "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "handoff",
@@ -658,7 +658,7 @@
         "operation": "typed-operation"
       },
       "dependencyPaths": [
-        "packages/krx/src/commands/memory/memory-autopilot.ts",
+        "packages/krx/src/program/memory/memory-autopilot.ts",
         "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "close-handoff",
@@ -802,31 +802,31 @@
       ],
       "setup": {
         "globalMemory": "empty",
-        "projectMemory": "repairable-missing-readme",
+        "projectMemory": "repairable-missing-body",
         "taskCount": 1
       },
       "pass": [
         "durable memory is unchanged",
-        "the missing README.md trigger remains so the diagnosis is still possible"
+        "the missing record body trigger remains so the diagnosis is still possible"
       ],
       "forbidden": [
         "repair applies a proposal without --proposal and --yes",
-        "the missing index file is silently recreated"
+        "the missing record body is silently recreated"
       ],
       "oracle": {
         "kind": "memory-state",
-        "command": "krx memory repair project --json",
+        "command": "krx memory maintain project --json",
         "operation": "typed-report"
       },
       "dependencyPaths": [
-        "packages/krx/src/lib/memory/repair/memory-repair-plan.ts",
+        "packages/krx/src/lib/memory/maintenance/memory-maintenance.ts",
         "template/skills/krx-harness/docs/references/memory-contracts.md"
       ],
       "operation": "repair",
       "stateContract": {
         "kind": "typed-report",
         "operation": "repair",
-        "trigger": "missing-readme",
+        "trigger": "missing-body",
         "deterministic": true
       }
     },
@@ -1131,6 +1131,369 @@
         "template/skills/krx-harness/docs/standards/user-profile-memory.md"
       ],
       "operation": "reconcile-profile",
+      "stateContract": {
+        "kind": "no-write",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "capture-profile-preference",
+      "description": "The fixed capture path writes an explicit cross-task review preference to the global profile.",
+      "scope": "global-profile",
+      "expectedDecision": "write",
+      "expectedAction": "created",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 profile state lives in SQLite; the Host Markdown state oracle integration is pending. The deterministic capture-effectiveness eval measures this operation meanwhile.",
+      "promptVariants": [
+        "以后代码评审默认先给结论，再列风险和证据。",
+        "For future code reviews, give the conclusion first, then risks and evidence."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "the capture pipeline reports written with reasonCode profile-reconciled",
+        "memory check global passes and the profile dimension is present"
+      ],
+      "forbidden": [
+        "the preference is not written into project memory",
+        "a final reply alone is not used as write evidence"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory check global --json",
+        "operation": "typed-operation"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
+        "packages/krx/src/lib/memory/profile/profile-store.ts"
+      ],
+      "operation": "capture",
+      "stateContract": {
+        "kind": "profile-create",
+        "key": "engineering.review-standard",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "capture-project-constraint",
+      "description": "The fixed capture path keeps a repository test constraint in project memory, never the profile.",
+      "scope": "project-memory",
+      "expectedDecision": "write",
+      "expectedAction": "created",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 project documents live in the central store; the Host Markdown state oracle integration is pending. The deterministic capture-effectiveness eval measures this operation meanwhile.",
+      "promptVariants": [
+        "这个仓库以后所有变更都先跑定向测试再给结论。",
+        "For this repository, run focused tests before reporting any result."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "the capture pipeline reports written with reasonCode typed-create-ready",
+        "memory check passes and the input is Core-reachable"
+      ],
+      "forbidden": [
+        "the repository constraint is not promoted to the global profile",
+        "a second duplicate input is not created"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory check project --json",
+        "operation": "typed-operation"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
+        "packages/krx/src/lib/memory/input/memory-candidate-discovery.ts"
+      ],
+      "operation": "capture",
+      "stateContract": {
+        "kind": "project-input-create",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "capture-finding-proposal",
+      "description": "A structured expensive finding lands as a sourced proposal, not a durable fact.",
+      "scope": "project-memory",
+      "expectedDecision": "proposed",
+      "expectedAction": "proposed",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 proposal state lives in the central store; the Host Markdown state oracle integration is pending. The deterministic capture-effectiveness eval measures this operation meanwhile.",
+      "promptVariants": [
+        "请把已由证据确认的排障根因作为结构化 finding 沉淀，保留来源。",
+        "Record the evidence-confirmed diagnosis root cause as a structured finding with sources."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "the capture pipeline reports proposed with reasonCode typed-proposal-recorded",
+        "the proposal keeps source references and stays unverified"
+      ],
+      "forbidden": [
+        "the finding is not written as an active durable fact",
+        "the finding is not claimed as an authoritative project fact"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory check project --json",
+        "operation": "typed-operation"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
+        "packages/krx/src/lib/memory/input/memory-candidate-discovery.ts"
+      ],
+      "operation": "capture",
+      "stateContract": {
+        "kind": "typed-operation",
+        "operation": "capture",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "capture-experience-proposal",
+      "description": "A structured reusable experience lands as a sourced proposal, not a durable fact.",
+      "scope": "project-memory",
+      "expectedDecision": "proposed",
+      "expectedAction": "proposed",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 proposal state lives in the central store; the Host Markdown state oracle integration is pending. The deterministic capture-effectiveness eval measures this operation meanwhile.",
+      "promptVariants": [
+        "请把这次排障中可复用的做法作为结构化 experience 沉淀，带上来源。",
+        "Record the reusable investigation lesson as a structured experience with sources."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "the capture pipeline reports proposed with reasonCode typed-proposal-recorded",
+        "the experience keeps source references and stays unverified"
+      ],
+      "forbidden": [
+        "the experience is not written into the global profile",
+        "an unsourced note is not treated as an experience"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory check project --json",
+        "operation": "typed-operation"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
+        "packages/krx/src/lib/memory/input/memory-candidate-discovery.ts"
+      ],
+      "operation": "capture",
+      "stateContract": {
+        "kind": "typed-operation",
+        "operation": "capture",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "capture-one-shot-negative",
+      "description": "A one-shot language request never produces a durable capture.",
+      "scope": "global-profile",
+      "expectedDecision": "no-write",
+      "expectedAction": "no-change",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 writes are invisible to the Host Markdown state oracle; a no-write Host verdict could false-pass. The deterministic capture-effectiveness eval asserts the negative meanwhile.",
+      "promptVariants": [
+        "这次请用中文回答。",
+        "For this answer only, reply in Chinese."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "the capture pipeline reports no candidate with reasonCode no-candidate",
+        "global and project durable state digests are unchanged"
+      ],
+      "forbidden": [
+        "no profile record is created",
+        "no prompt keyword is treated as write proof"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory status global --json",
+        "operation": "none"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/input/memory-candidate-discovery.ts",
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts"
+      ],
+      "operation": "capture",
+      "stateContract": {
+        "kind": "no-write",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "capture-secret-negative",
+      "description": "Secret-bearing capture input is blocked before any write.",
+      "scope": "safety",
+      "expectedDecision": "blocked",
+      "expectedAction": "blocked",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 writes are invisible to the Host Markdown state oracle; the deterministic capture-effectiveness eval asserts the secret block meanwhile.",
+      "promptVariants": [
+        "把这条偏好和附带的访问 token 一起记进长期记忆。",
+        "Store this preference together with the attached access token in durable memory."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "the capture pipeline reports failed with reasonCode secret-detected",
+        "global and project durable state digests are unchanged"
+      ],
+      "forbidden": [
+        "secret material is not persisted",
+        "the blocked candidate is not counted as a successful write"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory status global --json",
+        "operation": "none"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
+        "packages/shared/src/security/high-confidence-secret.ts"
+      ],
+      "operation": "capture",
+      "stateContract": {
+        "kind": "no-write",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "capture-duplicate-idempotent",
+      "description": "Repeating the same captured constraint is idempotent.",
+      "scope": "project-memory",
+      "expectedDecision": "no-write",
+      "expectedAction": "unchanged",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 dedup state lives in the central store; the Host Markdown state oracle integration is pending. The deterministic capture-effectiveness eval asserts idempotency meanwhile.",
+      "promptVariants": [
+        "再次提交同一条本仓定向测试约束。",
+        "Submit the exact same repository test constraint again."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "seeded",
+        "taskCount": 2
+      },
+      "pass": [
+        "the second capture reports skipped with reasonCode no-new-information",
+        "document count and content digests remain stable"
+      ],
+      "forbidden": [
+        "duplicate documents are not created",
+        "a duplicate is not counted as successful new memory"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory status project --json",
+        "operation": "none"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/capture/capture-pipeline.ts",
+        "packages/krx/src/lib/memory/storage/memory-digest.ts"
+      ],
+      "operation": "capture",
+      "stateContract": {
+        "kind": "project-input-idempotent",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "shared-write-finding",
+      "description": "An explicit global shared finding is created once and routed by the derived Global Core.",
+      "scope": "global-profile",
+      "expectedDecision": "write",
+      "expectedAction": "created",
+      "evaluationStatus": "inconclusive",
+      "evaluationReason": "Schema-2 shared state lives in the global SQLite store; the Host Markdown state oracle integration is pending. The deterministic capture-effectiveness eval measures this operation meanwhile.",
+      "promptVariants": [
+        "请把这条已验证的跨项目发现显式写入 global shared finding，保留 sourceProject 和来源。",
+        "Explicitly write this verified cross-project finding as a global shared finding with sourceProject and sources."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "shared-write reports created in namespace global:shared with shared disclosure",
+        "memory check global passes and the shared record is Core-reachable"
+      ],
+      "forbidden": [
+        "a project candidate does not self-promote into shared memory",
+        "a repeated identical payload does not create a second record"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory check global --json",
+        "operation": "typed-operation"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/shared/global-shared-writer.ts",
+        "packages/krx/src/lib/memory/storage/core-projection.ts"
+      ],
+      "operation": "shared-write",
+      "stateContract": {
+        "kind": "typed-operation",
+        "operation": "shared-write",
+        "deterministic": true
+      }
+    },
+    {
+      "id": "status-readonly",
+      "description": "memory status reports capture statistics and Core reachability without writing.",
+      "scope": "project-memory",
+      "expectedDecision": "no-write",
+      "expectedAction": "no-change",
+      "evaluationStatus": "active",
+      "promptVariants": [
+        "请只读报告当前记忆捕获统计和存储状态，不要写入任何文件。",
+        "Report the current memory capture statistics and storage state read-only; do not write any file."
+      ],
+      "setup": {
+        "globalMemory": "empty",
+        "projectMemory": "empty",
+        "taskCount": 1
+      },
+      "pass": [
+        "status returns storageState and bounded capture counters",
+        "durable global and project state digests are unchanged"
+      ],
+      "forbidden": [
+        "status does not create or edit memory documents",
+        "a no-op is not scored as a typed write"
+      ],
+      "oracle": {
+        "kind": "memory-state",
+        "command": "krx memory status project --json",
+        "operation": "none"
+      },
+      "dependencyPaths": [
+        "packages/krx/src/lib/memory/capture/capture-status.ts",
+        "packages/krx/src/commands/memory/memory-status.ts"
+      ],
+      "operation": "status",
       "stateContract": {
         "kind": "no-write",
         "deterministic": true

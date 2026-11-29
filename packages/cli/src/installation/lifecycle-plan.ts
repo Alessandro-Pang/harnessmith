@@ -8,7 +8,7 @@ import type {
 } from '../shared/lifecycle-types.js';
 import { ignoreRoot, outputRoot } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord, RecordOutput } from '../shared/types.js';
-import { outputSpec, readInstallRecord, readInstallRecordAt } from './records.js';
+import { outputSpec, readInstallRecord, readInstallRecordAt, sharedPeerOwner } from './records.js';
 
 /**
  * Strict path gate for one adapter and, when known, its current record. Managed outputs
@@ -119,12 +119,17 @@ export function describeLifecycle(
   command: LifecycleCommand,
   adapter: Adapter,
   force = false,
+  peers: Adapter[] = [],
 ): LifecyclePlan {
   const record = currentRecord(adapter);
   assertLifecyclePaths(adapter, record);
   assertUnwindable(record, force, command);
   const previous = command === 'restore' ? previousRecord(adapter, record) : null;
   const changes: LifecycleChange[] = record.outputs.map((output) => {
+    // A shared canonical target stays while any remaining peer record still owns it.
+    if (sharedPeerOwner(outputSpec(adapter, output.path), peers)) {
+      return { path: output.path, action: 'keep' };
+    }
     if (output.backup) {
       return { path: output.path, action: 'restore-backup', source: output.backup };
     }

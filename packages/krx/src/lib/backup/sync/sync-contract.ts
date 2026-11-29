@@ -1,44 +1,70 @@
-import { createHash } from 'node:crypto';
-import { join } from 'node:path';
-import { canonicalPath } from '@kyrbis/shared/filesystem/path';
-import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
-import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';
+import type { MemoryDocumentKind, MemoryDocumentType } from '../../memory/storage/memory-digest.js';
+import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
+import type { DeletionControlEntry } from '../bundle/backup-contract.js';
 
-export const syncActions = [
-  'create',
+/**
+ * Sync schema 2 (design §3.6, WP7). Identity is the stable memoryId / profile
+ * key; versions compare by contentDigest only. Published and applied bases are
+ * separate sections and never overwrite each other. Schema 1 proposals,
+ * journals and bases fail closed with unsupported-schema.
+ */
+const syncRecordActions = [
+  'initial-adoption',
   'already-present',
   'update-fast-forward',
   'local-ahead',
   'conflict',
 ] as const;
-type SyncAction = (typeof syncActions)[number];
+export type SyncRecordAction = (typeof syncRecordActions)[number];
 
-type SyncConflictReason =
+export type SyncConflictReason =
   | 'local-untracked'
   | 'both-changed'
   | 'local-deleted'
   | 'remote-deleted'
+  | 'deletion-conflict'
+  | 'base-unavailable'
   | 'identity-duplicate'
-  | 'invalid-durable-document'
+  | 'path-collision'
   | 'project-identity-conflict'
   | 'remote-alias-conflict'
-  | 'path-collision'
   | 'unsafe-target'
+  | 'invalid-record'
+  | 'namespace-scope'
   | 'sync-budget-exceeded';
 
-export interface SyncIdentity {
-  kind: 'finding' | 'experience';
-  digest: string;
+export interface SyncTypedIdentity {
+  type: MemoryDocumentType;
+  kind: MemoryDocumentKind;
 }
 
 export interface SyncResourceProposal {
-  path: string;
-  identity: SyncIdentity | null;
-  sourceDigest: string | null;
-  baseDigest: string | null;
+  /** Stable identity key: `record:<namespace-id>:<memoryId>` or `profile:<key>`. */
+  key: string;
+  kind: 'record' | 'profile';
+  memoryId: string | null;
+  profileKey: string | null;
+  namespace: MemoryNamespace | null;
+  typedIdentity: SyncTypedIdentity | null;
+  resourcePath: string;
+  bodyPath: string | null;
+  /** Raw file digests for staging verification (not content digests). */
+  resourceSha256: string;
+  bodySha256: string | null;
+  remoteDigest: string;
+  parentDigest: string | null;
+  baseDigests: string[];
   localDigest: string | null;
-  action: SyncAction;
-  targetPath: string;
+  action: SyncRecordAction;
+  conflictReason?: SyncConflictReason;
+}
+
+export interface SyncControlsProposal {
+  resourcePath: 'control/deletions.json';
+  resourceSha256: string;
+  controlDigest: string;
+  entries: DeletionControlEntry[];
+  action: 'ingest' | 'already-ingested';
 }
 
 export interface SyncConflict {
@@ -47,25 +73,26 @@ export interface SyncConflict {
 }
 
 export interface SyncProposal {
-  schemaVersion: 1;
+  schemaVersion: 2;
   action: 'sync';
   proposalId: string;
   bundleId: string;
   bundleDigest: string;
   sourceDigest: string;
-  sourceProjectId: string;
+  scope: 'project' | 'global';
+  sourceProjectId: string | null;
   projectId: string | null;
   storeId: string | null;
   workspaceId: string | null;
   provider: 'local-bundle';
-  remoteRevision: string;
-  rootKind: 'central-project';
-  targetProjectRoot: string;
+  rootKind: 'central-project' | 'global-personal';
+  targetProjectRoot: string | null;
   targetMemoryRoot: string;
   stagingDigest: string;
   baseDigest: string;
   expiresOn: string;
-  resources: SyncResourceProposal[];
+  records: SyncResourceProposal[];
+  controls: SyncControlsProposal | null;
   conflicts: SyncConflict[];
   excludedResources: number;
 }
@@ -74,112 +101,87 @@ export const syncJournalStatuses = [
   'pending',
   'conflict',
   'validation-failed',
-  'partially-applied',
-  'rollback-incomplete',
+  'controls-applied',
+  'records-committed',
   'complete',
+  'rollback-incomplete',
 ] as const;
 export type SyncJournalStatus = (typeof syncJournalStatuses)[number];
 
 export interface SyncJournal {
-  schemaVersion: 1;
+  schemaVersion: 2;
   proposalId: string;
   bundleId: string;
   bundleDigest: string;
   sourceDigest: string;
-  sourceProjectId: string;
-  targetProjectRoot: string;
+  sourceProjectId: string | null;
+  scope: 'project' | 'global';
+  targetProjectRoot: string | null;
   targetMemoryRoot: string;
   stagingDigest: string;
   expiresOn: string;
   status: SyncJournalStatus;
   updatedAt: string;
-  appliedPaths: string[];
+  appliedKeys: string[];
+  controlsApplied: boolean;
   conflicts: SyncConflict[];
 }
 
 export interface SyncBaseEntry {
-  sha256: string;
-  identity: SyncIdentity;
+  key: string;
+  kind: 'record' | 'profile';
+  memoryId: string | null;
+  profileKey: string | null;
+  namespace: MemoryNamespace | null;
+  typedIdentity: SyncTypedIdentity | null;
+  contentDigest: string;
+  parentContentDigest: string | null;
+  resourcePath: string;
+}
+
+export interface SyncBasePublication {
+  deviceId: string;
+  branch: string;
+  remoteCommit: string;
+  bundleId: string;
+  sourceDigest: string;
+  bundleDigest: string;
+  publishedAt: string;
+  entries: Record<string, SyncBaseEntry>;
+}
+
+export interface SyncBaseApplication {
+  bundleId: string;
+  sourceDigest: string;
+  bundleDigest: string;
+  appliedAt: string;
+  entries: Record<string, SyncBaseEntry>;
 }
 
 export interface SyncBase {
-  schemaVersion: 1;
-  projectRoot: string;
+  schemaVersion: 2;
+  scope: 'project' | 'global';
+  projectRoot: string | null;
   projectId: string | null;
-  lastBundleDigest: string | null;
-  entries: Record<string, SyncBaseEntry>;
+  published: SyncBasePublication | null;
+  applied: SyncBaseApplication | null;
   updatedAt: string;
 }
 
 export const maximumSyncDurableBytes = 16 * 1024 * 1024;
-
-/** Serialized proposal budget; identical to the staging proposal read budget. */
 export const maximumSyncProposalBytes = 1024 * 1024;
-
-/**
- * Schema-derived front guard: one proposal resource entry costs roughly
- * 0.5-2 KiB (path, identity, three digests, action, absolute target path), so
- * 512 resources keep a typical proposal well under maximumSyncProposalBytes.
- * The measured serialization check in plan and staging stays authoritative.
- */
 export const maximumSyncResources = 512;
 
-/** Digest exact file bytes; never digest replacement-decoded text. */
-export function sha256Bytes(bytes: Uint8Array): string {
-  return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
-}
-
-export function validSyncDigest(value: unknown): value is string {
-  return typeof value === 'string' && /^sha256:[a-f0-9]{64}$/.test(value);
-}
-
-export function syncStateRoot(stateRoot: string): string {
-  return join(backupRegistryRoot(stateRoot), 'sync');
-}
-
-function syncProposalHex(proposalId: string): string {
-  if (!validSyncDigest(proposalId)) throw new Error('Invalid sync proposal ID');
-  return proposalId.slice('sha256:'.length);
-}
-
-export function syncStagingDir(stateRoot: string, proposalId: string): string {
-  return join(syncStateRoot(stateRoot), 'staging', syncProposalHex(proposalId));
-}
-
-export function syncPreImageDir(stateRoot: string, proposalId: string): string {
-  return join(syncStateRoot(stateRoot), 'pre-images', syncProposalHex(proposalId));
-}
-
-export function syncJournalPath(stateRoot: string, proposalId: string): string {
-  return join(syncStateRoot(stateRoot), 'journal', `${syncProposalHex(proposalId)}.json`);
-}
-
-/**
- * Per-project base journal key. Mirrors the binding normalization so the same
- * checkout always resolves to the same base file without a shared manifest.
- */
-export function syncBasePath(stateRoot: string, projectRoot: string): string {
-  const canonical = canonicalPath(projectRoot).normalize('NFC');
-  const normalized =
-    process.platform === 'win32' || process.platform === 'darwin'
-      ? canonical.toLocaleLowerCase('en-US')
-      : canonical;
-  const digest = createHash('sha256').update(normalized).digest('hex');
-  return join(syncStateRoot(stateRoot), 'base', `${digest}.json`);
-}
-
-export function syncStagingDigest(
-  resources: ReadonlyArray<{ path: string; sha256: string }>,
-): string {
-  const identity = resources
-    .map(({ path, sha256 }) => ({ path, sha256 }))
-    .sort((left, right) => left.path.localeCompare(right.path));
-  return sha256Text(JSON.stringify(identity));
-}
-
-export function syncBaseDigest(entries: Record<string, SyncBaseEntry>): string {
-  const identity = Object.keys(entries)
-    .sort()
-    .map((path) => [path, entries[path]?.sha256, entries[path]?.identity]);
-  return sha256Text(JSON.stringify(identity));
-}
+export {
+  profileIdentityKey,
+  recordIdentityKey,
+  sha256Bytes,
+  syncBaseDigest,
+  syncBasePath,
+  syncJournalPath,
+  syncStagingDigest,
+  syncStagingDir,
+  syncStateRoot,
+  trustedBaseDigests,
+  validSyncDigest,
+} from './sync-paths.js';

@@ -4,10 +4,15 @@ import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initTask } from '../commands/task/task.js';
+import { centralProjectTaskRoot } from '../lib/memory/project/central-store.js';
 import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
 import { bindingPath, readProjectBinding } from '../lib/memory/project/project-registry-files.js';
+import { documentBodyPath, projectNamespace } from '../lib/memory/storage/memory-identity.js';
+import { withStorageTransaction } from '../lib/memory/storage/storage-transaction.js';
+import { writeValidatedDocument } from '../lib/memory/storage/write-validated.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
+import { testDocument } from './helpers/memory-storage.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -42,7 +47,7 @@ test('project store init is idempotent and writes a valid manifest', () => {
   expect(manifest).toMatchObject({ schemaVersion: 1, storeId: first.storeId });
 });
 
-test('fresh init creates binding, store, record, and central Memory without ignore files', () => {
+test('fresh init creates binding, store, record, and the managed schema 2 layout without ignore files', () => {
   const { runtime, projectRoot } = fixture();
   const initialization = initializeProjectMemory(runtime, projectRoot);
   const context = resolveProjectMemoryContext(runtime, projectRoot);
@@ -52,8 +57,11 @@ test('fresh init creates binding, store, record, and central Memory without igno
   const binding = readProjectBinding(runtime.stateRoot, projectRoot);
   expect(binding).toMatchObject({ schemaVersion: 2, projectId: context.projectId });
   expect(binding).not.toHaveProperty('memoryLayout');
-  expect(existsSync(join(context.memoryRoot, 'README.md'))).toBe(true);
-  expect(existsSync(join(context.memoryRoot, 'core.md'))).toBe(true);
+  expect(existsSync(join(context.memoryRoot, 'metadata.sqlite'))).toBe(true);
+  expect(existsSync(join(context.memoryRoot, 'content'))).toBe(true);
+  expect(existsSync(join(context.memoryRoot, 'README.md'))).toBe(false);
+  expect(existsSync(join(context.memoryRoot, 'core.md'))).toBe(false);
+  expect(existsSync(join(context.memoryRoot, 'profile.md'))).toBe(false);
   expect(existsSync(join(context.memoryRoot, '.gitignore'))).toBe(false);
   expect(existsSync(join(context.memoryRoot, '.ignore'))).toBe(false);
   expect(existsSync(join(projectRoot, '.gitignore'))).toBe(false);
@@ -67,11 +75,11 @@ test('fresh init creates binding, store, record, and central Memory without igno
     rootKind: 'central-project',
   });
   // Re-initialization is idempotent and never overwrites central content.
-  const corePath = join(context.memoryRoot, 'core.md');
-  const coreBefore = readFileSync(corePath, 'utf8');
+  const dbPath = join(context.memoryRoot, 'metadata.sqlite');
+  const dbBefore = readFileSync(dbPath);
   const again = initializeProjectMemory(runtime, projectRoot);
   expect(again.created).toEqual([]);
-  expect(readFileSync(corePath, 'utf8')).toBe(coreBefore);
+  expect(readFileSync(dbPath).equals(dbBefore)).toBe(true);
 });
 
 test('init rejects an occupied .agent-docs directory with zero side effects', () => {
@@ -101,7 +109,7 @@ test('an old schemaVersion 1 binding fails closed instead of falling back', () =
   expect(() => initializeProjectMemory(runtime, projectRoot)).toThrow(/invalid project binding/i);
 });
 
-test('task init writes the ledger into the central store, not the checkout', () => {
+test('task init writes the ledger into the independent central Task store, not the checkout', () => {
   const { runtime, projectRoot } = fixture();
   initTask(runtime, {
     project: projectRoot,
@@ -112,6 +120,36 @@ test('task init writes the ledger into the central store, not the checkout', () 
   });
   const context = resolveProjectMemoryContext(runtime, projectRoot);
   expect(context.resolution).toBe('bound');
-  expect(existsSync(join(context.memoryRoot, 'working', 'central-task', 'task.json'))).toBe(true);
+  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
+  if (!binding) throw new Error('Expected a binding');
+  const taskRoot = centralProjectTaskRoot(runtime, binding.projectId);
+  expect(existsSync(join(taskRoot, 'working', 'central-task', 'task.json'))).toBe(true);
+  expect(existsSync(join(context.memoryRoot, 'working'))).toBe(false);
   expect(existsSync(join(projectRoot, '.agent-docs'))).toBe(false);
+});
+
+test('re-init after records exist is idempotent and gated by the schema 2 storage check', () => {
+  const { runtime, projectRoot } = fixture();
+  const initialization = initializeProjectMemory(runtime, projectRoot);
+  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
+  if (!binding) throw new Error('Expected a binding');
+  const namespace = projectNamespace(binding.projectId);
+  const outcome = withStorageTransaction(runtime, projectRoot, ({ root, db, now }) =>
+    writeValidatedDocument(root, db, testDocument(namespace), { now }),
+  );
+  if (outcome.status !== 'committed') throw new Error('Expected a committed seed write');
+  const bodyFile = join(initialization.memoryRoot, documentBodyPath(namespace, outcome.memoryId));
+  const bodyBefore = readFileSync(bodyFile, 'utf8');
+
+  // Existing records survive a second init untouched: the schema 2 check passes
+  // and no legacy frontmatter scan or skeleton rewrite happens.
+  const again = initializeProjectMemory(runtime, projectRoot);
+  expect(again.created).toEqual([]);
+  expect(readFileSync(bodyFile, 'utf8')).toBe(bodyBefore);
+
+  // DB↔body drift fails closed through storageCheck with the recovery pointer;
+  // init never repairs or rewrites the damaged record itself.
+  writeFileSync(bodyFile, `${bodyBefore}\nTampered after commit.\n`);
+  expect(() => initializeProjectMemory(runtime, projectRoot)).toThrow(/krx memory recover/);
+  expect(readFileSync(bodyFile, 'utf8')).toBe(`${bodyBefore}\nTampered after commit.\n`);
 });

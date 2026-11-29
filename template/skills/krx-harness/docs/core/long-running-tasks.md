@@ -2,7 +2,7 @@
 title: Long-running Task Protocol
 type: harness-core
 status: active
-updated: 2026-09-04
+updated: 2026-11-29
 owner: long-running-tasks
 ---
 
@@ -19,21 +19,22 @@ owner: long-running-tasks
 
 ## 最小生命周期
 
-使用 Harness 的 `task init`、`checkpoint`、`status` 和 `close` 管理账本；`init` 必须有可判定的 acceptance，
-检查点必须留下当前 next，关闭必须经过 acceptance gate。精确参数、evidence 类型和退出码只在
-[Task/Handoff reference](../references/task-and-replay-contracts.md) 中加载。
+使用 Harness 的 `task init`、`checkpoint`、`status`、`accept`、`depend`、`ready` 和 `close` 管理账本；`init` 必须有可判定的
+acceptance（可在创建时预绑定机械 verifier），检查点必须留下当前 next，关闭必须经过 acceptance gate。`depend` 只设置
+blockedBy 依赖（缺失/自依赖/环/跨项目一律拒绝），`ready` 只是阻塞全部完成的开放任务的只读派生查询，不自动启动任务。
+精确参数、evidence 类型和退出码只在 [Task/Handoff reference](../references/task-and-replay-contracts.md) 中加载。
 
 ## Checkpoint 与 Handoff
 
-每个阶段完成、已验证且仍有具体后续时，更新已有 Task checkpoint；没有 ledger 时才创建可恢复 Handoff，不为它临时制造 Task。收到上下文压缩信号时，在该 signal turn 内执行并校验一次；同一 session 的第二个独立已验证任务使用 multi-task，并在 `reason` 标明 multi-task；优先级为 `compaction > multi-task > phase`，手动交接使用 manual。陈旧 backlog、相同快照和普通请求完成都不触发关闭。
+每个阶段完成、已验证且仍有具体后续时，更新已有 Task checkpoint；没有 ledger 时才通过 `memory capture-handoff` 创建可认领的恢复快照，不为它临时制造 Task。收到上下文压缩信号时，在该 signal turn 内执行并校验一次；同一 session 的第二个独立已验证任务使用 multi-task，并在 `reason` 标明 multi-task；优先级为 `compaction > multi-task > phase`，手动交接使用 manual。陈旧 backlog、相同快照和普通请求完成都不触发关闭。
 
-同一 session/workstream 使用稳定 base；active/blocked generation 原位更新，旧 generation 已结束后才创建下一代。写前读取旧 Handoff 和 Task，保留未变化字段；`next` 必须点名当前仍有效的文件、命令或动作，不能写“处理下一请求”。精确字段、冻结路径和安全 payload 由 reference 独占。
+同一 session/workstream 使用稳定 base；active/blocked generation 原位更新，旧 generation 已结束后才创建下一代。写前读取旧 Handoff 和 Task，保留未变化字段；`next` 必须点名当前仍有效的文件、命令或动作，不能写“处理下一请求”。交接快照通过 offer/accept/ack/release 认领协议跨上下文移交：offer 不消费、accept 原子认领、ack 确认送达、release 人工释放；精确字段、冻结路径和安全 payload 由 reference 独占。
 
 Handoff 必须能让新上下文恢复目标、已完成证据和单一下一步；旧 open 全部解决时才清空，部分完成必须保留剩余项。缺少恢复信息时先加载 reference 修正 payload，不猜测或直接关闭。
 
 ## 关闭与验收
 
-只有当前 user/host turn 明示整个 workstream `completed` 或 `cancelled`，并核对 Task、plan/backlog、Handoff 没有仍有效事项，才执行 `memory close-handoff`。阶段、单个请求、verifier 或普通 task 完成不等于 workstream 结束；存疑不关闭。
+只有当前 user/host turn 明示整个 workstream 结束，并核对 Task、plan/backlog、Handoff 没有仍有效事项，才关闭交接快照。旧 `close-handoff` 命令已移除；关闭仍只接受用户明示的 completed|cancelled，现在通过 `memory close <scope> <memoryId>` 执行。阶段、单个请求、verifier 或普通 task 完成不等于 workstream 结束；存疑不关闭。
 
 `passed` 只能来自当前 Task 的 acceptance gate；完成文字不能替代机械证据。高风险 predicate 由用户或 CI/Host-owned verifier 持有，外部观察不足时保持 `inconclusive`。精确新鲜度和 evidence 规则见 reference。
 
@@ -41,6 +42,6 @@ Handoff 必须能让新上下文恢复目标、已完成证据和单一下一步
 
 ## Host signal 与可见性
 
-宿主没有 session-end/compaction hook 时，Prompt 只能提供显式 fallback，不能声称自动保证。纯 host-signal/replay turn 中，宿主允许空响应时不得发送 `agent_message`；宿主强制响应时只陈述上一用户任务的验证结果，不提 sidecar、checkpoint 或 replay 动作。自动 sidecar 的写入与维护遵循 [project Memory standard](../standards/project-agent-docs.md) 的静默规则；显式 Memory/Handoff 请求才返回可核验结果。
+宿主没有 session-end/compaction hook 时，Prompt 只能提供显式 fallback，不能声称自动保证。受管宿主 PreCompact/SessionEnd hook 已提供确定性信号接收（`krx host signal`），但真实宿主投递仍是 not-measured，不得写成已验证。纯 host-signal/replay turn 中，宿主允许空响应时不得发送 `agent_message`；宿主强制响应时只陈述上一用户任务的验证结果，不提 sidecar、checkpoint 或 replay 动作。自动 sidecar 的写入与维护遵循 [project Memory standard](../standards/project-agent-docs.md) 的静默规则；显式 Memory/Handoff 请求才返回可核验结果。
 
 需要精确 payload、Replay、Task evidence、scope budget 或迁移规则时，先加载[机械契约参考](../references/task-and-replay-contracts.md)，再执行 CLI；参考文档不改变本文件的关闭和授权边界。

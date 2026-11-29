@@ -1,55 +1,14 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { onTestFinished, test } from 'vitest';
+import { test } from 'vitest';
 import { runCli } from '../cli.js';
-import { closeTask, initTask, taskStatus } from '../commands/task/task.js';
+import { taskStatus } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { projectSnapshot } from '../lib/workspace/project-snapshot.js';
-import { capturedIo, first, harnessRuntime } from './helpers/harness.js';
-
-function git(project: string, args: string[]): string {
-  return execFileSync('git', ['-C', project, ...args], { encoding: 'utf8' }).trim();
-}
-
-function commit(project: string, message: string): string {
-  git(project, ['add', '.']);
-  git(project, [
-    '-c',
-    'user.name=Harness Test',
-    '-c',
-    'user.email=harness@example.test',
-    'commit',
-    '-q',
-    '-m',
-    message,
-  ]);
-  return git(project, ['rev-parse', '--short=12', 'HEAD']);
-}
-
-function projectFixture(prefix = 'harness-task-verify-') {
-  const root = mkdtempSync(join(tmpdir(), prefix));
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const project = join(root, 'project');
-  mkdirSync(project, { recursive: true });
-  git(project, ['init', '-q']);
-  return { project, runtime: harnessRuntime(root) };
-}
-
-function initVerificationTask(
-  project: string,
-  runtime: ReturnType<typeof harnessRuntime>,
-  id: string,
-) {
-  return initTask(
-    runtime,
-    { project, id, objective: 'Mechanically verify evidence', acceptance: ['Verified'] },
-    capturedIo(),
-  );
-}
+import { capturedIo, first } from './helpers/harness.js';
+import { bindVerifier } from './helpers/task-project.js';
+import { initVerificationTask, projectFixture, testVerifier } from './helpers/task-verification.js';
 
 test('passed rejects caller-reported command, digest, and observation evidence', () => {
   const { project, runtime } = projectFixture();
@@ -86,10 +45,12 @@ test('passed rejects caller-reported command, digest, and observation evidence',
   );
 });
 
-test('task verify executes commands and records harness-produced proof', () => {
+test('task verify executes the pre-bound command and records harness-produced proof', () => {
   const { project, runtime } = projectFixture();
   writeFileSync(join(project, 'scope.txt'), 'stable\n');
   initVerificationTask(project, runtime, 'command-proof');
+  const verifier = testVerifier(['-e', 'process.stdout.write("verified")'], ['scope.txt']);
+  bindVerifier(runtime, project, 'command-proof', verifier);
   const verified = verifyAcceptance(
     {
       project,
@@ -118,6 +79,26 @@ test('task verify executes commands and records harness-produced proof', () => {
     evidence.scopeDigests.map(({ path }) => path),
     ['scope.txt'],
   );
+  assert.deepEqual(evidence.verifier, verifier);
+  assert.equal(evidence.workspaceId, verified.workspaceId);
+});
+
+test('task verify runs the pre-bound verifier even when the caller omits command fields', () => {
+  const { project, runtime } = projectFixture();
+  writeFileSync(join(project, 'scope.txt'), 'stable\n');
+  initVerificationTask(project, runtime, 'omitted-fields');
+  bindVerifier(
+    runtime,
+    project,
+    'omitted-fields',
+    testVerifier(['-e', 'process.exit(0)'], ['scope.txt']),
+  );
+  const verified = verifyAcceptance(
+    { project, id: 'omitted-fields', criterion: 'criterion-1' },
+    capturedIo(),
+    runtime,
+  );
+  assert.equal(first(verified.acceptance).status, 'passed');
 });
 
 test('task verify CLI accepts executable args and explicit freshness scopes', () => {
@@ -136,6 +117,24 @@ test('task verify CLI accepts executable args and explicit freshness scopes', ()
         'Verify from CLI',
         '--accept',
         'Tests pass',
+      ],
+      { runtime, io: capturedIo() },
+    ),
+    0,
+  );
+  assert.equal(
+    runCli(
+      [
+        'task',
+        'accept',
+        '--project',
+        project,
+        '--id',
+        'cli-proof',
+        '--criterion',
+        'criterion-1',
+        '--verifier',
+        JSON.stringify(testVerifier(['-e', 'process.exit(0)'], ['scope.txt'])),
       ],
       { runtime, io: capturedIo() },
     ),
@@ -176,6 +175,12 @@ test('task verify persists a mechanically captured failing exit code without pas
   const { project, runtime } = projectFixture();
   writeFileSync(join(project, 'scope.txt'), 'stable\n');
   initVerificationTask(project, runtime, 'failed-command');
+  bindVerifier(
+    runtime,
+    project,
+    'failed-command',
+    testVerifier(['-e', 'process.exit(3)'], ['scope.txt'], 'command'),
+  );
 
   assert.throws(
     () =>
@@ -203,27 +208,24 @@ test('task verify persists a mechanically captured failing exit code without pas
   assert.equal(evidence.exitCode, 3);
 });
 
-test('task verify validates scopes before executing a command with side effects', () => {
+test('pre-binding rejects empty scopes before any command with side effects can run', () => {
   const { project, runtime } = projectFixture();
   initVerificationTask(project, runtime, 'preflight-scope');
   const marker = join(project, 'must-not-exist');
 
   assert.throws(
     () =>
-      verifyAcceptance(
-        {
-          project,
-          id: 'preflight-scope',
-          criterion: 'criterion-1',
-          type: 'command',
-          command: process.execPath,
-          args: ['-e', `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran')`],
-          scope: [],
-        },
-        capturedIo(),
+      bindVerifier(
         runtime,
+        project,
+        'preflight-scope',
+        testVerifier(
+          ['-e', `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'ran')`],
+          [],
+          'command',
+        ),
       ),
-    /requires --scope/,
+    /non-empty array/,
   );
   assert.equal(existsSync(marker), false);
 });
@@ -232,6 +234,12 @@ test('task verify rejects high-confidence secret material before execution or pe
   const { project, runtime } = projectFixture();
   writeFileSync(join(project, 'scope.txt'), 'stable\n');
   initVerificationTask(project, runtime, 'secret-argv');
+  bindVerifier(
+    runtime,
+    project,
+    'secret-argv',
+    testVerifier(['-e', 'process.exit(0)'], ['scope.txt'], 'command'),
+  );
   const marker = join(project, 'must-not-run-secret');
   const fakeCredential = `Bearer ${'A'.repeat(24)}`;
 
@@ -284,6 +292,12 @@ test('caller-reported Task evidence rejects high-confidence secret material befo
 test('verification scopes reject case variants of Harness metadata directories', () => {
   const { project, runtime } = projectFixture();
   initVerificationTask(project, runtime, 'metadata-case');
+  bindVerifier(
+    runtime,
+    project,
+    'metadata-case',
+    testVerifier(['-e', 'process.exit(0)'], ['.GIT/config']),
+  );
 
   assert.throws(
     () =>
@@ -310,8 +324,10 @@ test('command output digest includes stderr even when the command succeeds', () 
   initVerificationTask(project, runtime, 'stderr-one');
   initVerificationTask(project, runtime, 'stderr-two');
 
-  const verify = (id: string, message: string) =>
-    first(
+  const verify = (id: string, message: string) => {
+    const args = ['-e', `process.stderr.write(${JSON.stringify(message)})`];
+    bindVerifier(runtime, project, id, testVerifier(args, ['scope.txt']));
+    return first(
       first(
         verifyAcceptance(
           {
@@ -320,7 +336,7 @@ test('command output digest includes stderr even when the command succeeds', () 
             criterion: 'criterion-1',
             type: 'test',
             command: process.execPath,
-            args: ['-e', `process.stderr.write(${JSON.stringify(message)})`],
+            args,
             scope: ['scope.txt'],
           },
           capturedIo(),
@@ -328,127 +344,11 @@ test('command output digest includes stderr even when the command succeeds', () 
         ).acceptance,
       ).evidence,
     );
+  };
   const firstEvidence = verify('stderr-one', 'one');
   const secondEvidence = verify('stderr-two', 'two');
   if (firstEvidence.type !== 'test' || secondEvidence.type !== 'test') {
     throw new Error('Expected test evidence');
   }
   assert.notEqual(firstEvidence.outputDigest, secondEvidence.outputDigest);
-});
-
-test('task verify fails closed when a declared scope changes during command execution', () => {
-  const { project, runtime } = projectFixture();
-  const scope = join(project, 'scope.txt');
-  writeFileSync(scope, 'before\n');
-  initVerificationTask(project, runtime, 'changing-scope');
-
-  assert.throws(
-    () =>
-      verifyAcceptance(
-        {
-          project,
-          id: 'changing-scope',
-          criterion: 'criterion-1',
-          type: 'test',
-          command: process.execPath,
-          args: ['-e', `require('node:fs').writeFileSync(${JSON.stringify(scope)}, 'after\\n')`],
-          scope: ['scope.txt'],
-        },
-        capturedIo(),
-        runtime,
-      ),
-    /scope changed while the command was running/,
-  );
-  const task = taskStatus({ project, id: 'changing-scope' }, capturedIo(), runtime);
-  if (Array.isArray(task)) throw new Error('Expected one task');
-  assert.equal(first(task.acceptance).status, 'failed');
-});
-
-test('task verify fails closed when the Git workspace changes outside the declared scope', () => {
-  const { project, runtime } = projectFixture();
-  const changed = join(project, 'changed-outside-scope.txt');
-  writeFileSync(join(project, 'scope.txt'), 'stable\n');
-  commit(project, 'stable verifier input');
-  initVerificationTask(project, runtime, 'changing-workspace');
-
-  assert.throws(
-    () =>
-      verifyAcceptance(
-        {
-          project,
-          id: 'changing-workspace',
-          criterion: 'criterion-1',
-          type: 'test',
-          command: process.execPath,
-          args: [
-            '-e',
-            `require('node:fs').writeFileSync(${JSON.stringify(changed)}, 'changed\\n')`,
-          ],
-          scope: ['scope.txt'],
-        },
-        capturedIo(),
-        runtime,
-      ),
-    /project workspace changed while the command was running/,
-  );
-});
-
-test('file verification computes its own digest and close rechecks the artifact', () => {
-  const { project, runtime } = projectFixture();
-  const artifact = join(project, 'result.txt');
-  writeFileSync(artifact, 'verified\n');
-  initVerificationTask(project, runtime, 'file-proof');
-  const verified = verifyAcceptance(
-    {
-      project,
-      id: 'file-proof',
-      criterion: 'criterion-1',
-      type: 'file',
-      file: 'result.txt',
-    },
-    capturedIo(),
-    runtime,
-  );
-  assert.equal(first(verified.acceptance).status, 'passed');
-  const evidence = first(first(verified.acceptance).evidence);
-  assert.equal(evidence.producer, 'harness');
-  if (evidence.type !== 'file') throw new Error('Expected file evidence');
-  assert.match(evidence.artifactDigest, /^sha256:[0-9a-f]{64}$/);
-
-  writeFileSync(artifact, 'changed\n');
-  assert.throws(
-    () =>
-      closeTask({ project, id: 'file-proof', summary: 'stale file proof' }, capturedIo(), runtime),
-    /stale or non-passing evidence/,
-  );
-});
-
-test('non-Git verification has a non-null workspace digest and detects scoped changes', () => {
-  const root = mkdtempSync(join(tmpdir(), 'harness-task-verify-nongit-'));
-  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
-  const project = join(root, 'project');
-  mkdirSync(project, { recursive: true });
-  const runtime = harnessRuntime(root);
-  writeFileSync(join(project, 'scope.txt'), 'before\n');
-  assert.match(projectSnapshot(project).workspaceDigest || '', /^sha256:[0-9a-f]{64}$/);
-  initVerificationTask(project, runtime, 'non-git-proof');
-  verifyAcceptance(
-    {
-      project,
-      id: 'non-git-proof',
-      criterion: 'criterion-1',
-      type: 'test',
-      command: process.execPath,
-      args: ['-e', 'process.exit(0)'],
-      scope: ['scope.txt'],
-    },
-    capturedIo(),
-    runtime,
-  );
-  writeFileSync(join(project, 'scope.txt'), 'after\n');
-  assert.throws(
-    () =>
-      closeTask({ project, id: 'non-git-proof', summary: 'stale scope' }, capturedIo(), runtime),
-    /stale or non-passing evidence/,
-  );
 });

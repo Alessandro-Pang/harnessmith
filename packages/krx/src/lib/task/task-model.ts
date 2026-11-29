@@ -5,11 +5,13 @@ import type {
   TaskRecord,
   TaskStatus,
   TaskSummary,
+  TaskVerifier,
 } from '../../types.js';
 import { escapeCoreLabel } from '../contract/core-label.js';
 import { isPortableIdentityComponent } from '../contract/portable-path-component.js';
 import { toSlug } from '../contract/slug.js';
 import { evidenceSupportsPass, taskBaselineDrift } from './task-evidence.js';
+import { parseVerifier } from './task-verifier.js';
 
 export interface TaskBaseOptions {
   project?: string;
@@ -21,6 +23,7 @@ export interface InitTaskOptions extends TaskBaseOptions {
   objective?: string;
   acceptance?: string[];
   nextAction?: string;
+  blockedBy?: string[];
 }
 
 export interface CheckpointOptions extends TaskBaseOptions {
@@ -34,6 +37,14 @@ export interface AcceptanceOptions extends TaskBaseOptions {
   criterion?: string;
   status?: AcceptanceStatus;
   evidence?: string[];
+  /** Pre-bind (or re-bind) the mechanical verifier as canonical JSON. */
+  verifier?: string;
+  /** Change the criterion description; invalidates older evidence. */
+  description?: string;
+}
+
+export interface DependTaskOptions extends TaskBaseOptions {
+  blockedBy?: string[];
 }
 
 export interface VerifyAcceptanceOptions extends TaskBaseOptions {
@@ -90,6 +101,41 @@ export function defaultTaskId(objective: string): string {
 
 export function assertPortableTaskId(id: string): void {
   if (!isPortableIdentityComponent(id)) throw new Error(`Invalid task id: ${id}`);
+}
+
+export interface AcceptanceInput {
+  description: string;
+  verifier?: TaskVerifier;
+}
+
+/**
+ * An `--accept` entry is either a free-text criterion or a JSON object
+ * `{ "description": ..., "verifier": {...} }` that pre-binds the mechanical
+ * verifier at planning time. Free text alone never becomes a passed proof.
+ */
+export function parseAcceptanceInput(entry: string): AcceptanceInput {
+  const trimmed = entry.trim();
+  if (!trimmed.startsWith('{')) return { description: trimmed };
+  let value: unknown;
+  try {
+    value = JSON.parse(trimmed);
+  } catch {
+    throw new Error('Acceptance criterion JSON is invalid');
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('Acceptance criterion JSON must be an object');
+  }
+  const input = value as Record<string, unknown>;
+  const extra = Object.keys(input).filter((key) => key !== 'description' && key !== 'verifier');
+  if (extra.length > 0) {
+    throw new Error(`Unsupported acceptance criterion fields: ${extra.join(', ')}`);
+  }
+  if (typeof input.description !== 'string' || !input.description.trim()) {
+    throw new Error('Acceptance criterion description must be a non-empty string');
+  }
+  const description = input.description.trim();
+  if (input.verifier === undefined) return { description };
+  return { description, verifier: parseVerifier(input.verifier) };
 }
 
 export function assertTaskMutable(task: TaskRecord): void {
@@ -152,6 +198,7 @@ export function taskSummary(task: TaskRecord, snapshot: ProjectSnapshot): TaskSu
     status: task.status,
     updated: task.updated,
     nextAction: task.nextAction || '',
+    blockedBy: [...task.blockedBy],
     acceptance: task.acceptance.map((criterion) => {
       let stale = false;
       if (criterion.status === 'passed') {

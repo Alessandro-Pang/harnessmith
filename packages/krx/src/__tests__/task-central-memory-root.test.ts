@@ -16,25 +16,33 @@ import type { TaskRecord } from '../types.js';
 import { centralProjectFixture } from './helpers/central-project-memory.js';
 import { capturedIo } from './helpers/harness.js';
 
-function centralTask(projectRoot: string, id: string): TaskRecord {
+function centralTask(
+  projectRoot: string,
+  id: string,
+  projectId: string,
+  workspaceId: string,
+): TaskRecord {
   const created = '2026-11-22T00:00:00.000Z';
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     id,
     objective: 'Write task state into the resolved memory root',
     status: 'in_progress',
     created,
     updated: created,
     projectRoot,
+    projectId,
+    workspaceId,
     nextAction: 'Continue in the central root',
     baseline: { branch: null, head: null, dirty: null },
+    blockedBy: [],
     acceptance: [{ id: 'criterion-1', description: 'Safe', status: 'pending', evidence: [] }],
     checkpoints: [],
   };
 }
 
 test('taskDirectory and taskPath require an explicit central memory root', () => {
-  const { projectRoot, memoryRoot } = centralProjectFixture();
+  const { projectRoot, taskRoot: memoryRoot } = centralProjectFixture();
   const id = 'explicit-root-task';
   expect(taskDirectory(projectRoot, id, memoryRoot)).toBe(join(memoryRoot, 'working', id));
   expect(taskPath(projectRoot, id, memoryRoot)).toBe(join(memoryRoot, 'working', id, 'task.json'));
@@ -42,8 +50,13 @@ test('taskDirectory and taskPath require an explicit central memory root', () =>
 });
 
 test('writeTaskWithProgress writes ledger, progress, and core only into the explicit memory root', () => {
-  const { projectRoot, memoryRoot } = centralProjectFixture();
-  const task = centralTask(projectRoot, 'coordinated-central-task');
+  const { projectRoot, taskRoot: memoryRoot, binding } = centralProjectFixture();
+  const task = centralTask(
+    projectRoot,
+    'coordinated-central-task',
+    binding.projectId,
+    binding.workspaceId,
+  );
   const taskFile = taskPath(projectRoot, task.id, memoryRoot);
   const progressFile = join(taskDirectory(projectRoot, task.id, memoryRoot), 'progress.md');
 
@@ -71,8 +84,13 @@ test('writeTaskWithProgress writes ledger, progress, and core only into the expl
 });
 
 test('writeTask updates the ledger in the explicit memory root and rejects forged canonical paths', () => {
-  const { projectRoot, memoryRoot } = centralProjectFixture();
-  const task = centralTask(projectRoot, 'single-write-central-task');
+  const { projectRoot, taskRoot: memoryRoot, binding } = centralProjectFixture();
+  const task = centralTask(
+    projectRoot,
+    'single-write-central-task',
+    binding.projectId,
+    binding.workspaceId,
+  );
   const taskFile = taskPath(projectRoot, task.id, memoryRoot);
   const progressFile = join(taskDirectory(projectRoot, task.id, memoryRoot), 'progress.md');
   writeTaskWithProgress(
@@ -95,7 +113,7 @@ test('writeTask updates the ledger in the explicit memory root and rejects forge
 });
 
 test('withTaskLock locks the task directory inside the explicit memory root', () => {
-  const { projectRoot, memoryRoot } = centralProjectFixture();
+  const { projectRoot, taskRoot: memoryRoot } = centralProjectFixture();
   const id = 'locked-central-task';
   assert.throws(
     () => withTaskLock(projectRoot, id, () => undefined, { memoryRoot }),

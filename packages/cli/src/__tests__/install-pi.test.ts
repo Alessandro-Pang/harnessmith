@@ -100,18 +100,15 @@ test('Pi CLI expands a literal tilde in PI_CODING_AGENT_DIR', () => {
   assert.equal(plan.home, join(realpathSync.native(root), '.custom-pi'));
 });
 
-test('Pi aliases resolve to the pi adapter', () => {
+test('Pi historical aliases and numeric selection fail closed', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-pi-alias-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
-  for (const agent of ['pi-agent']) {
+  for (const agent of ['pi-agent', '8']) {
     const dryRun = execute(root, ['install', '--agent', agent, '--dry-run', '--json']);
-    assert.equal(dryRun.status, 0, `${agent}\n${dryRun.stderr}`);
-    assert.equal(JSON.parse(elementAt(dryRun.stdout.trim().split('\n'), 0)).adapter, 'pi');
+    assert.equal(dryRun.status, 2, `${agent}\n${dryRun.stdout}`);
+    assert.match(dryRun.stderr, new RegExp(`Unsupported agent: ${agent}`));
   }
-  const numeric = execute(root, ['install', '--agent', '8', '--dry-run', '--json']);
-  assert.equal(numeric.status, 2);
-  assert.match(numeric.stderr, /Unsupported agent: 8/);
 });
 
 test('Pi is preflighted before another target is changed', () => {

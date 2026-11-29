@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { initTask } from '../commands/task/task.js';
-import { resolveProjectMemoryContext } from '../lib/memory/project/project-memory-context.js';
 import {
   backupRegistryRoot,
   bindingPath,
@@ -13,6 +12,7 @@ import { applyProjectMove, planProjectMove } from '../lib/project/project-move.j
 import { readMoveJournal } from '../lib/project/project-move-journal.js';
 import { clearFixtureLocks, crashInChild, moveCrashCode } from './helpers/crash-recovery.js';
 import { harnessRuntime } from './helpers/harness.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -34,7 +34,7 @@ function centralFixture() {
     acceptance: ['Converge without data loss'],
     nextAction: 'Reverify',
   });
-  const centralRoot = resolveProjectMemoryContext(runtime, oldRoot).memoryRoot;
+  const centralRoot = resolveTaskRoot(runtime, oldRoot);
   const proposal = planProjectMove(runtime, oldRoot, newRoot);
   return { root, runtime, oldRoot, newRoot, centralRoot, proposal };
 }

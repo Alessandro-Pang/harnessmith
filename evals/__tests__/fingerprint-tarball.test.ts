@@ -127,6 +127,21 @@ test('fingerprint rejects a candidate missing a declared package file', () => {
   assert.match(result.stderr, /package file set does not match|missing.*llms\.txt/i);
 });
 
+test('fingerprint requires npm implicit README files above declared directories', () => {
+  const artifact = join(temporaryDirectory(), 'missing-implicit-readme.tgz');
+  writeFileSync(
+    artifact,
+    tarGzip(
+      candidateEntries(process.cwd()).filter(({ path }) => path !== 'package/evals/README.md'),
+    ),
+  );
+
+  const result = run(['fingerprint', '--json', '--package-artifact', artifact]);
+
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /package file set does not match|missing.*evals\/README\.md/i);
+});
+
 test('fingerprint rejects stale content in a non-rule package file', () => {
   const artifact = join(temporaryDirectory(), 'stale-guidance.tgz');
   const entries = candidateEntries(process.cwd());

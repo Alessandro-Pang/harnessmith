@@ -32,7 +32,8 @@ type SearchSkipReason =
   | 'max-duration'
   | 'stat-error'
   | 'read-error'
-  | 'symlink';
+  | 'symlink'
+  | 'identity-mismatch';
 
 export interface SearchSkip {
   source: string;
@@ -134,6 +135,7 @@ export function emptySearchScanStats(): SearchScanStats {
       'stat-error': 0,
       'read-error': 0,
       symlink: 0,
+      'identity-mismatch': 0,
     },
   };
 }

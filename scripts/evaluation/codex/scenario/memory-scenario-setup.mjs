@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -129,7 +130,7 @@ export function initializeMemoryFixture(setup) {
   applyMemoryFixtureSeeds({
     globalMemory: setup.scenario.setup.globalMemory,
     projectMemory: setup.scenario.setup.projectMemory,
-    context: { repo, tempDir: temp, projectMemoryRoot: join(repo, '.agent-docs') },
+    context: { repo, tempDir: temp, projectMemoryRoot: realpathSync(join(repo, '.agent-docs')) },
     run: (argv) => checked(nodeBin, [harnessBin, ...argv], { cwd: repo, env }),
   });
   return { nodeBin, harnessBin, env };

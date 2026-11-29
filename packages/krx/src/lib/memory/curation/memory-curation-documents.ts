@@ -1,12 +1,11 @@
-import { createHash } from 'node:crypto';
-import { parseFrontmatterDocument } from '../../contract/frontmatter.js';
-import { markdownFiles, memoryReference, readMemoryDocument } from '../core/memory-path.js';
-import {
-  contentMemoryReferences,
-  isOpaqueMemoryContent,
-  metadataReferences,
-} from '../core/memory-validation.js';
+import type { SqliteConnection } from '../storage/driver/contracts.js';
+import { boundedAll } from '../storage/storage-db.js';
+import { type DocumentRow, readDocumentSources } from '../storage/storage-rows.js';
 
+/**
+ * Schema 2 curation documents: projected from the managed SQLite store, never
+ * from legacy Markdown frontmatter. Identity is the stable `memoryId`.
+ */
 export interface CurationDocument {
   reference: string;
   name: string;
@@ -23,52 +22,51 @@ export interface CurationDocument {
   sourceDigest: string;
 }
 
-export function canonicalMemoryReference(reference: string): string {
-  return reference
-    .replace(/^memory:/, '')
-    .replace(/\.md$/, '')
-    .toLowerCase();
+function parseArray(value: string): string[] {
+  const parsed: unknown = JSON.parse(value);
+  return Array.isArray(parsed)
+    ? parsed.filter((item): item is string => typeof item === 'string')
+    : [];
 }
 
-function optionalString(metadata: Map<string, unknown>, field: string): string | undefined {
-  const value = metadata.get(field);
-  return typeof value === 'string' ? value : undefined;
+function documentFromRow(db: SqliteConnection, row: DocumentRow): CurationDocument {
+  const sourceRefs = readDocumentSources(db, row.memory_id);
+  const workstreams = parseArray(row.relevance_workstreams);
+  const sessions = parseArray(row.relevance_sessions);
+  const taskId = sourceRefs
+    .map((reference) => /^task:([^\s:]+)$/u.exec(reference)?.[1])
+    .find((value): value is string => Boolean(value));
+  const references = (
+    db
+      .prepare(
+        `SELECT target_memory_id FROM memory_links
+         WHERE source_memory_id = ? ORDER BY target_memory_id LIMIT 512`,
+      )
+      .all(row.memory_id) as Array<{ target_memory_id: string }>
+  ).map((link) => link.target_memory_id);
+  return {
+    reference: `memory:${row.memory_id}`,
+    name: row.memory_id,
+    type: row.type,
+    kind: row.kind,
+    status: row.status,
+    ...(row.expires_at === null ? {} : { expires: row.expires_at }),
+    ...(row.retention === null ? {} : { retention: row.retention }),
+    ...(workstreams[0] === undefined ? {} : { workstream: workstreams[0] }),
+    ...(sessions[0] === undefined ? {} : { session: sessions[0] }),
+    ...(taskId === undefined ? {} : { taskId }),
+    sourceRefs,
+    references,
+    sourceDigest: row.content_digest,
+  };
 }
 
-export function loadCurationDocuments(memoryRoot: string): CurationDocument[] {
-  return markdownFiles(memoryRoot, { archive: false }).map((path) => {
-    const content = readMemoryDocument(path);
-    const parsed = parseFrontmatterDocument(content);
-    const sourceRefs = parsed.metadata.get('source-refs');
-    const bodyReferences = isOpaqueMemoryContent(parsed.metadata, { root: memoryRoot, path })
-      ? []
-      : contentMemoryReferences(content);
-    const expires = optionalString(parsed.metadata, 'expires');
-    const retention = optionalString(parsed.metadata, 'retention');
-    const workstream = optionalString(parsed.metadata, 'workstream');
-    const session =
-      optionalString(parsed.metadata, 'session-base') ??
-      optionalString(parsed.metadata, 'session-id') ??
-      optionalString(parsed.metadata, 'session');
-    const taskId = optionalString(parsed.metadata, 'task-id');
-    return {
-      reference: `memory:${memoryReference(memoryRoot, path)}`,
-      name: memoryReference(memoryRoot, path),
-      type: String(parsed.metadata.get('type') || ''),
-      kind: String(parsed.metadata.get('memory-kind') || ''),
-      status: String(parsed.metadata.get('status') || ''),
-      ...(expires === undefined ? {} : { expires }),
-      ...(retention === undefined ? {} : { retention }),
-      ...(workstream === undefined ? {} : { workstream }),
-      ...(session === undefined ? {} : { session }),
-      ...(taskId === undefined ? {} : { taskId }),
-      sourceRefs: Array.isArray(sourceRefs)
-        ? sourceRefs.filter((entry): entry is string => typeof entry === 'string')
-        : [],
-      references: [...bodyReferences, ...metadataReferences(parsed.metadata)].map(
-        canonicalMemoryReference,
-      ),
-      sourceDigest: `sha256:${createHash('sha256').update(content).digest('hex')}`,
-    };
-  });
+export function loadCurationDocuments(db: SqliteConnection): CurationDocument[] {
+  const rows = boundedAll<DocumentRow>(
+    db,
+    'SELECT * FROM memory_documents ORDER BY memory_id LIMIT 4096',
+    [],
+    4096,
+  );
+  return rows.map((row) => documentFromRow(db, row));
 }

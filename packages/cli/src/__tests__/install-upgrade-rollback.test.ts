@@ -118,7 +118,7 @@ test('a second Adapter commit failure rolls back the first Adapter in reverse or
   const secondHome = join(root, 'second-host');
   mkdirSync(secondHome, { recursive: true });
   const first = hostAdapter('codex', home, userData);
-  const initialSecond = hostAdapter('claude', secondHome, userData, {
+  const initialSecond = hostAdapter('claude-code', secondHome, userData, {
     instructionFiles: ['CLAUDE.md', join('blocked', 'CLAUDE.md')],
   });
   mkdirSync(join(secondHome, 'blocked'), { recursive: true });
@@ -129,7 +129,7 @@ test('a second Adapter commit failure rolls back the first Adapter in reverse or
   );
   rmSync(join(secondHome, 'blocked'), { recursive: true });
   writeFileSync(join(secondHome, 'blocked'), 'not a directory');
-  const second = hostAdapter('claude', secondHome, userData, {
+  const second = hostAdapter('claude-code', secondHome, userData, {
     instructionFiles: ['CLAUDE.md', join('blocked', 'CLAUDE.md')],
   });
 
@@ -169,7 +169,9 @@ test('post-commit stage cleanup failure keeps the new installation and retained 
   const secondHome = join(root, 'second-host');
   mkdirSync(secondHome, { recursive: true });
   const first = hostAdapter('codex', home, userData);
-  const second = hostAdapter('claude', secondHome, userData, { instructionFiles: ['CLAUDE.md'] });
+  const second = hostAdapter('claude-code', secondHome, userData, {
+    instructionFiles: ['CLAUDE.md'],
+  });
   writeFileSync(primaryInstruction(first), 'old-codex');
   writeFileSync(primaryInstruction(second), 'old-claude');
   installAll([first, second], { env, force: true, noInitGlobal: true });
@@ -197,7 +199,7 @@ test('post-commit stage cleanup failure keeps the new installation and retained 
     assert.equal(lstatSync(instruction).isSymbolicLink(), false);
     assert.match(readFileSync(instruction, 'utf8'), /managed-by: kyrbis/);
     const record = JSON.parse(readFileSync(adapter.record, 'utf8')) as InstallRecord;
-    assert.equal(record.schemaVersion, 3);
+    assert.equal(record.schemaVersion, 4);
     assert.ok(
       record.recordBackup?.endsWith('.backup-post-commit-cleanup'),
       'the upgrade stamp names the previous record backup',

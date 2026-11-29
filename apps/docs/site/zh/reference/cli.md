@@ -4,7 +4,7 @@ description: Kyrbis 外层 CLI 的命令、选项与示例
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # 安装器 CLI
@@ -27,6 +27,7 @@ Kyrbis 有两条 CLI，分工不同：外层 `kyrbis` 负责「装进去、装�
 | `diagnostics` | 预览本地脱敏诊断报告 | 否 |
 | `export` | 预览或写入版本化 personal overlay bundle | 仅提供 `--output` 时是 |
 | `import` | 校验并规划或导入 personal overlay bundle | 默认否；确认精确提案后是 |
+| `codex-hook` | 管理受管 Codex PreCompact/SessionEnd receipt hook（install/restore/uninstall） | install/restore/uninstall 是；审查仍走官方流程 |
 
 ## 通用选项
 
@@ -47,6 +48,8 @@ Kyrbis 有两条 CLI，分工不同：外层 `kyrbis` 负责「装进去、装�
 | `-h, --help` | 输出帮助 |
 
 两个容易误用的选项值得单独说明。`--yes` 只关闭交互、并在未指定宿主时选择 Codex；它不会自动接受文件冲突。`--force` 会接管 unmanaged 或已修改文件，使用前必须先审阅 dry-run/status 和备份目标，确认自己知道会覆盖什么。
+
+`--agent` 的取值是 48 个默认 Host ID（公开名与固定版本 `skills` 注册表 ID 一致，无别名）加显式 special 项 `claude-code`、`cursor`；`all` 只展开 48 个默认项，不包含 special。完整名单见 `capabilities --json` 与[宿主支持](/guide/hosts)。
 
 ## 首次配置 `setup`
 
@@ -84,7 +87,7 @@ npx kyrbis status --agent codex --explain
 npx kyrbis status --agent codex --explain --json
 ```
 
-解释输出包含 `observedState`、`reasonCode` 和 action `code`，逐项列出安装记录、受管理输出与备份证据。破坏性版本可能调整 JSON 契约，消费者应以发布的 schema 3 输出为准。
+解释输出包含 `observedState`、`reasonCode` 和 action `code`，逐项列出安装记录、受管理输出与备份证据。破坏性版本可能调整 JSON 契约，消费者应以发布的 schema 4 输出为准。
 
 本地状态可判定为 `managed`、`modified`、`unmanaged`、`partial` 或 `missing`；`unsupported` 表示没有 Adapter 契约并在路径解析前停止。每个文件单独报告 checksum 是否符合当前记录，不再额外计算全局 content fingerprint。本地 checksum 不证明 Host 已加载文件、模型行为、权限或认证状态；这些结论固定为 `inconclusive` / `host-dependent`。
 
@@ -99,6 +102,17 @@ npx kyrbis diagnostics --agent codex --json
 报告只包含 allowlist 中的版本、Adapter capability、状态码、计数、SHA-256 摘要、采集预算、失败分类和复核命令。原始 prompt、模型输出、tool arguments、文件正文、环境变量、secret、用户标识符和本地路径不能进入报告；未知字段由 schema 拒绝。命令只把报告预览到 stdout，不写文件也不上传，分享前由你审阅。默认把「能不能给别人看」的决定留在你手里。
 
 每个子命令最多读取 256 KiB，最长运行 10 秒。超限、超时、无输出和无效 JSON 都保留为稳定失败分类；一个采集步骤成功不会覆盖此前失败。未初始化的项目 Memory 和未执行的真实 Host 行为明确标为 `inconclusive`。
+
+## 受管 Codex hook `codex-hook`
+
+```bash
+npx kyrbis codex-hook install --dry-run --json
+npx kyrbis codex-hook install --json
+npx kyrbis codex-hook restore --json
+npx kyrbis codex-hook uninstall --json
+```
+
+只安装受管 PreCompact/SessionEnd receipt hook：hook 把精确 JSON 交给 `krx host signal` 做确定性接收，不做模型调用，超时遵守官方限制。hook 审查仍走 Codex 官方流程，Kyrbis 不自动信任。真实 Codex 投递尚未运行验证，公开状态保持 guided/not-measured，不得写成 host-verified。
 
 ## 版本化导出与导入
 
@@ -129,7 +143,7 @@ npx kyrbis setup --agent codex --dry-run
 npx kyrbis setup --agent codex
 
 # 多宿主安装前预览
-npx kyrbis --dry-run --agent codex,opencode,kimi-code
+npx kyrbis --dry-run --agent codex,opencode,kimi-code-cli
 
 # Cursor 项目安装
 npx kyrbis install --agent cursor --project /path/to/project

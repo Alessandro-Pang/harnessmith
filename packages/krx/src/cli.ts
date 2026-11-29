@@ -15,7 +15,7 @@ import { registerBootstrapCommand } from './program/bootstrap/bootstrap.js';
 import { registerDocumentationCommands } from './program/documentation/documentation.js';
 import { registerMemoryCommands } from './program/memory/memory.js';
 import { registerProjectIdentityCommands } from './program/project-identity.js';
-import { registerReplayCommands } from './program/replay/replay.js';
+import { registerHostSignalCommands, registerReplayCommands } from './program/replay/replay.js';
 import { registerRepositoryMapCommands } from './program/repository-map/repository-map.js';
 import { addSearchOptions, type SearchCommandOptions } from './program/search/search-options.js';
 import { registerTaskCommands } from './program/task/task.js';
@@ -201,6 +201,7 @@ export function createHarnessProgram(
   registerMemoryCommands(program, runtime, io, run);
   registerRepositoryMapCommands(program, runtime, io, run);
   registerReplayCommands(program, io, run);
+  registerHostSignalCommands(program, runtime, io, run);
 
   addSearchOptions(
     program

@@ -1,4 +1,5 @@
 import { basename, dirname, resolve } from 'node:path';
+import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { ignoreRoot, outputRoot } from '../shared/safe-path.js';
 import type { Adapter, InstallRecord, ManagedOutput, RecordOutput } from '../shared/types.js';
@@ -58,7 +59,13 @@ function validateOutputs(scope: Adapter, outputs: RecordOutput[], contract: Mana
 }
 
 function validateIdentity(scope: Adapter, record: InstallRecord): ManagedOutput[] {
-  if (record.schemaVersion !== 3) throw new Error('unsupported schema');
+  if (record.schemaVersion !== 4)
+    throw new UnsupportedSchemaError(
+      'install-record',
+      record.schemaVersion,
+      4,
+      'Clean install only: uninstall with the old version first or tidy the target directory manually; the old record is left untouched.',
+    );
   if (record.adapter !== scope.name) throw new Error('record belongs to another adapter');
   if (typeof record.packageVersion !== 'string' || record.packageVersion.length === 0) {
     throw new Error('invalid package version');

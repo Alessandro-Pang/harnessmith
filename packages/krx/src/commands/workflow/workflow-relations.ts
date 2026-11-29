@@ -1,9 +1,6 @@
 import type { WorkflowRelationReport } from '../../lib/contract/workflow-relations.js';
-import { resolveMemoryRoot } from '../../lib/memory/core/memory-path.js';
-import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
-import { projectRoot } from '../../lib/task/task-store.js';
-import { workflowRelationsForProject } from '../../lib/workflow/workflow-relations.js';
+import { workflowRelationsForScope } from '../../lib/workflow/workflow-relations.js';
 import type { Io, Runtime } from '../../types.js';
 
 function render(report: WorkflowRelationReport, io: Io): void {
@@ -23,10 +20,7 @@ export function workflowRelations(
   io: Io = console,
 ): WorkflowRelationReport {
   assertNoHighConfidenceSecret([project], 'Workflow relation request');
-  const root = projectRoot(project);
-  const memoryRoot = resolveMemoryRoot(runtime, root);
-  validateMemoryRoot(memoryRoot, io, { quietSuccess: true, rootKind: 'project' });
-  const report = workflowRelationsForProject(root, memoryRoot);
+  const report = workflowRelationsForScope(runtime, project);
   if (json) io.log(JSON.stringify(report, null, 2));
   else render(report, io);
   return report;

@@ -2,16 +2,62 @@
  * Canonical host names. The adapter registry and resolver map must cover exactly this
  * union (enforced via `satisfies`), so adding a host fails typecheck until every map is
  * exhaustive. Living in `shared` keeps the type layer free of any adapter import.
+ *
+ * Names are the public skills-cli Agent IDs (skills@1.7.6 registry order for the 47
+ * dual-admitted defaults, then the explicit `deepseek` extension); `claude-code` and
+ * `cursor` are explicit special adapters outside the default set. No aliases exist.
  */
 export type AgentName =
+  | 'aider-desk'
+  | 'amp'
+  | 'antigravity'
+  | 'antigravity-cli'
+  | 'autohand-code'
+  | 'augment'
+  | 'bob'
+  | 'openclaw'
+  | 'cline'
   | 'codex'
-  | 'cursor'
-  | 'claude'
-  | 'opencode'
-  | 'kimi'
+  | 'fx'
+  | 'kimi-code-cli'
+  | 'pi'
+  | 'warp'
   | 'zed'
+  | 'codearts-agent'
+  | 'codebuddy'
+  | 'codestudio'
+  | 'command-code'
+  | 'continue'
+  | 'cortex'
+  | 'crush'
+  | 'deepagents'
+  | 'devin'
+  | 'droid'
+  | 'forgecode'
+  | 'goose'
+  | 'grok'
+  | 'jazz'
+  | 'junie'
+  | 'kilo'
+  | 'kimchi'
+  | 'kiro-cli'
+  | 'minimax-code'
+  | 'mistral-vibe'
+  | 'mux'
+  | 'opencode'
+  | 'posit-assistant'
+  | 'qoder'
+  | 'qoder-cn'
+  | 'qwen-code'
+  | 'reasonix'
+  | 'rovodev'
+  | 'roo'
+  | 'windsurf'
+  | 'zcode'
+  | 'neovate'
   | 'deepseek'
-  | 'pi';
+  | 'claude-code'
+  | 'cursor';
 
 /** Instruction render shapes; the adapter instruction-format extension points cover this union. */
 export type InstructionFormatId = 'markdown' | 'mdc';
@@ -45,6 +91,11 @@ export interface ManagedOutput {
   path: string;
   /** Authorization root when the output lives outside the adapter home. */
   root?: string;
+  /**
+   * Other adapters sharing this exact canonical instruction target. Shared targets are
+   * written once and only removed when no remaining peer still owns them.
+   */
+  peers?: AgentName[];
 }
 
 /**
@@ -73,6 +124,11 @@ export interface Adapter {
   scope: 'adapter';
   name: AgentName;
   label: string;
+  /**
+   * Explicit skills-cli install ID; defaults to `name`. Only the DeepSeek extension
+   * declares a different ID (`pi`) to reach the shared `~/.agents/skills` root.
+   */
+  skillsAgentId?: string;
   /** Authorization root for outputs, records, backups and staging. */
   home: string;
   record: string;

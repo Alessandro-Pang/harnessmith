@@ -1,34 +1,36 @@
 ---
 title: 宿主支持
-description: 八类 Coding Agent 的安装范围、路径规则与「支持」的准确含义
+description: 48 个默认 Host 与显式 special 项的安装范围、路径规则与「支持」的准确含义
 owner: maintainers
 audience: users
 status: active
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # 宿主支持
 
 本文回答三个实际问题：Kyrbis 能装进哪些 Coding Agent、文件会写到哪里、所谓“支持”到底承诺了什么。先看表格选择宿主，再用 `setup --dry-run --json` 查看你这台机器的最终路径；不要根据默认路径猜测写入位置。
 
-Kyrbis 当前为八类宿主提供 Adapter。可以把 Adapter 理解成「翻译层」：它负责路径解析和文件格式适配，让同一套个人规则落进不同宿主约定的位置。它不替代宿主自身的模型循环、工具调度、sandbox 或权限批准——那些仍然是宿主的地盘。
+Kyrbis 当前登记 50 个 Adapter：48 个默认 Host 加 2 个显式 special 项（Claude Code、Cursor）。可以把 Adapter 理解成「翻译层」：它负责路径解析和文件格式适配，让同一套个人规则落进不同宿主约定的位置。它不替代宿主自身的模型循环、工具调度、sandbox 或权限批准——那些仍然是宿主的地盘。
 
 为什么要用 Adapter 而不是直接写文件？因为每个宿主对「规则入口」的约定不一样：有的读用户主目录下的固定文件，有的读项目目录，有的要求特定 frontmatter 格式。如果把这些差异硬编码进分发模板，模板就会和宿主耦合，换个宿主就得改模板。Adapter 模式把「写什么」（宿主中立的 Harness）和「写到哪里、用什么格式」（宿主相关）分开，新增宿主只需要新增一个 Adapter，不动模板。
 
-## 一张表看懂八个宿主
+## 默认集合与 special 项
+
+默认集合是 48 个 Host：47 个公开名与固定版本 `skills` 注册表 ID 同名，另加 `deepseek`（skill 显式按 `pi` 安装到共享根）。`--agent all` 只展开这 48 个默认项；`claude-code` 与 `cursor` 是显式 special 项，必须单独指名，不会被 `all` 选中。公开名没有别名；79 个候选的完整分类冻结在 `evals/host-registry-classification.v1.json`。
 
 | 宿主 | `--agent` | 默认规则入口 | 范围与激活 |
 | --- | --- | --- | --- |
 | Codex | `codex` | `${CODEX_HOME:-~/.codex}/AGENTS.md` | 全局；宿主默认 |
-| Cursor | `cursor` | `<project>/.cursor/AGENTS.md` 与 `rules/krx-harness.mdc` | 项目；MDC always |
-| Claude Code | `claude`（别名 `claude-code`） | `${CLAUDE_CONFIG_DIR:-~/.claude}/AGENTS.md` 与 `CLAUDE.md` | 全局；宿主默认 |
-| OpenCode | `opencode` | `${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-~/.config}/opencode}/AGENTS.md` | 全局；宿主默认 |
-| Kimi Code CLI | `kimi`（别名 `kimi-code`） | `${KIMI_CODE_HOME:-~/.kimi-code}/AGENTS.md` | 全局；宿主默认 |
+| OpenCode | `opencode` | `~/.config/opencode/AGENTS.md`（固定路径） | 全局；宿主默认 |
+| Kimi Code CLI | `kimi-code-cli` | `${KIMI_CODE_HOME:-~/.kimi-code}/AGENTS.md` | 全局；宿主默认 |
 | Zed Agent | `zed` | `~/.config/zed/AGENTS.md`（Windows：`%APPDATA%\Zed\AGENTS.md`） | 全局；宿主默认 |
-| DeepSeek Harness | `deepseek`（别名 `dsh`、`deepseek-harness`） | `${DSH_HOME:-~/.dsh}/AGENTS.md` | 全局；宿主默认 |
-| Pi Agent | `pi`（别名 `pi-agent`） | `${PI_CODING_AGENT_DIR:-~/.pi/agent}/AGENTS.md` | 全局；宿主默认 |
+| DeepSeek Harness | `deepseek` | `${DSH_HOME:-~/.dsh}/AGENTS.md` | 全局；宿主默认 |
+| Pi Agent | `pi` | `${PI_CODING_AGENT_DIR:-~/.pi/agent}/AGENTS.md` | 全局；宿主默认 |
+| Claude Code | `claude-code`（special） | `${CLAUDE_CONFIG_DIR:-~/.claude}/AGENTS.md` 与 `CLAUDE.md` | 全局；宿主默认 |
+| Cursor | `cursor`（special） | `<project>/.cursor/AGENTS.md` 与 `rules/krx-harness.mdc` | 项目；MDC always |
 
-想查看当前版本登记的宿主、别名和能力范围，可以使用：
+其余 42 个默认 Host（如 `qwen-code`、`grok`、`goose`、`crush`、`cline`、`warp`、`devin`、`windsurf`、`antigravity` 等）使用同样的全局模式；完整名单与各自路径以 `capabilities --json` 和 dry-run 为准。想查看当前版本登记的宿主和能力范围，可以使用：
 
 ```bash
 npx kyrbis capabilities --json
@@ -44,7 +46,7 @@ dry-run 输出包含解析后的目标、每个文件的状态、冲突、备份
 
 ## 全局宿主与项目宿主
 
-八类宿主分两种安装范围。全局 Adapter 把个人规则入口渲染进宿主约定的用户目录，并通过 `skills` 把 skill 装进宿主的 skill 目录，装一次对所有项目生效；Cursor 是唯一的例外——它写入你明确授权的项目根，省略 `--project` 时使用当前工作目录，换一个项目就要再装一次。
+默认 Host 都是全局安装：Adapter 把个人规则入口渲染进宿主约定的用户目录，并通过 `skills` 把 skill 装进宿主的 skill 目录，装一次对所有项目生效；Cursor 是唯一的例外——它写入你明确授权的项目根，省略 `--project` 时使用当前工作目录，换一个项目就要再装一次。
 
 为什么 Cursor 要特殊处理？因为它的规则加载机制是项目级的：`.cursor/rules/` 目录下的 MDC 文件随项目走，而不是随用户走。这意味着如果你想在多个项目里用同一套 Harness，需要在每个项目里各装一次。好消息是安装是可重复的，且每次都会做冲突检查，不会因为你忘了装过就重复写入。
 
@@ -54,14 +56,15 @@ dry-run 输出包含解析后的目标、每个文件的状态、冲突、备份
 
 你的数据保存在用户数据目录，默认 `~/.kyrbis`（可用 `HARNESS_HOME` 覆盖），与分发内容分离：`state/`（Task ledger、索引等可变运行状态）、`rules/`（个人 overlay，可用 `HARNESS_PERSONAL_HOME` 覆盖）和 `memory/`（跨项目 Memory，可用 `HARNESS_MEMORY_HOME` 覆盖）。这些目录由全局 CLI 在首次安装时初始化一次，升级从不改写它们，`uninstall` 也从不删除它们。
 
-每个宿主在入口旁保留一份小的 `schemaVersion: 3` 安装记录 `.kyrbis/install.json`（Cursor 的记录在 `.cursor/.kyrbis/`）。记录只存当前版本、时间戳、普通文件清单、checksum 和当前备份；`restore` 与 `uninstall` 只处理这一层，不遍历旧安装链。每个宿主独立恢复，用户数据始终保留。skill 的移除同样交给 `skills`，Kyrbis 不直接删除 skill 目录。
+每个宿主在入口旁保留一份小的 `schemaVersion: 4` 安装记录 `.kyrbis/install.json`（Cursor 的记录在 `.cursor/.kyrbis/`）。记录只存当前版本、时间戳、普通文件清单、checksum 和当前备份；`restore` 与 `uninstall` 只处理这一层，不遍历旧安装链。每个宿主独立恢复，用户数据始终保留。skill 的移除同样交给 `skills`，Kyrbis 不直接删除 skill 目录。
 
 旧版本的安装记录、Hub 链接和宿主内 Runtime 副本不再自动升级或管理；当前安装器也不会删除旧目录。已有用户的迁移步骤和破坏性影响见[迁移指南](/reference/migrations)。
 
-环境变量解析和目标文件名属于外层 Adapter，分发模板保持宿主中立。要判断你本机的实际目标路径，优先跑一次 `--dry-run --json`，不要凭文档猜。环境变量和平台差异都可能让真实路径和默认值不同。一个常见例子：如果你设置了 `XDG_CONFIG_HOME`，OpenCode 的规则入口就不在 `~/.config/opencode`，而在你指定的位置。dry-run 会把解析后的真实路径列出来，装之前看一眼，可以避免「装完了找不到文件」的困惑。
+环境变量解析和目标文件名属于外层 Adapter，分发模板保持宿主中立。要判断你本机的实际目标路径，优先跑一次 `--dry-run --json`，不要凭文档猜。环境变量和平台差异都可能让真实路径和默认值不同。一个常见例子：如果你设置了 `CODEX_HOME`，Codex 的规则入口就在你指定的位置而不是 `~/.codex`。注意 OpenCode 是固定路径 `~/.config/opencode/AGENTS.md`：`OPENCODE_CONFIG_DIR` 和 `XDG_CONFIG_HOME` 都不会迁移它，XDG 支持必须先有冻结的官方源码证据。dry-run 会把解析后的真实路径列出来，装之前看一眼，可以避免「装完了找不到文件」的困惑。
 
 ## 各宿主的差异与注意事项
 
+- **Codex**：除规则入口外，还提供受管 PreCompact/SessionEnd receipt hook 生命周期（`kyrbis codex-hook install|restore|uninstall`），hook 只把确定性信号交给 `krx host signal`，不做模型调用。hook 审查仍走官方流程，Kyrbis 不自动信任；真实 Codex 投递尚未运行验证，公开状态保持 guided/not-measured。
 - **Cursor**：Kyrbis 只把自己管理的文件写进 repository-local Git exclude 与 `.cursor/.ignore`，不会隐藏或覆盖团队已有的整个 `.cursor/` 目录。和团队共享仓库时，不会干扰他人的配置。这个设计的出发点是：`.cursor/` 目录通常已经存在，里面可能有团队共享的规则或设置，Kyrbis 只往里加自己管理的文件，并在 Git exclude 里登记，让 `git status` 不会被这些本地文件刷屏。
 - **Kimi Code CLI**：Adapter 面向当前 TypeScript/Node.js 实现的 Kimi Code CLI，使用 `KIMI_CODE_HOME`；它不接管旧 Python `kimi-cli` 用的 `~/.kimi/` 目录。如果你的目录是旧的，先确认自己跑的是哪个版本。这个区分容易踩坑：两个版本的 CLI 可以共存，规则入口完全不同，装错了版本会看到「装了但 Agent 没反应」的现象。
 - **DeepSeek Harness**：Adapter 面向官方 `dsh` / `@deepseek-ai/dsh`，只托管用户全局 `$DSH_HOME/AGENTS.md`；项目根/嵌套候选、权限与 sandbox 仍由宿主负责。兼容性仅针对 `@deepseek-ai/dsh@0.1.1-rc.2`、`@deepseek-ai/dsh-agent-instructions@0.1.1-rc.2`、上游 tag `dsh-v0.1.1-rc.2`（commit `b150a551b8d465e31e418e1b2eaf5e79bbb7d28e`）的验证结果声明，其他 revision 需重新验证。完整边界见[架构设计](/concepts/architecture#deepseek-harness-契约来源与验证边界)。
@@ -71,7 +74,7 @@ dry-run 输出包含解析后的目标、每个文件的状态、冲突、备份
 
 ## 「支持」如何解释
 
-「支持」表示该 Adapter 已实现安装生命周期、能力描述和自动化回归；不表示每个宿主版本都完成了真实运行评测。这是两层不同的承诺，别混用。
+「支持」表示该 Adapter 已实现安装生命周期、能力描述和自动化回归；不表示每个宿主版本都完成了真实运行评测。这是两层不同的承诺，别混用。默认 Host 的分布能力是 implemented；没有真实运行记录的宿主一律保持 not-measured（矩阵中为 `inconclusive`），不得写成 host-verified。Codex 另有已实现的受管 hook 与真实 Host transport（矩阵中为 `executable`），但在产生绑定候选包的真实 run 证据之前，同样不是 host-verified。
 
 为什么要把这两层分开？因为「安装器能写进去」和「宿主真的按预期工作」是两回事。前者 Kyrbis 可以完全控制并测试：路径对不对、格式对不对、冲突检查是否生效。后者取决于宿主自身的行为：它是否按约定读取规则、是否在正确时机加载、权限系统是否按预期工作。Kyrbis 可以声明「我按宿主的公开契约写入了」，但不能替宿主承诺「宿主一定会这么做」。
 

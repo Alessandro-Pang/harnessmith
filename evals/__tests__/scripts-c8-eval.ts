@@ -10,7 +10,7 @@ import { evaluateCoverage } from '../../scripts/evaluation/contracts/eval-covera
 import { verifySuiteEvidence } from '../../scripts/evaluation/contracts/eval-suite-gate.js';
 import { suiteGateResult } from '../../scripts/evaluation/contracts/eval-suite-result.js';
 import { validatePullRequest } from '../../scripts/evaluation/contracts/pr-contract.js';
-
+import { coverCodexSupport } from './scripts-c8-codex-support.js';
 import { coverMemoryFixtures, coverMemoryReport, coverMemoryState } from './scripts-c8-memory.js';
 import { coverMemoryContract } from './scripts-c8-memory-contract.js';
 import { coverToolCatalog } from './tool-catalog-c8-eval.js';
@@ -170,3 +170,4 @@ coverMemoryContract();
 coverMemoryFixtures();
 coverMemoryReport();
 coverToolCatalog();
+await coverCodexSupport();

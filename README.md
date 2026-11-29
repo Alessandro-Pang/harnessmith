@@ -57,18 +57,20 @@ kyrbis setup --agent codex
 
 ## 🤖 支持的宿主
 
+默认集合包含 48 个宿主：47 个公开名与固定版本 `skills` 注册表 ID 同名（Codex、OpenCode、Kimi Code CLI、Zed Agent、Pi Agent、Qwen Code 等），另加 DeepSeek Harness（skill 显式按 `pi` 安装到共享目录）。`--agent all` 只展开这 48 个默认项；Claude Code 与 Cursor 是显式 special 项，不在 `all` 中。公开名没有别名。
+
 | 宿主 | 安装范围 | 选择值 |
 | --- | --- | --- |
 | Codex | 全局 | `codex` |
-| Cursor | 项目 | `cursor` |
-| Claude Code | 全局 | `claude`，别名 `claude-code` |
 | OpenCode | 全局 | `opencode` |
-| Kimi Code CLI | 全局 | `kimi`，别名 `kimi-code` |
+| Kimi Code CLI | 全局 | `kimi-code-cli` |
 | Zed Agent | 全局 | `zed` |
-| DeepSeek Harness | 全局 | `deepseek`，别名 `dsh`、`deepseek-harness` |
-| Pi Agent | 全局 | `pi`，别名 `pi-agent` |
+| DeepSeek Harness | 全局 | `deepseek` |
+| Pi Agent | 全局 | `pi` |
+| Claude Code | 全局 | `claude-code`（显式 special） |
+| Cursor | 项目 | `cursor`（显式 special） |
 
-全局安装写入宿主的个人配置目录，对所有项目生效；项目安装只作用于一个项目。Cursor 可以通过 `--project /path/to/project` 指定项目，省略时使用当前工作目录。实际目标路径、环境变量和宿主激活方式见[宿主支持](https://alexpang.cn/kyrbis/guide/hosts)。
+其余默认宿主使用同样的全局安装模式，完整名单以 `kyrbis capabilities --json` 为准。全局安装写入宿主的个人配置目录，对所有项目生效；项目安装只作用于一个项目。Cursor 可以通过 `--project /path/to/project` 指定项目，省略时使用当前工作目录。实际目标路径、环境变量和宿主激活方式见[宿主支持](https://alexpang.cn/kyrbis/guide/hosts)。没有真实运行证据的宿主保持 not-measured，不得视为 host-verified。
 
 ## 🧰 常用操作
 
@@ -95,7 +97,7 @@ kyrbis import --input ./harness-config.json --json
 kyrbis import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
-`kyrbis install`（或 `setup`）按宿主渲染普通指令文件，再交给固定版本的 `skills` 安装同包的 `krx-harness` skill；两部分是独立事务，skill 失败会明确报告为部分完成。当前只支持 schema 3 单层记录，不自动升级或卸载旧版本、Hub 与 Runtime 副本；已有用户请先阅读[迁移指南](https://alexpang.cn/kyrbis/reference/migrations)。`kyrbis --version` 输出 npm 包版本；`krx --version` 输出 Runtime harnessVersion。Runtime 只执行 npm 包内与 CLI 同版本的 bundle：
+`kyrbis install`（或 `setup`）按宿主渲染普通指令文件，再交给固定版本的 `skills` 安装同包的 `krx-harness` skill；两部分是独立事务，skill 失败会明确报告为部分完成。当前只支持 schema 4 单层记录，不自动升级或卸载旧版本、Hub 与 Runtime 副本；已有用户请先阅读[迁移指南](https://alexpang.cn/kyrbis/reference/migrations)。`kyrbis --version` 输出 npm 包版本；`krx --version` 输出 Runtime harnessVersion。Runtime 只执行 npm 包内与 CLI 同版本的 bundle：
 
 ```bash
 krx health --json
@@ -107,7 +109,7 @@ krx backup enable --project /path/to/project --json
 krx backup run --project /path/to/project --json
 ```
 
-新建宿主会话后，规则入口会自动参与任务路由。长任务用 `task checkpoint` 保存进度，用 `task verify` 绑定机械证据；只有验收门禁通过后，才能运行 `task close --status complete`。`search` 和 `memory search` 默认使用 `--mode auto`：有可用索引时走全文检索，否则退回有界扫描。`--mode fulltext` 在索引不可用时直接失败，`--mode scan` 强制扫描。只有显式传入 `--refresh-index` 才会写入索引，而且索引只是可重建缓存。
+新建宿主会话后，规则入口会自动参与任务路由。长任务用 `task checkpoint` 保存进度，用 `task accept --verifier` 预绑定机械 verifier，再用 `task verify` 绑定证据；`task depend`/`task ready` 管理依赖与就绪查询。只有验收门禁通过后，才能运行 `task close --status complete`。`search` 和 `memory search` 默认使用 `--mode auto`：有可用索引时走全文检索，否则退回有界扫描。`--mode fulltext` 在索引不可用时直接失败，`--mode scan` 强制扫描。只有显式传入 `--refresh-index` 才会写入索引，而且索引只是可重建缓存。
 
 完整命令、选项、退出码和失败处理见[安装器 CLI](https://alexpang.cn/kyrbis/reference/cli)与[运行时 CLI](https://alexpang.cn/kyrbis/reference/runtime-cli)。
 

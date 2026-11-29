@@ -1,18 +1,16 @@
-import { existsSync, lstatSync } from 'node:fs';
-import { join, relative } from 'node:path';
-import { assertSafePath } from '@kyrbis/shared/filesystem/path';
-import { parseFrontmatter } from '../../lib/contract/frontmatter.js';
-import { calendarDate } from '../../lib/filesystem/calendar-date.js';
-import { toPosixPath } from '../../lib/filesystem/posix-path.js';
-import { markdownFiles, readMemoryDocument } from '../../lib/memory/core/memory-path.js';
-import { memoryRootKindForContext } from '../../lib/memory/core/memory-root-kind.js';
-import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
-import { memoryMaintenanceReport } from '../../lib/memory/maintenance/memory-maintenance.js';
-import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
-import { outputSearch, type SearchOptions } from '../../lib/search/search.js';
-import { searchWithIndex } from '../../lib/search/search-index.js';
+import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
+import { type StorageCheckReport, storageCheck } from '../../lib/memory/storage/storage-check.js';
+import { StorageFailureError } from '../../lib/memory/storage/storage-errors.js';
+import { detectStorageLayout } from '../../lib/memory/storage/storage-layout.js';
+import { queryDocumentRows } from '../../lib/memory/storage/storage-query.js';
+import {
+  resolveStorageScope,
+  withStorageRead,
+} from '../../lib/memory/storage/storage-transaction.js';
+import { searchMemoryStorage } from '../../lib/search/memory-search.js';
+import type { MemorySearchReport } from '../../lib/search/memory-search-report.js';
+import type { SearchOptions } from '../../lib/search/search.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
-import { workflowRelationsForProject } from '../../lib/workflow/workflow-relations.js';
 import type { Io, Runtime } from '../../types.js';
 
 export interface MemoryListReport {
@@ -27,6 +25,24 @@ export interface MemoryListReport {
   }>;
 }
 
+/**
+ * Fail-closed layout gate shared by the public read commands: only a managed
+ * schema 2 root is readable. Legacy Markdown, old frontmatter and unmanaged
+ * layouts are rejected with stable errors; nothing is scanned or migrated.
+ */
+function assertManagedMemoryRoot(root: string): void {
+  const layout = detectStorageLayout(root);
+  if (layout === 'managed') return;
+  if (layout === 'legacy') {
+    throw new UnsupportedSchemaError('Memory root layout', 'legacy-markdown', 2);
+  }
+  throw new StorageFailureError(
+    'layout-occupied',
+    `Memory root is not a managed schema 2 layout: ${root}`,
+  );
+}
+
+/** Schema 2 document index served exclusively from the managed SQLite store. */
 export function memoryList(
   runtime: Runtime,
   input = '.',
@@ -34,22 +50,24 @@ export function memoryList(
   { json = false }: { json?: boolean } = {},
 ): MemoryListReport {
   assertNoHighConfidenceSecret([input], 'Memory list request');
-  const context = resolveProjectMemoryContext(runtime, input);
-  const root = context.memoryRoot;
-  validateMemoryRoot(root, io, {
-    quietSuccess: true,
-    rootKind: memoryRootKindForContext(context),
-  });
-  const documents = markdownFiles(root, { archive: false }).map((path) => {
-    const metadata = parseFrontmatter(readMemoryDocument(path));
-    return {
-      path: toPosixPath(relative(root, path)),
-      kind: String(metadata.get('memory-kind')),
-      status: String(metadata.get('status') || 'unknown'),
-      updated: String(metadata.get('updated') || 'unknown'),
-      title: String(metadata.get('title') || 'untitled'),
-    };
-  });
+  // Same binding gate as memory check: resolve the bound central root (or the
+  // independent global root) before touching any managed layout.
+  const scope = resolveStorageScope(runtime, input);
+  const root = scope.root;
+  assertManagedMemoryRoot(root);
+  const namespaces =
+    scope.rootKind === 'global'
+      ? (['global', 'global:shared'] as const)
+      : ([scope.namespace] as const);
+  const documents = withStorageRead(runtime, input, (db) =>
+    queryDocumentRows(db, { namespaces: [...namespaces], limit: 256 }).map((row) => ({
+      path: row.body_path,
+      kind: row.kind,
+      status: row.status,
+      updated: row.updated_at,
+      title: row.title,
+    })),
+  );
   const report: MemoryListReport = { version: 1, root, documents };
   if (json) io.log(JSON.stringify(report, null, 2));
   else {
@@ -64,6 +82,34 @@ export function memoryList(
   return report;
 }
 
+function outputMemorySearch(
+  report: MemorySearchReport,
+  io: Io,
+  { json = false }: { json?: boolean } = {},
+): void {
+  if (json) {
+    io.log(JSON.stringify(report, null, 2));
+    return;
+  }
+  for (const match of report.matches) {
+    io.log(
+      `[${match.namespace}] ${JSON.stringify(match.bodyPath)}:${match.line}:${JSON.stringify(match.text)} ` +
+        `[state=${match.state} reverify=${String(match.requiresReverification)}]`,
+    );
+  }
+  if (report.truncated) {
+    io.log(`INFO memory search results truncated after ${report.matches.length} matches`);
+  }
+  if (report.skipped.length > 0) {
+    io.log(`INFO memory search skipped ${report.skipped.length} candidate(s)`);
+  }
+}
+
+/**
+ * Schema 2 Memory search: served exclusively from the managed SQLite store via
+ * `searchMemoryStorage`. There is no legacy Markdown/frontmatter fallback —
+ * legacy, uninitialized and occupied roots fail closed.
+ */
 export function memorySearch(
   runtime: Runtime,
   input: string,
@@ -73,102 +119,51 @@ export function memorySearch(
 ): number {
   if (!query) throw new Error('Usage: krx memory search <global|project-path> <query>');
   assertNoHighConfidenceSecret([input, query], 'Memory search request');
-  const context = resolveProjectMemoryContext(runtime, input);
-  const root = context.memoryRoot;
-  validateMemoryRoot(root, io, {
-    quietSuccess: true,
-    rootKind: memoryRootKindForContext(context),
+  const report = searchMemoryStorage(runtime, input, query, {
+    ...(options.mode === undefined ? {} : { mode: options.mode }),
+    ...(options.refreshIndex === undefined ? {} : { refreshIndex: options.refreshIndex }),
+    ...(options.limit === undefined ? {} : { limit: options.limit }),
+    ...(options.maxLineLength === undefined ? {} : { maxLineLength: options.maxLineLength }),
+    ...(options.maxChunks === undefined ? {} : { maxChunks: options.maxChunks }),
+    ...(options.maxFiles === undefined ? {} : { maxFiles: options.maxFiles }),
+    ...(options.maxFileBytes === undefined ? {} : { maxFileBytes: options.maxFileBytes }),
+    ...(options.maxTotalBytes === undefined ? {} : { maxTotalBytes: options.maxTotalBytes }),
+    ...(options.maxDurationMs === undefined ? {} : { maxDurationMs: options.maxDurationMs }),
   });
-  const report = searchWithIndex(
-    runtime,
-    query,
-    [
-      {
-        root,
-        label: 'memory',
-        trust: 'untrusted',
-        excludeDirectories: ['_archive', 'host-evals'],
-      },
-    ],
-    options,
-  );
-  outputSearch(report, io, { json });
+  outputMemorySearch(report, io, { json });
   return report.matches.length > 0 ? 0 : 1;
 }
 
+/**
+ * Schema 2 `memory check`: SQLite integrity, schema contract, DB↔body
+ * identity/digest, Core reachability and the recovery scene, served only from
+ * the managed store. Legacy, uninitialized and occupied roots fail closed;
+ * there is no Markdown/frontmatter validation fallback. Repair only happens
+ * through the explicit `memory recover` owner.
+ */
 export function memoryCheck(
   runtime: Runtime,
   input = '.',
   io: Io = console,
   { indexed = false, json = false }: { indexed?: boolean; json?: boolean } = {},
-): {
-  version: 1;
-  root: string;
-  indexed: boolean;
-  valid: true;
-  totalFiles: number;
-  coreBudget: ReturnType<typeof memoryMaintenanceReport>['coreBudget'];
-} {
+): StorageCheckReport & { indexed: boolean } {
   assertNoHighConfidenceSecret([input], 'Memory check request');
-  const context = resolveProjectMemoryContext(runtime, input);
-  const root = context.memoryRoot;
-  const rootKind = memoryRootKindForContext(context);
-  validateMemoryRoot(root, io, {
-    quietSuccess: indexed || json,
-    rootKind,
-  });
-  if (indexed) {
-    const required = ['README.md', 'core.md', ...(rootKind === 'global' ? ['profile.md'] : [])];
-    const invalid: Array<{ name: string; reason: 'missing' | 'unsafe' }> = [];
-    for (const name of required) {
-      const path = join(root, name);
-      if (!existsSync(path)) {
-        invalid.push({ name, reason: 'missing' });
-        continue;
-      }
-      try {
-        assertSafePath(root, path);
-        const entry = lstatSync(path);
-        if (entry.isSymbolicLink() || !entry.isFile()) invalid.push({ name, reason: 'unsafe' });
-      } catch {
-        invalid.push({ name, reason: 'unsafe' });
-      }
-    }
-    for (const { name, reason } of invalid) {
-      io.error(`Required memory entry is ${reason}: ${name}`);
-    }
-    if (invalid.length > 0) {
-      throw new Error(
-        `Memory check failed: ${invalid.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory check)`,
-      );
-    }
+  // Binding gate before any read: project scope requires a bound central
+  // identity. An unbound or conflicting checkout `.agent-docs` — even a
+  // managed schema 2 layout — is never opened through the snapshot path.
+  const scope = resolveStorageScope(runtime, input);
+  const root = scope.root;
+  assertManagedMemoryRoot(root);
+  const report = storageCheck(root);
+  if (!report.valid) {
+    for (const issue of report.issues) io.error(issue);
+    throw new Error(
+      `Memory check failed: ${report.issues.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory recover)`,
+    );
   }
-  const report = memoryMaintenanceReport(
-    root,
-    calendarDate(runtime),
-    workflowRelationsForProject,
-    context.projectRoot,
-  );
-  if (indexed) {
-    for (const path of report.unindexed) {
-      io.error(`Active memory is not reachable from an index: ${path}`);
-    }
-    if (report.unindexed.length > 0) {
-      throw new Error(
-        `Memory check failed: ${report.unindexed.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory check)`,
-      );
-    }
-  }
-  const result = {
-    version: 1 as const,
-    root,
-    indexed,
-    valid: true as const,
-    totalFiles: report.totalFiles,
-    coreBudget: report.coreBudget,
-  };
+  const result = { ...report, indexed };
   if (json) io.log(JSON.stringify(result, null, 2));
-  else if (indexed) io.log(`Memory check passed: ${root}`);
+  else io.log(`Memory check passed: ${root}`);
   return result;
 }
 

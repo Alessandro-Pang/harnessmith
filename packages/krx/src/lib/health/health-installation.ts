@@ -33,7 +33,7 @@ export function installationHealth(runtime: Runtime): HealthCheck {
       schemaVersion?: number;
       memorySchemaVersion?: number;
     };
-    if (manifest.schemaVersion !== 3 || manifest.memorySchemaVersion !== 1)
+    if (manifest.schemaVersion !== 4 || manifest.memorySchemaVersion !== 2)
       return {
         id: 'installation',
         status: 'failed',

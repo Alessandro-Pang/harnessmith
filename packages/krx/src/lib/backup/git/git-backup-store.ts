@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
+import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
@@ -17,15 +18,28 @@ interface GitBackupSuccess {
   completedAt: string;
 }
 
+interface GitBackupPendingPublication {
+  bundleId: string;
+  sourceDigest: string;
+  bundleDigest: string;
+  createdAt: string;
+}
+
 export interface GitBackupAttempt {
   runId: string;
   stage: 'snapshot' | 'inspect' | 'fetch' | 'commit' | 'push' | 'complete';
-  outcome: 'success' | 'retryable-offline' | 'conflict' | 'validation-failed' | 'failed';
+  outcome:
+    | 'success'
+    | 'retryable-offline'
+    | 'conflict'
+    | 'validation-failed'
+    | 'failed'
+    | 'inconclusive';
   attemptedAt: string;
 }
 
 export interface GitBackupState {
-  schemaVersion: 1;
+  schemaVersion: 2;
   provider: 'git';
   projectId: string;
   remoteUrl: string;
@@ -37,6 +51,8 @@ export interface GitBackupState {
   updatedAt: string;
   lastSuccess?: GitBackupSuccess;
   lastAttempt?: GitBackupAttempt;
+  /** Export created a pending publication; it never advances the published base. */
+  pendingPublication?: GitBackupPendingPublication;
 }
 
 function configPath(stateRoot: string, projectId: string): string {
@@ -70,7 +86,14 @@ function validateAttempt(value: unknown): GitBackupAttempt | undefined {
   if (typeof value !== 'object' || value === null) throw new Error('Invalid Git backup attempt');
   const record = value as Record<string, unknown>;
   const stages = ['snapshot', 'inspect', 'fetch', 'commit', 'push', 'complete'];
-  const outcomes = ['success', 'retryable-offline', 'conflict', 'validation-failed', 'failed'];
+  const outcomes = [
+    'success',
+    'retryable-offline',
+    'conflict',
+    'validation-failed',
+    'failed',
+    'inconclusive',
+  ];
   if (
     typeof record.runId !== 'string' ||
     !/^[a-f0-9-]+$/.test(record.runId) ||
@@ -83,11 +106,34 @@ function validateAttempt(value: unknown): GitBackupAttempt | undefined {
   return record as unknown as GitBackupAttempt;
 }
 
+function validatePendingPublication(value: unknown): GitBackupPendingPublication | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'object' || value === null)
+    throw new Error('Invalid Git backup pending publication');
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.bundleId !== 'string' ||
+    !validDigest(record.sourceDigest) ||
+    !validDigest(record.bundleDigest) ||
+    typeof record.createdAt !== 'string'
+  ) {
+    throw new Error('Invalid Git backup pending publication');
+  }
+  return record as unknown as GitBackupPendingPublication;
+}
+
 function validateState(value: unknown, projectId: string): GitBackupState {
   if (typeof value !== 'object' || value === null) throw new Error('Invalid Git backup state');
   const record = value as Record<string, unknown>;
+  if (record.schemaVersion !== 2) {
+    throw new UnsupportedSchemaError(
+      'Git backup state',
+      record.schemaVersion,
+      2,
+      'Keep the old configuration untouched; reconfigure the Git backup remote with the current schema 2 writer.',
+    );
+  }
   if (
-    record.schemaVersion !== 1 ||
     record.provider !== 'git' ||
     record.projectId !== projectId ||
     typeof record.remoteUrl !== 'string' ||
@@ -105,10 +151,12 @@ function validateState(value: unknown, projectId: string): GitBackupState {
   }
   const lastSuccess = validateSuccess(record.lastSuccess);
   const lastAttempt = validateAttempt(record.lastAttempt);
+  const pendingPublication = validatePendingPublication(record.pendingPublication);
   return {
     ...(record as unknown as GitBackupState),
     ...(lastSuccess ? { lastSuccess } : {}),
     ...(lastAttempt ? { lastAttempt } : {}),
+    ...(pendingPublication ? { pendingPublication } : {}),
   };
 }
 
@@ -170,7 +218,7 @@ export function writeGitBackupState(stateRoot: string, state: GitBackupState): v
 export function initialGitBackupState(projectId: string, remoteUrl: string): GitBackupState {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     provider: 'git',
     projectId,
     remoteUrl: normalizeRemoteUrl(remoteUrl),

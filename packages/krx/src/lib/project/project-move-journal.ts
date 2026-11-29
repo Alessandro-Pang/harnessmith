@@ -55,6 +55,7 @@ function parseMoveJournal(path: string): MoveJournal {
     !journal.proposal ||
     journal.proposal.schemaVersion !== 2 ||
     typeof journal.proposal.targetMemoryRoot !== 'string' ||
+    typeof journal.proposal.targetTaskRoot !== 'string' ||
     typeof journal.proposal.storeId !== 'string' ||
     !journal.oldBinding ||
     journal.oldBinding.schemaVersion !== 2 ||

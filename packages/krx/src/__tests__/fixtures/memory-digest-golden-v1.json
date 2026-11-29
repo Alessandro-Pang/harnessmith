@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "description": "Frozen cross-implementation golden vectors for Memory schema 2 canonical JSON and digests (WP1 T01-06). Same input must produce the same digest on every implementation; device-local revision/parentContentDigest never change contentDigest.",
+  "canonical": {
+    "input": { "b": 1, "a": "é", "c": [2, 1] },
+    "expected": "{\"a\":\"é\",\"b\":1,\"c\":[2,1]}"
+  },
+  "document": {
+    "metadata": {
+      "schemaVersion": 2,
+      "memoryId": "mem_0123456789abcdef0123456789abcdef",
+      "type": "finding",
+      "kind": "distilled",
+      "status": "active",
+      "title": "Golden finding",
+      "summary": "Golden summary",
+      "namespace": "global:shared",
+      "disclosure": "shared",
+      "relevance": { "paths": ["packages/krx/src"], "workstreams": ["golden-task"], "sessions": [] },
+      "sourceProject": "harnessmith",
+      "sourceRefs": ["file:README.md", "chat:2026-11-29"],
+      "createdAt": "2026-11-29T00:00:00.000Z",
+      "updatedAt": "2026-11-29T00:00:00.000Z",
+      "bodyPath": "content/global-shared/mem_0123456789abcdef0123456789abcdef.md",
+      "semanticDigest": "sha256:a5e1dfc5e85dc1fa552e3a1362dfed844c12936b12ac48dc95ac3a124ff8c497",
+      "revision": 1
+    },
+    "body": "# 结论\n\nGolden conclusion.\n",
+    "expectedContentDigest": "sha256:09c40a84d9df46f33dfec9a34c7c649e62f55a6de7fa7a9d993130cb78df119b",
+    "expectedSemanticDigest": "sha256:a5e1dfc5e85dc1fa552e3a1362dfed844c12936b12ac48dc95ac3a124ff8c497",
+    "expectedBodySemanticDigest": "sha256:41ae54dbaead979a058f25d85613af9dc97ea2c3877fd8e90c1ab810906dbdfb"
+  },
+  "profile": {
+    "record": {
+      "schemaVersion": 2,
+      "key": "communication.language",
+      "value": "跨任务默认使用中文回答",
+      "evidence": "explicit",
+      "confidence": "high",
+      "sourceRef": "chat:2026-11-29",
+      "createdAt": "2026-11-29T00:00:00.000Z",
+      "updatedAt": "2026-11-29T00:00:00.000Z",
+      "revision": 1
+    },
+    "expectedContentDigest": "sha256:0c2b6681856244e092cd5eaddaf146d61ee59b28528a42b9c468ecdff29756ab"
+  }
+}

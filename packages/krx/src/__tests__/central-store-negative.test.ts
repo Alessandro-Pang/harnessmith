@@ -5,6 +5,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +24,7 @@ import {
   storePath,
 } from '../lib/memory/project/project-registry-files.js';
 import { projectionRecordPath } from '../lib/memory/project/projection-record.js';
+import { namespaceId, projectNamespace } from '../lib/memory/storage/memory-identity.js';
 import { initializeProjectMemory, verifyProjectMemory } from '../lib/project/project-memory.js';
 import { sameJsonValue } from '../lib/project/project-move-journal.js';
 import {
@@ -96,7 +98,7 @@ test('projection status and create handle invalid records and retargeted links',
   expect(createProjectProjection(runtime, projectRoot)).toMatchObject({ action: 'created' });
   expect(projectProjectionStatus(runtime, projectRoot).valid).toBe(true);
 
-  rmSync(link);
+  unlinkSync(link);
   const other = join(base.root, 'other-target');
   mkdirSync(other, { recursive: true });
   symlinkSync(other, link, 'dir');
@@ -149,7 +151,15 @@ test('projection status without a binding is invalid and linked memory trees fai
   mkdirSync(unbound, { recursive: true });
   expect(projectProjectionStatus(runtime, unbound)).toMatchObject({ valid: false });
 
-  symlinkSync(join(memoryRoot, 'core.md'), join(memoryRoot, 'linked.md'), 'file');
-  expect(() => verifyProjectMemory(runtime, projectRoot)).toThrow(/symbolic link/i);
+  const binding = readProjectBinding(runtime.stateRoot, projectRoot);
+  if (!binding) throw new Error('Expected a binding');
+  const namespaceDir = join(
+    memoryRoot,
+    'content',
+    namespaceId(projectNamespace(binding.projectId)),
+  );
+  mkdirSync(namespaceDir, { recursive: true });
+  symlinkSync(join(base.root, 'outside.md'), join(namespaceDir, 'linked.md'), 'file');
+  expect(() => verifyProjectMemory(runtime, projectRoot)).toThrow(/Memory check failed/i);
   expect(readProjectBinding(runtime.stateRoot, projectRoot)).toBeDefined();
 });

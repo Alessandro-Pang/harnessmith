@@ -6,7 +6,6 @@ import {
   recommendedBootstrapReads,
 } from '../lib/bootstrap/bootstrap-memory.js';
 import type { MemoryCoreBudgetReport } from '../lib/memory/core/memory-core-budget.js';
-import type { MemoryMaintenanceReport } from '../lib/memory/maintenance/memory-maintenance.js';
 
 function metadata(path: string, status: string, requiresReverification = false): BootstrapMetadata {
   return {
@@ -22,7 +21,9 @@ function metadata(path: string, status: string, requiresReverification = false):
   };
 }
 
-test('bootstrap recommendations rank recovery context and explain duplicate evidence', () => {
+test('bootstrap recommendations rank recovery context from the derived Core only', () => {
+  // Schema 2 bootstrap never computes the legacy maintenance scan; recommendations
+  // come exclusively from the derived Core (active/blocked), not maintenance lists.
   const memory: BootstrapMemoryRead = {
     state: 'valid',
     metadata: [
@@ -37,13 +38,7 @@ test('bootstrap recommendations rank recovery context and explain duplicate evid
       budget: {} as MemoryCoreBudgetReport,
       references: ['memory:active', 'memory:blocked'],
     },
-    maintenance: {
-      workstreamInputs: ['workstream.md'],
-      unindexed: ['unindexed.md', 'blocked.md'],
-      genericActionInputs: [],
-      expiredWorking: ['expired.md'],
-      closed: ['closed.md'],
-    } as unknown as MemoryMaintenanceReport,
+    maintenance: null,
     discoveredMetadata: 6,
   };
 
@@ -51,19 +46,12 @@ test('bootstrap recommendations rank recovery context and explain duplicate evid
 
   assert.deepEqual(
     report.recommendations.map(({ reference }) => reference),
-    [
-      'memory:blocked',
-      'memory:active',
-      'memory:workstream',
-      'memory:unindexed',
-      'memory:expired',
-      'memory:closed',
-    ],
+    ['memory:blocked', 'memory:active'],
   );
   assert.deepEqual(report.recommendations[0], {
     reference: 'memory:blocked',
-    reasonCodes: ['core-blocked', 'maintenance-unindexed'],
-    sources: ['core', 'maintenance'],
+    reasonCodes: ['core-blocked'],
+    sources: ['core'],
     status: 'blocked',
     requiresReverification: true,
   });

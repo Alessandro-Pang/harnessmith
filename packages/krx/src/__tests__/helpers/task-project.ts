@@ -3,7 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { harnessRuntime } from './harness.js';
+import { updateAcceptance } from '../../commands/task/task-acceptance.js';
+import type { Runtime, TaskVerifier } from '../../types.js';
+import { capturedIo, harnessRuntime } from './harness.js';
 
 export function taskProjectFixture(): {
   project: string;
@@ -16,6 +18,29 @@ export function taskProjectFixture(): {
   execFileSync('git', ['-C', project, 'init', '-q']);
   writeFileSync(join(project, 'verification.txt'), 'verification scope\n');
   return { project, runtime: harnessRuntime(root) };
+}
+
+/** Pre-bind a mechanical verifier on a criterion (schema 4 planning step). */
+export function bindVerifier(
+  runtime: Runtime,
+  project: string,
+  id: string,
+  verifier: TaskVerifier,
+  criterion = 'criterion-1',
+) {
+  return updateAcceptance(
+    { project, id, criterion, verifier: JSON.stringify(verifier) },
+    capturedIo(),
+    runtime,
+  );
+}
+
+/** The common exit-zero test verifier used by mechanical proof fixtures. */
+export function exitZeroVerifier(
+  scopes: string[],
+  kind: 'command' | 'test' = 'test',
+): TaskVerifier {
+  return { kind, command: process.execPath, args: ['-e', 'process.exit(0)'], scopes };
 }
 
 export function commitTaskProject(project: string, message: string): string {

@@ -16,8 +16,10 @@ import { onTestFinished, test } from 'vitest';
 import { checkpointTask, closeTask, initTask, taskStatus } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
 import { verifyAcceptance } from '../commands/task/task-verification.js';
-import { maximumMemoryDocumentBytes, resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { maximumMemoryDocumentBytes } from '../lib/memory/core/memory-path.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
+import { bindVerifier, exitZeroVerifier } from './helpers/task-project.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 function projectFixture(): { project: string; runtime: ReturnType<typeof harnessRuntime> } {
   const root = mkdtempSync(join(tmpdir(), 'harness-task-record-boundary-'));
@@ -30,6 +32,7 @@ function projectFixture(): { project: string; runtime: ReturnType<typeof harness
 }
 
 function verifyTest(runtime: ReturnType<typeof harnessRuntime>, project: string, id: string) {
+  bindVerifier(runtime, project, id, exitZeroVerifier(['verification.txt']));
   return verifyAcceptance(
     {
       project,
@@ -72,7 +75,7 @@ test('external evidence scans decoded JSON values before persistence', () => {
     /secret material/i,
   );
   const taskPath = join(
-    resolveMemoryRoot(runtime, project),
+    resolveTaskRoot(runtime, project),
     'working',
     'escaped-secret',
     'task.json',
@@ -87,7 +90,7 @@ test('task status rejects a symlinked secret-bearing task record without reading
     { project, id: 'symlinked-task', objective: 'Reject task symlinks', acceptance: ['Safe'] },
     capturedIo(),
   );
-  const taskFile = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const taskFile = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   const outside = `${project}-outside-task.json`;
   onTestFinished(() => rmSync(outside, { force: true }));
   const secret = ['ghp', '_', 'Q'.repeat(24)].join('');
@@ -117,7 +120,7 @@ test('task checkpoint rejects a symlinked secret-bearing progress record', () =>
     },
     capturedIo(),
   );
-  const progress = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'progress.md');
+  const progress = join(resolveTaskRoot(runtime, project), 'working', created.id, 'progress.md');
   const outside = `${project}-outside-progress.md`;
   onTestFinished(() => rmSync(outside, { force: true }));
   const secret = ['ghp', '_', 'R'.repeat(24)].join('');
@@ -153,7 +156,7 @@ test('task and progress reads enforce bounded regular-file limits', () => {
   );
   truncateSync(
     join(
-      resolveMemoryRoot(taskFixture.runtime, taskFixture.project),
+      resolveTaskRoot(taskFixture.runtime, taskFixture.project),
       'working',
       task.id,
       'task.json',
@@ -179,7 +182,7 @@ test('task and progress reads enforce bounded regular-file limits', () => {
   );
   truncateSync(
     join(
-      resolveMemoryRoot(progressFixture.runtime, progressFixture.project),
+      resolveTaskRoot(progressFixture.runtime, progressFixture.project),
       'working',
       progressTask.id,
       'progress.md',
@@ -209,7 +212,7 @@ test('task records reject duplicate acceptance identifiers that cannot be addres
     },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   writeFileSync(
     path,
     `${JSON.stringify(
@@ -245,7 +248,7 @@ test('task records accept a project-root alias and normalize it to the active ro
     { project, id: 'root-alias', objective: 'Resume through an alias', acceptance: ['Proof'] },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.projectRoot = alias;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
@@ -268,7 +271,7 @@ test('task records reject a project root copied from another directory', () => {
     { project, id: 'copied-root', objective: 'Reject copied roots', acceptance: ['Proof'] },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.projectRoot = copiedRoot;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
@@ -290,7 +293,7 @@ test('mechanical evidence accepts a cwd alias for the same project root', () => 
     capturedIo(),
   );
   const verified = verifyTest(runtime, project, 'cwd-alias');
-  const path = join(resolveMemoryRoot(runtime, project), 'working', verified.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', verified.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.acceptance[0].evidence[0].cwd = alias;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);
@@ -313,7 +316,7 @@ test('mechanical evidence rejects a cwd copied from another directory', () => {
     capturedIo(),
   );
   const verified = verifyTest(runtime, project, 'cwd-copy');
-  const path = join(resolveMemoryRoot(runtime, project), 'working', verified.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', verified.id, 'task.json');
   const stored = JSON.parse(readFileSync(path, 'utf8'));
   stored.acceptance[0].evidence[0].cwd = copiedRoot;
   writeFileSync(path, `${JSON.stringify(stored, null, 2)}\n`);

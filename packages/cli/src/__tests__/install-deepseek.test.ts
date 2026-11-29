@@ -87,18 +87,15 @@ test('DeepSeek install, status, restore, and uninstall use the effective DSH hom
   assert.equal(existsSync(join(agentHome, '.kyrbis', 'install.json')), false);
 });
 
-test('DeepSeek aliases resolve to the deepseek adapter', () => {
+test('DeepSeek historical aliases and numeric selection fail closed', () => {
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-deepseek-alias-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
 
-  for (const agent of ['dsh', 'deepseek-harness']) {
+  for (const agent of ['dsh', 'deepseek-harness', '7']) {
     const dryRun = execute(root, ['install', '--agent', agent, '--dry-run', '--json']);
-    assert.equal(dryRun.status, 0, `${agent}\n${dryRun.stderr}`);
-    assert.equal(JSON.parse(elementAt(dryRun.stdout.trim().split('\n'), 0)).adapter, 'deepseek');
+    assert.equal(dryRun.status, 2, `${agent}\n${dryRun.stdout}`);
+    assert.match(dryRun.stderr, new RegExp(`Unsupported agent: ${agent}`));
   }
-  const numeric = execute(root, ['install', '--agent', '7', '--dry-run', '--json']);
-  assert.equal(numeric.status, 2);
-  assert.match(numeric.stderr, /Unsupported agent: 7/);
 });
 
 test('DeepSeek is preflighted before another target is changed', () => {

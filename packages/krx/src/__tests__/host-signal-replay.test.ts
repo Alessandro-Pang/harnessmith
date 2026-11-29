@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { onTestFinished, test } from 'vitest';
 import { runCli } from '../cli.js';
 import { initProject } from '../commands/init.js';
+import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { capturedIo, elementAt, harnessRuntime } from './helpers/harness.js';
 
 test('a duplicate host signal replay leaves the persisted Handoff unchanged', () => {
@@ -33,25 +33,29 @@ test('a duplicate host signal replay leaves the persisted Handoff unchanged', ()
 
   const first = capturedIo();
   assert.equal(
-    runCli(['memory', 'handoff', project, '--payload-file', payload, '--json'], {
+    runCli(['memory', 'capture-handoff', project, '--payload-file', payload, '--json'], {
       runtime,
       io: first,
     }),
     0,
   );
-  const path = JSON.parse(elementAt(first.logs, 0)).path;
-  const before = digestPath(join(project, '.agent-docs'));
+  const created = JSON.parse(elementAt(first.logs, 0));
+  assert.equal(created.version, 2);
+  const path = join(resolveMemoryRoot(runtime, project), created.bodyPath);
   const persisted = readFileSync(path, 'utf8');
 
   const replay = capturedIo();
   assert.equal(
-    runCli(['memory', 'handoff', project, '--payload-file', payload, '--json'], {
+    runCli(['memory', 'capture-handoff', project, '--payload-file', payload, '--json'], {
       runtime,
       io: replay,
     }),
     0,
   );
-  assert.equal(JSON.parse(elementAt(replay.logs, 0)).action, 'unchanged');
+  const repeated = JSON.parse(elementAt(replay.logs, 0));
+  // The same workstream generation is updated in place: no second snapshot,
+  // and the recovery body bytes stay identical.
+  assert.equal(repeated.memoryId, created.memoryId);
+  assert.equal(repeated.handoffGeneration, created.handoffGeneration);
   assert.equal(readFileSync(path, 'utf8'), persisted);
-  assert.equal(digestPath(join(project, '.agent-docs')), before);
 });

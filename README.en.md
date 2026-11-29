@@ -11,9 +11,7 @@
   <a href="https://www.npmjs.com/package/kyrbis">
     <img alt="NPM Downloads" src="https://img.shields.io/npm/d18m/kyrbis">
   </a>
-  <a href="https://www.npmjs.com/package/kyrbis">
-    <img alt="npm bundle size" src="https://img.shields.io/bundlephobia/minzip/kyrbis">
-  </a>
+  <a href="https://www.npmjs.com/package/kyrbis"><img alt="npm bundle size" src="https://img.shields.io/bundlephobia/minzip/kyrbis"></a>
   <a href="https://nodejs.org/"><img alt="Node.js" src="https://img.shields.io/badge/Node.js-%E2%89%A522.20-43853d.svg" /></a>
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg" /></a>
 </p>
@@ -64,18 +62,20 @@ You can also ask a coding agent to follow the install protocol:
 
 ## 🤖 Supported hosts
 
+The default set contains 48 hosts: 47 whose public names equal the pinned `skills` registry IDs (Codex, OpenCode, Kimi Code CLI, Zed Agent, Pi Agent, Qwen Code, and more), plus DeepSeek Harness (its skill is explicitly installed through `pi` into the shared directory). `--agent all` expands to exactly these 48 defaults; Claude Code and Cursor are explicit special adapters outside `all`. Public names have no aliases.
+
 | Host | Scope | Selector |
 | --- | --- | --- |
 | Codex | global | `codex` |
-| Cursor | project | `cursor` |
-| Claude Code | global | `claude` (alias: `claude-code`) |
 | OpenCode | global | `opencode` |
-| Kimi Code CLI | global | `kimi` (alias: `kimi-code`) |
+| Kimi Code CLI | global | `kimi-code-cli` |
 | Zed Agent | global | `zed` |
-| DeepSeek Harness | global | `deepseek` (aliases: `dsh`, `deepseek-harness`) |
-| Pi Agent | global | `pi` (alias: `pi-agent`) |
+| DeepSeek Harness | global | `deepseek` |
+| Pi Agent | global | `pi` |
+| Claude Code | global | `claude-code` (explicit special) |
+| Cursor | project | `cursor` (explicit special) |
 
-A global install writes to the host's personal configuration directory and applies to every project. A project install applies to one project. Cursor accepts `--project /path/to/project`; when omitted, it uses the current working directory. The [host guide](https://alexpang.cn/kyrbis/en/guide/hosts) lists actual destinations, environment variables, activation behavior, and evidence status.
+The remaining default hosts use the same global install pattern; `kyrbis capabilities --json` lists the full set. A global install writes to the host's personal configuration directory and applies to every project. A project install applies to one project. Cursor accepts `--project /path/to/project`; when omitted, it uses the current working directory. The [host guide](https://alexpang.cn/kyrbis/en/guide/hosts) lists actual destinations, environment variables, activation behavior, and evidence status. Hosts without a real run remain not-measured and must not be treated as host-verified.
 
 ## 🧰 Common operations
 
@@ -102,7 +102,7 @@ kyrbis import --input ./harness-config.json --json
 kyrbis import --input ./harness-config.json --proposal <proposalId> --yes --json
 ```
 
-`kyrbis install` (or `setup`) renders ordinary instruction files, then delegates the bundled `krx-harness` skill to the pinned `skills` package. These are separate transactions and skill failure is explicitly reported as partial. Only schema 3 single-layer records are supported; old installations, Hubs, and Runtime copies are not automatically upgraded or removed. Existing users should first read the [migration guide](https://alexpang.cn/kyrbis/en/reference/migrations). `kyrbis --version` reports the npm package version; `krx --version` reports the Runtime harnessVersion. The `krx` command executes the same-version Runtime bundle shipped in the npm package:
+`kyrbis install` (or `setup`) renders ordinary instruction files, then delegates the bundled `krx-harness` skill to the pinned `skills` package. These are separate transactions and skill failure is explicitly reported as partial. Only schema 4 single-layer records are supported; old installations, Hubs, and Runtime copies are not automatically upgraded or removed. Existing users should first read the [migration guide](https://alexpang.cn/kyrbis/en/reference/migrations). `kyrbis --version` reports the npm package version; `krx --version` reports the Runtime harnessVersion. The `krx` command executes the same-version Runtime bundle shipped in the npm package:
 
 ```bash
 krx health --json
@@ -112,7 +112,7 @@ krx backup restore ./project-backup --project /path/to/target --proposal <propos
 krx backup remote set /path/to/backup.git --project /path/to/project --json && krx backup enable --project /path/to/project --json && krx backup run --project /path/to/project --json
 ```
 
-In a new host session, the rule entry participates in task routing automatically. For long-running work, use `task checkpoint` to save progress and `task verify` to bind mechanical evidence. Only the acceptance gate allows `task close --status complete`. `search` and `memory search` default to `--mode auto`: they use full-text search when a valid index exists and fall back to a bounded scan otherwise. `--mode fulltext` fails when the index is unavailable; `--mode scan` always scans. The index is written only with explicit `--refresh-index` and remains a rebuildable cache.
+In a new host session, the rule entry participates in task routing automatically. For long-running work, use `task checkpoint` to save progress, pre-bind a mechanical verifier with `task accept --verifier`, then bind evidence with `task verify`; `task depend`/`task ready` manage dependencies and readiness. Only the acceptance gate allows `task close --status complete`. `search` and `memory search` default to `--mode auto`: they use full-text search when a valid index exists and fall back to a bounded scan otherwise. `--mode fulltext` fails when the index is unavailable; `--mode scan` always scans. The index is written only with explicit `--refresh-index` and remains a rebuildable cache.
 
 See the [CLI reference](https://alexpang.cn/kyrbis/en/reference/cli) for commands, options, exit codes, and failure handling. The [lifecycle guide](https://alexpang.cn/kyrbis/en/guide/lifecycle) explains the guarantees for install, upgrade, restore, and uninstall. The [Runtime CLI reference](https://alexpang.cn/kyrbis/en/reference/runtime-cli#repository-map) covers Memory, Task, search, and Repository Map commands.
 

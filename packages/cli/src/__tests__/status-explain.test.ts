@@ -113,7 +113,7 @@ test('status explain reports unsupported adapters without resolving or writing p
   const { root, env } = fixture('kyrbis-status-unsupported-');
   const result = spawnSync(
     process.execPath,
-    [cli, 'status', '--agent', 'windsurf', '--explain', '--json'],
+    [cli, 'status', '--agent', 'gemini-cli', '--explain', '--json'],
     { cwd: root, env, encoding: 'utf8' },
   );
 

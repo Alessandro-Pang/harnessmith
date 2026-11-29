@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { onTestFinished, test, vi } from 'vitest';
+import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
 import { type AgentName, supportedAgentNames } from '../adapters/adapter-registry.js';
 import { createAdapter } from '../adapters/adapters.js';
 import {
@@ -80,7 +81,11 @@ function installedAdapters(env: NodeJS.ProcessEnv, project: string, count: numbe
 
 test('diagnostics fails closed when more adapters than the schema budget are requested', () => {
   const { root, env } = fixture('kyrbis-diagnostics-overflow-');
-  const overflowNames: AgentName[] = [...supportedAgentNames, 'codex'];
+  // The registered set fits under the hard cap; repeat names to probe the limit itself.
+  const overflowNames: AgentName[] = Array.from(
+    { length: diagnosticsMaxAdapters + 1 },
+    (_, index) => elementAt(supportedAgentNames, index % supportedAgentNames.length),
+  );
   const adapters = overflowNames.map((agent) => createAdapter(agent, { env, project: root }));
   assert.equal(adapters.length, diagnosticsMaxAdapters + 1);
   assert.throws(
@@ -89,7 +94,7 @@ test('diagnostics fails closed when more adapters than the schema budget are req
       error instanceof KyrbisError &&
       error.code === 'CLI_USAGE' &&
       error.exitCode === 2 &&
-      /at most 8 adapters/.test(error.message),
+      new RegExp(`at most ${diagnosticsMaxAdapters} adapters`).test(error.message),
   );
 });
 
@@ -97,12 +102,13 @@ test('eight fully failing adapters stay within the schema and report explicit tr
   const { root, project, env } = fixture('kyrbis-diagnostics-all-fail-');
   probe.memoryRoot = join(root, 'agent-docs');
   mkdirSync(probe.memoryRoot, { recursive: true });
-  const adapters = installedAdapters(env, project, diagnosticsMaxAdapters);
+  // 8 managed adapters x 3 failing probes = 24 failures, above the schema cap of 20.
+  const adapters = installedAdapters(env, project, 8);
 
   const report = createDiagnosticsReport(adapters, { env, project });
   const ajv = new Ajv2020({ allErrors: true, strict: false });
 
-  assert.equal(report.adapters.length, diagnosticsMaxAdapters);
+  assert.equal(report.adapters.length, 8);
   assert.equal(report.collectionResult, 'partial');
   assert.equal(report.budget.truncated, true);
   assert.equal(report.failures.length, diagnosticsMaxFailures);

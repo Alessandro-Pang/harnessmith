@@ -6,6 +6,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -83,7 +84,12 @@ test('projection create and remove affect only the recorded root link', () => {
   ]);
   expect(existsSync(link)).toBe(false);
   const target = String(created.targetPath);
-  expect(existsSync(join(target, 'working', 'projection-task', 'task.json'))).toBe(true);
+  // The projection exposes only the managed Memory root; the independent Task
+  // store stays beside it and is never projected into the checkout.
+  expect(existsSync(join(target, 'working'))).toBe(false);
+  expect(existsSync(join(target, '..', 'tasks', 'working', 'projection-task', 'task.json'))).toBe(
+    true,
+  );
 });
 
 test('relative project inputs create a canonical projection record', () => {
@@ -126,7 +132,7 @@ test('a retargeted projection is a conflict and is never followed', () => {
     '--yes',
     '--json',
   ]);
-  rmSync(link);
+  unlinkSync(link);
   const other = join(root, 'other-target');
   mkdirSync(other, { recursive: true });
   symlinkSync(other, link, 'dir');

@@ -326,7 +326,7 @@ test('validator rejects records for scenarios outside the versioned catalog', ()
 test('validator rejects duplicate run identities across evidence files', () => {
   const runsDirectory = temporaryDirectory();
   const first = writeRun(runsDirectory);
-  const second = writeRun(runsDirectory, { adapter: 'cursor' });
+  const second = writeRun(runsDirectory, { adapter: 'opencode' });
   const firstRecord = JSON.parse(readFileSync(first, 'utf8'));
   const secondRecord = JSON.parse(readFileSync(second, 'utf8'));
   secondRecord.runId = firstRecord.runId;

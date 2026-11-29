@@ -116,3 +116,40 @@ test('uninstalling custom-home Pi preserves the shared skill while DeepSeek rema
   assert.equal(existsSync(skill), true);
   assert.equal(existsSync(join(root, 'custom-dsh', 'AGENTS.md')), true);
 });
+
+test('canonical skills IDs are declarative: kimi-code-cli and claude-code install under their own names', async () => {
+  const { root, env } = fixture();
+  env.CLAUDE_CONFIG_DIR = join(root, 'claude-home');
+
+  await execute(env, ['install', '--agent', 'kimi-code-cli', '--no-init-global', '--yes']);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness', 'SKILL.md')), true);
+  await execute(env, ['uninstall', '--agent', 'kimi-code-cli', '--yes']);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness')), false);
+
+  await execute(env, ['install', '--agent', 'claude-code', '--no-init-global', '--yes']);
+  assert.equal(existsSync(join(root, 'claude-home', 'skills', 'krx-harness', 'SKILL.md')), true);
+  await execute(env, ['uninstall', '--agent', 'claude-code', '--yes']);
+  assert.equal(existsSync(join(root, 'claude-home', 'skills', 'krx-harness')), false);
+});
+
+test('uninstalling one shared-skill peer keeps ~/.agents/skills for the remaining peer', async () => {
+  const { root, env } = fixture();
+  const skill = join(root, '.agents', 'skills', 'krx-harness', 'SKILL.md');
+  await execute(env, ['install', '--agent', 'cline,warp', '--no-init-global', '--yes']);
+  assert.equal(existsSync(skill), true);
+  assert.equal(existsSync(join(root, '.agents', 'AGENTS.md')), true);
+
+  await execute(env, ['uninstall', '--agent', 'cline', '--yes']);
+
+  assert.equal(existsSync(skill), true, 'warp still owns the shared skill root');
+  assert.equal(
+    existsSync(join(root, '.agents', 'AGENTS.md')),
+    true,
+    'warp still owns the shared instruction',
+  );
+  assert.equal(existsSync(join(root, '.cline', '.kyrbis', 'install.json')), false);
+
+  await execute(env, ['uninstall', '--agent', 'warp', '--yes']);
+  assert.equal(existsSync(skill), false);
+  assert.equal(existsSync(join(root, '.agents', 'AGENTS.md')), false);
+});

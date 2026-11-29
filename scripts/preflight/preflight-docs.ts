@@ -141,6 +141,11 @@ function checkPortableTemplate(root: string, check: DocsContext['check']): void 
         `unknown template token ${match[0]} in ${relative(root, path)}`,
       );
     }
+    // The tool catalog is a machine-validated tool registry (tool-catalog
+    // contract tests): tool ids and source URLs such as fx, devin or openclaw
+    // are tool identities, not Host identities, and collide with the expanded
+    // 48-Host agent name set. Its neutrality is enforced by its own contract.
+    if (path.endsWith(join('assets', 'data', 'tool-catalog.yaml'))) continue;
     check(
       !hostIdentity.test(content),
       `host-specific identity leaked into portable template: ${relative(root, path)}`,

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { PassThrough } from 'node:stream';
 import { test } from 'vitest';
 import { elementAt } from '../../../krx/src/__tests__/helpers/harness.js';
+import { defaultAgentNames } from '../adapters/adapter-registry.js';
 import { normalizeAgents } from '../adapters/agent-selection.js';
 import { createProgram, type KyrbisCommand } from '../app/program.js';
 import { executeCommand } from '../application/command-executor.js';
@@ -18,7 +19,7 @@ test('Commander supports repeatable and comma-separated agent values', async () 
       '--agent',
       'codex,cursor',
       '-a',
-      'claude-code,opencode,kimi-code,dsh,pi-agent',
+      'claude-code,opencode,kimi-code-cli,deepseek,pi',
       '--project',
       '/tmp/project',
       '--dry-run',
@@ -29,9 +30,9 @@ test('Commander supports repeatable and comma-separated agent values', async () 
   assert.deepEqual(normalizeAgents(result.agent), [
     'codex',
     'cursor',
-    'claude',
+    'claude-code',
     'opencode',
-    'kimi',
+    'kimi-code-cli',
     'deepseek',
     'pi',
   ]);
@@ -39,18 +40,15 @@ test('Commander supports repeatable and comma-separated agent values', async () 
   assert.equal(result.dryRun, true);
 });
 
-test('normalizeAgents expands all and rejects unknown agents', () => {
-  assert.deepEqual(normalizeAgents(['all']), [
-    'codex',
-    'cursor',
-    'claude',
-    'opencode',
-    'kimi',
-    'zed',
-    'deepseek',
-    'pi',
-  ]);
-  assert.throws(() => normalizeAgents(['windsurf']), /Unsupported agent/);
+test('normalizeAgents expands all to the default set and rejects unknown agents', () => {
+  assert.deepEqual(normalizeAgents(['all']), [...defaultAgentNames]);
+  assert.equal(defaultAgentNames.includes('claude-code'), false);
+  assert.equal(defaultAgentNames.includes('cursor'), false);
+  assert.deepEqual(normalizeAgents(['claude-code', 'cursor']), ['claude-code', 'cursor']);
+  assert.throws(() => normalizeAgents(['not-an-agent']), /Unsupported agent/);
+  for (const alias of ['claude', 'kimi', 'kimi-code', 'dsh', 'deepseek-harness', 'pi-agent']) {
+    assert.throws(() => normalizeAgents([alias]), /Unsupported agent/);
+  }
 });
 
 test('Commander supports lifecycle commands and safety flags', async () => {
@@ -170,11 +168,15 @@ test('capabilities reports every adapter without resolving installation paths', 
   assert.equal(report.version, 1);
   assert.deepEqual(
     report.adapters.map(({ agent }: { agent: string }) => agent),
-    ['codex', 'cursor', 'claude', 'opencode', 'kimi', 'zed', 'deepseek', 'pi'],
+    [...defaultAgentNames],
   );
   assert.equal(report.adapters[0].capabilities.enforcement.permissions, 'host-owned');
 });
 
 test('collectAgents accumulates repeated values', () => {
-  assert.deepEqual(collectAgents('cursor,claude', ['codex']), ['codex', 'cursor', 'claude']);
+  assert.deepEqual(collectAgents('cursor,claude-code', ['codex']), [
+    'codex',
+    'cursor',
+    'claude-code',
+  ]);
 });

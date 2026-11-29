@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import type { AgentName } from '../../packages/cli/src/adapters/adapter-registry.js';
 import { supportedAdapters } from '../../scripts/evaluation/records/eval-fingerprint.js';
 import { buildHostCapabilityMatrixReport } from '../../scripts/evaluation/reporting/eval-host-capability-matrix.js';
 import {
@@ -15,7 +16,14 @@ import {
 
 function writePassingMatrix(runsDirectory: string, evaluatedAt: string): void {
   const scenarioIds = Object.keys(currentFingerprint().scenarios);
-  for (const adapter of supportedAdapters) {
+  // A full 48-host x 15-scenario matrix (720 records) exceeds the fixed 512 run-record
+  // budget; selection/tie semantics are exercised on a representative multi-host subset
+  // that always includes codex (the cell under test).
+  const subset: AgentName[] = [
+    'codex',
+    ...supportedAdapters.filter((adapter) => adapter !== 'codex').slice(0, 7),
+  ];
+  for (const adapter of subset) {
     for (const scenarioId of scenarioIds) {
       writeRun(runsDirectory, {
         adapter,

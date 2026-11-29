@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { checkpointTask, initTask } from '../commands/task/task.js';
 import { updateAcceptance } from '../commands/task/task-acceptance.js';
-import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
 import { writeTask, writeTaskWithProgress } from '../lib/task/task-store.js';
 import { capturedIo, harnessRuntime } from './helpers/harness.js';
+import { resolveTaskRoot } from './helpers/task-store.js';
 
 function projectFixture(): { project: string; runtime: ReturnType<typeof harnessRuntime> } {
   const root = mkdtempSync(join(tmpdir(), 'harness-task-write-safety-'));
@@ -31,9 +31,9 @@ test('acceptance updates refuse an invalid memory root without changing the task
     },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   const before = readFileSync(path, 'utf8');
-  writeFileSync(join(resolveMemoryRoot(runtime, project), 'invalid.md'), 'missing frontmatter\n');
+  writeFileSync(join(resolveTaskRoot(runtime, project), 'invalid.md'), 'missing frontmatter\n');
 
   assert.throws(
     () =>
@@ -64,7 +64,7 @@ test('acceptance updates reject a task ledger that would exceed its validation b
     },
     capturedIo(),
   );
-  const path = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const path = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   const before = readFileSync(path, 'utf8');
   const evidence = JSON.stringify({
     type: 'observation',
@@ -102,10 +102,10 @@ test('writeTask refuses a non-canonical ledger target', () => {
     },
     capturedIo(),
   );
-  const forged = join(resolveMemoryRoot(runtime, project), 'forged-task.json');
+  const forged = join(resolveTaskRoot(runtime, project), 'forged-task.json');
 
   assert.throws(
-    () => writeTask(forged, created, capturedIo(), resolveMemoryRoot(runtime, project)),
+    () => writeTask(forged, created, capturedIo(), resolveTaskRoot(runtime, project)),
     /canonical path/i,
   );
   assert.equal(existsSync(forged), false);
@@ -123,17 +123,17 @@ test('coordinated task writes require canonical task and progress paths', () => 
     },
     capturedIo(),
   );
-  const taskFile = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const taskFile = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   const progressFile = join(
-    resolveMemoryRoot(runtime, project),
+    resolveTaskRoot(runtime, project),
     'working',
     created.id,
     'progress.md',
   );
   const taskBefore = readFileSync(taskFile, 'utf8');
   const progressBefore = readFileSync(progressFile, 'utf8');
-  const forgedTask = join(resolveMemoryRoot(runtime, project), 'orphan-task.json');
-  const forgedProgress = join(resolveMemoryRoot(runtime, project), 'orphan-progress.md');
+  const forgedTask = join(resolveTaskRoot(runtime, project), 'orphan-task.json');
+  const forgedProgress = join(resolveTaskRoot(runtime, project), 'orphan-progress.md');
 
   assert.throws(
     () =>
@@ -143,7 +143,7 @@ test('coordinated task writes require canonical task and progress paths', () => 
         progressFile,
         progressBefore,
         capturedIo(),
-        resolveMemoryRoot(runtime, project),
+        resolveTaskRoot(runtime, project),
       ),
     /task ledger must use its canonical path/i,
   );
@@ -155,7 +155,7 @@ test('coordinated task writes require canonical task and progress paths', () => 
         forgedProgress,
         progressBefore,
         capturedIo(),
-        resolveMemoryRoot(runtime, project),
+        resolveTaskRoot(runtime, project),
       ),
     /task progress must use its canonical path/i,
   );
@@ -177,9 +177,9 @@ test('checkpoint refuses an invalid memory root without changing coordinated tas
     },
     capturedIo(),
   );
-  const taskFile = join(resolveMemoryRoot(runtime, project), 'working', created.id, 'task.json');
+  const taskFile = join(resolveTaskRoot(runtime, project), 'working', created.id, 'task.json');
   const progressFile = join(
-    resolveMemoryRoot(runtime, project),
+    resolveTaskRoot(runtime, project),
     'working',
     created.id,
     'progress.md',
@@ -187,7 +187,7 @@ test('checkpoint refuses an invalid memory root without changing coordinated tas
   const taskBefore = readFileSync(taskFile, 'utf8');
   const progressBefore = readFileSync(progressFile, 'utf8');
   writeFileSync(
-    join(resolveMemoryRoot(runtime, project), 'invalid-checkpoint.md'),
+    join(resolveTaskRoot(runtime, project), 'invalid-checkpoint.md'),
     'missing frontmatter\n',
   );
 

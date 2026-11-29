@@ -18,12 +18,10 @@ export function initGlobal(
   inheritedLockKeys: string[] = [],
 ): void {
   assertRuntimeCanMutate(runtime);
-  const { created, repairedProfileRoute } = initializeGlobalMemory(runtime, inheritedLockKeys);
-  if (created.length > 0) {
+  const { created, action } = initializeGlobalMemory(runtime, inheritedLockKeys);
+  if (action === 'initialized') {
     io.log(`Initialized global memory: ${runtime.memoryHome}`);
     for (const path of created) io.log(`  created ${path}`);
-  } else if (repairedProfileRoute) {
-    io.log(`Updated global memory profile route: ${runtime.memoryHome}`);
   } else {
     io.log(`Global memory already initialized: ${runtime.memoryHome}`);
   }

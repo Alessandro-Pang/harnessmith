@@ -10,7 +10,10 @@ import { initGlobal, initPersonal, initProject } from '../commands/init.js';
 import { validate } from '../commands/validate.js';
 import { createHealthReport } from '../lib/health/health.js';
 import { resolveMemoryRoot } from '../lib/memory/core/memory-path.js';
+import { withStorageTransaction } from '../lib/memory/storage/storage-transaction.js';
+import { writeValidatedDocument } from '../lib/memory/storage/write-validated.js';
 import { capturedIo, elementAt, harnessRuntime, sourceHarnessRoot } from './helpers/harness.js';
+import { testDocument } from './helpers/memory-storage.js';
 
 function installedFixture() {
   const root = mkdtempSync(join(tmpdir(), 'harness-cli-unit-'));
@@ -69,9 +72,9 @@ test('Harness CLI dispatches version and memory commands through injected IO', (
     runCli(['memory', 'check', 'global', '--indexed'], { runtime, io: capturedIo() }),
     0,
   );
-  const maintenance = capturedIo();
-  assert.equal(runCli(['memory', 'maintain', 'global', '--json'], { runtime, io: maintenance }), 0);
-  assert.deepEqual(JSON.parse(elementAt(maintenance.logs, 0)).unindexed, []);
+  const status = capturedIo();
+  assert.equal(runCli(['memory', 'status', 'global', '--json'], { runtime, io: status }), 0);
+  assert.equal(JSON.parse(elementAt(status.logs, 0)).storageState, 'managed');
 });
 
 test('Harness search CLI emits bounded provenance-rich JSON', () => {
@@ -229,7 +232,7 @@ test('Harness explain uses the same progressive-disclosure routing contract', ()
   assert.equal(report.routes[0].content, undefined);
 });
 
-test('Harness memory search exposes the same bounded JSON contract', () => {
+test('Harness memory search fail-closes on a legacy Markdown root', () => {
   const root = mkdtempSync(join(tmpdir(), 'harness-memory-search-cli-'));
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   const runtime = harnessRuntime(root);
@@ -240,18 +243,16 @@ test('Harness memory search exposes the same bounded JSON contract', () => {
   );
   const output = capturedIo();
 
-  assert.equal(
-    runCli(['memory', 'search', 'global', '--limit', '1', '--json', 'needle'], {
-      runtime,
-      io: output,
-    }),
-    0,
+  // The managed schema 2 search contract is covered by memory-public-cli.test.ts;
+  // a legacy root must fail closed rather than fall back to frontmatter scanning.
+  assert.throws(
+    () =>
+      runCli(['memory', 'search', 'global', '--limit', '1', '--json', 'needle'], {
+        runtime,
+        io: output,
+      }),
+    /not a managed schema 2 layout/i,
   );
-  const report = JSON.parse(elementAt(output.logs, 0));
-  assert.equal(report.matches.length, 1);
-  assert.equal(report.truncated, true);
-  assert.equal(report.matches[0].source, 'memory');
-  assert.equal(report.matches[0].trust, 'untrusted');
 });
 
 test('Harness memory list and check expose stable JSON contracts', () => {
@@ -264,10 +265,7 @@ test('Harness memory list and check expose stable JSON contracts', () => {
   assert.equal(runCli(['memory', 'list', 'global', '--json'], { runtime, io: listed }), 0);
   const listReport = JSON.parse(elementAt(listed.logs, 0));
   assert.equal(listReport.version, 1);
-  assert.equal(
-    listReport.documents.some((document: { path: string }) => document.path === 'core.md'),
-    true,
-  );
+  assert.deepEqual(listReport.documents, []);
 
   const checked = capturedIo();
   assert.equal(
@@ -275,9 +273,10 @@ test('Harness memory list and check expose stable JSON contracts', () => {
     0,
   );
   const checkReport = JSON.parse(elementAt(checked.logs, 0));
-  assert.equal(checkReport.version, 1);
+  assert.equal(checkReport.version, 2);
   assert.equal(checkReport.valid, true);
   assert.equal(checkReport.indexed, true);
+  assert.equal(checkReport.storageState, 'managed');
 });
 
 test('Harness version exposes its schema compatibility contract as JSON', () => {
@@ -290,8 +289,8 @@ test('Harness version exposes its schema compatibility contract as JSON', () => 
   const contract = JSON.parse(elementAt(output.logs, 0));
   assert.equal(contract.version, 1);
   assert.equal(contract.harnessVersion, '3.0.0');
-  assert.equal(contract.schemaVersion, 3);
-  assert.equal(contract.memorySchemaVersion, 1);
+  assert.equal(contract.schemaVersion, 4);
+  assert.equal(contract.memorySchemaVersion, 2);
   assert.equal(contract.node, '>=22.20.0');
 });
 
@@ -328,11 +327,11 @@ test('doctor and validate pass for an installed fixture and report missing prere
   const broken = harnessRuntime(join(root, 'broken'));
   assert.throws(() => doctor(broken, { quietSuccess: true }, capturedIo()), /failure/);
 
-  rmSync(join(runtime.memoryHome, 'profile.md'));
-  const missingProfile = capturedIo();
-  assert.throws(() => doctor(runtime, { quietSuccess: true }, missingProfile), /failure/);
+  rmSync(join(runtime.memoryHome, 'metadata.sqlite'));
+  const missingStorage = capturedIo();
+  assert.throws(() => doctor(runtime, { quietSuccess: true }, missingStorage), /failure/);
   assert.equal(
-    missingProfile.logs.some((line) => /FAIL global user profile/.test(line)),
+    missingStorage.logs.some((line) => /FAIL global memory storage/.test(line)),
     true,
   );
 });
@@ -354,7 +353,7 @@ test('Harness health aggregates runtime, installation, and memory checks as JSON
     ['runtime', 'installation', 'global-memory', 'audit', 'project-memory'],
   );
 
-  rmSync(join(resolveMemoryRoot(runtime, project), 'core.md'));
+  rmSync(join(resolveMemoryRoot(runtime, project), 'metadata.sqlite'));
   const broken = capturedIo();
   assert.equal(runCli(['health', '--project', project, '--json'], { runtime, io: broken }), 1);
   const projectMemory = JSON.parse(elementAt(broken.logs, 0)).checks.find(
@@ -362,7 +361,7 @@ test('Harness health aggregates runtime, installation, and memory checks as JSON
   );
   assert.equal(projectMemory.status, 'failed');
   assert.equal(
-    projectMemory.details.some((detail: string) => detail.includes('core.md')),
+    projectMemory.details.some((detail: string) => detail.includes('agent-docs')),
     true,
   );
 
@@ -403,44 +402,16 @@ test('Harness health no longer consumes legacy install contexts or hub records',
   assert.equal(installation.status, 'passed');
 });
 
-test('Harness health reports memory maintenance candidates and validation failures', () => {
+test('Harness health reports managed storage issues instead of scanning legacy Markdown', () => {
   const { runtime } = installedFixture();
-  const expired = join(runtime.memoryHome, 'expired.md');
-  const warning = join(runtime.memoryHome, 'warning.md');
-  writeFileSync(
-    expired,
-    healthMemoryDocument('Expired', {
-      kind: 'working',
-      status: 'active',
-      extra: 'expires: 2000-01-01',
-    }),
-  );
-  writeFileSync(warning, healthMemoryDocument('Warning', { kind: 'working', status: 'active' }));
-  writeFileSync(join(runtime.memoryHome, 'closed.md'), healthMemoryDocument('Closed'));
-  const core = join(runtime.memoryHome, 'core.md');
-  writeFileSync(core, `${readFileSync(core, 'utf8')}\n- memory:expired\n- memory:warning\n`);
+  const input = testDocument('global', { title: 'Tampered body' });
+  withStorageTransaction(runtime, 'global', ({ root, db, now }) => {
+    writeValidatedDocument(root, db, input, { now });
+  });
+  // Tamper with the managed body: the DB↔body digest contract must fail closed.
+  const bodyPath = join(runtime.memoryHome, input.metadata.bodyPath);
+  writeFileSync(bodyPath, `${readFileSync(bodyPath, 'utf8')}\nTampered.\n`);
 
-  const maintenance = capturedIo();
-  assert.equal(runCli(['health', '--json'], { runtime, io: maintenance }), 0);
-  const globalMemory = JSON.parse(elementAt(maintenance.logs, 0)).checks.find(
-    ({ id }: { id: string }) => id === 'global-memory',
-  );
-  assert.equal(globalMemory.status, 'warning');
-  assert.equal(
-    globalMemory.details.some((detail: string) => detail.startsWith('expired:')),
-    true,
-  );
-  assert.equal(
-    globalMemory.details.some((detail: string) => detail.startsWith('archive candidate:')),
-    true,
-  );
-
-  writeFileSync(
-    join(runtime.memoryHome, 'invalid.md'),
-    healthMemoryDocument('Invalid', {
-      body: ['npm', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('_'),
-    }),
-  );
   const invalid = capturedIo();
   assert.equal(runCli(['health', '--json'], { runtime, io: invalid }), 1);
   const failedMemory = JSON.parse(elementAt(invalid.logs, 0)).checks.find(
@@ -448,7 +419,7 @@ test('Harness health reports memory maintenance candidates and validation failur
   );
   assert.equal(failedMemory.status, 'failed');
   assert.equal(
-    failedMemory.details.some((detail: string) => detail.includes('secret')),
+    failedMemory.details.some((detail: string) => detail.includes('contentDigest mismatch')),
     true,
   );
 });
