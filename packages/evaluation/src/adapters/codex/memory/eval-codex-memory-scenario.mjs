@@ -7,7 +7,7 @@ import { isAbsolute } from 'node:path';
 import {
   memoryCaseSha256,
   writeScenarioCatalogInconclusive,
-} from '../../../memory/memory-record.ts';
+} from '../../../memory/reporting/memory-record.ts';
 import { executeMemoryScenario } from '../../../memory/scenario/memory-scenario-execution.mjs';
 import { finalizeMemoryScenario } from '../../../memory/scenario/memory-scenario-finalization.mjs';
 import {

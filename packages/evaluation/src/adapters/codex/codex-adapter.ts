@@ -2,7 +2,10 @@ import { fileURLToPath } from 'node:url';
 import { execa } from 'execa';
 import { whichCommand } from 'which-command';
 import { repositoryRoot } from '../../records/eval-fingerprint.js';
-import { executeSuiteCase, type SuiteCaseEntries } from '../../suites/eval-suite-process.js';
+import {
+  executeSuiteCase,
+  type SuiteCaseEntries,
+} from '../../suites/execution/eval-suite-process.js';
 import type { HostAdapter, HostProbeResult } from '../host-adapter.js';
 
 /** Codex disposable evaluator entries bound into the host-neutral suite dispatcher. */

@@ -50,7 +50,7 @@ passing. End-to-end installation tests do not replace source-level command and l
 | `packages/evaluation/` | Private, Dev-only evaluation package | Consumes only explicit CLI/KRX internal entrypoints; production packages must not depend on it, and its source/tests stay out of the Runtime |
 | Root `dist/` (including `dist/krx.mjs`) | Build products | Change the TypeScript source and run `pnpm run build`; never edit generated files directly |
 | `template/` | The portable Harness core distributed with every install | Must not identify any specific host product |
-| Co-located `__tests__/` | Unit and integration tests | Tests live in the owning module's nearest directory, such as `packages/cli/src/adapters/__tests__/`, `packages/krx/src/lib/memory/storage/__tests__/`, or `packages/evaluation/src/suites/__tests__/`; package-level directories are reserved for cross-domain contracts and shared fixtures |
+| Co-located `__tests__/` | Unit and integration tests | Tests live in the owning module's nearest directory, such as `packages/cli/src/adapters/__tests__/`, `packages/krx/src/lib/memory/storage/__tests__/`, or `packages/evaluation/src/suites/execution/__tests__/`; package-level directories are reserved for cross-domain contracts and shared fixtures |
 
 To add a built-in adapter: register the host identity (canonical name, label, capabilities; public names equal the skills registry IDs, no aliases) in
 `packages/cli/src/adapters/adapter-registry.ts`, add an exhaustive path resolver in

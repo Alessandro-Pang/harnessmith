@@ -1,4 +1,4 @@
-import type { EvaluationCase } from '../../suites/eval-suite-registry.js';
+import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.js';
 
 /**
  * Frozen executable Core memory subset shared by every Core-only HostAdapter

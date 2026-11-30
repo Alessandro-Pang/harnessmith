@@ -162,11 +162,17 @@ packages/evaluation/
     ├── cli/
     ├── domain/
     ├── suites/
+    │   ├── cli/                   # eval:codex / eval:host 入口
+    │   ├── execution/             # 调度、进程与 Host 执行
+    │   ├── evidence/              # Evidence Rebind 与规则证据
+    │   ├── scoring/               # 独立 Scorer 与 Judge artifacts
+    │   └── registry/              # Case Registry
     ├── runner/
     ├── adapters/                  # 仅宿主探测、认证、传输、会话与原始事件归一化
     │   ├── host-adapter.ts
     │   ├── codex/
-    │   └── claude/
+    │   ├── claude/
+    │   └── opencode/
     ├── scenarios/                 # 共享 Behavior 引擎、Fixture、Oracle 与 Finalization
     │   ├── engine/
     │   ├── fixtures/
@@ -175,7 +181,14 @@ packages/evaluation/
     │   ├── finalization/
     │   └── support/
     ├── memory/                    # 共享 Memory 状态、验证、记录与场景管线
+    │   ├── capture/
+    │   ├── catalog/
+    │   ├── commands/
+    │   ├── contract/
+    │   ├── evidence/
+    │   ├── reporting/
     │   ├── scenario/
+    │   ├── state/
     │   └── oracles/
     ├── reasoning/                 # 宿主中立 Reasoning 场景与流程
     ├── judges/                    # 宿主中立 Judge 编排与输出契约

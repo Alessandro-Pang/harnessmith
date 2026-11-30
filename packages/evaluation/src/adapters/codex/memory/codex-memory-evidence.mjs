@@ -53,7 +53,7 @@ export function lastTypedMemoryOutput(outputs) {
  * events (command/aggregated_output/status/exit_code). Feeds the shared status
  * report oracle; the typed-writer extraction above keeps its own semantics.
  * @param {import('./codex-memory-host.mjs').CodexMemoryHostOutput} output
- * @returns {import('../../../memory/host-evidence.mjs').HostCommandEvidence[]}
+ * @returns {import('../../../memory/evidence/host-evidence.mjs').HostCommandEvidence[]}
  */
 export function codexCommandEvidence(output) {
   const turnCompleted = output.completion?.completed === true;

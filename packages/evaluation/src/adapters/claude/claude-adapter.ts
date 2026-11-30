@@ -1,4 +1,4 @@
-import { attemptDirectory } from '../../suites/eval-suite-evidence.js';
+import { attemptDirectory } from '../../suites/evidence/eval-suite-evidence.js';
 import type { HostAdapter, HostProbeResult } from '../host-adapter.js';
 import { isClaudeCoreCase } from './claude-core.js';
 import { type ClaudeProbeResult, claudeProbeAsHostProbe, probeClaudeCli } from './claude-probe.js';

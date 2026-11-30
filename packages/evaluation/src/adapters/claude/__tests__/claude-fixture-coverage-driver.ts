@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { writeCandidateTarball } from '../../../__tests__/tarball-fixture.js';
 import type { HostEvalAttempt } from '../../../planning/eval-runner.js';
 import { evaluationFingerprint, repositoryRoot } from '../../../records/eval-fingerprint.js';
-import type { EvaluationCase } from '../../../suites/eval-suite-registry.js';
+import type { EvaluationCase } from '../../../suites/registry/eval-suite-registry.js';
 import type { HostAdapterContext } from '../../host-adapter.js';
 import {
   type ClaudeFixture,

@@ -7,9 +7,9 @@ import {
   commandEvents,
   jsonObjects,
 } from '../../adapters/codex/reasoning/reasoning-trace.js';
-import { promptRuleEvidenceKinds } from '../../suites/eval-suite-prompt-rules.js';
-import type { EvaluationCase } from '../../suites/eval-suite-registry.js';
-import { evaluationContractDigest } from '../../suites/eval-suite-registry.js';
+import { promptRuleEvidenceKinds } from '../../suites/evidence/eval-suite-prompt-rules.js';
+import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.js';
+import { evaluationContractDigest } from '../../suites/registry/eval-suite-registry.js';
 import { readReasoningResultArtifact } from '../reasoning-artifact.js';
 import { reasoningEvaluatorFailure } from '../reasoning-failure.js';
 import { getReasoningScenario } from '../reasoning-scenarios.js';

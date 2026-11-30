@@ -7,7 +7,7 @@
  * @typedef {import('../catalog/memory-catalog.ts').MemoryScenario} MemoryScenario
  * @typedef {import('../memory-process.ts').MemoryProcessResult} MemoryProcessResult
  * @typedef {import('../memory-process.ts').MemoryProcessRunOptions} MemoryProcessRunOptions
- * @typedef {import('../memory-record.ts').MemoryRecordHost} MemoryRecordHost
+ * @typedef {import('../reporting/memory-record.ts').MemoryRecordHost} MemoryRecordHost
  * @typedef {{
  *   id: string,
  *   createEnvironment: import('../memory-process.ts').MemoryEnvironmentBuilder,
@@ -24,7 +24,7 @@
  *   }) => Promise<unknown[]>,
  *   extractTyped: (outputs: unknown[]) => { action?: unknown, reasonCode?: unknown } | undefined,
  *   turnSignal: (output: unknown) => { kind: string, completed: boolean },
- *   commandEvidence: (output: unknown) => import('../host-evidence.mjs').HostCommandEvidence[],
+ *   commandEvidence: (output: unknown) => import('../evidence/host-evidence.mjs').HostCommandEvidence[],
  *   redactEvidence?: (text: string) => string,
  * }} MemoryScenarioHost
  */
@@ -44,7 +44,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
 import { readMemoryScenario } from '../catalog/memory-catalog.ts';
-import { applyMemoryFixtureSeeds } from '../memory-fixture-seed.ts';
+import { applyMemoryFixtureSeeds } from '../catalog/memory-fixture-seed.ts';
 import { createMemoryStateReader } from '../state/memory-state.ts';
 
 /**

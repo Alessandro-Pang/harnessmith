@@ -1,5 +1,5 @@
 import { isAbsolute, join, resolve } from 'node:path';
-import { parseMemoryPayloadCommand } from '../../../memory/memory-commands.mjs';
+import { parseMemoryPayloadCommand } from '../../../memory/commands/memory-commands.mjs';
 import { exactJsonObject } from '../../../scenarios/engine/runtime.mjs';
 import {
   inspectJsonPayloadPath,

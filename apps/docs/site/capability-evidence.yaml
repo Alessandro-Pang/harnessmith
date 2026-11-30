@@ -29,7 +29,7 @@ claims:
       - packages/cli/src/adapters/__tests__/adapters-host-paths.test.ts
       - packages/cli/src/adapters/__tests__/adapters-shared-targets.test.ts
       - packages/cli/src/installation/__tests__/shared-target-lifecycle.test.ts
-      - packages/evaluation/src/reporting/__tests__/host-registry-classification.test.ts
+      - packages/evaluation/src/__tests__/catalog/host-registry-classification.test.ts
 
   - id: host-registry-classification
     status: implemented
@@ -40,7 +40,7 @@ claims:
       - packages/cli/src/adapters/agent-selection.ts
       - packages/evaluation/catalog/hosts/host-registry-classification.v1.json
     verification:
-      - packages/evaluation/src/reporting/__tests__/host-registry-classification.test.ts
+      - packages/evaluation/src/__tests__/catalog/host-registry-classification.test.ts
       - packages/cli/src/adapters/__tests__/adapter-registry.test.ts
 
   - id: safe-install-lifecycle
@@ -143,7 +143,7 @@ claims:
       - packages/krx/src/program/memory/memory-capture-eligibility.ts
       - packages/krx/src/lib/memory/core/memory-write.ts
     verification:
-      - packages/krx/src/lib/memory/capture/__tests__/memory-capture-eligibility.test.ts
+      - packages/krx/src/lib/memory/input/__tests__/memory-capture-eligibility.test.ts
       - packages/krx/src/lib/memory/capture/__tests__/memory-capture-pipeline.test.ts
       - packages/cli/src/__tests__/docs/memory-autopilot-prompt.test.ts
 
@@ -158,7 +158,7 @@ claims:
       - packages/krx/src/lib/repository-map/repository-map-verification.ts
     verification:
       - packages/krx/src/__tests__/cli/repository-map.test.ts
-      - packages/krx/src/lib/repository-map/__tests__/repository-map-cli.test.ts
+      - packages/krx/src/commands/repository-map/__tests__/repository-map-cli.test.ts
 
   - id: durable-work-state
     status: implemented
@@ -169,7 +169,7 @@ claims:
       - packages/krx/src/commands/task/task.ts
     verification:
       - packages/krx/src/__tests__/cli/memory.test.ts
-      - packages/krx/src/__tests__/cli/task.test.ts
+      - packages/krx/src/commands/task/__tests__/task.test.ts
 
   - id: explicit-memory-curation-apply
     status: implemented
@@ -241,7 +241,7 @@ claims:
       - packages/krx/src/lib/backup/bundle/__tests__/backup-bundle.test.ts
       - packages/krx/src/lib/backup/restore/__tests__/backup-restore.test.ts
       - packages/krx/src/lib/backup/__tests__/backup-identity.test.ts
-      - packages/krx/src/lib/backup/__tests__/backup-cli.test.ts
+      - packages/krx/src/commands/backup/__tests__/backup-cli.test.ts
       - packages/krx/src/lib/backup/git/__tests__/backup-git.test.ts
       - packages/krx/src/lib/backup/__tests__/backup-schema2-negative.test.ts
       - packages/krx/src/lib/backup/__tests__/backup-task-work-state.test.ts
@@ -384,13 +384,13 @@ claims:
     owner: Codex Host Eval execution and evidence
     claim: Run the complete unified Codex registry against one authorized candidate and explicit model through shell-free bounded processes, disposable fixtures, independent verifiers, and suite evidence schema v3.
     implementation:
-      - packages/evaluation/src/suites/eval-codex-suite.ts
+      - packages/evaluation/src/suites/cli/eval-codex-suite.ts
       - packages/evaluation/src/runner/scenario-process.ts
       - packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs
-      - packages/evaluation/src/suites/eval-suite-evidence.ts
+      - packages/evaluation/src/suites/evidence/eval-suite-evidence.ts
     verification:
       - packages/evaluation/src/adapters/codex/__tests__/eval-codex-transport.test.ts
-      - packages/evaluation/src/suites/__tests__/eval-suite-scheduler.test.ts
+      - packages/evaluation/src/suites/execution/__tests__/eval-suite-scheduler.test.ts
 
   - id: release-host-eval-evidence-state
     status: implemented
@@ -411,8 +411,8 @@ claims:
     owner: unified Host evaluation and release verification
     claim: Bind behavior, Memory, reasoning-mode, playbook, and evidence-kind coverage to one candidate-bound Codex suite summary; incomplete or unsupported cells remain inconclusive.
     implementation:
-      - packages/evaluation/src/suites/eval-codex-suite.ts
-      - packages/evaluation/src/suites/eval-suite-registry.ts
+      - packages/evaluation/src/suites/cli/eval-codex-suite.ts
+      - packages/evaluation/src/suites/registry/eval-suite-registry.ts
       - packages/evaluation/src/contracts/eval-coverage.ts
       - packages/evaluation/src/contracts/eval-suite-gate.ts
     verification:

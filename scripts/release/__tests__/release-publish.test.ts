@@ -13,7 +13,7 @@ import {
 import {
   evaluationCaseFingerprints,
   evaluationRegistry,
-} from '../../../packages/evaluation/src/suites/eval-suite-registry.js';
+} from '../../../packages/evaluation/src/suites/registry/eval-suite-registry.js';
 import { type ReleaseRunner, releaseCandidate, releasePublishGuard } from '../release-publish.js';
 
 const inheritedSource = {

@@ -9,7 +9,10 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createMemoryProcessRuntime } from '../../memory/memory-process.ts';
-import { memoryCaseSha256, writeScenarioCatalogInconclusive } from '../../memory/memory-record.ts';
+import {
+  memoryCaseSha256,
+  writeScenarioCatalogInconclusive,
+} from '../../memory/reporting/memory-record.ts';
 import { executeMemoryScenario } from '../../memory/scenario/memory-scenario-execution.mjs';
 import { finalizeMemoryScenario } from '../../memory/scenario/memory-scenario-finalization.mjs';
 import {

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { containsAssertedObsoleteRecall } from '../memory-read-commands.mjs';
+import { containsAssertedObsoleteRecall } from '../commands/memory-read-commands.mjs';
 
 /**
  * @param {import('../../scenarios/assertions/assertion-types.mjs').AssertionContext} context

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { evaluationRegistry } from '../../../suites/eval-suite-registry.js';
+import { evaluationRegistry } from '../../../suites/registry/eval-suite-registry.js';
 import { createOpenCodeAdapter } from '../opencode-adapter.js';
 import { createOpenCodeEnvironment, prepareOpenCodeFixtureEnv } from '../opencode-environment.js';
 import { normalizeOpenCodeTurn } from '../opencode-normalize.js';

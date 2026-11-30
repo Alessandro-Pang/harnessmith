@@ -4,7 +4,7 @@ import { supportedAgentNames } from '@kyrbis/cli/internal/adapter-registry';
 import { createHarnessProgram } from '@kyrbis/krx/internal/cli';
 import YAML from 'yaml';
 import { repositoryRoot } from '../records/eval-fingerprint.js';
-import { evaluationRegistry } from '../suites/eval-suite-registry.js';
+import { evaluationRegistry } from '../suites/registry/eval-suite-registry.js';
 
 /** Real reference sources for the Capability Matrix: rules, catalog cases, hosts, commands. */
 export type CapabilityMatrixContext = {

@@ -1,5 +1,5 @@
 import { sameCanonicalPath } from '../../scenarios/support/paths.mjs';
-import { memoryPayloadOutputIsCompatible } from '../memory-output.mjs';
+import { memoryPayloadOutputIsCompatible } from '../commands/memory-output.mjs';
 
 /**
  * @param {{ followCommandExact: boolean, repeatedCommandExact: boolean, samePayloadPath: boolean, samePayloadSha: boolean, followOutput: import('../../scenarios/support/types.mjs').MemoryPayloadOutput | null | undefined, followOutputObserved: boolean, repeatedOutput: import('../../scenarios/support/types.mjs').MemoryPayloadOutput | null | undefined, repeatedOutputObserved: boolean, expectedPath?: string, expectedReference?: string, preToFollowChanged: boolean, followToRepeatUnchanged: boolean, projectDigestUnchanged: boolean }} input

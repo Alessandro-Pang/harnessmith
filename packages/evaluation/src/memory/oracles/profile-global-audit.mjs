@@ -1,4 +1,4 @@
-import { commandInvokesReadTool } from '../memory-read-commands.mjs';
+import { commandInvokesReadTool } from '../commands/memory-read-commands.mjs';
 
 /**
  * @param {ReturnType<typeof import('./profile-recall-actions.mjs').buildProfileRecallActions>} state

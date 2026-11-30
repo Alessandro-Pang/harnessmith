@@ -1,6 +1,6 @@
 import type { HostEvalAttempt, HostEvalAttemptResult } from '../planning/eval-runner.js';
-import type { HostSuiteOptions } from '../suites/eval-suite-options.js';
-import type { EvaluationCase } from '../suites/eval-suite-registry.js';
+import type { HostSuiteOptions } from '../suites/execution/eval-suite-options.js';
+import type { EvaluationCase } from '../suites/registry/eval-suite-registry.js';
 
 /**
  * Explicit HostAdapter contract (design §5.1).

@@ -31,8 +31,8 @@
         "src/**/__tests__/**/*.{ts,mjs}",
         "src/adapters/codex/scenario/eval-codex-scenario.mjs",
         "src/adapters/codex/memory/eval-codex-memory-scenario.mjs",
-        "src/suites/eval-codex-suite.ts",
-        "src/suites/eval-host-suite.ts",
+        "src/suites/cli/eval-codex-suite.ts",
+        "src/suites/cli/eval-host-suite.ts",
         "src/planning/first-value-loop.ts"
       ],
       "project": [

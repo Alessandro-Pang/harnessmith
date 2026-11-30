@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { applyMemoryFixtureSeeds, projectMemoryFixtures } from '../memory-fixture-seed.js';
-import { calculateMemoryMetrics, type MemoryMetricRecord } from '../memory-metrics.js';
+import { applyMemoryFixtureSeeds, projectMemoryFixtures } from '../catalog/memory-fixture-seed.js';
+import { calculateMemoryMetrics, type MemoryMetricRecord } from '../reporting/memory-metrics.js';
 import {
   readMemoryEvaluationRecords,
   recoveryActionForFailure,
   summarizeMemoryEvaluation,
-} from '../memory-report.js';
+} from '../reporting/memory-report.js';
 import { verifyMemoryState } from '../state/memory-state-verifier.js';
 
 const files = (value: Record<string, string>) => ({ files: value });

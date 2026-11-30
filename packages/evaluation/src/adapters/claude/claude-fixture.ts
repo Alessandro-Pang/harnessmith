@@ -12,10 +12,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.js';
 import { type MemoryScenario, readMemoryScenario } from '../../memory/catalog/memory-catalog.js';
-import { applyMemoryFixtureSeeds } from '../../memory/memory-fixture-seed.js';
+import { applyMemoryFixtureSeeds } from '../../memory/catalog/memory-fixture-seed.js';
 import { createMemoryStateReader } from '../../memory/state/memory-state.js';
 import type { HostEvalAttempt } from '../../planning/eval-runner.js';
-import type { EvaluationCase } from '../../suites/eval-suite-registry.js';
+import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.js';
 import type { HostAdapterContext } from '../host-adapter.js';
 import { type ClaudeProcessResult, createClaudeProcessRuntime } from './claude-state.js';
 

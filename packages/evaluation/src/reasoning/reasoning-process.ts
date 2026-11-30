@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { caseFingerprint } from '../contracts/case-fingerprints.js';
 import type {
   SemanticReviewCriterion,
   SemanticReviewEvidence,
@@ -11,8 +12,7 @@ import { evaluationFingerprint } from '../records/eval-fingerprint.js';
 import { semanticJudgeModelParameters } from '../scoring/model/judge-binding.js';
 import { verifyJudgeReleaseEvidence } from '../scoring/model/judge-release-verifier.js';
 import type { JudgeOutcome } from '../scoring/model/semantic-judge.js';
-import { caseFingerprint } from '../suites/eval-case-fingerprints.js';
-import { validateHostSuiteOptions } from '../suites/eval-suite-options.js';
+import { validateHostSuiteOptions } from '../suites/execution/eval-suite-options.js';
 import { executeReasoningScenario, type ReasoningHostRuntime } from './reasoning-run.js';
 import type { ReasoningResult } from './reasoning-types.js';
 import { resolveReasoningSemanticVerdict } from './reasoning-verdict.js';

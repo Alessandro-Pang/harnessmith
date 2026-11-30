@@ -1,6 +1,6 @@
 import { isCoreMemoryCase } from '../../memory/catalog/memory-core-scenarios.js';
 import { repositoryRoot } from '../../records/eval-fingerprint.js';
-import { attemptDirectory } from '../../suites/eval-suite-evidence.js';
+import { attemptDirectory } from '../../suites/evidence/eval-suite-evidence.js';
 import type { HostAdapter, HostProbeResult } from '../host-adapter.js';
 import { probeOpenCodeCli } from './opencode-probe.js';
 import { executeOpenCodeMemoryCase } from './opencode-scenario.mjs';

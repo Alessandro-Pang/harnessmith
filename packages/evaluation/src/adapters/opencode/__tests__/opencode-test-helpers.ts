@@ -6,7 +6,10 @@ import { writeCandidateTarball } from '../../../__tests__/tarball-fixture.js';
 import type { HostEvalAttempt } from '../../../planning/eval-runner.js';
 import { evaluationFingerprint, repositoryRoot } from '../../../records/eval-fingerprint.js';
 import type { HostProcessCapture, RunHostProcess } from '../../../runner/host-process.js';
-import { type EvaluationCase, evaluationRegistry } from '../../../suites/eval-suite-registry.js';
+import {
+  type EvaluationCase,
+  evaluationRegistry,
+} from '../../../suites/registry/eval-suite-registry.js';
 import type { HostAdapterContext } from '../../host-adapter.js';
 
 /** Opaque host session id used by the deterministic agent stand-ins. */

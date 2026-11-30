@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { HostProcessCapture } from '../runner/host-process.js';
-import type { HostSuiteOptions } from '../suites/eval-suite-options.js';
+import type { HostSuiteOptions } from '../suites/execution/eval-suite-options.js';
 import { getReasoningScenario } from './reasoning-scenarios.js';
 import type { ReasoningAttempt, ReasoningResult, ReasoningScenario } from './reasoning-types.js';
 

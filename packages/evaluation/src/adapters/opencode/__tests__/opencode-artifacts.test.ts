@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { temporaryDirectory } from '../../../__tests__/run-fixture.js';
-import { attemptDirectory } from '../../../suites/eval-suite-evidence.js';
+import { attemptDirectory } from '../../../suites/evidence/eval-suite-evidence.js';
 import { createOpenCodeAdapter } from '../opencode-adapter.js';
 import {
   completedCapture,

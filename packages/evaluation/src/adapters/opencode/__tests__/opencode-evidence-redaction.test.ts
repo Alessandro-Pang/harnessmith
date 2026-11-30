@@ -13,8 +13,8 @@ import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import type { HostEvalAttemptResult } from '../../../planning/eval-runner.js';
 import type { RunHostProcess } from '../../../runner/host-process.js';
-import { bindCaseEvidence } from '../../../suites/eval-suite-evidence.js';
-import type { EvaluationCase } from '../../../suites/eval-suite-registry.js';
+import { bindCaseEvidence } from '../../../suites/evidence/eval-suite-evidence.js';
+import type { EvaluationCase } from '../../../suites/registry/eval-suite-registry.js';
 import { createOpenCodeAdapter } from '../opencode-adapter.js';
 import {
   completedCapture,

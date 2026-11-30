@@ -8,7 +8,7 @@ import type { ReasoningFixture } from '../../../reasoning/reasoning-run.js';
 import type { ReasoningScenario } from '../../../reasoning/reasoning-types.js';
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
 import { createEvalEnvironment } from '../../../runner/environment.js';
-import type { HostSuiteOptions } from '../../../suites/eval-suite-options.js';
+import type { HostSuiteOptions } from '../../../suites/execution/eval-suite-options.js';
 
 function runSetup(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv): void {
   const result = spawnSync(command, args, {

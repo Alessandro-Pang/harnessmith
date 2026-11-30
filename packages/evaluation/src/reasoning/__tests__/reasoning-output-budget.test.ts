@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { temporaryDirectory } from '../../__tests__/run-fixture.js';
-import { validateHostSuiteOptions } from '../../suites/eval-suite-options.js';
+import { validateHostSuiteOptions } from '../../suites/execution/eval-suite-options.js';
 import { reasoningEvaluatorFailure } from '../reasoning-failure.js';
 import { executeReasoningScenario } from '../reasoning-run.js';
 import { getReasoningScenario } from '../reasoning-scenarios.js';

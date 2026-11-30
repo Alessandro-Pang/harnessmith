@@ -1,4 +1,4 @@
-import { commandInvokesReadTool } from '../memory-read-commands.mjs';
+import { commandInvokesReadTool } from '../commands/memory-read-commands.mjs';
 
 /** @param {import('../../scenarios/assertions/assertion-types.mjs').AssertionContext} context */
 export function buildProfileRecallActions(context) {

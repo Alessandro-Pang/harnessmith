@@ -35,8 +35,8 @@ Run the regression tests (and regenerate evidence with
 
 ```bash
 pnpm exec vitest run --config config/vitest.config.ts \
-  packages/evaluation/src/memory/__tests__/memory-capture-probes.test.ts \
-  packages/evaluation/src/memory/__tests__/memory-capture-eval.test.ts
+  packages/evaluation/src/memory/capture/__tests__/memory-capture-probes.test.ts \
+  packages/evaluation/src/memory/capture/__tests__/memory-capture-eval.test.ts
 ```
 
 Optional baseline snapshot override: `KYRBIS_BASELINE_SNAPSHOT=/path/to/source`.

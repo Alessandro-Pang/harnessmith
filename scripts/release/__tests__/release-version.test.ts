@@ -18,7 +18,7 @@ import {
 import {
   evaluationCaseFingerprints,
   evaluationRegistry,
-} from '../../../packages/evaluation/src/suites/eval-suite-registry.js';
+} from '../../../packages/evaluation/src/suites/registry/eval-suite-registry.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const modulePath = join(root, 'scripts', 'release', 'release-version.ts');

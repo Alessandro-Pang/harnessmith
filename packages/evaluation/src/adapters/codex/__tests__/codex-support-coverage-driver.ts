@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 // @ts-expect-error Plain ESM evaluator module without declarations.
-import { memoryPayloadOutputIsCompatible } from '../../../memory/memory-output.mjs';
+import { memoryPayloadOutputIsCompatible } from '../../../memory/commands/memory-output.mjs';
 // @ts-expect-error Plain ESM evaluator module without declarations.
 import { checkpointIdempotencyIsProven } from '../../../memory/state/checkpoint-idempotency.mjs';
 

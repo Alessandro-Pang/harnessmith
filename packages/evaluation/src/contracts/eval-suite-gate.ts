@@ -5,18 +5,18 @@ import { resolveHostAdapter } from '../adapters/registry.js';
 import { runPromptRouteBenchmark } from '../benchmarks/prompt-route/prompt-route-benchmark-lib.js';
 import type { PromptRouteBenchmarkReport } from '../benchmarks/prompt-route/prompt-route-benchmark-types.js';
 import { requiredEvaluationAdapters } from '../records/eval-fingerprint.js';
-import type { HostSuiteSummary } from '../suites/eval-host-suite.js';
+import type { HostSuiteSummary } from '../suites/cli/eval-host-suite.js';
 import {
   bindCaseEvidence,
   collectSuiteArtifacts,
   readSuiteArtifact,
-} from '../suites/eval-suite-evidence.js';
+} from '../suites/evidence/eval-suite-evidence.js';
+import { summarizeSuiteResults } from '../suites/execution/eval-suite-scheduler.js';
 import {
   evaluationContractDigest,
   evaluationRegistry,
   hostAdapterDigest,
-} from '../suites/eval-suite-registry.js';
-import { summarizeSuiteResults } from '../suites/eval-suite-scheduler.js';
+} from '../suites/registry/eval-suite-registry.js';
 import { evaluateCoverage } from './eval-coverage.js';
 import { verifySuiteJudgeEvidence } from './eval-suite-judge.js';
 

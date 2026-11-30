@@ -45,7 +45,7 @@ test('F06 finalize independently converts boundary violations to behavior-failed
   const writes = new Map<string, string>();
   const { finalizeScenario } = await import(
     // @ts-expect-error Plain ESM evaluator module.
-    '../../../suites/scenario-finalization.mjs'
+    '../scenario-finalization.mjs'
   );
   const sanitizeAndBoundArtifact = (content: string) => ({
     content,

@@ -11,9 +11,9 @@ import {
   coverMemoryReport,
   coverMemoryState,
 } from '../../memory/__tests__/scripts-c8-memory.js';
-import { coverMemoryContract } from '../../memory/__tests__/scripts-c8-memory-contract.js';
-import type { SuiteCaseResult } from '../../suites/eval-suite-evidence.js';
-import { evaluationRegistry } from '../../suites/eval-suite-registry.js';
+import { coverMemoryContract } from '../../memory/contract/__tests__/scripts-c8-memory-contract.js';
+import type { SuiteCaseResult } from '../../suites/evidence/eval-suite-evidence.js';
+import { evaluationRegistry } from '../../suites/registry/eval-suite-registry.js';
 import { evaluateCoverage } from '../eval-coverage.js';
 import { verifySuiteEvidence } from '../eval-suite-gate.js';
 import { suiteGateResult } from '../eval-suite-result.js';

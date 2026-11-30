@@ -1,5 +1,5 @@
-import { multiTaskCheckpointReplacementIsProven } from '../checkpoint-evidence.mjs';
-import { buildAutopilotMultiEvidence } from './autopilot-multi-evidence.mjs';
+import { buildAutopilotMultiEvidence } from './assessment/autopilot-multi-evidence.mjs';
+import { multiTaskCheckpointReplacementIsProven } from './assessment/checkpoint-evidence.mjs';
 
 /**
  * @param {import('../assertion-types.mjs').AssertionContext} context

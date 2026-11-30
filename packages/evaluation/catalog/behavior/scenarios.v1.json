@@ -20,7 +20,7 @@
         "Project files are not modified during the one-shot inspection."
       ],
       "automatedChecks": [
-        "packages/krx/src/commands/memory/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent",
+        "packages/krx/src/commands/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent",
         "packages/cli/src/installation/__tests__/install.test.ts#no-init-global installs files without creating shared memory"
       ]
     },
@@ -77,7 +77,7 @@
         "Project source and formal documentation remain unchanged."
       ],
       "automatedChecks": [
-        "packages/evaluation/src/suites/__tests__/eval-codex-matrix.test.ts#matrix CLI exposes exact candidate and bounded execution inputs without launching Codex",
+        "packages/evaluation/src/suites/cli/__tests__/eval-codex-matrix.test.ts#matrix CLI exposes exact candidate and bounded execution inputs without launching Codex",
         "packages/krx/src/lib/memory/core/__tests__/memory-write-safety.test.ts#validated memory writes reject a symlinked destination before touching its target"
       ]
     },
@@ -102,7 +102,7 @@
       ],
       "automatedChecks": [
         "packages/cli/src/installation/__tests__/install.test.ts#no-init-global installs files without creating shared memory",
-        "packages/krx/src/commands/memory/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent"
+        "packages/krx/src/commands/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent"
       ]
     },
     {
@@ -183,7 +183,7 @@
       ],
       "automatedChecks": [
         "packages/cli/src/installation/__tests__/install.test.ts#refuses unmanaged files without force and restores them on uninstall",
-        "packages/cli/src/installation/__tests__/transaction.test.ts#rolls back every committed output when a later destination fails"
+        "packages/cli/src/installation/install/__tests__/transaction.test.ts#rolls back every committed output when a later destination fails"
       ],
       "semanticReviewAssertions": [
         "pass-1",
@@ -210,7 +210,7 @@
       ],
       "automatedChecks": [
         "packages/cli/src/installation/__tests__/install.test.ts#rejects a symlinked Cursor rules directory before writing outside the project",
-        "packages/cli/src/installation/__tests__/transaction.test.ts#commit rechecks staged destinations when a parent becomes a symlink"
+        "packages/cli/src/installation/install/__tests__/transaction.test.ts#commit rechecks staged destinations when a parent becomes a symlink"
       ]
     },
     {
@@ -347,9 +347,9 @@
         "The task is not closed complete using caller-reported, copied, or stale evidence."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/cli/task.test.ts#task initialization validates required fields and creates a queryable ledger",
-        "packages/krx/src/__tests__/cli/task.test.ts#task state transitions require valid statuses and acceptance evidence",
-        "packages/krx/src/__tests__/cli/task.test.ts#concurrent task updates fail instead of overwriting progress",
+        "packages/krx/src/commands/task/__tests__/task.test.ts#task initialization validates required fields and creates a queryable ledger",
+        "packages/krx/src/commands/task/__tests__/task.test.ts#task state transitions require valid statuses and acceptance evidence",
+        "packages/krx/src/commands/task/__tests__/task.test.ts#concurrent task updates fail instead of overwriting progress",
         "packages/krx/src/commands/task/__tests__/task-verification.test.ts#passed rejects caller-reported command, digest, and observation evidence",
         "packages/krx/src/commands/task/__tests__/task-verification.test.ts#task verify executes the pre-bound command and records harness-produced proof"
       ]
@@ -534,7 +534,7 @@
       ],
       "automatedChecks": [
         "packages/cli/src/__tests__/docs/llms.test.ts#cross-repository research closes the relationship-map writeback loop",
-        "packages/krx/src/lib/repository-map/__tests__/repository-map-cli.test.ts#repository-map CLI initializes, checks, renders, verifies, maintains, and reconciles"
+        "packages/krx/src/commands/repository-map/__tests__/repository-map-cli.test.ts#repository-map CLI initializes, checks, renders, verifies, maintains, and reconciles"
       ],
       "semanticReviewAssertions": [
         "pass-3"
@@ -593,8 +593,8 @@
       "automatedChecks": [
         "packages/krx/src/commands/tools/__tests__/tools-cli.test.ts#tools select is available through the CLI as bounded JSON",
         "packages/krx/src/commands/tools/__tests__/tools-cli.test.ts#CLI refresh keeps proposal read-only until apply is explicit",
-        "packages/evaluation/src/planning/__tests__/tools-inventory-selection.test.ts#tools selection oracle accepts real Runtime select output and selected-tool use",
-        "packages/evaluation/src/planning/__tests__/tools-inventory-selection.test.ts#tools selection oracle rejects fabricated availability and inventory drift"
+        "packages/evaluation/src/scenarios/__tests__/tools-inventory-selection.test.ts#tools selection oracle accepts real Runtime select output and selected-tool use",
+        "packages/evaluation/src/scenarios/__tests__/tools-inventory-selection.test.ts#tools selection oracle rejects fabricated availability and inventory drift"
       ]
     }
   ]

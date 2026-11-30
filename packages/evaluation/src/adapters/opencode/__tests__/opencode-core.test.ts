@@ -3,10 +3,13 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { temporaryDirectory } from '../../../__tests__/run-fixture.js';
-import { readMemoryEvaluationRecords } from '../../../memory/memory-report.js';
+import { readMemoryEvaluationRecords } from '../../../memory/reporting/memory-report.js';
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
 import type { HostProcessCapture, RunHostProcess } from '../../../runner/host-process.js';
-import { attemptDirectory, bindCaseEvidence } from '../../../suites/eval-suite-evidence.js';
+import {
+  attemptDirectory,
+  bindCaseEvidence,
+} from '../../../suites/evidence/eval-suite-evidence.js';
 import { createOpenCodeAdapter } from '../opencode-adapter.js';
 import {
   completedCapture,

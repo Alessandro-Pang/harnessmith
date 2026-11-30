@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { evaluationRegistry } from '../../../suites/eval-suite-registry.js';
+import { evaluationRegistry } from '../../../suites/registry/eval-suite-registry.js';
 import { createClaudeAdapter } from '../claude-adapter.js';
 import type { ClaudeFixture } from '../claude-fixture.js';
 import { type ClaudeProcessCapture, DEFAULT_CLAUDE_CAPABILITIES } from '../claude-transport.js';

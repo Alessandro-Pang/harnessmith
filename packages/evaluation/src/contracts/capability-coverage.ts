@@ -1,5 +1,5 @@
 import { type Capability, readCapabilityMatrix } from '../domain/capabilities.js';
-import type { SuiteCaseResult } from '../suites/eval-suite-evidence.js';
+import type { SuiteCaseResult } from '../suites/evidence/eval-suite-evidence.js';
 
 function hasCurrentHostEvidence(capability: Capability, results: SuiteCaseResult[]): boolean {
   return capability.evidence.host.every((ref) =>

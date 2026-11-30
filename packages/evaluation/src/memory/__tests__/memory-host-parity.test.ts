@@ -16,13 +16,13 @@ import {
   isClaudeCoreCase,
 } from '../../adapters/claude/claude-core.js';
 import { normalizeClaudeTurn } from '../../adapters/claude/claude-normalize.js';
-import type { EvaluationCase } from '../../suites/eval-suite-registry.js';
+import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.js';
 import { readMemoryScenario } from '../catalog/memory-catalog.js';
 import {
   createMemoryEvaluationRecord,
   writeScenarioCatalogInconclusive,
-} from '../memory-record.js';
-import { verifyMemoryScenario } from '../memory-scenario-verification.js';
+} from '../reporting/memory-record.js';
+import { verifyMemoryScenario } from '../scenario/verification.js';
 import {
   evaluateRepositoryForbiddenContract,
   snapshotRegularFileTree,

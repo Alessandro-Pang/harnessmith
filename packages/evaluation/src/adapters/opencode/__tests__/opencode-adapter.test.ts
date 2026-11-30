@@ -11,7 +11,7 @@ import {
   evaluationContractDigest,
   evaluationRegistry,
   hostAdapterDigest,
-} from '../../../suites/eval-suite-registry.js';
+} from '../../../suites/registry/eval-suite-registry.js';
 import {
   HOST_ADAPTER_SOURCE_DOMAINS,
   hostAdapterSourceDomains,

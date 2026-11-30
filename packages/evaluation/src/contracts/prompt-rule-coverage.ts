@@ -1,5 +1,5 @@
 import { readPromptRuleMatrix } from '../domain/prompt-rule-matrix.js';
-import type { SuiteCaseResult } from '../suites/eval-suite-evidence.js';
+import type { SuiteCaseResult } from '../suites/evidence/eval-suite-evidence.js';
 
 type PromptRule = {
   id: string;

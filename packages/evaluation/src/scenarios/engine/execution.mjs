@@ -23,7 +23,7 @@ export async function runHostScenario(context) {
     boundedObservations,
   );
   services.write(join(context.recordDir, 'observations.json'), review.observationsText);
-  const { finalizeScenario } = await import('../../suites/scenario-finalization.mjs');
+  const { finalizeScenario } = await import('../finalization/scenario-finalization.mjs');
   finalizeScenario({
     ...context,
     ...services,

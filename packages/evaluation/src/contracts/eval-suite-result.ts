@@ -1,5 +1,5 @@
-import type { HostSuiteSummary } from '../suites/eval-host-suite.js';
-import { evaluationCaseFingerprints } from '../suites/eval-suite-registry.js';
+import type { HostSuiteSummary } from '../suites/cli/eval-host-suite.js';
+import { evaluationCaseFingerprints } from '../suites/registry/eval-suite-registry.js';
 
 /**
  * Project a verified unified suite into the release gate result. Exact cells use

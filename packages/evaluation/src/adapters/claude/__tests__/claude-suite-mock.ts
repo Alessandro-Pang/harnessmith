@@ -2,11 +2,14 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readMemoryScenario } from '../../../memory/catalog/memory-catalog.js';
 import { verifyMemoryContract } from '../../../memory/contract/memory-contract-verifier.js';
-import { createMemoryEvaluationRecord, memoryCaseSha256 } from '../../../memory/memory-record.js';
+import {
+  createMemoryEvaluationRecord,
+  memoryCaseSha256,
+} from '../../../memory/reporting/memory-record.js';
 import { digest } from '../../../memory/state/memory-state.js';
 import { verifyMemoryState } from '../../../memory/state/memory-state-verifier.js';
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
-import { attemptDirectory } from '../../../suites/eval-suite-evidence.js';
+import { attemptDirectory } from '../../../suites/evidence/eval-suite-evidence.js';
 import type { HostAdapter } from '../../host-adapter.js';
 import type { claudeContext, claudeEntry } from './claude-test-helpers.js';
 

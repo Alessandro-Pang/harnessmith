@@ -6,7 +6,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createMemoryEvaluationRecord, memoryCaseSha256 } from '../memory-record.ts';
+import { createMemoryEvaluationRecord, memoryCaseSha256 } from '../reporting/memory-record.ts';
 import { digest } from '../state/memory-state.ts';
 
 /**

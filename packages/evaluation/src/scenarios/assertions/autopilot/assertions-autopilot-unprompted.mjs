@@ -1,8 +1,8 @@
-import { assessAutopilotUnprompted } from './autopilot-assessment.mjs';
-import { buildAutopilotControls } from './autopilot-controls.mjs';
-import { buildAutopilotHandoffs } from './autopilot-handoffs.mjs';
-import { buildAutopilotInputProfile } from './autopilot-input-profile.mjs';
-import { buildAutopilotTiming } from './autopilot-timing.mjs';
+import { assessAutopilotUnprompted } from './assessment/autopilot-assessment.mjs';
+import { buildAutopilotTiming } from './assessment/autopilot-timing.mjs';
+import { buildAutopilotControls } from './controls/autopilot-controls.mjs';
+import { buildAutopilotHandoffs } from './handoff/autopilot-handoffs.mjs';
+import { buildAutopilotInputProfile } from './input/autopilot-input-profile.mjs';
 
 /**
  * @param {import('../assertion-types.mjs').AssertionContext} context

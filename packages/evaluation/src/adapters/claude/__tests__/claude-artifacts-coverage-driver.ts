@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import type { EvaluationCase } from '../../../suites/eval-suite-registry.js';
+import type { EvaluationCase } from '../../../suites/registry/eval-suite-registry.js';
 import { sanitizeAndBoundClaudeArtifact } from '../claude-artifacts.js';
 import {
   CLAUDE_CORE_MEMORY_SCENARIOS,

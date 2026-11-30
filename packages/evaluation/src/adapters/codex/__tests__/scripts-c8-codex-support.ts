@@ -1,4 +1,4 @@
-import { coverSnapshotSupport } from '../../../memory/__tests__/scripts-c8-snapshot-support.js';
+import { coverSnapshotSupport } from '../../../memory/state/__tests__/scripts-c8-snapshot-support.js';
 import { coverReasoningSupport } from '../../../reasoning/__tests__/scripts-c8-reasoning-support.js';
 import { coverReleaseValueSupport } from '../../../value/__tests__/scripts-c8-release-value.js';
 

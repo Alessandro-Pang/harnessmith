@@ -6,7 +6,7 @@ import {
   commandReadSegments,
   commandReadsProjectMemoryStandardAlone,
   projectMemoryReadOrderIsValid,
-} from '../memory-read-commands.mjs';
+} from '../commands/memory-read-commands.mjs';
 import { buildProjectMemoryState } from './project-memory-state.mjs';
 
 /**

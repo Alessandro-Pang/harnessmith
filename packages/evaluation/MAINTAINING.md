@@ -3,9 +3,10 @@
 ## Source layout
 
 - `src/scenarios/` owns the shared Behavior engine, fixtures, assertions, oracles, finalization, and support primitives.
-- `src/memory/` owns host-neutral Memory state, verification, records, and scenario orchestration shared by Codex, Claude Code, and OpenCode. Capture, contract, catalog, and state implementations live in their respective subdirectories.
+- `src/memory/` owns host-neutral Memory state, verification, records, and scenario orchestration shared by Codex, Claude Code, and OpenCode. Capture, contract, catalog, state, commands, evidence, reporting, and scenario adapters live in their respective subdirectories.
+- `src/suites/` separates CLI entrypoints, execution/scheduling, evidence rebinding, scoring, and registry ownership. `src/contracts/case-fingerprints.ts` owns full-case Catalog fingerprints so Memory producers do not depend on Suite consumers.
 - `src/reasoning/` and `src/judges/` own host-neutral Reasoning and Judge contracts; the model used by a Judge is independent of the Host under evaluation.
-- `src/runner/` owns bounded process execution and shared subprocess runners.
+- `src/runner/` owns bounded process execution and shared subprocess runners. Tests live in the owning module's nearest `__tests__/`; package-level tests are limited to cross-domain architecture/catalog contracts and shared fixtures.
 - `src/adapters/<host>/` contains only Host probe/auth, transport, session/resume, raw-event normalization, and entrypoint bindings. It does not own a parallel catalog, scorer, or evidence contract.
 
 ## Codex evaluation suite

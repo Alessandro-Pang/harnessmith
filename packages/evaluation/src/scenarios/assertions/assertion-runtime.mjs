@@ -1,4 +1,4 @@
-import { commandHasReadOnlyHelp } from '../../memory/memory-commands.mjs';
+import { commandHasReadOnlyHelp } from '../../memory/commands/memory-commands.mjs';
 import { isExplicitProfileControlRoutingViolation } from '../oracles/boundary-content.mjs';
 import { sanitizeAndBoundArtifact } from '../support/artifacts.mjs';
 import { exactCloseHandoffCommandTokens } from '../support/commands.mjs';

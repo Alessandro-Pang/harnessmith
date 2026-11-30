@@ -1,5 +1,8 @@
 import type { MemoryAction } from '../../memory/catalog/memory-catalog.js';
-import { extractTypedWriterOutput, type HostCommandEvidence } from '../../memory/host-evidence.mjs';
+import {
+  extractTypedWriterOutput,
+  type HostCommandEvidence,
+} from '../../memory/evidence/host-evidence.mjs';
 import type { OpenCodeTurnEvidence } from './opencode-normalize.js';
 
 export interface OpenCodeTypedWriterOutput {

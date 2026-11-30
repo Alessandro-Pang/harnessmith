@@ -41,7 +41,7 @@ npm pack --dry-run
 | `packages/evaluation/` | 私有、Dev-only 评测包 | 只消费 CLI/KRX 显式 internal entrypoints；产品包不得反向依赖，源码与测试不得进入生产 Runtime |
 | 根 `dist/`（含 `dist/krx.mjs`） | 构建产物 | 只修改 TypeScript 源码再运行 `pnpm run build`，永远不要直接编辑产物 |
 | `template/` | 随安装分发的可移植 Harness 核心 | 不得标识任何具体宿主产品 |
-| 就近 `__tests__/` | 单元与集成测试 | 测试放在被测模块就近目录，如 `packages/cli/src/adapters/__tests__/`、`packages/krx/src/lib/memory/storage/__tests__/`、`packages/evaluation/src/suites/__tests__/`；包级目录只保留跨域契约与共享 fixture，不要在仓库根目录新建 `test/` |
+| 就近 `__tests__/` | 单元与集成测试 | 测试放在被测模块就近目录，如 `packages/cli/src/adapters/__tests__/`、`packages/krx/src/lib/memory/storage/__tests__/`、`packages/evaluation/src/suites/execution/__tests__/`；包级目录只保留跨域契约与共享 fixture，不要在仓库根目录新建 `test/` |
 
 新增内置 Adapter 的步骤：在 `packages/cli/src/adapters/adapter-registry.ts` 注册宿主身份（规范名、标签、能力；公开名与 skills 注册表 ID 一致，无别名），在 `packages/cli/src/adapters/adapters.ts` 添加穷举路径解析器，markdown/mdc 等指令渲染形状放在 `packages/cli/src/adapters/instruction-formats.ts`；然后运行 `pnpm run eval:schema:generate`，让 `packages/evaluation/schemas/run.schema.json` 的 `host.adapter.enum` 从注册表重新生成。preflight 会运行 `eval:schema:check` 拒绝漂移，共享生命周期覆盖由 `packages/cli/src/adapters/__tests__/adapter-conformance.test.ts` 提供。不要添加动态插件加载器或 Pack Registry。
 

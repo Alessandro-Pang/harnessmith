@@ -87,9 +87,9 @@
       "state": "executable",
       "reason": "A bounded real-Host transport, disposable fixture, and independent evaluator are implemented.",
       "evidence": [
-        "packages/evaluation/src/suites/eval-codex-suite.ts",
+        "packages/evaluation/src/suites/cli/eval-codex-suite.ts",
         "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs",
-        "packages/evaluation/src/suites/__tests__/eval-codex-matrix.test.ts"
+        "packages/evaluation/src/suites/cli/__tests__/eval-codex-matrix.test.ts"
       ]
     },
     {

@@ -25,7 +25,7 @@ export default defineConfig({
         'packages/evaluation/src/scenarios/finalization/finalization-artifacts.mjs',
         'packages/evaluation/src/scenarios/finalization/finalization-logic.mjs',
         'packages/evaluation/src/memory/state/checkpoint-idempotency.mjs',
-        'packages/evaluation/src/memory/memory-output.mjs',
+        'packages/evaluation/src/memory/commands/memory-output.mjs',
         'packages/evaluation/src/memory/state/memory-snapshot.mjs',
         'scripts/release/package/npm-tarball.ts',
         'scripts/release/package/package-smoke.ts',

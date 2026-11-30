@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import YAML from 'yaml';
 import { repositoryRoot } from '../records/eval-fingerprint.js';
-import type { SuiteCaseResult } from '../suites/eval-suite-evidence.js';
-import { type EvaluationCase, evaluationRegistry } from '../suites/eval-suite-registry.js';
+import type { SuiteCaseResult } from '../suites/evidence/eval-suite-evidence.js';
+import { type EvaluationCase, evaluationRegistry } from '../suites/registry/eval-suite-registry.js';
 import { evaluateCapabilityCoverage } from './capability-coverage.js';
 import { evaluatePromptRuleCoverage } from './prompt-rule-coverage.js';
 

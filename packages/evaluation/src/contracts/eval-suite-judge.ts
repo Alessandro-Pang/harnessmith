@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { semanticJudgeModelParameters } from '../scoring/model/judge-binding.js';
 import { verifyJudgeReleaseEvidence } from '../scoring/model/judge-release-verifier.js';
 import type { JudgeOutcome } from '../scoring/model/semantic-judge.js';
-import type { HostSuiteSummary } from '../suites/eval-host-suite.js';
-import { readSuiteArtifact } from '../suites/eval-suite-evidence.js';
+import type { HostSuiteSummary } from '../suites/cli/eval-host-suite.js';
+import { readSuiteArtifact } from '../suites/evidence/eval-suite-evidence.js';
 import {
   type SuiteJudgeArtifact,
   suiteNeedsJudgeEvidence,
-} from '../suites/eval-suite-judge-artifacts.js';
+} from '../suites/scoring/eval-suite-judge-artifacts.js';
 
 function readJudgeArtifact(directory: string, artifact: SuiteJudgeArtifact) {
   const content = readSuiteArtifact(directory, artifact.path);

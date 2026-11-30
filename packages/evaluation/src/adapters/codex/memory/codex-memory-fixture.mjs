@@ -46,7 +46,7 @@ function codexHostIdentity(model) {
  *   createProcessRuntime: (repo: string) => ReturnType<typeof import('../../../memory/memory-process.ts').createMemoryProcessRuntime>,
  *   prepareFixtureEnv: (setup: { root: string, repo: string }) => NodeJS.ProcessEnv,
  *   installArgs: (repo: string) => string[],
- *   hostIdentity: (model: string) => import('../../../memory/memory-record.ts').MemoryRecordHost,
+ *   hostIdentity: (model: string) => import('../../../memory/reporting/memory-record.ts').MemoryRecordHost,
  *   runTurns: typeof runMemoryHostTurns,
  *   extractTyped: typeof lastTypedMemoryOutput,
  *   turnSignal: typeof codexMemoryTurnSignal,

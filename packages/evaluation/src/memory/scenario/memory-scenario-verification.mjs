@@ -3,7 +3,7 @@
  * setup/fixture/execution shapes onto the shared verification oracle, normalizing
  * host turn outputs through the injected `host.turnSignal`.
  */
-import { verifyMemoryScenario as verifyMemoryScenarioShared } from '../memory-scenario-verification.ts';
+import { verifyMemoryScenario as verifyMemoryScenarioShared } from './verification.ts';
 
 /**
  * @param {ReturnType<typeof import('./memory-scenario-setup.mjs').prepareMemoryScenario>} setup
