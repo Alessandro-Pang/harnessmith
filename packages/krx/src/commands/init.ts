@@ -1,8 +1,8 @@
 import { join } from 'node:path';
-import { withExclusiveDirectoryLock } from '../lib/filesystem/exclusive-lock.js';
 import { writeIfMissing } from '../lib/filesystem/files.js';
+import { withExclusiveDirectoryLock } from '../lib/filesystem/locking/exclusive-lock.js';
+import { withUserDataCoordinationLocks } from '../lib/filesystem/locking/user-data-lock.js';
 import { readTemplate, render } from '../lib/filesystem/templates.js';
-import { withUserDataCoordinationLocks } from '../lib/filesystem/user-data-lock.js';
 import { initializeGlobalMemory } from '../lib/memory/lifecycle/global-memory.js';
 import { initializeProjectMemory } from '../lib/project/project-memory.js';
 import {

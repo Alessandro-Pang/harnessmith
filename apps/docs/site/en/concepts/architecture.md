@@ -4,7 +4,7 @@ description: Kyrbis's layering, data flow, component boundaries, and key trade-o
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-29
+updated: 2026-11-30
 lang: en
 ---
 
@@ -121,16 +121,19 @@ attestation, and human review. See [Evidence and evaluation](/en/concepts/eviden
 
 ## Monorepo workspace boundaries
 
-The repository uses a pnpm workspace to manage apps and internal packages. `apps/docs` is the documentation site's
-independent workspace entry, responsible for VitePress dev, build, and preview; `packages/krx` is the private
-workspace boundary of the host-neutral Harness Runtime; `packages/shared` is the private primitive boundary shared by
-the CLI and Harness. The npm release is still owned by the root `kyrbis` package, shared primitives are inlined at
-build time, and the embedded Runtime's artifact paths and release manifest stay compatible.
+The repository uses a pnpm workspace to manage apps and internal packages: `apps/docs` owns the VitePress site;
+`packages/cli` owns Host Adapters and the installation lifecycle; `packages/krx` owns the host-neutral Harness Runtime;
+`packages/shared` contains only host-neutral leaf primitives shared by CLI and Runtime; and `packages/evaluation` is a
+private, Dev-only workspace for catalogs, HostAdapters, runners, scorers, evidence, and Eval Gates. The npm release is
+still owned by the root `kyrbis` package. Shared is inlined at build time, while evaluation source, tests, and
+calibration answers must stay out of the production Runtime and npm source/test allowlists.
 
 Workspace boundaries express ownership and dependency direction first; they do not automatically change the npm release
-topology. The Harness must not depend on the outer CLI or a specific Host Adapter, Shared must not depend on either
-consumer, and the docs site must not depend on CLI internals. A workspace may be split into an independently published
-package only after independent build, test, versioning, and rollback verification — evidence first, structure second.
+topology. Runtime must not depend on the outer CLI or a specific Host Adapter, and Shared must not depend on either
+consumer. Evaluation may consume only explicit CLI/KRX internal entrypoints; CLI, KRX, and Shared must never depend
+back on Evaluation. The docs site must not depend on CLI internals. A workspace may be split into an independently
+published package only after independent build, test, versioning, and rollback verification — evidence first, structure
+second.
 
 ## Mechanized architecture contracts
 

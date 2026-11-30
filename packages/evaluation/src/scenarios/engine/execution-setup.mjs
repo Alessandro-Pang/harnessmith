@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { readNpmPackageTarball } from '../../../../../scripts/release/npm-tarball.ts';
+import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
 import { createScenarioFixture } from '../fixtures/fixture.mjs';
 import { scenarioTurnPlan } from '../fixtures/turn-plan.mjs';
 import { createScenarioRuntime } from './runtime.mjs';

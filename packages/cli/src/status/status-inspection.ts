@@ -1,7 +1,10 @@
 import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { entryExists } from '@kyrbis/shared/filesystem/path';
-import { assertLifecyclePaths } from '../installation/lifecycle-plan.js';
-import { assertNonOverlappingAdapters, readInstallRecord } from '../installation/records.js';
+import { assertLifecyclePaths } from '../installation/lifecycle/lifecycle-plan.js';
+import {
+  assertNonOverlappingAdapters,
+  readInstallRecord,
+} from '../installation/records/records.js';
 import type {
   Adapter,
   AdapterStatus,

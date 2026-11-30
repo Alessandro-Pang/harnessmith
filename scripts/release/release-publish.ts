@@ -12,10 +12,9 @@ import {
 } from '@kyrbis/evaluation/records/eval-fingerprint';
 import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
 import { execaSync } from 'execa';
-import { readNpmPackageTarball } from './npm-tarball.js';
+import { readNpmPackageTarball } from './package/npm-tarball.js';
 import { readPreparedHead } from './release-checkout.js';
 import { publishArguments, releaseOptions } from './release-publish-options.js';
-import { loadReleaseRiskAcceptance } from './release-risk-acceptance.js';
 import {
   checkedPreparedState,
   evaluationMatrix,
@@ -25,6 +24,7 @@ import {
   releaseStateDirectory,
   writeReleaseState,
 } from './release-state.js';
+import { loadReleaseRiskAcceptance } from './risk/release-risk-acceptance.js';
 
 interface ReleaseResult {
   status: number | null;

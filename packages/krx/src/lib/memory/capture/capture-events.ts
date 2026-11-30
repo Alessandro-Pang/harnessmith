@@ -6,7 +6,7 @@ import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import memoryCaptureEventSchema from '../../../../../../template/skills/krx-harness/assets/schemas/memory-capture-event.schema.json' with {
   type: 'json',
 };
-import { withExclusiveDirectoryLock } from '../../filesystem/exclusive-lock.js';
+import { withExclusiveDirectoryLock } from '../../filesystem/locking/exclusive-lock.js';
 import { compileJsonSchema } from '../../schema/assert-json-schema.js';
 import { canonicalJsonString } from '../storage/canonical-json.js';
 

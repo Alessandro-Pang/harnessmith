@@ -10,13 +10,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { loadCurrentIndex } from '../../../packages/krx/src/lib/search/index/search-index-store.js';
 import type { SearchSource } from '../../../packages/krx/src/lib/search/search.js';
 import { searchBackend } from '../../../packages/krx/src/lib/search/search-backend.js';
 import {
   searchIndexPath,
   searchWithIndex,
 } from '../../../packages/krx/src/lib/search/search-index.js';
-import { loadCurrentIndex } from '../../../packages/krx/src/lib/search/search-index-store.js';
 import type { Runtime } from '../../../packages/krx/src/types.js';
 
 interface BenchmarkResult {

@@ -1,4 +1,4 @@
-import { runGit } from '../../filesystem/run-git.js';
+import { runGit } from '../../filesystem/git/run-git.js';
 
 export function backupGit(
   args: string[],

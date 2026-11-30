@@ -4,7 +4,7 @@
  * scenario and prompt variants unchanged. Host-specific auth/env/install steps
  * are injected through the `host` binding (never imported from an adapter here).
  *
- * @typedef {import('../memory-catalog.ts').MemoryScenario} MemoryScenario
+ * @typedef {import('../catalog/memory-catalog.ts').MemoryScenario} MemoryScenario
  * @typedef {import('../memory-process.ts').MemoryProcessResult} MemoryProcessResult
  * @typedef {import('../memory-process.ts').MemoryProcessRunOptions} MemoryProcessRunOptions
  * @typedef {import('../memory-record.ts').MemoryRecordHost} MemoryRecordHost
@@ -42,10 +42,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
-import { readNpmPackageTarball } from '../../../../../scripts/release/npm-tarball.ts';
-import { readMemoryScenario } from '../memory-catalog.ts';
+import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
+import { readMemoryScenario } from '../catalog/memory-catalog.ts';
 import { applyMemoryFixtureSeeds } from '../memory-fixture-seed.ts';
-import { createMemoryStateReader } from '../memory-state.ts';
+import { createMemoryStateReader } from '../state/memory-state.ts';
 
 /**
  * @param {{ repository: string, scenarioId: string, variant: number, candidate: string, outputRoot: string, model: string, expectedPackageSha256?: string }} input

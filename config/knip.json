@@ -25,11 +25,12 @@
       "entry": [
         "src/records/eval-gate.ts",
         "src/contracts/eval-run-schema.ts",
-        "src/adapters/codex/reasoning-process.ts",
+        "src/adapters/codex/reasoning/reasoning-process.ts",
         "src/benchmarks/prompt-route/prompt-route-benchmark.ts",
-        "src/__tests__/scripts-c8-eval.ts",
-        "src/__tests__/*-coverage-driver.ts",
-        "src/adapters/codex/eval-codex-memory-scenario.mjs",
+        "src/contracts/__tests__/scripts-c8-eval.ts",
+        "src/**/__tests__/**/*.{ts,mjs}",
+        "src/adapters/codex/scenario/eval-codex-scenario.mjs",
+        "src/adapters/codex/memory/eval-codex-memory-scenario.mjs",
         "src/suites/eval-codex-suite.ts",
         "src/suites/eval-host-suite.ts",
         "src/planning/first-value-loop.ts"
@@ -50,7 +51,8 @@
     "packages/krx": {
       "entry": [
         "src/cli.ts",
-        "src/runtime.ts"
+        "src/runtime.ts",
+        "src/**/__tests__/**/*.ts"
       ],
       "project": [
         "src/**/*.ts"

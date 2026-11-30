@@ -1,8 +1,8 @@
 import { canonicalSet } from '../storage/canonical-json.js';
+import { readStorageBody } from '../storage/check/storage-check.js';
 import type { SqliteConnection } from '../storage/driver/contracts.js';
 import { documentContentDigest, parseBodyDocument } from '../storage/memory-digest.js';
 import type { MemoryNamespace } from '../storage/memory-identity.js';
-import { readStorageBody } from '../storage/storage-check.js';
 import { metadataWithSources, readDocumentRow } from '../storage/storage-rows.js';
 import {
   type AnchorIssue,

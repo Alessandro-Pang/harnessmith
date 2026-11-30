@@ -4,7 +4,7 @@ import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { withMemoryLock } from '../filesystem/memory-lock.js';
+import { withMemoryLock } from '../filesystem/locking/memory-lock.js';
 import { readTemplate, render } from '../filesystem/templates.js';
 import { maximumMemoryDocumentBytes } from '../memory/core/memory-path.js';
 import {

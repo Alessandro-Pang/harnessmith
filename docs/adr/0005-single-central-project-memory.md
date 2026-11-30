@@ -2,7 +2,7 @@
 title: ADR-0005：单一中央项目 Memory 与过渡协议退役
 description: 破坏性收敛项目 Memory 布局、身份记录和初始化路径，删除旧布局回退及迁移协议
 owner: maintainers
-updated: 2026-11-27
+updated: 2026-11-30
 ---
 
 # ADR-0005：单一中央项目 Memory 与过渡协议退役
@@ -19,7 +19,7 @@ updated: 2026-11-27
 
 ```text
 <projectMemoryStore>/
-├── .harnessmith-store.json
+├── .kyrbis-store.json
 └── projects/
     └── <projectId>/
         ├── project.json
@@ -38,11 +38,11 @@ updated: 2026-11-27
 
 | 职责 | Owner |
 | --- | --- |
-| checkout、Git、包信息和 workspace digest | `packages/harness/src/lib/workspace/` |
-| Memory 文档、中央 store、binding、projection | `packages/harness/src/lib/memory/` |
-| 项目初始化、move、projection 用例编排 | `packages/harness/src/lib/project/` |
-| Task ledger、验收和证据新鲜度 | `packages/harness/src/lib/task/` |
-| bundle、Git backup、restore 和 durable sync | `packages/harness/src/lib/backup/` |
+| checkout、Git、包信息和 workspace digest | `packages/krx/src/lib/workspace/` |
+| Memory 文档、中央 store、binding、projection | `packages/krx/src/lib/memory/` |
+| 项目初始化、move、projection 用例编排 | `packages/krx/src/lib/project/` |
+| Task ledger、验收和证据新鲜度 | `packages/krx/src/lib/task/` |
+| bundle、Git backup、restore 和 durable sync | `packages/krx/src/lib/backup/` |
 
 所有 binding 写入和删除必须经过 registry owner。项目写入必须持有与 store/move 一致的锁，并在锁内重新核验 context。任何 central manifest、project record、binding 或 projection 冲突都禁止写入。
 

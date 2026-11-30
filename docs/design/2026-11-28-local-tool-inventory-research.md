@@ -1,9 +1,9 @@
 # 本地工具发现与 Inventory 调研（2026-11-28）
 
-本文是 Harnessmith 维护者的设计研究记录，**不是安装后 Agent 的运行规则，也不进入分发 skill**。
-安装后使用的运行契约位于 `template/skills/agent-harness/docs/core/tool-routing.md` 与
-`template/skills/agent-harness/docs/references/cli-contracts.md`；后端目录位于
-`template/skills/agent-harness/assets/data/tool-catalog.yaml`。
+本文是 Kyrbis 维护者的设计研究记录，**不是安装后 Agent 的运行规则，也不进入分发 skill**。
+安装后使用的运行契约位于 `template/skills/krx-harness/docs/core/tool-routing.md` 与
+`template/skills/krx-harness/docs/references/cli-contracts.md`；后端目录位于
+`template/skills/krx-harness/assets/data/tool-catalog.yaml`。
 
 ## 已有实现：可以复用什么
 

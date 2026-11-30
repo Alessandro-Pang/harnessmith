@@ -2,7 +2,7 @@
 title: ADR-0004：BackupProvider 扩展边界（本期仅 Git）
 description: 本期撤回其他存储 Provider 的实现，仅保留 Git，同时固定后续扩展所需的数据、身份和事务边界
 owner: maintainers
-updated: 2026-11-27
+updated: 2026-11-30
 ---
 
 # ADR-0004：BackupProvider 扩展边界（本期仅 Git）
@@ -19,7 +19,7 @@ updated: 2026-11-27
 
 ### 2.1 Provider-neutral 备份数据
 
-`ProjectBackupManifest`、`harnessmith-project-backup`、资源分类、`sourceDigest`、`bundleDigest` 和 `inspectProjectBackup` 不绑定 Git 协议。它们继续负责路径、普通文件身份、资源全集、UTF-8、secret 和 digest 校验，是未来 Provider 可复用的数据边界，而不是为某个远端定制的格式。
+`ProjectBackupManifest`、`kyrbis-project-backup`、资源分类、`sourceDigest`、`bundleDigest` 和 `inspectProjectBackup` 不绑定 Git 协议。它们继续负责路径、普通文件身份、资源全集、UTF-8、secret 和 digest 校验，是未来 Provider 可复用的数据边界，而不是为某个远端定制的格式。
 
 ### 2.2 身份与恢复边界
 

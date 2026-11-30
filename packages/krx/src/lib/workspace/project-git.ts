@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { ProjectSnapshot, Runtime } from '../../types.js';
-import { DEFAULT_GIT_TIMEOUT_MS, runGit } from '../filesystem/run-git.js';
+import { DEFAULT_GIT_TIMEOUT_MS, runGit } from '../filesystem/git/run-git.js';
 
 export interface ProjectSnapshotOptions {
   gitTimeoutMs?: number;

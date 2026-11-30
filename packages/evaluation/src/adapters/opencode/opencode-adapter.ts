@@ -1,4 +1,4 @@
-import { isCoreMemoryCase } from '../../memory/memory-core-scenarios.js';
+import { isCoreMemoryCase } from '../../memory/catalog/memory-core-scenarios.js';
 import { repositoryRoot } from '../../records/eval-fingerprint.js';
 import { attemptDirectory } from '../../suites/eval-suite-evidence.js';
 import type { HostAdapter, HostProbeResult } from '../host-adapter.js';

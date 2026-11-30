@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { evalAdapterEnum } from '@kyrbis/cli/internal/adapter-registry';
 import type { AgentName } from '@kyrbis/cli/internal/types';
@@ -9,22 +8,21 @@ import {
   type NpmPackageTarball,
   readNpmPackageTarball,
   releaseArtifactPath as resolveReleaseArtifactPath,
-} from '../../../../scripts/release/npm-tarball.js';
+} from '../../../../scripts/release/package/npm-tarball.js';
 import {
   readScenarioCatalog,
   type ScenarioCatalog,
   scenarioDependencyFingerprints,
   worktreeScenarioCatalog,
 } from '../planning/eval-scenarios.js';
+import { repositoryRoot } from '../support/repository-root.js';
 import {
   assertCandidatePackageFiles,
   candidateRuleFingerprint,
   type RuleFingerprint,
 } from './eval-rule-fingerprint.js';
 
-export const repositoryRoot = dirname(
-  dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))),
-);
+export { repositoryRoot };
 export const supportedAdapters = evalAdapterEnum();
 export const requiredEvaluationAdapters = ['codex'] as const satisfies readonly AgentName[];
 

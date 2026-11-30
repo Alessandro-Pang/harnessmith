@@ -7,9 +7,9 @@ import type { HostAdapter, HostProbeResult } from '../host-adapter.js';
 
 /** Codex disposable evaluator entries bound into the host-neutral suite dispatcher. */
 const codexCaseEntries: SuiteCaseEntries = {
-  behavior: fileURLToPath(new URL('./eval-codex-scenario.mjs', import.meta.url)),
-  memory: fileURLToPath(new URL('./eval-codex-memory-scenario.mjs', import.meta.url)),
-  reasoning: fileURLToPath(new URL('./reasoning-process.ts', import.meta.url)),
+  behavior: fileURLToPath(new URL('./scenario/eval-codex-scenario.mjs', import.meta.url)),
+  memory: fileURLToPath(new URL('./memory/eval-codex-memory-scenario.mjs', import.meta.url)),
+  reasoning: fileURLToPath(new URL('./reasoning/reasoning-process.ts', import.meta.url)),
 };
 
 async function probeCodexCli(): Promise<HostProbeResult> {

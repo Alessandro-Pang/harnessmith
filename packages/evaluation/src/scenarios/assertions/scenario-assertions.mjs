@@ -1,11 +1,11 @@
-import { evaluateAutopilotMultiTask } from './assertions-autopilot-multi.mjs';
-import { evaluateAutopilotPhase } from './assertions-autopilot-phase.mjs';
-import { evaluateAutopilotUnprompted } from './assertions-autopilot-unprompted.mjs';
 import { evaluateBasicScenarios } from './assertions-basic.mjs';
 import { evaluateProfileRecall } from './assertions-profile-recall.mjs';
 import { evaluateProjectMemoryRecall } from './assertions-project-memory.mjs';
 import { evaluateToolsScenarios } from './assertions-tools.mjs';
 import { evaluateWorkflowScenarios } from './assertions-workflow.mjs';
+import { evaluateAutopilotMultiTask } from './autopilot/assertions-autopilot-multi.mjs';
+import { evaluateAutopilotPhase } from './autopilot/assertions-autopilot-phase.mjs';
+import { evaluateAutopilotUnprompted } from './autopilot/assertions-autopilot-unprompted.mjs';
 import { evaluateScenarioAssertions } from './semantic-routing.mjs';
 
 /**

@@ -1,7 +1,7 @@
 import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { sha256Prefixed as sha256Text } from '@kyrbis/shared/text/sha256';
 import type { Runtime } from '../../../types.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { resolveMemoryRoot } from '../../memory/core/memory-path.js';
 import { centralProjectTaskRoot } from '../../memory/project/central-store.js';
 import { readProjectBinding } from '../../memory/project/project-binding.js';

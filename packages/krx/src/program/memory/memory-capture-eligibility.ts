@@ -3,8 +3,8 @@ import {
   type CommandPayloadSchema,
   executeCommandPayload,
   resolveCommandPayload,
-} from '../../lib/filesystem/command-payload.js';
-import { commandPayloadHelp } from '../../lib/filesystem/command-payload-help.js';
+} from '../../lib/filesystem/command/command-payload.js';
+import { commandPayloadHelp } from '../../lib/filesystem/command/command-payload-help.js';
 import {
   type CaptureEligibilityInput,
   captureEligibilityValues,

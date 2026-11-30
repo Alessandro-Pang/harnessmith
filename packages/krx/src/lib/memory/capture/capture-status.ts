@@ -7,7 +7,7 @@ import { boundedAll, openStorageDb, storageQueryRowLimit } from '../storage/stor
 import { detectStorageLayout } from '../storage/storage-layout.js';
 import type { DocumentRow } from '../storage/storage-rows.js';
 import { resolveStorageScope } from '../storage/storage-transaction.js';
-import { pendingStorageOperations } from '../storage/write-validated.js';
+import { pendingStorageOperations } from '../storage/write/write-validated.js';
 import type { VerificationIdentity } from '../verification/source-verification.js';
 import { effectiveVerificationState } from '../verification/verification-state.js';
 import { type CaptureEvent, readCaptureEventWindow } from './capture-events.js';

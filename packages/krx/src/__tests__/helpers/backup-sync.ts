@@ -39,7 +39,7 @@ import {
 import {
   type DocumentWriteInput,
   writeValidatedDocument,
-} from '../../lib/memory/storage/write-validated.js';
+} from '../../lib/memory/storage/write/write-validated.js';
 import type { Runtime } from '../../types.js';
 import { harnessRuntime } from './harness.js';
 import { testDocument } from './memory-storage.js';

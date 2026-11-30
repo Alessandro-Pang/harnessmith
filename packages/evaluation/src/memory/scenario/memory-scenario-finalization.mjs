@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createMemoryEvaluationRecord, memoryCaseSha256 } from '../memory-record.ts';
-import { digest } from '../memory-state.ts';
+import { digest } from '../state/memory-state.ts';
 
 /**
  * @param {ReturnType<typeof import('./memory-scenario-setup.mjs').prepareMemoryScenario>} setup

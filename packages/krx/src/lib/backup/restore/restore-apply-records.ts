@@ -1,10 +1,14 @@
 import type { Runtime } from '../../../types.js';
 import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
+import { baseEntryForRecord } from '../sync/apply/sync-finalize.js';
+import {
+  applyProfile,
+  applyRecord,
+  postApplyInvalidation,
+} from '../sync/records/sync-record-write.js';
 import { readSyncBase, withAppliedBase, writeSyncBase } from '../sync/sync-base.js';
 import type { SyncBaseEntry, SyncResourceProposal } from '../sync/sync-contract.js';
 import { ingestDeletionControls } from '../sync/sync-controls.js';
-import { baseEntryForRecord } from '../sync/sync-finalize.js';
-import { applyProfile, applyRecord, postApplyInvalidation } from '../sync/sync-record-write.js';
 import { triggerSyncTestFault } from '../sync/sync-test-faults.js';
 import { assertRecordsCommitted } from '../sync/sync-verify.js';
 import type { BackupRestoreResult } from './backup-restore.js';

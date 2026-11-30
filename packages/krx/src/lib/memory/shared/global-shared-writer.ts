@@ -13,7 +13,7 @@ import { documentBodyPath, newMemoryId } from '../storage/memory-identity.js';
 import { assertDisclosurePolicy, queryDocumentRows } from '../storage/storage-query.js';
 import { readDocumentSources } from '../storage/storage-rows.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
-import { writeValidatedDocument } from '../storage/write-validated.js';
+import { writeValidatedDocument } from '../storage/write/write-validated.js';
 
 /**
  * Explicit global shared finding/experience writer (WP2 T02-12). Shared memory

@@ -5,7 +5,7 @@ import { emptyRelevance } from '../storage/memory-digest.js';
 import { documentBodyPath, type MemoryNamespace, newMemoryId } from '../storage/memory-identity.js';
 import { documentConsistencyIssues } from '../storage/storage-body.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
-import { writeValidatedDocument } from '../storage/write-validated.js';
+import { writeValidatedDocument } from '../storage/write/write-validated.js';
 
 export interface ProfileReconcileOutcome {
   outcome: 'written' | 'unchanged' | 'failed';

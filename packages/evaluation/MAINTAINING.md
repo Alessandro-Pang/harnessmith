@@ -3,7 +3,7 @@
 ## Source layout
 
 - `src/scenarios/` owns the shared Behavior engine, fixtures, assertions, oracles, finalization, and support primitives.
-- `src/memory/` owns host-neutral Memory state, verification, records, and scenario orchestration shared by Codex and Claude Code.
+- `src/memory/` owns host-neutral Memory state, verification, records, and scenario orchestration shared by Codex, Claude Code, and OpenCode. Capture, contract, catalog, and state implementations live in their respective subdirectories.
 - `src/reasoning/` and `src/judges/` own host-neutral Reasoning and Judge contracts; the model used by a Judge is independent of the Host under evaluation.
 - `src/runner/` owns bounded process execution and shared subprocess runners.
 - `src/adapters/<host>/` contains only Host probe/auth, transport, session/resume, raw-event normalization, and entrypoint bindings. It does not own a parallel catalog, scorer, or evidence contract.
@@ -154,7 +154,7 @@ Host tool calls stay `not-measured` until exact evidence exists, and a passing b
 
 ## Evidence contract
 
-`scenarios.schema.json` validates the versioned `scenarios.json` catalog, which contains the exact prompt,
+`catalog/behavior/scenarios.schema.json` validates the versioned `catalog/behavior/scenarios.v1.json` catalog, which contains the exact prompt,
 setup, observable pass conditions, forbidden conditions, and local regression checks.
 `run.schema.json` is the per-scenario behavior record contract used by the suite and historical diagnostics. The release gate does not accept
 standalone `run.json` records, inherited cells, or an old validation result as a current release pass; it
@@ -300,7 +300,7 @@ The runner gives every attempt an `AbortSignal` and a hard deadline, enforces bo
 60-minute suite budgets, and preserves `behavior-failed`, `infra-inconclusive`, and `evaluator-failed` as
 separate outcomes. An injected executor and clock keep the scheduler deterministic in tests.
 
-`packages/evaluation/src/adapters/codex/codex-invocation.ts` supplies the Codex invocation, while
+`packages/evaluation/src/adapters/codex/transport/codex-invocation.ts` supplies the Codex invocation, while
 `packages/evaluation/src/runner/host-process.ts` owns the shared bounded process transport. Codex invokes
 `codex exec` without a shell, sends the scenario prompt over stdin, selects JSONL output, an ephemeral session,
 the `workspace-write` sandbox, and automatic approval review, and never uses a dangerous sandbox-bypass flag.

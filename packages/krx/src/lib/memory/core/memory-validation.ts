@@ -5,12 +5,6 @@ import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
 import { canonicalTaskLedgerId } from '../../contract/task-ledger.js';
 import { secretTextFiles } from '../../security/secret-hygiene.js';
 import { reportMemoryDiagnostic } from './memory-diagnostic.js';
-import { validateMemoryDocumentRules } from './memory-document-rules.js';
-import {
-  type HandoffGenerationState,
-  recordTypedHandoffGeneration,
-  validateHandoffGenerations,
-} from './memory-handoff-generation-rules.js';
 import {
   isExcludedMemoryArtifact,
   type ManagedMemoryEntry,
@@ -20,8 +14,14 @@ import {
   maximumMemoryDocumentBytes,
   readMemoryDocument,
 } from './memory-path.js';
-import { validateMemoryReferences } from './memory-reference-validation.js';
 import { sanitizeDiagnosticText, validatePortableMemoryPaths } from './memory-root-path-rules.js';
+import { validateMemoryDocumentRules } from './rules/memory-document-rules.js';
+import {
+  type HandoffGenerationState,
+  recordTypedHandoffGeneration,
+  validateHandoffGenerations,
+} from './rules/memory-handoff-generation-rules.js';
+import { validateMemoryReferences } from './rules/memory-reference-validation.js';
 
 const redactedSecretDiagnostic =
   'Memory validation diagnostic redacted because it contains high-confidence secret material';

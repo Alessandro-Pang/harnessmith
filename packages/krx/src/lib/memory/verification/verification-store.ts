@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { withExclusiveDirectoryLock } from '../../filesystem/exclusive-lock.js';
+import { withExclusiveDirectoryLock } from '../../filesystem/locking/exclusive-lock.js';
 import { canonicalJsonFile } from '../storage/canonical-json.js';
 import {
   assertMemoryId,

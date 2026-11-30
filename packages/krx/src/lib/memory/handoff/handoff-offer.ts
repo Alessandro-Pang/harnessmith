@@ -2,10 +2,10 @@ import handoffOfferSchema from '../../../../../../template/skills/krx-harness/as
   type: 'json',
 };
 import { assertMatchesSchema, compileJsonSchema } from '../../schema/assert-json-schema.js';
+import { readStorageBody } from '../storage/check/storage-check.js';
 import type { SqliteConnection } from '../storage/driver/contracts.js';
 import { parseBodyDocument } from '../storage/memory-digest.js';
 import type { MemoryNamespace } from '../storage/memory-identity.js';
-import { readStorageBody } from '../storage/storage-check.js';
 import { boundedAll } from '../storage/storage-db.js';
 import { StorageFailureError } from '../storage/storage-errors.js';
 import { type DocumentRow, readDocumentSources } from '../storage/storage-rows.js';

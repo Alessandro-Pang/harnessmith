@@ -11,7 +11,7 @@ import {
 } from '../../lib/memory/storage/memory-identity.js';
 import { initializeStorageRoot } from '../../lib/memory/storage/storage-layout.js';
 import { initializeProjectStorage } from '../../lib/memory/storage/storage-transaction.js';
-import type { DocumentWriteInput } from '../../lib/memory/storage/write-validated.js';
+import type { DocumentWriteInput } from '../../lib/memory/storage/write/write-validated.js';
 import type { Runtime } from '../../types.js';
 import { harnessRuntime } from './harness.js';
 

@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { loadDocumentationManifest } from '@kyrbis/krx/internal/docs-routing-manifest';
 import type { AnySchema } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import { repositoryRoot } from '../../support/repository-root.js';
 import { benchmarkMetrics, evaluateCorpus } from './prompt-route-benchmark-evaluate.js';
 import type {
   PromptRouteBenchmarkComparison,
@@ -13,9 +13,8 @@ import type {
 } from './prompt-route-benchmark-types.js';
 import { rulesSources } from './prompt-route-sources.js';
 
-export const repositoryRoot = dirname(
-  dirname(dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))))),
-);
+export { repositoryRoot };
+
 const corpusRelative = 'packages/evaluation/catalog/routing/prompt-route-corpus.v1.json';
 const schemaRelative = 'packages/evaluation/catalog/routing/prompt-route-corpus.schema.json';
 const candidateSources = [

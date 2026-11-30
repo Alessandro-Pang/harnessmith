@@ -153,7 +153,7 @@
     },
     {
       "ruleId": "managed-work-state-write-path",
-      "ruleSourceSha256": "b9f6bde1700c3933b5e1b18bf9547f27ce98329002fa20cf906b96cea05d1ada",
+      "ruleSourceSha256": "50156fa09e2df53d22a6291af3d050ab420f59f6c33c6e4df5a9bd0f5e59b4d0",
       "reviewState": "current",
       "status": "verified-executable",
       "bindings": [],
@@ -169,7 +169,7 @@
     },
     {
       "ruleId": "task-completion-gate",
-      "ruleSourceSha256": "4c9ffc065c4a95a45991d54488b71a02879a454888a1e8b065935ec03435d867",
+      "ruleSourceSha256": "730e428472045708d6d1c1ff5ad731149c2f83f1e4a9bb80cb62168cd68d3ac9",
       "reviewState": "current",
       "status": "verified-executable",
       "bindings": [
@@ -198,7 +198,7 @@
     },
     {
       "ruleId": "completion-curation",
-      "ruleSourceSha256": "4a83ca12d8e2565e5f7d5896952768f9faac31b09ed1bfcd567f66acd993e9fb",
+      "ruleSourceSha256": "58ee0ef8cd0e6b3225fbf57dbe6f38dab6da35c8842093998b21325806105713",
       "reviewState": "current",
       "status": "verified-executable",
       "bindings": [],
@@ -297,7 +297,7 @@
     },
     {
       "ruleId": "action-intent-routing",
-      "ruleSourceSha256": "5cd709b75cc1503980ca8734d8ddd195c44d03f62064e5fd06fdf804c221b3af",
+      "ruleSourceSha256": "0a2aeba0859cd611fae6375d06a9b553d36972afe0a9489e6c0af329f0214074",
       "reviewState": "current",
       "status": "verified-executable",
       "bindings": [],
@@ -439,7 +439,7 @@
     },
     {
       "ruleId": "multilingual-routing-and-response",
-      "ruleSourceSha256": "0908a130bf04644ab99950e50a293a4065bceca8b5c4ccfae14d02f726585117",
+      "ruleSourceSha256": "dd4bc0a46935195b67c3fe98219ce9b8932fa67fb2d57f41b3d95f9adf422646",
       "reviewState": "current",
       "status": "inconclusive",
       "statusReason": "yaml 已登记确定性路由测试，但宿主语言优先级行为无 attested 记录。",
@@ -487,7 +487,7 @@
     },
     {
       "ruleId": "payload-consumption-boundary",
-      "ruleSourceSha256": "361f82182ba8713b1832a902c2a765c1448793fe7babe68e28da57538d40933d",
+      "ruleSourceSha256": "27a58d73144d7ba162bcbd06c62484e0fbdb4daad18cf056ac5d401ff5167a1b",
       "reviewState": "current",
       "status": "verified-executable",
       "bindings": [],
@@ -520,7 +520,7 @@
     },
     {
       "ruleId": "host-signal-replay-proof",
-      "ruleSourceSha256": "2dac1e3cb2bd70cf8b4b6be3980e7b338eac7465b2fec9395713e7d5f44538a7",
+      "ruleSourceSha256": "1baf5a35d63c8df1325724e01fdc4f70abb8c3bdf614ef3f07150ab69fb83ee2",
       "reviewState": "current",
       "status": "verified-executable",
       "bindings": [

@@ -3,29 +3,23 @@ import { supportedAgentNames } from '../adapters/adapter-registry.js';
 import { adapterCapabilities, createAdapter } from '../adapters/adapters.js';
 import { normalizeAgents, supportedAgents } from '../adapters/agent-selection.js';
 import { executeAdopt } from '../adoption/adopt-command.js';
-import type { KyrbisCommand } from '../app/program.js';
 import { executeDiagnostics } from '../diagnostics/diagnostics-command.js';
-import { installWithSkills, uninstallWithSkills } from '../installation/installation-workflow.js';
-import { restoreAll } from '../installation/lifecycle.js';
-import { describeLifecycle } from '../installation/lifecycle-plan.js';
-import { assertNonOverlappingAdapters, describeInstall } from '../installation/records.js';
+import { installWithSkills } from '../installation/install/installation-workflow.js';
+import { assertNonOverlappingAdapters, describeInstall } from '../installation/records/records.js';
 import {
   confirmConflicts,
   finishInteractive,
   printInstallResults,
-  printLifecyclePlans,
   printPlans,
   printStatusExplanations,
-  printStatuses,
   selectAgents,
 } from '../presentation/ui.js';
 import { executeSetup } from '../setup/setup-command.js';
 import { KyrbisError } from '../shared/errors.js';
-import type { LifecycleCommand } from '../shared/lifecycle-types.js';
 import type { Adapter, CliOptions, ExecuteContext } from '../shared/types.js';
-import { explainStatus, explainUnsupportedStatus } from '../status/status-explanation.js';
-import { inspectStatusAll, statusAll } from '../status/status-inspection.js';
+import { explainUnsupportedStatus } from '../status/status-explanation.js';
 import type { AdapterCommand } from './command-routing.js';
+import { executeLifecycle } from './lifecycle-command.js';
 
 export function isTty(stream: ExecuteContext['input'] | ExecuteContext['output']): boolean {
   return 'isTTY' in stream && stream.isTTY === true;
@@ -66,91 +60,6 @@ function installedPeerAdapters(
     .filter((name) => !selectedNames.has(name))
     .map((name) => createAdapter(name, { env: context.env, project: options.project }))
     .filter((adapter) => !adapter.project && existsSync(adapter.record));
-}
-
-function previewLifecycle(
-  command: LifecycleCommand,
-  adapters: Adapter[],
-  options: CliOptions,
-  context: ExecuteContext,
-  interactive: boolean,
-): number {
-  const peers = installedPeerAdapters(adapters, options, context);
-  const plans = adapters.map((adapter) =>
-    describeLifecycle(command, adapter, options.force || false, peers),
-  );
-  printLifecyclePlans(plans, context.io, Boolean(options.json || !interactive));
-  if (interactive) finishInteractive('Preview complete. No files were changed.', context.output);
-  return 0;
-}
-
-function executeLifecycle(
-  command: Exclude<
-    KyrbisCommand,
-    | 'setup'
-    | 'adopt'
-    | 'diagnostics'
-    | 'export'
-    | 'import'
-    | 'install'
-    | 'capabilities'
-    | 'codex-hook'
-  >,
-  adapters: Adapter[],
-  options: CliOptions,
-  context: ExecuteContext,
-  interactive: boolean,
-): number {
-  if (command === 'status') {
-    const inspections = options.explain ? inspectStatusAll(adapters) : [];
-    const statuses = options.explain
-      ? inspections.map(({ status }) => status)
-      : statusAll(adapters);
-    const explanations = inspections.map(explainStatus);
-    if (options.explain && options.json) {
-      explanations.forEach((explanation) => {
-        context.io.log(JSON.stringify(explanation));
-      });
-    } else if (options.explain) {
-      printStatusExplanations(explanations, context.io);
-    } else if (options.json || !interactive) {
-      statuses.forEach((status) => {
-        context.io.log(JSON.stringify(status));
-      });
-    } else printStatuses(statuses, context.io);
-    if (interactive) finishInteractive('Status check complete.', context.output);
-    return statuses.every(
-      (status) => status.installed && status.outputs.every((item) => item.status === 'managed'),
-    )
-      ? 0
-      : 1;
-  }
-  if (options.dryRun) {
-    return previewLifecycle(command, adapters, options, context, interactive);
-  }
-  const force = options.force === undefined ? {} : { force: options.force };
-  const results =
-    command === 'restore'
-      ? restoreAll(adapters, { ...force, peers: installedPeerAdapters(adapters, options, context) })
-      : uninstallWithSkills(
-          adapters,
-          force,
-          context.env,
-          installedPeerAdapters(adapters, options, context),
-        );
-  for (const result of results) {
-    if (options.json) context.io.log(JSON.stringify({ command, ...result }));
-    else if (command === 'restore')
-      context.io.log(`Restored ${result.adapter} to the previous installation state`);
-    else context.io.log(`Uninstalled ${result.adapter} instruction files and installation record`);
-  }
-  if (interactive) {
-    finishInteractive(
-      command === 'restore' ? 'Previous installation restored.' : 'Kyrbis uninstalled.',
-      context.output,
-    );
-  }
-  return 0;
 }
 
 export function executeCapabilities(options: CliOptions, context: ExecuteContext): number {
@@ -246,5 +155,7 @@ export async function executeAdapterCommand(
   if (command === 'diagnostics') return executeDiagnostics(adapters, options, context);
   return command === 'install'
     ? executeInstall(adapters, options, context, interactive)
-    : executeLifecycle(command, adapters, options, context, interactive);
+    : executeLifecycle(command, adapters, options, context, interactive, () =>
+        installedPeerAdapters(adapters, options, context),
+      );
 }

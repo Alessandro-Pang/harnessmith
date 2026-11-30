@@ -1,13 +1,13 @@
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Io, Runtime } from '../../../types.js';
 import { assertNoHighConfidenceSecret } from '../../security/secret-hygiene.js';
+import { readStorageBody } from '../storage/check/storage-check.js';
 import type { SqliteConnection } from '../storage/driver/contracts.js';
 import {
   type MemoryDocumentMetadata,
   type MemoryDocumentStatus,
   parseBodyDocument,
 } from '../storage/memory-digest.js';
-import { readStorageBody } from '../storage/storage-check.js';
 import {
   addDocumentLinks,
   type DocumentRow,
@@ -18,7 +18,10 @@ import {
   readDocumentRow,
 } from '../storage/storage-rows.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
-import { type StorageWriteOutcome, writeValidatedDocument } from '../storage/write-validated.js';
+import {
+  type StorageWriteOutcome,
+  writeValidatedDocument,
+} from '../storage/write/write-validated.js';
 
 /**
  * Schema 2 document lifecycle (supersede / archive / close). Identity is the

@@ -7,11 +7,11 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { caseFingerprint } from '../suites/eval-case-fingerprints.js';
-import type { MemoryAction, MemoryScenario } from './memory-catalog.js';
-import type { MemoryContract, MemoryContractResult } from './memory-contract-verifier.js';
-import type { MemoryForbiddenContract } from './memory-snapshot.mjs';
-import { digest, stateDigest } from './memory-state.js';
-import type { MemoryFileState, MemoryVerificationResult } from './memory-state-verifier.js';
+import type { MemoryAction, MemoryScenario } from './catalog/memory-catalog.js';
+import type { MemoryContract, MemoryContractResult } from './contract/memory-contract-verifier.js';
+import type { MemoryForbiddenContract } from './state/memory-snapshot.mjs';
+import { digest, stateDigest } from './state/memory-state.js';
+import type { MemoryFileState, MemoryVerificationResult } from './state/memory-state-verifier.js';
 
 export interface MemoryRecordHost {
   adapter: string;

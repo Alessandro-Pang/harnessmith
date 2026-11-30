@@ -1,14 +1,14 @@
 import { existsSync, statSync } from 'node:fs';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
-import { withMemoryLock } from '../filesystem/memory-lock.js';
+import { withMemoryLock } from '../filesystem/locking/memory-lock.js';
 import {
   assertProjectMemoryContextWritable,
   canonicalProjectRoot,
   type ProjectMemoryContext,
   resolveProjectMemoryContext,
 } from '../memory/project/project-memory-context.js';
-import { storageCheck } from '../memory/storage/storage-check.js';
+import { storageCheck } from '../memory/storage/check/storage-check.js';
 import {
   type EnsuredCentralContext,
   ensureCentralProjectContext,

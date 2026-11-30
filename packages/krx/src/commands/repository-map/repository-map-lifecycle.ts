@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { withExclusiveDirectoryLock } from '../../lib/filesystem/exclusive-lock.js';
 import { atomicWriteMany } from '../../lib/filesystem/files.js';
-import { withUserDataCoordinationLocks } from '../../lib/filesystem/user-data-lock.js';
+import { withExclusiveDirectoryLock } from '../../lib/filesystem/locking/exclusive-lock.js';
+import { withUserDataCoordinationLocks } from '../../lib/filesystem/locking/user-data-lock.js';
 import {
   discoverPackageRelations,
   type RepositoryMap,

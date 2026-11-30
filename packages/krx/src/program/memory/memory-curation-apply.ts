@@ -10,7 +10,7 @@ import {
 } from '../../commands/memory/memory-lifecycle.js';
 import { memoryPromotionProposal } from '../../commands/memory/memory-promotion.js';
 import { calendarDate } from '../../lib/filesystem/calendar-date.js';
-import { withExclusiveDirectoryLock } from '../../lib/filesystem/exclusive-lock.js';
+import { withExclusiveDirectoryLock } from '../../lib/filesystem/locking/exclusive-lock.js';
 import {
   boundedCurationSelections,
   type CurationApplyItem,

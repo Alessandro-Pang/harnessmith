@@ -3,7 +3,7 @@ import type {
   MemoryFailureCategory,
   MemoryStateTransition,
   MemoryVerificationOutcome,
-} from './memory-state-verifier.js';
+} from './state/memory-state-verifier.js';
 
 export interface MemoryMetricRecord {
   expectedDecision: ExpectedMemoryDecision;

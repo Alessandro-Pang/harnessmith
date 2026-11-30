@@ -7,7 +7,7 @@ import {
   initializeProjectStorage,
   withStorageTransaction,
 } from '../../lib/memory/storage/storage-transaction.js';
-import { writeValidatedDocument } from '../../lib/memory/storage/write-validated.js';
+import { writeValidatedDocument } from '../../lib/memory/storage/write/write-validated.js';
 import { capturedIo, harnessRuntime } from './harness.js';
 import { testDocument } from './memory-storage.js';
 

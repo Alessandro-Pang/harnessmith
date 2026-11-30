@@ -2,12 +2,12 @@
 title: ADR-0006：外层管理器与 Runtime 双命令入口
 description: 在同一个 npm 包中拆分 harnessmith 与 harness，并直接退役外层 Runtime 转发
 owner: maintainers
-updated: 2026-11-28
+updated: 2026-11-30
 ---
 
 # ADR-0006：外层管理器与 Runtime 双命令入口
 
-> 状态：已接受。该决策定义当前公开命令面，不保留旧命令兼容或过渡入口。
+> 状态：已接受，名称已被 ADR-0007 取代。双入口结构仍然有效；当前公开命令为 `kyrbis` 与 `krx`，本文的 `harnessmith`、`harness` bin 和示例均为历史名称，不保留旧命令兼容或过渡入口。
 
 ## 1. 背景
 

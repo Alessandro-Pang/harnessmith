@@ -2,12 +2,12 @@
 title: ADR-0003：Durable Memory 选择性同步契约
 description: 在阶段2单向备份之上定义 durable Memory 的入站 staging、冲突和 apply 边界，不同步活跃工作状态
 owner: maintainers
-updated: 2026-11-22
+updated: 2026-11-30
 ---
 
 # ADR-0003：Durable Memory 选择性同步契约
 
-> 状态：已实施；本地 bundle 的 staging、proposal、冲突矩阵与 apply 已通过定向验证。
+> 状态：已实施；本地 bundle 的 staging、proposal、冲突矩阵与 apply 已通过定向验证。文中的 legacy 布局分支已由 ADR-0005 退役，当前只保留单一中央项目 Memory 布局。
 
 ## 1. 决策
 

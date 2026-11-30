@@ -1,8 +1,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evalAdapterEnum } from '@kyrbis/cli/internal/adapter-registry';
 import { Command } from 'commander';
+import { repositoryRoot } from '../support/repository-root.js';
 
 export type EvalRunSchema = {
   properties?: {
@@ -16,9 +17,7 @@ export type EvalRunSchema = {
   };
 };
 
-export const repositoryRoot = dirname(
-  dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url))))),
-);
+export { repositoryRoot };
 
 /** Matches the compact `host.adapter.enum` object in packages/evaluation/schemas/run.schema.json. */
 const hostAdapterEnumPattern = /("adapter"\s*:\s*\{\s*"enum"\s*:\s*)\[[^\]]*\]/;

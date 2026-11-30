@@ -4,7 +4,7 @@ description: 区分仓库验证、真实宿主评测、记录门禁和人工验�
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-30
 ---
 
 # 证据与评测
@@ -43,7 +43,7 @@ updated: 2026-11-21
 
 **结果的固定分类。** 统一 suite 记录 `passed`、`behavior-failed`、`evaluator-inconclusive`、`evaluator-failed`、`infra-inconclusive` 和 `infra-blocked`。`evaluator-inconclusive` 表示 fixture 或独立 oracle 缺失；`behavior-failed` 表示真实执行未满足场景；transport、TLS、WebSocket、runner 超时或 circuit breaker 终止属于基础设施证据。所有非 `passed` 结果都会使当前发布覆盖失败。fixture 缺失必须补齐独立 oracle，不能改名为模型失败或通过。
 
-**预算与重试。** 执行证据同时记录 tier、attempt、elapsed time 和 termination。单场景预算上限为 15 分钟，整套矩阵预算上限为 60 分钟；transport failure 最多自动重试一次，即总尝试次数不超过两次。`eval:validate` 会拒绝超预算、重试次数超限以及 termination 与结果分类冲突的记录。当前实现还提供依赖范围内的增量选择、宿主中立 runner，以及当前 required Host Codex 的显式进程 transport；CI 认证与其它第三方 Host transport 仍由后续集成实现。
+**预算与重试。** 执行证据同时记录 tier、attempt、elapsed time 和 termination。单场景预算上限为 15 分钟，整套矩阵预算上限为 60 分钟；transport failure 最多自动重试一次，即总尝试次数不超过两次。`eval:validate` 会拒绝超预算、重试次数超限以及 termination 与结果分类冲突的记录。当前实现还提供依赖范围内的增量选择、宿主中立 runner 与 HostAdapter。Codex 使用完整统一套件；Claude Code 和 OpenCode 复用同一场景、记录与独立验证器执行显式声明的 Core 子集。其它 Host 仍保持 not-measured，认证与真实运行证据不能由 Adapter 的存在推断。
 
 **增量选择与依赖绑定。** 每个场景声明可影响其行为的 `dependencyPaths`，fingerprint 将这些文件绑定为独立的 `dependencySha256`；全局 `rulesSha256` 继续用于审计，但不再让一个无关规则变更淘汰全部场景记录。`eval:plan` 把变更分为 L1、L2、L3：L1 仅需确定性验证；L2 最多选择三个被依赖映射覆盖的 Host 场景；L3 对未知行为源或过宽选择执行完整矩阵。出现 `unmapped-behavior-source` 时必须 fail closed 到 L3，不能静默继承旧证据。
 
@@ -55,7 +55,7 @@ updated: 2026-11-21
 
 `eval:compare` 属于旧的诊断报告，不产生发布覆盖。每个单元固定分类为 `improved`、`unchanged-passed`、`regressed`、`unchanged-failed` 或 `inconclusive`。任一侧出现 transport/evaluator 不可判定时只能得到 `inconclusive`；总体通过要求所有候选单元都通过且没有回归。报告给出断言、禁止行为、工具动作数和耗时 delta；当前记录没有稳定 token 字段，因此明确写 `not-measured`。该比较减少人工对照错误，但不启动 Host、不生成证据，也不替代 release gate 或人工语义复核。
 
-**发布证据的门槛。** 当前 release gate 只接受完整、未过期的 schema v2 `suite-summary.json`，并核对当前候选包 SHA-256 与 evaluator-contract digest。旧 `run.json` validate、`eval:plan` 选择、`eval:compare` 报告和 inherited 单元仍可用于诊断，但都不能成为当前发布通过。`infra-blocked`、`infra-inconclusive`、`evaluator-inconclusive`、`evaluator-failed` 和 `behavior-failed` 都是非通过结果；fixture 缺失或真实执行失败必须保持原分类。旧 schema 仍可读取，但不能满足当前 suite gate。
+**发布证据的门槛。** 当前 release gate 只接受完整、未过期的 schema v3 `suite-summary.json`，并核对当前候选包 SHA-256 与 evaluator-contract digest。旧 `run.json` validate、`eval:plan` 选择、`eval:compare` 报告和 inherited 单元仍可用于诊断，但都不能成为当前发布通过。`infra-blocked`、`infra-inconclusive`、`evaluator-inconclusive`、`evaluator-failed` 和 `behavior-failed` 都是非通过结果；fixture 缺失或真实执行失败必须保持原分类。旧 schema 仍可读取，但不能满足当前 suite gate。
 
 当前 schema 5 release state 和 attestation 保留 `exact`、`inherited`、`infra-blocked` 字段，用于明确区分证据类别。当前 suite gate 将通过单元写入 `exact`，`inheritedBehaviorCoverageCount` 固定为 0，继承清单为空。`infra-blocked` 不计入 passing coverage；风险例外也不能将阻塞结果改成 suite 通过。
 
@@ -69,7 +69,7 @@ updated: 2026-11-21
 
 ## `eval:validate`、`eval:gate` 能证明什么
 
-`eval:validate` 核对行为场景 `run.json` 的诊断完整性。release gate 要求完整的 schema v2 `suite-summary.json`，核对候选包 SHA-256、evaluator-contract digest、freshness、artifact digest、全部必需场景、prompt-route 结果和独立 suite 证据。旧 validate 通过、inherited 记录、plan 或 compare 报告都不能满足当前 gate。
+`eval:validate` 核对行为场景 `run.json` 的诊断完整性。release gate 要求完整的 schema v3 `suite-summary.json`，核对候选包 SHA-256、evaluator-contract digest、freshness、artifact digest、全部必需场景、prompt-route 结果和独立 suite 证据。旧 validate 通过、inherited 记录、plan 或 compare 报告都不能满足当前 gate。
 
 同样要写清楚它们不能证明什么：记录一定来自真实 Host、脱敏前证据完整、维护者结论正确或第三方服务没有异常。仓库写入者可以伪造一份结构正确的本地记录；更强信任需要外部 CI、签名 attestation 和人工证据复核。门禁挡的是无心之失，不是蓄意伪造。
 
@@ -87,4 +87,4 @@ updated: 2026-11-21
 
 首先区分产品行为失败与评测基础设施失败。无法访问宿主、认证过期或 runner 超时只能得到 `infra-inconclusive`，不能直接证明 Kyrbis 不支持该宿主；evaluator 自身故障必须记为 `evaluator-failed`，不能伪装成 `behavior-failed`。同样，本地 `eval:validate` 通过也不能升级成「真实 Host 已验证」。
 
-真实评测需显式调用 `pnpm run eval:codex`；`eval:validate`、`eval:plan` 和 `eval:compare` 仅用于旧记录诊断。当前发布 gate 是 `eval:gate`，它只认可 schema v2 suite 证据。具体命令见项目 `package.json` 中的 `eval:check`、`eval:validate`、`eval:gate`、`release:check` 和 `release:verify-registry`；当前公开能力与证据路径以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)为准。
+真实评测需显式调用 `pnpm run eval:codex`；`eval:validate`、`eval:plan` 和 `eval:compare` 仅用于旧记录诊断。当前发布 gate 是 `eval:gate`，它只认可 schema v3 suite 证据。具体命令见项目 `package.json` 中的 `eval:check`、`eval:validate`、`eval:gate`、`release:check` 和 `release:verify-registry`；当前公开能力与证据路径以[能力声明—证据矩阵](https://github.com/Alessandro-Pang/kyrbis/blob/main/apps/docs/site/capability-evidence.yaml)为准。

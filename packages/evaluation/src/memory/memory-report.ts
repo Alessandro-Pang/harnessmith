@@ -6,7 +6,7 @@ import {
   type MemoryMetricRecord,
   type MemoryMetrics,
 } from './memory-metrics.js';
-import type { MemoryFailureCategory } from './memory-state-verifier.js';
+import type { MemoryFailureCategory } from './state/memory-state-verifier.js';
 
 type MemoryReportGate = 'passed' | 'blocked' | 'inconclusive' | 'not-evaluated';
 

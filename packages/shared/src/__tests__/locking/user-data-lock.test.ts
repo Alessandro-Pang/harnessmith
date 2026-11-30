@@ -22,7 +22,7 @@ import {
 } from '../../../../krx/src/__tests__/helpers/harness.js';
 import { initGlobal } from '../../../../krx/src/commands/init.js';
 import { checkpointTask, initTask } from '../../../../krx/src/commands/task/task.js';
-import { withUserDataCoordinationLocks as withEmbeddedUserDataCoordinationLocks } from '../../../../krx/src/lib/filesystem/user-data-lock.js';
+import { withUserDataCoordinationLocks as withEmbeddedUserDataCoordinationLocks } from '../../../../krx/src/lib/filesystem/locking/user-data-lock.js';
 import { centralProjectTaskRoot } from '../../../../krx/src/lib/memory/project/central-store.js';
 import { resolveProjectMemoryContext } from '../../../../krx/src/lib/memory/project/project-memory-context.js';
 

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isCoreMemoryCase } from '../memory/memory-core-scenarios.js';
+import { isCoreMemoryCase } from '../memory/catalog/memory-core-scenarios.js';
 import type { EvaluationCase } from '../suites/eval-suite-registry.js';
 import { createClaudeAdapter } from './claude/claude-adapter.js';
 import { isClaudeCoreCase } from './claude/claude-core.js';

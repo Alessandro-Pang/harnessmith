@@ -10,7 +10,7 @@ import {
   type CommandPayloadSchema,
   executeCommandPayload,
   resolveCommandPayload,
-} from '../../lib/filesystem/command-payload.js';
+} from '../../lib/filesystem/command/command-payload.js';
 import type { HandoffStorageOptions } from '../../lib/memory/handoff/handoff-store.js';
 import type { Io, Runtime } from '../../types.js';
 import { collect } from '../task/task-options.js';

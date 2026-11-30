@@ -17,7 +17,7 @@ import {
   type DeletionControlsFile,
   deletionControlDigest,
 } from '../bundle/backup-contract.js';
-import { postApplyInvalidation } from '../sync/sync-record-write.js';
+import { postApplyInvalidation } from '../sync/records/sync-record-write.js';
 import {
   cleanCompletedStaging,
   cleanSyncBase,

@@ -4,7 +4,7 @@ import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { entryExists } from '@kyrbis/shared/filesystem/path';
 import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import { sha256Hex } from '@kyrbis/shared/text/sha256';
-import { readInstallRecord } from '../installation/records.js';
+import { readInstallRecord } from '../installation/records/records.js';
 import type { Adapter, InstallRecord, ManagedOutput } from '../shared/types.js';
 
 const maxRuleBytes = 256 * 1024;

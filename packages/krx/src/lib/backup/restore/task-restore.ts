@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Io, Runtime, TaskRecord } from '../../../types.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { escapeCoreLabel, upsertCoreReference } from '../../memory/core/memory-core.js';
 import { readMemoryDocument } from '../../memory/core/memory-path.js';
 import { validateMemoryPreflight } from '../../memory/core/memory-preflight.js';

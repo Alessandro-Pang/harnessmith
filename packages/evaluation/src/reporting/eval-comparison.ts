@@ -1,4 +1,4 @@
-import { readNpmPackageTarball } from '../../../../scripts/release/npm-tarball.js';
+import { readNpmPackageTarball } from '../../../../scripts/release/package/npm-tarball.js';
 import type { RunRecord } from '../records/eval-artifacts.js';
 import type { VerifiedRun } from '../records/eval-records.js';
 import { validateEvaluationRecords } from '../records/eval-records.js';

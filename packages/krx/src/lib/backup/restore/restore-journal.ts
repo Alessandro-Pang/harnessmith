@@ -5,7 +5,7 @@ import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';
 import type { BackupRestoreProposal } from './restore-plan.js';
 

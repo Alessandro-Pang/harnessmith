@@ -3,7 +3,7 @@ title: Kyrbis 当前版本最终优化方案
 description: 以破坏性更新完成 Guidance、SQLite/Markdown Memory、有效捕获、Task、Handoff、Git 同步与真实 Host 证据闭环的目标设计、实施细节和 TODO
 owner: maintainers
 status: proposed
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Kyrbis 当前版本最终优化方案
@@ -12,7 +12,7 @@ updated: 2026-11-29
 >
 > 调研基线：`develop@9817d0bffda4700f444f57ba6027d31c3c6bf6de`（`refactor!: centralize project memory and remove legacy protocols`）及其当时工作树。
 >
-> 执行起点：2026-11-29，`develop@a5e3403c584748bdeb784ae254545228fde8b02b`；产品与 owner 路径已更新为 Kyrbis、`packages/krx`、`krx-harness` 和 `bin/krx.mjs`。本文中的新 schema、命令、字段和验收结果在对应执行证据追加前均为目标设计，不得视为已发布能力。
+> 执行起点：2026-11-29，`develop@a5e3403c584748bdeb784ae254545228fde8b02b`；产品与 owner 路径已更新为 Kyrbis、`packages/krx`、`krx-harness` 和 `bin/krx.mjs`。2026-11-30 起评测 Owner 统一位于 `packages/evaluation`，测试按被测模块就近组织；执行证据中的旧路径保持当时原貌。本文中的新 schema、命令、字段和验收结果在对应执行证据追加前均为目标设计，不得视为已发布能力。
 
 ## 0. 最终决策
 
@@ -716,15 +716,15 @@ Host signal
 
 | 工作包 | 主要 owner 文件 |
 | --- | --- |
-| WP0 | `evals/scenarios.json`、`evals/prompt-route-corpus.v1.json`、`evals/host-capability-matrix.v1.json`、`scripts/benchmarks/prompt-route/`、`packages/cli/src/adapters/`、`packages/cli/src/installation/skills.ts`、`packages/cli/src/__tests__/{adapter-registry,adapter-conformance,skills-installation}.test.ts`、`scripts/preflight/preflight-tool-catalog.ts`、`template/skills/krx-harness/assets/data/tool-catalog.yaml` |
-| WP1 | `packages/cli/src/shared/types.ts`、`packages/cli/src/installation/{install-commit,record-validation,records}.ts`、`template/skills/krx-harness/manifest.json`、`template/skills/krx-harness/assets/schemas/{task,memory-record,project-backup-manifest}.schema.json`、`packages/krx/src/lib/task/task-record.ts`、`lib/memory/{storage,core}/`、`lib/backup/{bundle/backup-contract,sync/sync-contract}.ts`、`lib/search/search-index-contract.ts` |
-| WP2 | 新建 `packages/krx/src/lib/memory/storage/`、`lib/memory/profile/`、`lib/memory/shared/`，以及现有 `commands/memory/`、`lib/memory/input/{memory-candidate-discovery,memory-capture-eligibility}.ts`、`lib/bootstrap/bootstrap-recommendations.ts`、`lib/search/search-index-contract.ts` |
-| WP3 | `packages/krx/src/commands/bootstrap/bootstrap.ts`、`lib/bootstrap/{bootstrap-memory,bootstrap-recommendations}.ts`、`lib/memory/storage/`、`lib/workspace/project-snapshot.ts`、`lib/task/task-model.ts`、`evals/prompt-route-corpus.v1.json` |
+| WP0 | `packages/evaluation/catalog/behavior/scenarios.v1.json`、`catalog/routing/prompt-route-corpus.v1.json`、`catalog/hosts/host-capability-matrix.v1.json`、`packages/evaluation/src/benchmarks/prompt-route/`、`packages/cli/src/adapters/`、`packages/cli/src/installation/skills.ts`、`packages/cli/src/adapters/__tests__/{adapter-registry,adapter-conformance}.test.ts`、`packages/cli/src/installation/__tests__/skills-installation.test.ts`、`scripts/preflight/preflight-tool-catalog.ts`、`template/skills/krx-harness/assets/data/tool-catalog.yaml` |
+| WP1 | `packages/cli/src/shared/types.ts`、`packages/cli/src/installation/{install/install-commit,records/record-validation,records/records}.ts`、`template/skills/krx-harness/manifest.json`、`template/skills/krx-harness/assets/schemas/{task,memory-record,project-backup-manifest}.schema.json`、`packages/krx/src/lib/task/task-record.ts`、`lib/memory/{storage,core}/`、`lib/backup/{bundle/backup-contract,sync/sync-contract}.ts`、`lib/search/index/search-index-contract.ts` |
+| WP2 | 新建 `packages/krx/src/lib/memory/storage/`、`lib/memory/profile/`、`lib/memory/shared/`，以及现有 `commands/memory/`、`lib/memory/input/{memory-candidate-discovery,memory-capture-eligibility}.ts`、`lib/bootstrap/bootstrap-recommendations.ts`、`lib/search/index/search-index-contract.ts` |
+| WP3 | `packages/krx/src/commands/bootstrap/bootstrap.ts`、`lib/bootstrap/{bootstrap-memory,bootstrap-recommendations}.ts`、`lib/memory/storage/`、`lib/workspace/project-snapshot.ts`、`lib/task/task-model.ts`、`packages/evaluation/catalog/routing/prompt-route-corpus.v1.json` |
 | WP4 | 新建 `packages/krx/src/lib/memory/verification/`、`lib/workspace/`、`lib/filesystem/`、`lib/memory/maintenance/`、`lib/memory/storage/`、`lib/bootstrap/bootstrap-memory.ts`、`lib/backup/sync/sync-allowlist.ts` |
 | WP5 | `template/skills/krx-harness/assets/schemas/task.schema.json`、`packages/krx/src/types.ts`、`lib/task/{task-record,task-model,task-store,task-evidence,task-verification}.ts`、`commands/task/`、`lib/workflow/workflow-relations.ts` |
-| WP6 | `packages/krx/src/lib/memory/handoff/`、`lib/memory/core/memory-handoff-{identity,generation-rules}.ts`、`program/memory/memory-autopilot.ts`、`packages/cli/src/adapters/`、`scripts/evaluation/codex/` |
+| WP6 | `packages/krx/src/lib/memory/handoff/`、`lib/memory/core/{memory-handoff-identity,rules/memory-handoff-generation-rules}.ts`、`program/memory/memory-autopilot.ts`、`packages/cli/src/adapters/`、`packages/evaluation/src/adapters/codex/` |
 | WP7 | `packages/krx/src/lib/backup/{bundle,git,restore,sync}/`、`template/skills/krx-harness/assets/schemas/{memory-record,project-backup-manifest}.schema.json`、`packages/krx/src/lib/memory/{storage,profile,shared}/` |
-| WP8 | `evals/`、`scripts/evaluation/`、`scripts/preflight/`、`apps/docs/site/capability-evidence.yaml`、`apps/docs/site/{zh,en}/`、`template/skills/krx-harness/docs/`、`README.md`、`llms.txt`、`AGENTS.md` |
+| WP8 | `packages/evaluation/`、`scripts/preflight/`、`apps/docs/site/capability-evidence.yaml`、`apps/docs/site/{zh,en}/`、`template/skills/krx-harness/docs/`、`README.md`、`llms.txt`、`AGENTS.md` |
 
 `packages/krx/src/lib/...` 均位于 `packages/krx/src/` 下；`lib/...` 的写法在同行表中沿用该前缀。新增文件必须归属现有 owner，不在仓库根目录新建第二套 Runtime 或测试树。
 

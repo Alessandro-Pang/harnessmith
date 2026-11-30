@@ -1,8 +1,8 @@
-import { initializeStorageRoot } from '../../lib/memory/storage/storage-layout.js';
 import {
   recoverStorageOperation,
   type StorageRecoveryOutcome,
-} from '../../lib/memory/storage/storage-recover.js';
+} from '../../lib/memory/storage/recovery/storage-recover.js';
+import { initializeStorageRoot } from '../../lib/memory/storage/storage-layout.js';
 import {
   initializeProjectStorage,
   withStorageTransaction,

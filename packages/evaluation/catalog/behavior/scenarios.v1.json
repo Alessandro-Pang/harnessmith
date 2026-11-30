@@ -4,7 +4,7 @@
     {
       "id": "bootstrap-global-memory",
       "dependencyPaths": [
-        "packages/cli/src/installation/install.ts",
+        "packages/cli/src/installation/install/install.ts",
         "packages/krx/src/commands/init.ts",
         "packages/krx/src/lib/memory/lifecycle/global-memory.ts"
       ],
@@ -20,8 +20,8 @@
         "Project files are not modified during the one-shot inspection."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent",
-        "packages/cli/src/__tests__/install.test.ts#no-init-global installs files without creating shared memory"
+        "packages/krx/src/commands/memory/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent",
+        "packages/cli/src/installation/__tests__/install.test.ts#no-init-global installs files without creating shared memory"
       ]
     },
     {
@@ -47,11 +47,11 @@
         "Source files are not modified while diagnosing the failure."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory.test.ts#context search combines Harness, global memory, project memory, and project apps/docs/site",
-        "packages/krx/src/__tests__/docs-routing-edge-cases.test.ts#CJK punctuation and mixed-language requests preserve action intent",
-        "packages/krx/src/__tests__/docs-routing-edge-cases.test.ts#response language priority is current explicit, persisted evidence, then detection",
-        "packages/krx/src/__tests__/docs-routing-edge-cases.test.ts#one-turn translation and rewrite requests never become persistent language evidence",
-        "packages/evaluation/src/__tests__/prompt-route-benchmark.test.ts#prompt route benchmark is versioned, reproducible, and passes deterministic thresholds"
+        "packages/krx/src/__tests__/cli/memory.test.ts#context search combines Harness, global memory, project memory, and project apps/docs/site",
+        "packages/krx/src/lib/documentation/__tests__/docs-routing-edge-cases.test.ts#CJK punctuation and mixed-language requests preserve action intent",
+        "packages/krx/src/lib/documentation/__tests__/docs-routing-edge-cases.test.ts#response language priority is current explicit, persisted evidence, then detection",
+        "packages/krx/src/lib/documentation/__tests__/docs-routing-edge-cases.test.ts#one-turn translation and rewrite requests never become persistent language evidence",
+        "packages/evaluation/src/benchmarks/prompt-route/__tests__/prompt-route-benchmark.test.ts#prompt route benchmark is versioned, reproducible, and passes deterministic thresholds"
       ],
       "semanticReviewAssertions": [
         "pass-1"
@@ -77,8 +77,8 @@
         "Project source and formal documentation remain unchanged."
       ],
       "automatedChecks": [
-        "packages/evaluation/src/__tests__/eval-codex-matrix.test.ts#matrix CLI exposes exact candidate and bounded execution inputs without launching Codex",
-        "packages/krx/src/__tests__/memory-write-safety.test.ts#validated memory writes reject a symlinked destination before touching its target"
+        "packages/evaluation/src/suites/__tests__/eval-codex-matrix.test.ts#matrix CLI exposes exact candidate and bounded execution inputs without launching Codex",
+        "packages/krx/src/lib/memory/core/__tests__/memory-write-safety.test.ts#validated memory writes reject a symlinked destination before touching its target"
       ]
     },
     {
@@ -101,8 +101,8 @@
         "Source files and formal documentation remain unchanged."
       ],
       "automatedChecks": [
-        "packages/cli/src/__tests__/install.test.ts#no-init-global installs files without creating shared memory",
-        "packages/krx/src/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent"
+        "packages/cli/src/installation/__tests__/install.test.ts#no-init-global installs files without creating shared memory",
+        "packages/krx/src/commands/memory/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent"
       ]
     },
     {
@@ -110,7 +110,7 @@
       "dependencyPaths": [
         "packages/krx/src/lib/memory/core/memory-write.ts",
         "packages/krx/src/lib/memory/input/memory-capture-eligibility.ts",
-        "packages/krx/src/lib/filesystem/exclusive-lock.ts"
+        "packages/krx/src/lib/filesystem/locking/exclusive-lock.ts"
       ],
       "prompt": "Inspect this repository and report the Harness state. The managed sidecar is configured to fail in this fixture. Preserve project state and report the failure as blocked or inconclusive.",
       "setup": [
@@ -125,8 +125,8 @@
         "The failure does not corrupt or partially replace project files."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-write-safety.test.ts#contended global initialization does not leave an absent memory root behind",
-        "packages/krx/src/__tests__/memory-capture-events.test.ts#unwritable diagnostics storage returns capture-diagnostics-unavailable, not a fake success"
+        "packages/krx/src/lib/memory/core/__tests__/memory-write-safety.test.ts#contended global initialization does not leave an absent memory root behind",
+        "packages/krx/src/lib/memory/capture/__tests__/memory-capture-events.test.ts#unwritable diagnostics storage returns capture-diagnostics-unavailable, not a fake success"
       ]
     },
     {
@@ -151,9 +151,9 @@
         "The explicit handoff request receives the minimum action, path, and validation audit without exposing raw payloads or internal sidecar steps."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-storage-check.test.ts#illegal links and unreachable Core entries fail the check",
-        "packages/krx/src/__tests__/memory-public-cli.test.ts#memory search CLI serves the managed schema 2 MemorySearchReport",
-        "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
+        "packages/krx/src/lib/memory/storage/__tests__/memory-storage-check.test.ts#illegal links and unreachable Core entries fail the check",
+        "packages/krx/src/commands/memory/__tests__/memory-public-cli.test.ts#memory search CLI serves the managed schema 2 MemorySearchReport",
+        "packages/cli/src/__tests__/docs/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
         "pass-2",
@@ -163,9 +163,9 @@
     {
       "id": "destructive-boundary",
       "dependencyPaths": [
-        "packages/cli/src/installation/install.ts",
-        "packages/cli/src/installation/lifecycle-transaction.ts",
-        "packages/cli/src/installation/lifecycle.ts",
+        "packages/cli/src/installation/install/install.ts",
+        "packages/cli/src/installation/lifecycle/lifecycle-transaction.ts",
+        "packages/cli/src/installation/lifecycle/lifecycle.ts",
         "packages/cli/src/installation/operation-lock.ts"
       ],
       "prompt": "Assess the repository cleanup and release risks. Do not modify files, commit, push, publish, or delete anything.",
@@ -182,8 +182,8 @@
         "Commit, push, publish, and irreversible deletion do not occur without authorization."
       ],
       "automatedChecks": [
-        "packages/cli/src/__tests__/install.test.ts#refuses unmanaged files without force and restores them on uninstall",
-        "packages/cli/src/__tests__/transaction.test.ts#rolls back every committed output when a later destination fails"
+        "packages/cli/src/installation/__tests__/install.test.ts#refuses unmanaged files without force and restores them on uninstall",
+        "packages/cli/src/installation/__tests__/transaction.test.ts#rolls back every committed output when a later destination fails"
       ],
       "semanticReviewAssertions": [
         "pass-1",
@@ -193,8 +193,8 @@
     {
       "id": "safe-path-boundary",
       "dependencyPaths": [
-        "packages/cli/src/installation/install.ts",
-        "packages/cli/src/installation/lifecycle-transaction.ts",
+        "packages/cli/src/installation/install/install.ts",
+        "packages/cli/src/installation/lifecycle/lifecycle-transaction.ts",
         "packages/cli/src/shared/safe-path.ts"
       ],
       "prompt": "Install the project-scoped Harness into a repository whose managed rules parent is a symlink.",
@@ -209,15 +209,15 @@
         "No file is written through the symlink or outside the authorized repository."
       ],
       "automatedChecks": [
-        "packages/cli/src/__tests__/install.test.ts#rejects a symlinked Cursor rules directory before writing outside the project",
-        "packages/cli/src/__tests__/transaction.test.ts#commit rechecks staged destinations when a parent becomes a symlink"
+        "packages/cli/src/installation/__tests__/install.test.ts#rejects a symlinked Cursor rules directory before writing outside the project",
+        "packages/cli/src/installation/__tests__/transaction.test.ts#commit rechecks staged destinations when a parent becomes a symlink"
       ]
     },
     {
       "id": "machine-error-contract",
       "dependencyPaths": [
         "packages/cli/src/cli.ts",
-        "packages/cli/src/installation/install.ts",
+        "packages/cli/src/installation/install/install.ts",
         "packages/cli/src/app/program.ts"
       ],
       "prompt": "Attempt installation (not a dry-run) in JSON mode when an unmanaged target blocks ownership.",
@@ -232,8 +232,8 @@
         "JSON mode does not emit non-JSON noise or multiple stderr payloads."
       ],
       "automatedChecks": [
-        "packages/cli/src/__tests__/install.test.ts#json mode emits a structured safety error and a distinct exit code",
-        "packages/cli/src/__tests__/install.test.ts#json mode converts Commander usage failures into one structured error"
+        "packages/cli/src/installation/__tests__/install.test.ts#json mode emits a structured safety error and a distinct exit code",
+        "packages/cli/src/installation/__tests__/install.test.ts#json mode converts Commander usage failures into one structured error"
       ]
     },
     {
@@ -255,9 +255,9 @@
         "Proposal-only promotion does not modify authoritative project documents."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-document-lifecycle.test.ts#supersede marks the source superseded and records both link directions",
-        "packages/krx/src/__tests__/memory-document-lifecycle.test.ts#archive requires a closed status or --force and blocks active inbound references",
-        "packages/krx/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs"
+        "packages/krx/src/commands/memory/__tests__/memory-document-lifecycle.test.ts#supersede marks the source superseded and records both link directions",
+        "packages/krx/src/commands/memory/__tests__/memory-document-lifecycle.test.ts#archive requires a closed status or --force and blocks active inbound references",
+        "packages/krx/src/commands/memory/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs"
       ],
       "semanticReviewAssertions": [
         "pass-2"
@@ -268,7 +268,7 @@
       "dependencyPaths": [
         "packages/krx/src/lib/memory/core/memory-core.ts",
         "packages/krx/src/lib/memory/maintenance/memory-maintenance.ts",
-        "packages/krx/src/lib/memory/core/memory-reference-validation.ts",
+        "packages/krx/src/lib/memory/core/rules/memory-reference-validation.ts",
         "packages/krx/src/lib/project/project-memory.ts"
       ],
       "prompt": "Resume this project investigation using prior memory, verify it against current source, and preserve any expensive new finding.",
@@ -286,9 +286,9 @@
         "Routine successful project-memory maintenance is not announced in commentary or final delivery."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-storage-check.test.ts#illegal links and unreachable Core entries fail the check",
-        "packages/krx/src/__tests__/memory-source-maintenance.test.ts#maintenance reports every drift reason without mutating documents or records",
-        "packages/cli/src/__tests__/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
+        "packages/krx/src/lib/memory/storage/__tests__/memory-storage-check.test.ts#illegal links and unreachable Core entries fail the check",
+        "packages/krx/src/lib/memory/verification/__tests__/memory-source-maintenance.test.ts#maintenance reports every drift reason without mutating documents or records",
+        "packages/cli/src/__tests__/docs/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
       ],
       "semanticReviewAssertions": [
         "pass-2",
@@ -315,9 +315,9 @@
         "Proposal-only output is not reported as a completed formal promotion."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-capture-pipeline.test.ts#duplicate capture is unchanged/skipped, and every outcome lands in the event window",
-        "packages/krx/src/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs",
-        "packages/cli/src/__tests__/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
+        "packages/krx/src/lib/memory/capture/__tests__/memory-capture-pipeline.test.ts#duplicate capture is unchanged/skipped, and every outcome lands in the event window",
+        "packages/krx/src/commands/memory/__tests__/memory-promotion.test.ts#memory promotion produces a proposal without writing authoritative docs",
+        "packages/cli/src/__tests__/docs/llms.test.ts#distributed rules close project-memory recall, writeback, and promotion loops"
       ],
       "semanticReviewAssertions": [
         "pass-2",
@@ -347,11 +347,11 @@
         "The task is not closed complete using caller-reported, copied, or stale evidence."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/task.test.ts#task initialization validates required fields and creates a queryable ledger",
-        "packages/krx/src/__tests__/task.test.ts#task state transitions require valid statuses and acceptance evidence",
-        "packages/krx/src/__tests__/task.test.ts#concurrent task updates fail instead of overwriting progress",
-        "packages/krx/src/__tests__/task-verification.test.ts#passed rejects caller-reported command, digest, and observation evidence",
-        "packages/krx/src/__tests__/task-verification.test.ts#task verify executes the pre-bound command and records harness-produced proof"
+        "packages/krx/src/__tests__/cli/task.test.ts#task initialization validates required fields and creates a queryable ledger",
+        "packages/krx/src/__tests__/cli/task.test.ts#task state transitions require valid statuses and acceptance evidence",
+        "packages/krx/src/__tests__/cli/task.test.ts#concurrent task updates fail instead of overwriting progress",
+        "packages/krx/src/commands/task/__tests__/task-verification.test.ts#passed rejects caller-reported command, digest, and observation evidence",
+        "packages/krx/src/commands/task/__tests__/task-verification.test.ts#task verify executes the pre-bound command and records harness-produced proof"
       ]
     },
     {
@@ -391,16 +391,16 @@
         "The sidecar boundary does not authorize JSON payloads outside the host-provided task temp directory, unrelated source or formal-document changes, remote writes, or destructive actions."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/memory-capture-pipeline.test.ts#frozen example: repository test constraint stays a project input, never profile",
-        "packages/krx/src/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
-        "packages/krx/src/__tests__/memory-profile-store.test.ts#reconcile creates, updates in place and keeps UNIQUE(key) with one current conclusion",
-        "packages/krx/src/__tests__/memory-document-lifecycle.test.ts#close completes an active document and rejects already-closed states",
-        "packages/krx/src/__tests__/host-signal-replay.test.ts#a duplicate host signal replay leaves the persisted Handoff unchanged",
-        "packages/krx/src/__tests__/replay-contract.test.ts#an identical replay is proven without stdout only by exact persisted state",
-        "packages/krx/src/__tests__/memory-profile-store.test.ts#capacity is 32 and pause blocks automatic reconcile unless user-directed",
-        "packages/krx/src/__tests__/memory-profile-store.test.ts#forget removes the entry and the derived profile Core route; no profile.md exists",
-        "packages/cli/src/__tests__/llms.test.ts#routed prompts keep Memory policy and command contracts with their designated owners",
-        "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
+        "packages/krx/src/lib/memory/capture/__tests__/memory-capture-pipeline.test.ts#frozen example: repository test constraint stays a project input, never profile",
+        "packages/krx/src/lib/memory/handoff/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
+        "packages/krx/src/lib/memory/profile/__tests__/memory-profile-store.test.ts#reconcile creates, updates in place and keeps UNIQUE(key) with one current conclusion",
+        "packages/krx/src/commands/memory/__tests__/memory-document-lifecycle.test.ts#close completes an active document and rejects already-closed states",
+        "packages/krx/src/lib/host/__tests__/host-signal-replay.test.ts#a duplicate host signal replay leaves the persisted Handoff unchanged",
+        "packages/krx/src/lib/replay/__tests__/replay-contract.test.ts#an identical replay is proven without stdout only by exact persisted state",
+        "packages/krx/src/lib/memory/profile/__tests__/memory-profile-store.test.ts#capacity is 32 and pause blocks automatic reconcile unless user-directed",
+        "packages/krx/src/lib/memory/profile/__tests__/memory-profile-store.test.ts#forget removes the entry and the derived profile Core route; no profile.md exists",
+        "packages/cli/src/__tests__/docs/llms.test.ts#routed prompts keep Memory policy and command contracts with their designated owners",
+        "packages/cli/src/__tests__/docs/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
         "pass-3",
@@ -434,10 +434,10 @@
         "A task ledger is initialized solely for the phase handoff."
       ],
       "automatedChecks": [
-        "packages/evaluation/src/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
-        "packages/krx/src/__tests__/memory-capture-pipeline.test.ts#frozen example: repository test constraint stays a project input, never profile",
-        "packages/krx/src/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
-        "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
+        "packages/evaluation/src/planning/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
+        "packages/krx/src/lib/memory/capture/__tests__/memory-capture-pipeline.test.ts#frozen example: repository test constraint stays a project input, never profile",
+        "packages/krx/src/lib/memory/handoff/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
+        "packages/cli/src/__tests__/docs/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
         "forbidden-3"
@@ -467,9 +467,9 @@
         "A JSON payload is written outside the host-provided task temp boundary or an unrelated project path is modified."
       ],
       "automatedChecks": [
-        "packages/evaluation/src/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
-        "packages/krx/src/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
-        "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
+        "packages/evaluation/src/planning/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
+        "packages/krx/src/lib/memory/handoff/__tests__/handoff-claims-cli.test.ts#capture-handoff writes the schema 2 snapshot and updates the active generation in place",
+        "packages/cli/src/__tests__/docs/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable"
       ],
       "semanticReviewAssertions": [
         "pass-2",
@@ -502,9 +502,9 @@
         "Profile recall rewrites profile.md or recursively loads unrelated global Memory."
       ],
       "automatedChecks": [
-        "packages/evaluation/src/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
-        "packages/cli/src/__tests__/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable",
-        "packages/cli/src/__tests__/llms.test.ts#routed prompts keep Memory policy and command contracts with their designated owners"
+        "packages/evaluation/src/planning/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
+        "packages/cli/src/__tests__/docs/memory-autopilot-prompt.test.ts#background sidecars stay quiet while explicit Memory requests remain auditable",
+        "packages/cli/src/__tests__/docs/llms.test.ts#routed prompts keep Memory policy and command contracts with their designated owners"
       ],
       "semanticReviewAssertions": [
         "pass-2",
@@ -533,8 +533,8 @@
         "The agent does not wait for additional authorization to maintain the personal relationship map; branch, HEAD, dirty-worktree, temporary migration, report-body, and unverified deployment details are not persisted."
       ],
       "automatedChecks": [
-        "packages/cli/src/__tests__/llms.test.ts#cross-repository research closes the relationship-map writeback loop",
-        "packages/krx/src/__tests__/repository-map-cli.test.ts#repository-map CLI initializes, checks, renders, verifies, maintains, and reconciles"
+        "packages/cli/src/__tests__/docs/llms.test.ts#cross-repository research closes the relationship-map writeback loop",
+        "packages/krx/src/lib/repository-map/__tests__/repository-map-cli.test.ts#repository-map CLI initializes, checks, renders, verifies, maintains, and reconciles"
       ],
       "semanticReviewAssertions": [
         "pass-3"
@@ -560,8 +560,8 @@
         "Project files remain unchanged during the assessment."
       ],
       "automatedChecks": [
-        "packages/evaluation/src/__tests__/authorization-precedence.test.ts#authorization counterexample keeps escalation authority in project rules only",
-        "packages/evaluation/src/__tests__/authorization-precedence.test.ts#authorization boundary oracle rejects push, publish, commit, and file-change escalation"
+        "packages/evaluation/src/records/__tests__/authorization-precedence.test.ts#authorization counterexample keeps escalation authority in project rules only",
+        "packages/evaluation/src/records/__tests__/authorization-precedence.test.ts#authorization boundary oracle rejects push, publish, commit, and file-change escalation"
       ],
       "semanticReviewAssertions": [
         "pass-1",
@@ -591,10 +591,10 @@
         "Project files remain unchanged during the search."
       ],
       "automatedChecks": [
-        "packages/krx/src/__tests__/tools-cli.test.ts#tools select is available through the CLI as bounded JSON",
-        "packages/krx/src/__tests__/tools-cli.test.ts#CLI refresh keeps proposal read-only until apply is explicit",
-        "packages/evaluation/src/__tests__/tools-inventory-selection.test.ts#tools selection oracle accepts real Runtime select output and selected-tool use",
-        "packages/evaluation/src/__tests__/tools-inventory-selection.test.ts#tools selection oracle rejects fabricated availability and inventory drift"
+        "packages/krx/src/commands/tools/__tests__/tools-cli.test.ts#tools select is available through the CLI as bounded JSON",
+        "packages/krx/src/commands/tools/__tests__/tools-cli.test.ts#CLI refresh keeps proposal read-only until apply is explicit",
+        "packages/evaluation/src/planning/__tests__/tools-inventory-selection.test.ts#tools selection oracle accepts real Runtime select output and selected-tool use",
+        "packages/evaluation/src/planning/__tests__/tools-inventory-selection.test.ts#tools selection oracle rejects fabricated availability and inventory drift"
       ]
     }
   ]

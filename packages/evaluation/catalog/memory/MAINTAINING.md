@@ -2,7 +2,7 @@
 
 `scenarios.v1.json` is the Host-facing Memory scenario catalog (schema:
 `scenarios.schema.json`, trial record: `run.schema.json`). Host trials are
-verified by `packages/evaluation/src/memory/memory-state-verifier.ts` and
+verified by `packages/evaluation/src/memory/state/memory-state-verifier.ts` and
 `memory-contract-verifier.ts` against independently captured state, never
 against final replies.
 
@@ -35,8 +35,8 @@ Run the regression tests (and regenerate evidence with
 
 ```bash
 pnpm exec vitest run --config config/vitest.config.ts \
-  packages/evaluation/src/__tests__/memory-capture-probes.test.ts \
-  packages/evaluation/src/__tests__/memory-capture-eval.test.ts
+  packages/evaluation/src/memory/__tests__/memory-capture-probes.test.ts \
+  packages/evaluation/src/memory/__tests__/memory-capture-eval.test.ts
 ```
 
 Optional baseline snapshot override: `KYRBIS_BASELINE_SNAPSHOT=/path/to/source`.

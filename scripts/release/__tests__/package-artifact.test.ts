@@ -14,9 +14,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterAll, beforeAll, test } from 'vitest';
 import { elementAt } from '../../../packages/evaluation/src/__tests__/helpers.js';
-import { readNpmPackageTarball } from '../npm-tarball.js';
-import { verifyPackageSmoke } from '../package-smoke.js';
-import { exerciseGlobalLauncher } from '../package-smoke-global.js';
+import { readNpmPackageTarball } from '../package/npm-tarball.js';
+import { verifyPackageSmoke } from '../package/package-smoke.js';
+import { exerciseGlobalLauncher } from '../package/package-smoke-global.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const packDirectory = mkdtempSync(join(tmpdir(), 'kyrbis-package-artifact-'));
@@ -227,7 +227,7 @@ test('default package smoke is fully offline and never invokes npm or the regist
     [
       '--import',
       'tsx',
-      join(root, 'scripts', 'release', 'package-smoke.ts'),
+      join(root, 'scripts', 'release', 'package', 'package-smoke.ts'),
       '--artifact',
       artifact,
     ],
@@ -251,7 +251,7 @@ test('explicit --online opt-in still attempts a real npm global install', () => 
     [
       '--import',
       'tsx',
-      join(root, 'scripts', 'release', 'package-smoke.ts'),
+      join(root, 'scripts', 'release', 'package', 'package-smoke.ts'),
       '--artifact',
       artifact,
       '--online',

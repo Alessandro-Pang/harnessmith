@@ -7,7 +7,7 @@
  */
 import { basename } from 'node:path';
 import { exactCommandTokens, parseSingleJsonObject } from '../scenarios/support/command-tokens.mjs';
-import { isMemoryAction } from './memory-catalog.ts';
+import { isMemoryAction } from './catalog/memory-catalog.ts';
 
 /**
  * One normalized command observation from a host turn.
@@ -122,7 +122,7 @@ function isSuccessfulCommand(item) {
  * never in text events or the final reply. The final response alone can never
  * establish persistence; only completed typed commands with a valid action count.
  * @param {readonly HostCommandEvidence[]} commands
- * @returns {{ action: import('./memory-catalog.ts').MemoryAction, reasonCode: string } | undefined}
+ * @returns {{ action: import('./catalog/memory-catalog.ts').MemoryAction, reasonCode: string } | undefined}
  */
 export function extractTypedWriterOutput(commands) {
   const candidates = commands

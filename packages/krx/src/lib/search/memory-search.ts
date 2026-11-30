@@ -18,9 +18,10 @@ import {
 import type { VerificationIdentity } from '../memory/verification/source-verification.js';
 import { effectiveVerificationState } from '../memory/verification/verification-state.js';
 import { assertNoHighConfidenceSecret } from '../security/secret-hygiene.js';
-import { memorySearchCacheKey } from './memory-search-contract.js';
-import { loadMemorySearchIndex, refreshMemorySearchIndex } from './memory-search-index.js';
-import { queryMemorySearchIndex } from './memory-search-query.js';
+import { SearchIndexUnavailable } from './index/search-index-contract.js';
+import { memorySearchCacheKey } from './memory/memory-search-contract.js';
+import { loadMemorySearchIndex, refreshMemorySearchIndex } from './memory/memory-search-index.js';
+import { queryMemorySearchIndex } from './memory/memory-search-query.js';
 import type {
   MemorySearchMatch,
   MemorySearchOptions,
@@ -28,10 +29,9 @@ import type {
   MemorySearchRetrieval,
   RawMatch,
   ScanOutcome,
-} from './memory-search-report.js';
-import { emptyScan, scanMemoryBodies } from './memory-search-scan.js';
+} from './memory/memory-search-report.js';
+import { emptyScan, scanMemoryBodies } from './memory/memory-search-scan.js';
 import { positiveInteger, type SearchMode } from './search.js';
-import { SearchIndexUnavailable } from './search-index-contract.js';
 
 /**
  * Schema 2 Memory search entry point (WP2 T02-02, design §4.2). A missing or

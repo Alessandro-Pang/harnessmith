@@ -44,14 +44,14 @@ jobs:
           mkdir .release-ci
           npm pack --json --ignore-scripts --pack-destination .release-ci
           node --import tsx scripts/release/release-version.ts ci-verify --artifact .release-ci/kyrbis-*.tgz --tag "${GITHUB_REF_NAME}"
-          node --import tsx scripts/release/package-smoke.ts --artifact .release-ci/kyrbis-*.tgz
+          node --import tsx scripts/release/package/package-smoke.ts --artifact .release-ci/kyrbis-*.tgz
       - name: Publish through npm Trusted Publishing
         env:
           HARNESS_RELEASE_WORKFLOW: '1'
         run: npx --yes npm@11.6.2 publish .release-ci/kyrbis-*.tgz --access public --registry=https://registry.npmjs.org/
       - name: Verify npm registry package
         run: >-
-          node --import tsx scripts/release/registry-verify.ts
+          node --import tsx scripts/release/registry/registry-verify.ts
           --package kyrbis
           --version "${GITHUB_REF_NAME#v}"
           --expected-artifact .release-ci/kyrbis-*.tgz

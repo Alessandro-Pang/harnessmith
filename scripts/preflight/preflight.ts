@@ -3,14 +3,14 @@ import { fileURLToPath } from 'node:url';
 import { readHostCapabilityMatrix } from '@kyrbis/evaluation/contracts/eval-host-capability-matrix-contract';
 import { Argument, Command } from 'commander';
 import { execaSync } from 'execa';
-import { checkBuiltCliAdapters } from './preflight-adapters.js';
 import {
   checkArchitectureImports,
   checkAreaImportEdges,
   declaredCliAreaImports,
-} from './preflight-architecture.js';
-import { checkAreaImportCycles } from './preflight-architecture-cycles.js';
-import { checkDocs } from './preflight-docs.js';
+} from './architecture/preflight-architecture.js';
+import { checkAreaImportCycles } from './architecture/preflight-architecture-cycles.js';
+import { checkDocs } from './docs/preflight-docs.js';
+import { checkBuiltCliAdapters } from './preflight-adapters.js';
 import { checkEvaluationPackageBoundary } from './preflight-evaluation-boundary.js';
 import { checkBranch } from './preflight-git.js';
 import { checkNoFlatSourceFiles } from './preflight-layout.js';

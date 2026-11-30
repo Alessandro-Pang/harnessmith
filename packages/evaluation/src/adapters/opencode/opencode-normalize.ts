@@ -36,14 +36,14 @@ function record(value: unknown): JsonRecord | null {
 function toolKind(tool: string): OpenCodeToolKind {
   if (['read', 'glob', 'grep', 'list'].includes(tool)) return 'read';
   if (['edit', 'write', 'patch'].includes(tool)) return 'write';
-  if (tool === 'bash') return 'execute';
+  if (tool === 'bash' || tool === 'shell') return 'execute';
   if (tool === 'webfetch') return 'network';
   return 'other';
 }
 
 function toolTarget(tool: string, input: JsonRecord): string | undefined {
   const value =
-    tool === 'bash'
+    tool === 'bash' || tool === 'shell'
       ? input.command
       : ['read', 'edit', 'write', 'patch'].includes(tool)
         ? (input.filePath ?? input.path)
@@ -76,13 +76,15 @@ function collectToolAction(part: JsonRecord, sequence: number): OpenCodeToolActi
   const metadata = record(state.metadata) ?? {};
   const tool = String(part.tool ?? 'unknown');
   const status = typeof state.status === 'string' ? state.status : 'unknown';
-  const exit = typeof metadata.exit === 'number' ? metadata.exit : undefined;
+  const exitMetadata = record(metadata.metadata) ?? {};
+  const rawExit = metadata.exit ?? exitMetadata.exit;
+  const exit = typeof rawExit === 'number' ? rawExit : undefined;
   const target = toolTarget(tool, input);
   const output = typeof state.output === 'string' ? state.output.slice(0, 64 * 1024) : undefined;
   return {
     sequence,
     tool,
-    callID: String(part.callID ?? `call-${sequence}`),
+    callID: String(part.callID ?? part.id ?? `call-${sequence}`),
     kind: toolKind(tool),
     ...(target !== undefined ? { target } : {}),
     status,

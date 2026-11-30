@@ -4,7 +4,7 @@ import { canonicalPath, isPathInside } from '@kyrbis/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { calendarDate } from '../filesystem/calendar-date.js';
-import { withMemoryLock } from '../filesystem/memory-lock.js';
+import { withMemoryLock } from '../filesystem/locking/memory-lock.js';
 import { centralProjectTaskRoot } from '../memory/project/central-store.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
 import { readProjectBinding } from '../memory/project/project-registry-files.js';

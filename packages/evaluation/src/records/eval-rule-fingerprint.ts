@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import type { NpmPackageTarball } from '../../../../scripts/release/npm-tarball.js';
+import type { NpmPackageTarball } from '../../../../scripts/release/package/npm-tarball.js';
 
 export interface RuleFingerprint {
   rulesSha256: string;
@@ -123,7 +123,6 @@ function worktreeRuleFiles(root: string): Map<string, Buffer> {
     ...filesUnder(join(root, 'dist')),
     join(root, 'template', 'entry', 'AGENTS.md'),
     join(root, 'template', 'skills', 'krx-harness', 'SKILL.md'),
-    ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'docs')),
     ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'docs')),
     join(root, 'template', 'skills', 'krx-harness', 'manifest.json'),
     ...filesUnder(join(root, 'template', 'skills', 'krx-harness', 'assets', 'data')),

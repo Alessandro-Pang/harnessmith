@@ -11,6 +11,8 @@ updated: 2026-11-28
 > 本文是内部设计提案，不是当前能力声明，也不替代 ADR。文中的新字段、命令和状态均为建议；只有经过独立 ADR、实现与相应证据后，才能转为公开契约。
 >
 > 调研基线：`develop@ba4642d14168` 加 2026-11-28 的未提交工作树。当前工作树不等于已发布版本；本文不使用历史 Memory 代替源码、schema、测试或正式文档。
+>
+> 历史状态注记（2026-11-30）：产品名与命令已由 ADR-0007 改为 Kyrbis/KRX，Runtime 已迁至 `packages/krx`，评测已收敛到 `packages/evaluation`，Task 当前只接受 schemaVersion 4。本文的 Harnessmith、`packages/harness`、Task v3、`evals/` 与 `scripts/evaluation/` 均为基线时代的规划输入；多数实施项由后续 final-optimization-plan 承接，不得把本文的“当前事实源”表当作当前布局。
 
 ## 0. 执行摘要
 

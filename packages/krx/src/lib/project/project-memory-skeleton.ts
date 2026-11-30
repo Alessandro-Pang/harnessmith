@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { assertSafePath, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { withMemoryLock } from '../filesystem/memory-lock.js';
+import { withMemoryLock } from '../filesystem/locking/memory-lock.js';
 import { maximumMemoryDocumentBytes } from '../memory/core/memory-path.js';
 import { centralProjectMemoryRoot } from '../memory/project/central-store.js';
 import { readProjectBinding } from '../memory/project/project-registry-files.js';

@@ -9,7 +9,7 @@ import { KyrbisError } from '../shared/errors.js';
 import { harnessTemplateRoot } from '../shared/package-metadata.js';
 import type { Adapter } from '../shared/types.js';
 import { withTemporaryWorkspace } from '../temporary-resources/temporary-resource.js';
-import { installationRenderer } from './install-template.js';
+import { installationRenderer } from './install/install-template.js';
 
 const skillsCli = createRequire(import.meta.url).resolve('skills/bin/cli.mjs');
 

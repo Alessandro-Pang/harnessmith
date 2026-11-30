@@ -9,8 +9,8 @@ import inventorySchema from '../../../../../template/skills/krx-harness/assets/s
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { withExclusiveDirectoryLock } from '../filesystem/exclusive-lock.js';
-import { withUserDataCoordinationLocks } from '../filesystem/user-data-lock.js';
+import { withExclusiveDirectoryLock } from '../filesystem/locking/exclusive-lock.js';
+import { withUserDataCoordinationLocks } from '../filesystem/locking/user-data-lock.js';
 import { assertMatchesSchema, compileJsonSchema } from '../schema/assert-json-schema.js';
 import { assertNoHighConfidenceSecretInValue } from '../security/secret-hygiene.js';
 import type { ToolContext, ToolInventory, ToolInventoryRecord } from './model.js';

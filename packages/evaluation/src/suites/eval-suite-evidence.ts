@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { readMemoryEvaluationRecords } from '../memory/memory-report.js';
 import type { HostEvalScenarioResult } from '../planning/eval-runner.js';
 import { validateEvaluationRecords } from '../records/eval-records.js';
+import { toPosixPath } from '../support/portable-path.js';
 import { caseFingerprint } from './eval-case-fingerprints.js';
 import { scoreCaseRecord } from './eval-case-scorer.js';
 import { baseEvidenceKindsFor } from './eval-evidence-kinds.js';
@@ -29,6 +30,7 @@ export function attemptDirectory(
 }
 
 export function readSuiteArtifact(root: string, path: string): Buffer {
+  path = toPosixPath(path);
   const target = resolve(root, path);
   const rel = relative(root, target);
   if (isAbsolute(path) || rel.startsWith('..') || isAbsolute(rel))
@@ -51,7 +53,7 @@ export function collectSuiteArtifacts(root: string): SuiteArtifact[] {
       const target = join(directory, entry.name);
       if (entry.isDirectory()) visit(target, depth + 1);
       else {
-        const path = relative(root, target);
+        const path = toPosixPath(relative(root, target));
         const content = readSuiteArtifact(root, path);
         total += content.length;
         if (artifacts.length >= 10000 || total > 256 * 1024 * 1024)
@@ -66,9 +68,7 @@ export function collectSuiteArtifacts(root: string): SuiteArtifact[] {
 
 function recordPaths(root: string): string[] {
   return collectSuiteArtifacts(root)
-    .filter((artifact) =>
-      ['run.json', 'result.json'].includes(artifact.path.split('/').at(-1) ?? ''),
-    )
+    .filter((artifact) => ['run.json', 'result.json'].includes(basename(artifact.path)))
     .map((artifact) => artifact.path);
 }
 
@@ -100,7 +100,7 @@ export function bindCaseEvidence(
     const recordPath = records[0];
     if (records.length !== 1 || !recordPath)
       throw new Error('case requires exactly one final run record');
-    const recordRef = relative(root, join(directory, recordPath));
+    const recordRef = toPosixPath(relative(root, join(directory, recordPath)));
     const bytes = readSuiteArtifact(root, recordRef);
     const record = JSON.parse(bytes.toString('utf8'));
     const outcome = entry.family === 'behavior' ? record.verdict?.outcome : record.outcome;
@@ -142,7 +142,7 @@ export function bindCaseEvidence(
     }
     const recordDirectory = dirname(join(directory, recordPath));
     const scoredOutcome = scoreCaseRecord(entry, record, (path) =>
-      readSuiteArtifact(root, relative(root, join(recordDirectory, path))),
+      readSuiteArtifact(root, toPosixPath(relative(root, join(recordDirectory, path)))),
     );
     if (scoredOutcome !== outcome || scoredOutcome !== result.outcome) {
       throw new Error('independent case scorer disagrees with the Adapter or evidence record');

@@ -102,7 +102,7 @@ test('release helpers preserve exact CLI and risk-acceptance contracts in an iso
   );
   const script = `
 import { releaseOptions } from './scripts/release/release-publish-options.ts';
-import { loadReleaseRiskAcceptance } from './scripts/release/release-risk-acceptance.ts';
+import { loadReleaseRiskAcceptance } from './scripts/release/risk/release-risk-acceptance.ts';
 let duplicateError = '';
 try {
   releaseOptions(['--package-artifact', 'first.tgz', '--package-artifact', 'second.tgz']);

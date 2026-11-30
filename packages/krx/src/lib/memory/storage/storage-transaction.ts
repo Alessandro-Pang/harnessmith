@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Runtime } from '../../../types.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { readProjectRemoteUrls } from '../../workspace/project-remotes.js';
 import {
   centralProjectMemoryRoot,

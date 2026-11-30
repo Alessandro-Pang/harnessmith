@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import { basename } from 'node:path';
 import { assertSafePath, canonicalPath } from '@kyrbis/shared/filesystem/path';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import {
   type BackupStore,
   backupRegistryRoot,

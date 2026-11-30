@@ -3,7 +3,7 @@ import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema
 import { isPathInside } from '@kyrbis/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Runtime } from '../../../types.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import {
   centralProjectMemoryRoot,
   centralProjectTaskRoot,

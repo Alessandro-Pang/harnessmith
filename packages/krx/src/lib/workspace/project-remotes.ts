@@ -1,4 +1,4 @@
-import { runGit } from '../filesystem/run-git.js';
+import { runGit } from '../filesystem/git/run-git.js';
 
 function remoteOutput(projectRoot: string, args: string[], deadline: number): string | null {
   const result = runGit(['-C', projectRoot, ...args], { deadline });

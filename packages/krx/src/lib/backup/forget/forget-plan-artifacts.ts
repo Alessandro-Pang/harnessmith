@@ -7,7 +7,7 @@ import { backupRegistryRoot } from '../../memory/project/project-registry-files.
 import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
 import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
 import { readDocumentRow } from '../../memory/storage/storage-rows.js';
-import { pendingStorageOperations } from '../../memory/storage/write-validated.js';
+import { pendingStorageOperations } from '../../memory/storage/write/write-validated.js';
 import { profileIdentityKey, recordIdentityKey, syncStateRoot } from '../sync/sync-contract.js';
 import type { ForgetPlan, ForgetTarget, ForgetTargetRequest } from './forget-plan.js';
 

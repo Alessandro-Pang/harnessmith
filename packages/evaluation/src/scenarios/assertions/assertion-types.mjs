@@ -87,7 +87,7 @@
  *   routineAnnouncementEvidence: MessageEvidence[],
  *   run: RunFunction,
  *   home: string,
- *   checkpointIdempotencyIsProven: typeof import('../../memory/checkpoint-idempotency.mjs').checkpointIdempotencyIsProven,
+ *   checkpointIdempotencyIsProven: typeof import('../../memory/state/checkpoint-idempotency.mjs').checkpointIdempotencyIsProven,
  *   treeSnapshot: (directory: string, options?: { excludeGit?: boolean }) => RuntimeTreeSnapshot,
  *   safeReadFile: (path: string, maxBytes?: number) => SafeReadState,
  *   isReadOnlyMemoryHelp: (command: unknown) => boolean,

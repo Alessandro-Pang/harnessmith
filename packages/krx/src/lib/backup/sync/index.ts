@@ -1,8 +1,8 @@
 export {
   applyGlobalBackupSync,
   applyProjectBackupSync,
-} from './sync-apply.js';
+} from './apply/sync-apply.js';
 export {
   planGlobalBackupSync,
   planProjectBackupSync,
-} from './sync-plan.js';
+} from './plan/sync-plan.js';

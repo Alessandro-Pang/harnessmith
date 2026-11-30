@@ -9,8 +9,8 @@ import {
 } from '../contract/workflow-relations.js';
 import { listFiles } from '../filesystem/file-discovery.js';
 import { centralProjectTaskRoot } from '../memory/project/central-store.js';
+import { readStorageBody } from '../memory/storage/check/storage-check.js';
 import { parseBodyDocument } from '../memory/storage/memory-digest.js';
-import { readStorageBody } from '../memory/storage/storage-check.js';
 import {
   type DocumentRow,
   readDocumentRow,

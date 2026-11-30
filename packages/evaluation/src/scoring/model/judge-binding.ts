@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { buildSemanticJudgePrompt } from '../../judges/semantic-review.js';
+import { evaluationPackageRoot } from '../../support/repository-root.js';
 import type { CalibrationSet, JudgeRubric } from './calibration.js';
 
 export type JudgeModelParameters = Record<string, string | number | boolean>;
@@ -27,7 +27,7 @@ export type JudgeBinding = {
   calibrationSetSha256: string;
 };
 
-const packageRoot = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
+const packageRoot = evaluationPackageRoot;
 const judgeEvidenceSchemaPath = join(
   packageRoot,
   'judges',
@@ -39,7 +39,7 @@ const judgeEvidenceSchemaPath = join(
 const implementationSources = [
   'src/judges/semantic-review.ts',
   'src/judges/judge-run.ts',
-  'src/adapters/codex/judge.ts',
+  'src/adapters/codex/scenario/judge.ts',
   'src/scoring/model/semantic-judge.ts',
 ];
 

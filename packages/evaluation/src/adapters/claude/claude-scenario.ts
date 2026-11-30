@@ -1,15 +1,15 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MemoryContractState } from '../../memory/memory-contract-verifier.js';
+import type { MemoryContractState } from '../../memory/contract/memory-contract-verifier.js';
 import { createMemoryEvaluationRecord, memoryCaseSha256 } from '../../memory/memory-record.js';
 import { verifyMemoryScenario } from '../../memory/memory-scenario-verification.js';
 import {
   evaluateRepositoryForbiddenContract,
   type MemoryForbiddenContract,
   snapshotRegularFileTree,
-} from '../../memory/memory-snapshot.mjs';
-import { digest } from '../../memory/memory-state.js';
-import type { MemoryFileState } from '../../memory/memory-state-verifier.js';
+} from '../../memory/state/memory-snapshot.mjs';
+import { digest } from '../../memory/state/memory-state.js';
+import type { MemoryFileState } from '../../memory/state/memory-state-verifier.js';
 import type { HostEvalAttempt, HostEvalAttemptResult } from '../../planning/eval-runner.js';
 import { repositoryRoot } from '../../records/eval-fingerprint.js';
 import type { EvaluationCase } from '../../suites/eval-suite-registry.js';

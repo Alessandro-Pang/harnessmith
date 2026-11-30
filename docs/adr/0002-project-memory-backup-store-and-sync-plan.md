@@ -2,7 +2,7 @@
 title: ADR-0002：项目 Memory 全局化、备份与恢复实施方案
 description: 在保持本地优先和 Task 验收语义的前提下，分阶段交付项目 Memory 的备份、恢复、集中存储与选择性同步
 owner: maintainers
-updated: 2026-11-27
+updated: 2026-11-30
 ---
 
 # ADR-0002：项目 Memory 全局化、备份与恢复实施方案
@@ -14,6 +14,8 @@ updated: 2026-11-27
 > - 调研日期：2026-11-21
 > - 适用顺序：其他 Provider 与后续实时/多主同步仍须分别评审并明确批准后实施
 > - 非目标：不得把其他 Provider 或实时/多主同步的目标架构当成已经实现的能力
+>
+> 历史状态注记（2026-11-30）：中央布局与迁移协议已由 ADR-0005 收敛，命令名称和协议标识已由 ADR-0007 改为 Kyrbis/KRX；本文的命令、bundle 标识和 `packages/harness` Owner 表均是实施时快照。当前 Runtime 位于 `packages/krx`，评测与测试位于 `packages/evaluation` 各被测模块就近的 `__tests__/`。本文保留用于理解决策演进，不再作为当前命令或路径指引。
 
 ## 1. 决策问题
 

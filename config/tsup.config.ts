@@ -22,6 +22,7 @@ export default defineConfig([
       'packages/cli/src/adoption/*.ts',
       'packages/cli/src/diagnostics/*.ts',
       'packages/cli/src/installation/*.ts',
+      'packages/cli/src/installation/{install,lifecycle,records}/*.ts',
       'packages/cli/src/portable-config/*.ts',
       'packages/cli/src/presentation/*.ts',
       'packages/cli/src/setup/*.ts',

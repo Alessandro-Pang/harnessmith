@@ -19,7 +19,7 @@ import { boundedAll, openStorageDb, storageQueryRowLimit } from '../memory/stora
 import { detectStorageLayout } from '../memory/storage/storage-layout.js';
 import { queryDocumentRows } from '../memory/storage/storage-query.js';
 import type { DocumentRow } from '../memory/storage/storage-rows.js';
-import { pendingStorageOperations } from '../memory/storage/write-validated.js';
+import { pendingStorageOperations } from '../memory/storage/write/write-validated.js';
 
 export {
   type BootstrapRecommendation,

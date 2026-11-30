@@ -3,6 +3,13 @@ import { classifyMemoryDocument } from '../contract/memory-fact-semantics.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
 import { assertNoHighConfidenceSecret } from '../security/secret-hygiene.js';
 import {
+  fileKey,
+  type LoadedIndex,
+  SearchIndexUnavailable,
+  searchScopeHash,
+} from './index/search-index-contract.js';
+import { loadCurrentIndex, refreshSearchIndex } from './index/search-index-store.js';
+import {
   boundedLine,
   positiveInteger,
   type SearchMode,
@@ -13,16 +20,9 @@ import {
   searchText,
 } from './search.js';
 import { type SearchBackendResult, searchBackend } from './search-backend.js';
-import {
-  fileKey,
-  type LoadedIndex,
-  SearchIndexUnavailable,
-  searchScopeHash,
-} from './search-index-contract.js';
-import { loadCurrentIndex, refreshSearchIndex } from './search-index-store.js';
 import { tokenizeSearchText } from './search-tokenizer.js';
 
-export { searchIndexPath } from './search-index-contract.js';
+export { searchIndexPath } from './index/search-index-contract.js';
 
 function deterministicResults(results: SearchBackendResult[]): SearchBackendResult[] {
   return results.sort(

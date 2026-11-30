@@ -1,9 +1,9 @@
 import { readProfileEntries } from '../../memory/profile/profile-store.js';
 import { canonicalJsonFile } from '../../memory/storage/canonical-json.js';
+import { readStorageBody } from '../../memory/storage/check/storage-check.js';
 import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
 import { parseBodyDocument } from '../../memory/storage/memory-digest.js';
 import { type MemoryNamespace, projectNamespace } from '../../memory/storage/memory-identity.js';
-import { readStorageBody } from '../../memory/storage/storage-check.js';
 import { boundedAll } from '../../memory/storage/storage-db.js';
 import { type DocumentRow, metadataWithSources } from '../../memory/storage/storage-rows.js';
 import {

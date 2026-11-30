@@ -1,8 +1,8 @@
 import { join, resolve } from 'node:path';
-import { gitRoot } from '../../lib/filesystem/git.js';
+import { gitRoot } from '../../lib/filesystem/git/git.js';
 import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
+import type { MemorySearchReport } from '../../lib/search/memory/memory-search-report.js';
 import { searchMemoryStorage } from '../../lib/search/memory-search.js';
-import type { MemorySearchReport } from '../../lib/search/memory-search-report.js';
 import {
   outputSearch,
   positiveInteger,

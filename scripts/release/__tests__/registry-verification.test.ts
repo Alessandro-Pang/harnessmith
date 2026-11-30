@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { candidateArtifact } from '../../../packages/evaluation/src/__tests__/run-fixture.js';
-import { readNpmPackageTarball } from '../npm-tarball.js';
+import { readNpmPackageTarball } from '../package/npm-tarball.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 
@@ -139,7 +139,7 @@ test('registry verification validates metadata, downloaded bytes, and isolated s
     [
       '--import',
       'tsx',
-      'scripts/release/registry-verify.ts',
+      'scripts/release/registry/registry-verify.ts',
       '--package',
       'kyrbis',
       '--version',
@@ -213,7 +213,7 @@ test('registry verification reports bounded propagation failure with a stable co
     [
       '--import',
       'tsx',
-      'scripts/release/registry-verify.ts',
+      'scripts/release/registry/registry-verify.ts',
       '--package',
       'kyrbis',
       '--version',
@@ -276,7 +276,7 @@ for (const [mode, expectedCode] of [
       [
         '--import',
         'tsx',
-        'scripts/release/registry-verify.ts',
+        'scripts/release/registry/registry-verify.ts',
         '--package',
         'kyrbis',
         '--version',

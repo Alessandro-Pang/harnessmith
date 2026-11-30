@@ -4,7 +4,7 @@ description: Local development, quality checks, and the release process for the 
 owner: maintainers
 audience: maintainers
 status: active
-updated: 2026-09-05
+updated: 2026-11-30
 lang: en
 ---
 
@@ -57,7 +57,7 @@ The recommended order is:
 
 ```bash
 pnpm run docs:check
-pnpm exec vitest run --config config/vitest.config.ts packages/cli/src/__tests__/docs-site.test.ts
+pnpm exec vitest run --config config/vitest.config.ts packages/cli/src/__tests__/docs/docs-site.test.ts
 pnpm run lint:md
 pnpm run preflight
 ```

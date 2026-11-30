@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { parse } from 'yaml';
-import { withExclusiveDirectoryLock } from '../../lib/filesystem/exclusive-lock.js';
-import { withUserDataCoordinationLocks } from '../../lib/filesystem/user-data-lock.js';
+import { withExclusiveDirectoryLock } from '../../lib/filesystem/locking/exclusive-lock.js';
+import { withUserDataCoordinationLocks } from '../../lib/filesystem/locking/user-data-lock.js';
 import {
   maintainRepositoryMap,
   type RepositoryVerificationState,

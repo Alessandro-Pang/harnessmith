@@ -1,5 +1,5 @@
+import type { MemoryAction } from '../../memory/catalog/memory-catalog.js';
 import { extractTypedWriterOutput, type HostCommandEvidence } from '../../memory/host-evidence.mjs';
-import type { MemoryAction } from '../../memory/memory-catalog.js';
 import type { ClaudeTurnEvidence } from './claude-normalize.js';
 
 export interface ClaudeTypedWriterOutput {

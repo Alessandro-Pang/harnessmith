@@ -12,7 +12,7 @@ import {
 import { join } from 'node:path';
 import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { modeMatches } from '../../filesystem/portable-mode.js';
 import { memorySchemaVersion } from './memory-identity.js';
 import { createStorageDb, openStorageDb, storageDbPath } from './storage-db.js';

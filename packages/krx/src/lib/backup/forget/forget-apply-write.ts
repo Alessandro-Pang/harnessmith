@@ -10,7 +10,10 @@ import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
 import { withImmediateTransaction } from '../../memory/storage/storage-db.js';
 import { fsyncDirectory } from '../../memory/storage/storage-layout.js';
 import { metadataWithSources, readDocumentRow } from '../../memory/storage/storage-rows.js';
-import { newOperationId, writeValidatedDocument } from '../../memory/storage/write-validated.js';
+import {
+  newOperationId,
+  writeValidatedDocument,
+} from '../../memory/storage/write/write-validated.js';
 import { verificationRecordPath } from '../../memory/verification/verification-store.js';
 import type { DeletionControlEntry } from '../bundle/backup-contract.js';
 import { readSyncBase, writeSyncBase } from '../sync/sync-base.js';

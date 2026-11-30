@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { execaSync } from 'execa';
-import { describeInstall } from '../installation/records.js';
+import { describeInstall } from '../installation/records/records.js';
 import { firstValuePreview } from '../shared/first-value.js';
 import { templateRoot } from '../shared/package-metadata.js';
 import { stateDefinitions } from '../shared/state-definitions.js';

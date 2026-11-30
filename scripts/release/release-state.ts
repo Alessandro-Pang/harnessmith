@@ -9,18 +9,18 @@ import {
   requiredEvaluationAdapters,
 } from '@kyrbis/evaluation/records/eval-fingerprint';
 import writeFileAtomic from 'write-file-atomic';
-import { readNpmPackageTarball } from './npm-tarball.js';
+import { readNpmPackageTarball } from './package/npm-tarball.js';
 import {
   evaluationMatrix,
   releaseEvaluationEvidenceIsValid,
 } from './release-evaluation-evidence.js';
-import { releaseRiskAcceptanceIsValid } from './release-risk-validation.js';
+import { releaseRiskAcceptanceIsValid } from './risk/release-risk-validation.js';
 
 export {
   evaluationMatrix,
   releaseEvaluationEvidenceIsValid,
 } from './release-evaluation-evidence.js';
-export { releaseRiskAcceptanceIsValid } from './release-risk-validation.js';
+export { releaseRiskAcceptanceIsValid } from './risk/release-risk-validation.js';
 
 export interface ReleaseState {
   schemaVersion: 5;

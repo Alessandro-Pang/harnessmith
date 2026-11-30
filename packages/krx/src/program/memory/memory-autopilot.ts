@@ -11,7 +11,7 @@ import {
   type CommandPayloadSchema,
   executeCommandPayload,
   resolveCommandPayload,
-} from '../../lib/filesystem/command-payload.js';
+} from '../../lib/filesystem/command/command-payload.js';
 import type { Io, Runtime } from '../../types.js';
 import type { CommandRunner } from '../types.js';
 import { registerHandoffClaimCommands } from './memory-handoff-claims.js';

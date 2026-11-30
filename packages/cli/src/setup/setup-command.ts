@@ -1,4 +1,4 @@
-import { installWithSkills } from '../installation/installation-workflow.js';
+import { installWithSkills } from '../installation/install/installation-workflow.js';
 import {
   confirmSetup,
   finishInteractive,

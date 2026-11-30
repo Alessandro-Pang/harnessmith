@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { gitVersion } from '../../lib/filesystem/git.js';
+import { gitVersion } from '../../lib/filesystem/git/git.js';
 import { detectStorageLayout } from '../../lib/memory/storage/storage-layout.js';
 import type { Io, Runtime } from '../../types.js';
 

@@ -5,11 +5,11 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isMemoryAction } from '../memory-catalog.ts';
+import { isMemoryAction } from '../catalog/memory-catalog.ts';
 import {
   evaluateRepositoryForbiddenContract,
   snapshotRegularFileTree,
-} from '../memory-snapshot.mjs';
+} from '../state/memory-snapshot.mjs';
 
 /**
  * @param {ReturnType<typeof import('./memory-scenario-setup.mjs').prepareMemoryScenario>} setup

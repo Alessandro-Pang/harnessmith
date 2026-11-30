@@ -1,4 +1,4 @@
-import { checkpointIdempotencyIsProven } from '../../memory/checkpoint-idempotency.mjs';
+import { checkpointIdempotencyIsProven } from '../../memory/state/checkpoint-idempotency.mjs';
 import { auditScenarioBoundaries } from '../assertions/assertion-boundary-audit.mjs';
 import {
   collectChangedPaths,

@@ -7,9 +7,9 @@
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseMemoryCheckOutput } from './contract/memory-check-verifier.js';
 import type { HostCommandEvidence } from './host-evidence.mjs';
-import { parseMemoryCheckOutput } from './memory-check-verifier.js';
-import { digest } from './memory-state.js';
+import { digest } from './state/memory-state.js';
 
 export type RedactEvidence = (text: string) => string;
 

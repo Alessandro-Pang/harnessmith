@@ -5,26 +5,27 @@
  * supply normalized turn signals, command evidence, and typed-writer
  * observations; auth/env/session differences stay adapter-side.
  */
-import { type HostCommandEvidence, verifyStatusReportEvidence } from './host-evidence.mjs';
-import type { MemoryAction, MemoryScenario } from './memory-catalog.js';
+
+import type { MemoryAction, MemoryScenario } from './catalog/memory-catalog.js';
 import {
   type MemoryContract,
   type MemoryContractResult,
   type MemoryContractState,
   verifyMemoryContract,
-} from './memory-contract-verifier.js';
+} from './contract/memory-contract-verifier.js';
+import { type HostCommandEvidence, verifyStatusReportEvidence } from './host-evidence.mjs';
 import {
   identityRedaction,
   type RedactEvidence,
   runMemoryCheckVerifier,
   writeCommandEvidenceArtifact,
 } from './memory-scenario-artifacts.js';
-import type { MemoryForbiddenContract } from './memory-snapshot.mjs';
+import type { MemoryForbiddenContract } from './state/memory-snapshot.mjs';
 import {
   type MemoryFileState,
   type MemoryVerificationResult,
   verifyMemoryState,
-} from './memory-state-verifier.js';
+} from './state/memory-state-verifier.js';
 
 /** Normalized per-turn signal; `completed` is true only with proof of completion. */
 interface MemoryTurnSignal {

@@ -38,6 +38,6 @@
     "vitest": "4.1.11"
   },
   "scripts": {
-    "test": "pnpm --dir ../.. exec vitest run --config config/vitest.config.ts packages/evaluation/src/__tests__"
+    "test": "pnpm --dir ../.. exec vitest run --config config/vitest.config.ts packages/evaluation/src"
   }
 }

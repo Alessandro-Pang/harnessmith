@@ -4,8 +4,8 @@ import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { withExclusiveDirectoryLock } from '../filesystem/exclusive-lock.js';
-import { withUserDataCoordinationLocks } from '../filesystem/user-data-lock.js';
+import { withExclusiveDirectoryLock } from '../filesystem/locking/exclusive-lock.js';
+import { withUserDataCoordinationLocks } from '../filesystem/locking/user-data-lock.js';
 import { sha256Text } from '../memory/storage/canonical-json.js';
 import {
   type HostSignalCheckpoint,

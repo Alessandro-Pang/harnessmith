@@ -1,7 +1,7 @@
 import { lstatSync, rmSync } from 'node:fs';
 import { assertSafePath, canonicalPath } from '@kyrbis/shared/filesystem/path';
 import { sameJsonValue } from '../../contract/json-identity.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import {
   backupRegistryRoot,
   bindingPath,

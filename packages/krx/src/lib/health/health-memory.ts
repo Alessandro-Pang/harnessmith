@@ -1,7 +1,7 @@
 import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import type { Runtime } from '../../types.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
-import { storageCheck } from '../memory/storage/storage-check.js';
+import { storageCheck } from '../memory/storage/check/storage-check.js';
 import { detectStorageLayout } from '../memory/storage/storage-layout.js';
 import type { HealthCheck } from './health-types.js';
 

@@ -11,7 +11,7 @@ import projectStoreManifestSchema from '../../../../../../template/skills/krx-ha
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Runtime } from '../../../types.js';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { assertMatchesSchema, compileJsonSchema } from '../../schema/assert-json-schema.js';
 import { ensureBackupStore, readProjectIdentity } from './project-binding.js';
 

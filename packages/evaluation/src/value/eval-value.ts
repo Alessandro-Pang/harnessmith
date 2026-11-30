@@ -1,14 +1,14 @@
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
-import { armCapabilities } from './value-arms.js';
-import { loadValueContract } from './value-contract.js';
-import { planValueTrials } from './value-plan.js';
+import { loadValueContract } from './contract/value-contract.js';
+import { armCapabilities } from './execution/value-arms.js';
+import { planValueTrials } from './execution/value-plan.js';
 import {
   executeValueReport,
   executeValueRun,
   type ValueReportOptions,
   type ValueRunOptions,
-} from './value-run.js';
+} from './execution/value-run.js';
 
 export function valueDigestPayload() {
   const contract = loadValueContract();

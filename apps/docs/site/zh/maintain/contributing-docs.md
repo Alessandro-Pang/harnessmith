@@ -4,7 +4,7 @@ description: 文档站点的本地开发、质量检查与发布流程
 owner: maintainers
 audience: maintainers
 status: active
-updated: 2026-09-05
+updated: 2026-11-30
 ---
 
 # 文档贡献
@@ -48,7 +48,7 @@ pnpm run docs:preview
 
 ```bash
 pnpm run docs:check
-pnpm exec vitest run --config config/vitest.config.ts packages/cli/src/__tests__/docs-site.test.ts
+pnpm exec vitest run --config config/vitest.config.ts packages/cli/src/__tests__/docs/docs-site.test.ts
 pnpm run lint:md
 pnpm run preflight
 ```

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import type { Runtime } from '../../../types.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import {
   backupRegistryRoot,
   readProjectBinding,

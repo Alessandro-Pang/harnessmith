@@ -1,6 +1,6 @@
 import { readProfileEntry } from '../../memory/profile/profile-store.js';
+import { documentConsistencyIssues } from '../../memory/storage/check/storage-check.js';
 import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
-import { documentConsistencyIssues } from '../../memory/storage/storage-check.js';
 import { readDocumentRow } from '../../memory/storage/storage-rows.js';
 import type { SyncResourceProposal } from './sync-contract.js';
 

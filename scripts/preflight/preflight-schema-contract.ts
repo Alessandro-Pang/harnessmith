@@ -1,6 +1,9 @@
 import { dirname, join, resolve } from 'node:path';
-import { openSources } from './preflight-architecture.js';
-import { moduleSpecifiers, normalizeArchitecturePath } from './preflight-architecture-ast.js';
+import { openSources } from './architecture/preflight-architecture.js';
+import {
+  moduleSpecifiers,
+  normalizeArchitecturePath,
+} from './architecture/preflight-architecture-ast.js';
 
 type Check = (condition: unknown, message: string) => void;
 

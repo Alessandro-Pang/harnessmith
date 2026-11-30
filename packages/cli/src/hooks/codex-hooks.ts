@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath, isSymlink } from '@kyrbis/shared/filesystem/path';
-import { lifecycleTransaction } from '../installation/lifecycle-transaction.js';
+import { lifecycleTransaction } from '../installation/lifecycle/lifecycle-transaction.js';
 import { withScopeLocks } from '../installation/operation-lock.js';
 import { KyrbisError } from '../shared/errors.js';
 import { removeExact } from '../shared/files.js';

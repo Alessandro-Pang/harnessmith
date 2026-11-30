@@ -4,7 +4,7 @@ description: Distinguish repository verification, real host evaluation, record g
 owner: maintainers
 audience: users-and-maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-30
 lang: en
 ---
 
@@ -89,9 +89,10 @@ as model failures or passes; a missing fixture remains missing until an independ
 per-scenario budget is capped at 15 minutes and the whole-suite budget at 60 minutes; a transport failure is
 automatically retried at most once, so the total number of attempts never exceeds two. `eval:validate` rejects
 records that exceed budgets, exceed the retry limit, or whose termination conflicts with the result category. The
-current implementation also provides dependency-scoped incremental selection, a host-neutral runner, and an explicit
-process transport for the currently required host, Codex; CI authentication and transports for other third-party
-hosts remain to be delivered by later integrations.
+current implementation also provides dependency-scoped incremental selection, a host-neutral runner, and HostAdapters.
+Codex uses the complete unified suite; Claude Code and OpenCode reuse the same scenarios, records, and independent
+verifiers for explicitly declared Core subsets. Other hosts remain not-measured: authentication and real-run evidence
+cannot be inferred from the presence of an Adapter.
 
 **Incremental selection and dependency binding.** Each scenario declares `dependencyPaths` that can affect its
 behavior, and the fingerprint binds those files as a separate `dependencySha256`; the global `rulesSha256` continues
@@ -131,7 +132,7 @@ behavior, tool action counts, and elapsed time; current records have no stable t
 written as `not-measured`. This comparison reduces manual side-by-side errors, but it does not start hosts, generate
 evidence, or replace the release gate or manual semantic review.
 
-**Grading release evidence.** The current release gate accepts only a complete, fresh schema v2
+**Grading release evidence.** The current release gate accepts only a complete, fresh schema v3
 `suite-summary.json` whose candidate SHA-256 and evaluator-contract digest match the current release.
 Legacy `run.json` validation, `eval:plan` selections, `eval:compare` reports, and inherited cells remain
 useful diagnostics but cannot become a current release pass. `infra-blocked`, `infra-inconclusive`,
@@ -158,7 +159,7 @@ toward passing coverage; a risk exception does not convert a blocked result into
 ## What `eval:validate` and `eval:gate` can prove
 
 `eval:validate` checks behavior `run.json` records for diagnostic integrity. The release gate requires a complete
-schema v2 `suite-summary.json`, checks its candidate package SHA-256 and evaluator-contract digest, freshness,
+schema v3 `suite-summary.json`, checks its candidate package SHA-256 and evaluator-contract digest, freshness,
 artifact digests, all required scenario cells, prompt-route result, and independent suite evidence. A legacy
 validation pass, inherited record, plan, or comparison report cannot satisfy it.
 

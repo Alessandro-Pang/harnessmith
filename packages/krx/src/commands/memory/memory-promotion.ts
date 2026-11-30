@@ -11,8 +11,8 @@ import {
   type MemoryPromotionProposal,
   promotionSourceFromDocument,
 } from '../../lib/memory/finding/memory-promotion-contract.js';
+import { readStorageBody } from '../../lib/memory/storage/check/storage-check.js';
 import { parseBodyDocument } from '../../lib/memory/storage/memory-digest.js';
-import { readStorageBody } from '../../lib/memory/storage/storage-check.js';
 import { readDocumentRow, readDocumentSources } from '../../lib/memory/storage/storage-rows.js';
 import {
   resolveStorageScope,

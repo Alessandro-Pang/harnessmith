@@ -2,7 +2,7 @@ import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../../types.js';
-import { withMemoryLock } from '../../filesystem/memory-lock.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { storageDbPath } from '../storage/storage-db.js';
 import { initializeStorageRootUnlocked, storageDirectoryMode } from '../storage/storage-layout.js';
 

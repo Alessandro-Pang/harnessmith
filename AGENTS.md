@@ -13,7 +13,7 @@ Kyrbis 是向 48 个默认 Host（公开名与固定版本 skills 注册表 ID �
   构建时必须内联进根 `dist/`，不能成为发布包的运行时 workspace 依赖。按职责分目录，调用方直接引用具体
   子路径，不在 CLI/Harness 保留 re-export 或共享实现的单测。
 - 根 `dist/`（含内嵌 Runtime bundle `dist/krx.mjs`）是构建产物，只修改 TypeScript 源码。
-- 测试跟随所属代码放入就近的 `__tests__/`；不要在仓库根目录新建 `test/` 或 `tests/`。
+- 测试跟随所属代码放入被测模块就近的 `__tests__/`；只有跨域契约测试与共享 fixture 可留在包级 `__tests__/` 的分类子目录。不要在仓库根目录新建 `test/` 或 `tests/`。
 - 受管理分发、可变 `state/`、共享个人规则 `~/.kyrbis/rules/` 和非权威记忆
   `.agent-docs/` 必须保持分离。项目 Memory 只使用 ADR-0005 的中央 store；旧 checkout Memory、binding 和 journal 直接拒绝，不读取、不迁移、不删除。
 - 新增宿主身份、路径或环境变量只能进入外层 Adapter；分发模板保持宿主中立。

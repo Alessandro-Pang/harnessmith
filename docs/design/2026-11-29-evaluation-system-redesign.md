@@ -3,7 +3,7 @@ title: Kyrbis 评测体系改造方案
 description: 统一评测目录、宿主适配、能力覆盖、确定性验证、模型裁判、Prompt 变异和成本门禁的目标设计与实施计划
 owner: maintainers
 status: proposed
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Kyrbis 评测体系改造方案
@@ -11,6 +11,8 @@ updated: 2026-11-29
 > 本文是实施设计提案，不是当前能力声明。调研基线为 `develop@a5e3403c5847` 及 2026-11-29 当前工作树；工作树包含未提交修改，后续实现前必须重新核对代码。
 >
 > 本文提出的目录、schema、命令、字段、场景调整和验收结果均为目标设计，除特别注明外均未实现、未运行、未发布。
+>
+> 实施状态注记（2026-11-30）：Phase 1 的私有包迁移及 Phase 2 的 Codex/Claude Code/OpenCode HostAdapter 分层已在当前工作树落地，测试进一步按被测模块就近组织；后续能力覆盖、Judge 校准、Mutation 与真实 Host 证据仍按各阶段验收，不得由目录或 Adapter 的存在推断完成。第 2 节是迁移前问题快照，第 4 节起仍是目标设计与维护约束，当前事实以源码、测试和 `packages/evaluation/MAINTAINING.md` 为准。
 
 ## 0. 决策摘要
 
@@ -71,11 +73,13 @@ updated: 2026-11-29
 
 ### 2.2 目录与依赖问题
 
+以下为迁移前问题快照；旧目录名仅用于还原当时问题，当前 Owner 以第 4 节和 `packages/evaluation/MAINTAINING.md` 为准。
+
 - `evals/` 同时存放发布契约和集中测试。
 - `packages/evaluation/src/` 承载执行引擎、Codex 适配、Record 和 Gate。
 - `packages/evaluation/src/benchmarks/prompt-route/` 被 Suite 调用，却独立于评测目录和 Contract Digest。
 - Suite、Summary、Evidence 和 Gate 多处固定 `codex`。
-- `packages/cli`、`packages/krx` 当前没有 `exports`；迁包时必须同步提供最小 internal entrypoints，禁止长期通过 `../../krx/src/...` 绕过包边界。
+- 迁移前 `packages/cli`、`packages/krx` 没有 `exports`；迁包时必须同步提供最小 internal entrypoints，禁止长期通过 `../../krx/src/...` 绕过包边界。当前两包已提供该边界。
 - 根 npm `files`、Preflight、Fingerprint 和 Tarball Fixture 精确绑定当前 `evals` 数据路径；迁入包内 Catalog 时必须作为一个独立、可验证的发布契约变更处理。
 
 ### 2.3 前置正确性风险
@@ -179,13 +183,9 @@ packages/evaluation/
     ├── scoring/
     ├── reporting/
     ├── mutation/
-    └── __tests__/
-        ├── fixtures/
-        ├── contracts/
-        ├── runner/
-        ├── scoring/
-        ├── adapters/
-        └── mutation/
+    ├── <module>/__tests__/       # 被测模块就近测试
+    └── __tests__/               # 仅跨域架构契约与共享 fixture
+        └── architecture/
 ```
 
 目录规则：
@@ -206,7 +206,7 @@ packages/evaluation/
 1. `packages/evaluation/package.json` 声明 `private: true`，只暴露维护命令所需的内部入口；不设置独立发布工作流。
 2. 根发布脚本和 Preflight 可以调用评测包；产品 CLI/KRX 不得调用评测包。
 3. 为保持当前候选包自包含的 Fingerprint 契约，第一阶段根 npm `files` 继续携带 **必要的 Catalog/Schema**，但路径调整为 `packages/evaluation/catalog/**`、`packages/evaluation/schemas/**` 的精确白名单。
-4. `src/`、`src/__tests__/`、Judge 校准答案、真实运行产物和维护文档不得进入根 npm 包。
+4. `src/`（含各模块 `__tests__/`）、Judge 校准答案、真实运行产物和维护文档不得进入根 npm 包。
 5. `eval-fingerprint`、Preflight Package、Tarball Fixture 和候选包逐字节比较同步改为新路径；任何缺失、额外或拼接文件都 Fail Closed。
 6. 是否在未来停止向用户包携带 Catalog，不属于本次迁移；如需要，应另以独立 Digest Manifest 契约提案处理。
 
@@ -573,11 +573,11 @@ Backup、Repair、Project Move 等内部事务优先补确定性端到端集成�
 
 1. 创建 `packages/evaluation/package.json`，声明 `@kyrbis/evaluation`、`private: true` 和维护命令入口。
 2. 为 `packages/cli`、`packages/krx` 增加最小 internal entrypoints，先固定评测包允许消费的 API，再迁移调用方。
-3. `packages/evaluation/src/**` 迁入 `packages/evaluation/src/**`；`packages/evaluation/src/benchmarks/prompt-route/**` 迁入该包的 `src/benchmarks/prompt-route/**`。
+3. `scripts/evaluation/**` 迁入 `packages/evaluation/src/**`；`scripts/benchmarks/prompt-route/**` 迁入该包的 `src/benchmarks/prompt-route/**`。
 4. 根 `evals/` 的 Behavior、Memory、Routing、Coverage、First-value 等数据迁入包内 `catalog/`，Run/Suite 等 Schema 迁入 `schemas/`；不保留旧目录副本或转发模块。
 5. 保持场景、Assertion、判定语义和发布包自包含契约不变；只改变路径及包边界。
 6. 更新 TSConfig、Vitest、C8、Biome、Knip、Secretlint、Root Scripts、Preflight、Release、CI 和文档路径。
-7. 将非评测测试迁回实际 Owner，将纯评测测试放入 `packages/evaluation/src/__tests__/`。
+7. 将非评测测试迁回实际 Owner，将纯评测测试放入 `packages/evaluation/src/<module>/__tests__/`；包级 `src/__tests__/` 只保留跨域架构契约与共享 fixture。
 8. 增加产品包不得依赖评测包、评测源码和测试不得进 npm 包的机械检查。
 9. 将根 npm `files`、Preflight Package、Fingerprint 和 Tarball Fixture 切换到包内 Catalog/Schema 白名单。
 

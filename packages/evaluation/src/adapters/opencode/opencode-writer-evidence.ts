@@ -1,5 +1,5 @@
+import type { MemoryAction } from '../../memory/catalog/memory-catalog.js';
 import { extractTypedWriterOutput, type HostCommandEvidence } from '../../memory/host-evidence.mjs';
-import type { MemoryAction } from '../../memory/memory-catalog.js';
 import type { OpenCodeTurnEvidence } from './opencode-normalize.js';
 
 export interface OpenCodeTypedWriterOutput {
@@ -8,16 +8,16 @@ export interface OpenCodeTypedWriterOutput {
 }
 
 /**
- * Normalize OpenCode bash tool actions into host-neutral command evidence.
- * A bash tool counts as completed only with `state.status === 'completed'` and
- * `state.metadata.exit === 0`; a missing or nonzero exit is never completion.
+ * Normalize OpenCode bash/shell tool actions into host-neutral command evidence.
+ * A shell tool counts as completed only with `state.status === 'completed'` and
+ * a zero direct or nested metadata exit; a missing or nonzero exit is never completion.
  */
 export function openCodeCommandEvidence(
   evidence: OpenCodeTurnEvidence | undefined,
 ): HostCommandEvidence[] {
   if (!evidence) return [];
   return evidence.toolActions
-    .filter((action) => action.tool === 'bash' && action.target !== undefined)
+    .filter((action) => ['bash', 'shell'].includes(action.tool) && action.target !== undefined)
     .map((action) => ({
       command: action.target ?? '',
       output: action.resultText ?? '',

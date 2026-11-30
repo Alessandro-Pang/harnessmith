@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 export interface TarEntry {
@@ -72,6 +72,7 @@ export function candidateEntries(
     hostMatrix?: unknown;
   } = {},
 ): TarEntry[] {
+  root = resolve(root);
   const packageManifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const harnessManifest = JSON.parse(
     readFileSync(join(root, 'template', 'skills', 'krx-harness', 'manifest.json'), 'utf8'),

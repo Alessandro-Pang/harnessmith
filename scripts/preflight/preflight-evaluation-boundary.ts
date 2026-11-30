@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { openSources } from './preflight-architecture.js';
-import { moduleSpecifiers } from './preflight-architecture-ast.js';
+import { openSources } from './architecture/preflight-architecture.js';
+import { moduleSpecifiers } from './architecture/preflight-architecture-ast.js';
 
 type Check = (condition: unknown, message: string) => void;
 

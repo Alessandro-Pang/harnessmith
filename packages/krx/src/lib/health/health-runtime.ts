@@ -1,6 +1,6 @@
 import { verifyRuntimeIdentity } from '../../runtime.js';
 import type { Runtime } from '../../types.js';
-import { gitVersion } from '../filesystem/git.js';
+import { gitVersion } from '../filesystem/git/git.js';
 
 export interface RuntimeHealthCheck {
   id: 'runtime';

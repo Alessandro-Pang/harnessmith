@@ -1,4 +1,4 @@
-import type { MemoryAction } from './memory-catalog.js';
+import type { MemoryAction } from './catalog/memory-catalog.js';
 
 /** One normalized command observation from a host turn. */
 export interface HostCommandEvidence {

@@ -11,7 +11,7 @@ import {
   type DocumentWriteInput,
   type StorageWriteOutcome,
   writeValidatedDocument,
-} from '../storage/write-validated.js';
+} from '../storage/write/write-validated.js';
 import { generatedHandoffSessionId } from './handoff-identity.js';
 import {
   assertHandoffStorageOptions,

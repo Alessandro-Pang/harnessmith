@@ -32,7 +32,7 @@ host-neutrality test passing.
   resolver in `packages/cli/src/adapters/adapters.ts`, then run `pnpm run eval:schema:generate` so
   `packages/evaluation/schemas/run.schema.json` `host.adapter.enum` is rewritten from the registry. Preflight runs
   `eval:schema:check` (and `pnpm run eval:schema:check`) to reject drift. Rely on
-  `packages/cli/src/__tests__/adapter-conformance.test.ts` for shared lifecycle coverage. Do not add a dynamic
+  `packages/cli/src/adapters/__tests__/adapter-conformance.test.ts` for shared lifecycle coverage. Do not add a dynamic
   plugin loader or Pack Registry.
 - Runtime source is strict TypeScript under `packages/cli/src/`, `packages/krx/src/`, and
   `packages/shared/src/`. The last contains only host-neutral leaf primitives shared by the installer and Runtime;
@@ -55,11 +55,13 @@ host-neutrality test passing.
   Harness document routing, frontmatter, relative links, template tokens, and host-neutrality.
 - Vitest owns unit and integration tests. Its V8 gate covers imported runtime and release helpers; c8 merges
   coverage from the preflight and eval CLI subprocesses. Both thresholds are regression floors.
-- Keep tests beside their owning code under `packages/cli/src/__tests__/`,
-  `packages/krx/src/__tests__/`, `packages/shared/src/__tests__/`, `packages/evaluation/src/__tests__/`,
-  or the owning `scripts/**/__tests__/`; do not recreate a root `test/` directory.
-  Changes to the embedded runtime require focused tests under its own `__tests__/` directory; run them with
-  `pnpm run test:harness`. End-to-end installation tests do not replace source-level command and library tests.
+- Keep tests in the `__tests__/` directory nearest the module they exercise, such as
+  `packages/cli/src/adapters/__tests__/`, `packages/krx/src/lib/memory/storage/__tests__/`, or
+  `packages/evaluation/src/suites/__tests__/`. Package-level `__tests__/` subdirectories are reserved for
+  cross-domain contract tests and shared fixtures. Script tests belong to the owning `scripts/**/__tests__/`;
+  do not recreate a root `test/` directory. Changes to the embedded runtime require focused tests in the owning
+  module; run the complete Runtime suite with `pnpm run test:harness`. End-to-end installation tests do not replace
+  source-level command and library tests.
 - `template/` is the portable Harness core and must not identify a specific host product.
 - Stable installed-Agent rules go in the compact instruction template and routed Harness docs under
   `template/skills/krx-harness/docs`. Runtime backend data belongs under `assets/`; maintainer research and design
@@ -96,7 +98,7 @@ staged code and documentation; `pre-push` runs the full `pnpm run preflight`. Th
 
 This means `<type>/<issue-number>-<kebab-case-goal>`. `main`, `master`, `develop`, and branches under the
 `dependabot/` prefix are exempt. The mechanical source is `issueBranchPattern` in
-`scripts/preflight/branch-contract.ts`; `packages/cli/src/__tests__/git-project-overrides-doc.test.ts` verifies
+`scripts/preflight/branch-contract.ts`; `packages/cli/src/__tests__/docs/git-project-overrides-doc.test.ts` verifies
 that this guide stays aligned with it.
 
 `config/commitlint.config.mjs` additionally limits the header to 100 characters, requires `kebab-case` scope,

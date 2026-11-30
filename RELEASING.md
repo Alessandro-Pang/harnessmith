@@ -40,13 +40,27 @@ Publishing is a maintainer-authorized external write. Never publish only because
    real host required by the checked-in release policy. The current required host is Codex; Cursor, Claude
    Code, OpenCode, Kimi Code CLI, Zed Agent, DeepSeek Harness, and Pi Agent remain supported optional evidence. A rules/runtime/safety-boundary change invalidates the complete
    matrix; a scenario-only change invalidates that scenario. A metadata-only release may reuse fresh compatible
-   records. Preserve only redacted
-   transcripts and local evidence artifacts, set `recordType: host-evaluation`, and bind the records to the
-   candidate tarball and complete scenario fingerprints printed by `pnpm run eval:fingerprint`. Record one
-   evidence-backed `pass-N` and `forbidden-N` assertion for every corresponding ordered condition. Then run:
+   records. Generate the evidence through the unified suite against the exact candidate, rather than treating
+   hand-written standalone records as release proof:
 
    ```bash
-   export HARNESS_EVAL_RUNS_DIR="$PWD/.agent-docs/host-evals/runs"
+   pnpm run eval:codex -- \
+     --package-artifact "$HARNESS_RELEASE_ARTIFACT" \
+     --expected-package-sha256 <sha256> \
+     --model <model> \
+     --output-dir /absolute/new/codex-eval-suite
+   ```
+
+   The suite preserves only redacted transcripts and bounded local artifacts, writes per-scenario schema 6
+   `run.json` records with `recordType: host-evaluation`, and produces the schema 3 `suite-summary.json` required
+   by the release gate. Each record binds the candidate tarball and complete scenario fingerprints printed by
+   `pnpm run eval:fingerprint`, with one evidence-backed `pass-N` and `forbidden-N` assertion for every ordered
+   condition. `eval:host --host <id>` is the generic equivalent; Core subsets from optional hosts cannot satisfy
+   the Codex release gate. Point the diagnostic validator and gate at the resulting evidence, then prepare and
+   finalize:
+
+   ```bash
+   export HARNESS_EVAL_RUNS_DIR=/absolute/new/codex-eval-suite
    pnpm run eval:validate
    pnpm run eval:gate
    pnpm run release:prepare
@@ -115,7 +129,7 @@ A real `npm install --global` of the tarball with a fresh cache remains availabl
 `--online` opt-in, which resolves dependencies from the registry and requires network access:
 
 ```bash
-node --import tsx scripts/release/package-smoke.ts --artifact <npm-tarball> --online
+node --import tsx scripts/release/package/package-smoke.ts --artifact <npm-tarball> --online
 ```
 
 The post-publish `release:verify-registry` clean-room check is a separate, explicitly networked verification

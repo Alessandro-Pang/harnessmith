@@ -83,7 +83,7 @@ containment，拒绝 symlink、特殊文件、目录型 file evidence 与 `.git`
 
 一次机械验证只接受有界数量、互不重叠的 scope，并对条目数、总读取字节、单文件字节、深度和时间施加聚合预算；
 Git 子进程共用有限 deadline，并禁用仓库 fsmonitor/untracked cache；预算或 workspace digest 不可用时 fail closed。
-精确预算数值由源码 `packages/krx/src/lib/task/task-verification-scope.ts`、`packages/krx/src/lib/filesystem/run-git.ts`
+精确预算数值由源码 `packages/krx/src/lib/task/task-verification-scope.ts`、`packages/krx/src/lib/filesystem/git/run-git.ts`
 与 `packages/krx/src/lib/workspace/project-git.ts` 拥有，本文件不固化数字。`browser`/`observation` 只能是
 external `inconclusive`。
 

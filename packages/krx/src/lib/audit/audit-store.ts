@@ -11,7 +11,7 @@ import { basename, dirname, join } from 'node:path';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { readBoundedRegularFile } from '../filesystem/bounded-file.js';
-import { withExclusiveDirectoryLock } from '../filesystem/exclusive-lock.js';
+import { withExclusiveDirectoryLock } from '../filesystem/locking/exclusive-lock.js';
 import { buildAuditIndex, loadAuditIndex, saveAuditIndex } from './audit-accounting.js';
 import { appendAuditLine, recoverIncompleteAuditTails } from './audit-durability.js';
 import { type AuditEvent, validateStoredAuditEvent } from './audit-model.js';

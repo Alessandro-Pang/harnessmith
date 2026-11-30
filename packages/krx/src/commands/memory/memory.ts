@@ -1,5 +1,8 @@
 import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
-import { type StorageCheckReport, storageCheck } from '../../lib/memory/storage/storage-check.js';
+import {
+  type StorageCheckReport,
+  storageCheck,
+} from '../../lib/memory/storage/check/storage-check.js';
 import { StorageFailureError } from '../../lib/memory/storage/storage-errors.js';
 import { detectStorageLayout } from '../../lib/memory/storage/storage-layout.js';
 import { queryDocumentRows } from '../../lib/memory/storage/storage-query.js';
@@ -7,8 +10,8 @@ import {
   resolveStorageScope,
   withStorageRead,
 } from '../../lib/memory/storage/storage-transaction.js';
+import type { MemorySearchReport } from '../../lib/search/memory/memory-search-report.js';
 import { searchMemoryStorage } from '../../lib/search/memory-search.js';
-import type { MemorySearchReport } from '../../lib/search/memory-search-report.js';
 import type { SearchOptions } from '../../lib/search/search.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import type { Io, Runtime } from '../../types.js';

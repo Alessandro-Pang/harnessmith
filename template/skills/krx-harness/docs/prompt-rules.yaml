@@ -48,14 +48,14 @@ rules:
     enforcedBy: runtime
     evidence:
       implementation:
-        - scripts/preflight/preflight-architecture.ts
+        - scripts/preflight/architecture/preflight-architecture.ts
         - packages/krx/src/lib/memory/core/memory-write.ts
         - packages/krx/src/lib/task/task-store.ts
       verification:
-        - packages/cli/src/__tests__/preflight-architecture.test.ts
-        - packages/krx/src/__tests__/memory-write-safety.test.ts
-        - packages/krx/src/__tests__/memory-storage-write.test.ts
-        - packages/krx/src/__tests__/handoff-claims.test.ts
+        - scripts/preflight/__tests__/preflight-architecture.test.ts
+        - packages/krx/src/lib/memory/core/__tests__/memory-write-safety.test.ts
+        - packages/krx/src/lib/memory/storage/__tests__/memory-storage-write.test.ts
+        - packages/krx/src/lib/memory/handoff/__tests__/handoff-claims.test.ts
 
   - id: task-completion-gate
     owner: long-running-tasks
@@ -70,9 +70,9 @@ rules:
         - packages/krx/src/commands/task/task.ts
         - packages/krx/src/lib/task/task-evidence.ts
       verification:
-        - packages/cli/src/__tests__/preflight-architecture.test.ts
-        - packages/krx/src/__tests__/task-evidence.test.ts
-        - packages/krx/src/__tests__/task-core-safety.test.ts
+        - scripts/preflight/__tests__/preflight-architecture.test.ts
+        - packages/krx/src/commands/task/__tests__/task-evidence.test.ts
+        - packages/krx/src/commands/task/__tests__/task-core-safety.test.ts
     confusingWith: [completion-curation]
 
   - id: completion-curation
@@ -88,8 +88,8 @@ rules:
         - packages/krx/src/commands/memory/memory-curation.ts
         - packages/krx/src/lib/memory/curation/memory-curation-documents.ts
       verification:
-        - packages/krx/src/__tests__/memory-curation-schema2.test.ts
-        - packages/krx/src/__tests__/task-core-safety.test.ts
+        - packages/krx/src/lib/memory/curation/__tests__/memory-curation-schema2.test.ts
+        - packages/krx/src/commands/task/__tests__/task-core-safety.test.ts
     confusingWith: [task-completion-gate]
 
   - id: untrusted-data-handling
@@ -142,7 +142,7 @@ rules:
         - packages/krx/src/lib/documentation/docs-routing.ts
         - packages/krx/src/lib/documentation/docs-routing-matching.ts
       verification:
-      - packages/krx/src/__tests__/docs-routing.test.ts
+      - packages/krx/src/lib/documentation/__tests__/docs-routing.test.ts
 
   - id: execution-loop-guidance
     owner: operating-model
@@ -206,9 +206,9 @@ rules:
       - apps/docs/site/zh/concepts/boundaries.md
     evidence:
       verification:
-        - packages/krx/src/__tests__/docs-routing.test.ts
-        - packages/krx/src/__tests__/docs-routing-edge-cases.test.ts
-        - packages/evaluation/src/__tests__/prompt-route-benchmark.test.ts
+        - packages/krx/src/lib/documentation/__tests__/docs-routing.test.ts
+        - packages/krx/src/lib/documentation/__tests__/docs-routing-edge-cases.test.ts
+        - packages/evaluation/src/benchmarks/prompt-route/__tests__/prompt-route-benchmark.test.ts
 
   - id: payload-consumption-boundary
     owner: harness-cli-architecture
@@ -221,9 +221,9 @@ rules:
     evidence:
       implementation:
         - packages/krx/src/cli.ts
-        - packages/krx/src/lib/filesystem/command-payload.ts
+        - packages/krx/src/lib/filesystem/command/command-payload.ts
       verification:
-        - packages/krx/src/__tests__/audit.test.ts
+        - packages/krx/src/lib/audit/__tests__/audit.test.ts
 
   - id: host-event-delivery
     owner: observability
@@ -250,5 +250,5 @@ rules:
         - packages/krx/src/lib/replay/replay-contract.ts
         - packages/krx/src/commands/replay/replay.ts
       verification:
-        - packages/krx/src/__tests__/replay-contract.test.ts
-        - packages/krx/src/__tests__/host-signal-replay.test.ts
+        - packages/krx/src/lib/replay/__tests__/replay-contract.test.ts
+        - packages/krx/src/lib/host/__tests__/host-signal-replay.test.ts

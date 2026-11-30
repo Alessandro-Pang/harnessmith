@@ -4,7 +4,7 @@ description: How to contribute code to Kyrbis — environment, boundaries, verif
 owner: maintainers
 audience: maintainers
 status: active
-updated: 2026-11-21
+updated: 2026-11-30
 lang: en
 ---
 
@@ -45,17 +45,19 @@ passing. End-to-end installation tests do not replace source-level command and l
 | Location | Responsibility | Boundary that must not break |
 | --- | --- | --- |
 | `packages/cli/src/` | Host adapters, install transactions, backups, restore, and the release boundary | Host identity, paths, and environment variables belong only in the outer adapter layer |
-| `packages/krx/src/` | Generic Harness capabilities (the embedded Runtime) | Strict TypeScript source; changes need focused tests under its own `__tests__/` |
+| `packages/krx/src/` | Generic Harness capabilities (the embedded Runtime) | Strict TypeScript source; changes need focused tests in the owning module's nearest `__tests__/` |
+| `packages/shared/src/` | Host-neutral leaf primitives shared by CLI and Runtime | Must not depend on either consumer; inlined at build time rather than becoming a runtime workspace dependency |
+| `packages/evaluation/` | Private, Dev-only evaluation package | Consumes only explicit CLI/KRX internal entrypoints; production packages must not depend on it, and its source/tests stay out of the Runtime |
 | Root `dist/` (including `dist/krx.mjs`) | Build products | Change the TypeScript source and run `pnpm run build`; never edit generated files directly |
 | `template/` | The portable Harness core distributed with every install | Must not identify any specific host product |
-| Co-located `__tests__/` | Unit and integration tests | Tests live beside their owning code in `packages/cli/src/__tests__/`, `packages/krx/src/__tests__/`, or `packages/evaluation/src/__tests__/`; do not recreate a root `test/` directory |
+| Co-located `__tests__/` | Unit and integration tests | Tests live in the owning module's nearest directory, such as `packages/cli/src/adapters/__tests__/`, `packages/krx/src/lib/memory/storage/__tests__/`, or `packages/evaluation/src/suites/__tests__/`; package-level directories are reserved for cross-domain contracts and shared fixtures |
 
 To add a built-in adapter: register the host identity (canonical name, label, capabilities; public names equal the skills registry IDs, no aliases) in
 `packages/cli/src/adapters/adapter-registry.ts`, add an exhaustive path resolver in
 `packages/cli/src/adapters/adapters.ts`, and keep instruction render shapes for markdown/mdc in
 `packages/cli/src/adapters/instruction-formats.ts`. Then run `pnpm run eval:schema:generate` so `host.adapter.enum`
 in `packages/evaluation/schemas/run.schema.json` is rewritten from the registry. Preflight runs `eval:schema:check` to reject drift, and
-`packages/cli/src/__tests__/adapter-conformance.test.ts` provides shared lifecycle coverage. Do not add a dynamic
+`packages/cli/src/adapters/__tests__/adapter-conformance.test.ts` provides shared lifecycle coverage. Do not add a dynamic
 plugin loader or a Pack Registry.
 
 Some invariants are not up for review trade-offs: managed distribution, mutable `state/`, the shared personal rules

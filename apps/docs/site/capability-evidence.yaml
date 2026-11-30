@@ -13,23 +13,23 @@ claims:
       - packages/cli/src/adapters/adapter-registry.ts
       - packages/cli/src/adapters/adapters.ts
       - packages/cli/src/adapters/instruction-formats.ts
-      - packages/cli/src/installation/install.ts
+      - packages/cli/src/installation/install/install.ts
     verification:
-      - packages/cli/src/__tests__/adapter-registry.test.ts
-      - packages/cli/src/__tests__/adapter-conformance.test.ts
-      - packages/cli/src/__tests__/install.test.ts
-      - packages/cli/src/__tests__/adapters-opencode.test.ts
-      - packages/cli/src/__tests__/adapters-kimi-code-cli.test.ts
-      - packages/cli/src/__tests__/install-kimi-code-cli.test.ts
-      - packages/cli/src/__tests__/adapters-zed.test.ts
-      - packages/cli/src/__tests__/adapters-deepseek.test.ts
-      - packages/cli/src/__tests__/install-deepseek.test.ts
-      - packages/cli/src/__tests__/adapters-pi.test.ts
-      - packages/cli/src/__tests__/install-pi.test.ts
-      - packages/cli/src/__tests__/adapters-host-paths.test.ts
-      - packages/cli/src/__tests__/adapters-shared-targets.test.ts
-      - packages/cli/src/__tests__/shared-target-lifecycle.test.ts
-      - packages/evaluation/src/__tests__/host-registry-classification.test.ts
+      - packages/cli/src/adapters/__tests__/adapter-registry.test.ts
+      - packages/cli/src/adapters/__tests__/adapter-conformance.test.ts
+      - packages/cli/src/installation/__tests__/install.test.ts
+      - packages/cli/src/adapters/__tests__/adapters-opencode.test.ts
+      - packages/cli/src/adapters/__tests__/adapters-kimi-code-cli.test.ts
+      - packages/cli/src/installation/__tests__/install-kimi-code-cli.test.ts
+      - packages/cli/src/adapters/__tests__/adapters-zed.test.ts
+      - packages/cli/src/adapters/__tests__/adapters-deepseek.test.ts
+      - packages/cli/src/installation/__tests__/install-deepseek.test.ts
+      - packages/cli/src/adapters/__tests__/adapters-pi.test.ts
+      - packages/cli/src/installation/__tests__/install-pi.test.ts
+      - packages/cli/src/adapters/__tests__/adapters-host-paths.test.ts
+      - packages/cli/src/adapters/__tests__/adapters-shared-targets.test.ts
+      - packages/cli/src/installation/__tests__/shared-target-lifecycle.test.ts
+      - packages/evaluation/src/reporting/__tests__/host-registry-classification.test.ts
 
   - id: host-registry-classification
     status: implemented
@@ -40,8 +40,8 @@ claims:
       - packages/cli/src/adapters/agent-selection.ts
       - packages/evaluation/catalog/hosts/host-registry-classification.v1.json
     verification:
-      - packages/evaluation/src/__tests__/host-registry-classification.test.ts
-      - packages/cli/src/__tests__/adapter-registry.test.ts
+      - packages/evaluation/src/reporting/__tests__/host-registry-classification.test.ts
+      - packages/cli/src/adapters/__tests__/adapter-registry.test.ts
 
   - id: safe-install-lifecycle
     status: implemented
@@ -49,11 +49,11 @@ claims:
     claim: Preflight, lock, back up, validate, restore, and roll back managed installation paths.
     implementation:
       - packages/cli/src/shared/safe-path.ts
-      - packages/cli/src/installation/lifecycle-transaction.ts
+      - packages/cli/src/installation/lifecycle/lifecycle-transaction.ts
       - packages/cli/src/installation/operation-lock.ts
     verification:
-      - packages/cli/src/__tests__/lifecycle-transaction.test.ts
-      - packages/cli/src/__tests__/lifecycle-transaction-failures.test.ts
+      - packages/cli/src/installation/__tests__/lifecycle-transaction.test.ts
+      - packages/cli/src/installation/__tests__/lifecycle-transaction-failures.test.ts
 
   - id: guided-first-use-setup
     status: implemented
@@ -65,9 +65,9 @@ claims:
       - packages/cli/src/application/command-executor.ts
       - packages/cli/src/app/program.ts
     verification:
-      - packages/cli/src/__tests__/setup.test.ts
-      - packages/cli/src/__tests__/args.test.ts
-      - packages/cli/src/__tests__/adapter-conformance.test.ts
+      - packages/cli/src/setup/__tests__/setup.test.ts
+      - packages/cli/src/application/__tests__/args.test.ts
+      - packages/cli/src/adapters/__tests__/adapter-conformance.test.ts
 
   - id: safe-existing-rule-adoption
     status: implemented
@@ -77,12 +77,12 @@ claims:
       - packages/cli/src/adoption/adopt.ts
       - packages/cli/src/adoption/adopt-inventory.ts
       - packages/cli/src/adoption/adopt-command.ts
-      - packages/cli/src/installation/install.ts
+      - packages/cli/src/installation/install/install.ts
       - packages/cli/src/installation/user-data.ts
     verification:
-      - packages/cli/src/__tests__/adopt.test.ts
-      - packages/cli/src/__tests__/args.test.ts
-      - packages/cli/src/__tests__/adapter-conformance.test.ts
+      - packages/cli/src/adoption/__tests__/adopt.test.ts
+      - packages/cli/src/application/__tests__/args.test.ts
+      - packages/cli/src/adapters/__tests__/adapter-conformance.test.ts
 
   - id: explainable-installation-status
     status: implemented
@@ -94,9 +94,9 @@ claims:
       - packages/cli/src/application/command-executor.ts
       - packages/cli/src/app/program.ts
     verification:
-      - packages/cli/src/__tests__/status-explain.test.ts
-      - packages/cli/src/__tests__/args.test.ts
-      - packages/cli/src/__tests__/adapter-conformance.test.ts
+      - packages/cli/src/status/__tests__/status-explain.test.ts
+      - packages/cli/src/application/__tests__/args.test.ts
+      - packages/cli/src/adapters/__tests__/adapter-conformance.test.ts
 
   - id: temporary-resource-lifecycle
     status: implemented
@@ -105,10 +105,10 @@ claims:
     implementation:
       - packages/cli/src/temporary-resources/temporary-resource.ts
       - packages/cli/src/shared/user-data-lock.ts
-      - packages/krx/src/lib/filesystem/user-data-lock.ts
+      - packages/krx/src/lib/filesystem/locking/user-data-lock.ts
       - scripts/temporary-resources/temp-resources.ts
     verification:
-      - packages/cli/src/__tests__/temporary-resource.test.ts
+      - packages/cli/src/temporary-resources/__tests__/temporary-resource.test.ts
       - packages/shared/src/__tests__/locking/user-data-lock.test.ts
 
   - id: architecture-invariant-preflight
@@ -116,13 +116,13 @@ claims:
     owner: repository architecture and documentation preflight
     claim: Fail closed when source ownership, work-state write boundaries, task completion gates, or capability evidence contracts drift.
     implementation:
-      - scripts/preflight/preflight-architecture.ts
+      - scripts/preflight/architecture/preflight-architecture.ts
       - packages/evaluation/src/reporting/capability-evidence.ts
-      - scripts/preflight/preflight-docs.ts
+      - scripts/preflight/docs/preflight-docs.ts
     verification:
-      - packages/cli/src/__tests__/preflight-architecture.test.ts
-      - packages/cli/src/__tests__/preflight-docs.test.ts
-      - packages/cli/src/__tests__/public-positioning.test.ts
+      - scripts/preflight/__tests__/preflight-architecture.test.ts
+      - scripts/preflight/__tests__/preflight-docs.test.ts
+      - packages/cli/src/__tests__/contracts/public-positioning.test.ts
 
   - id: progressive-context-routing
     status: implemented
@@ -131,8 +131,8 @@ claims:
     implementation:
       - packages/krx/src/commands/routing/route.ts
     verification:
-      - packages/krx/src/__tests__/docs-routing.test.ts
-      - packages/krx/src/__tests__/search-budget.test.ts
+      - packages/krx/src/lib/documentation/__tests__/docs-routing.test.ts
+      - packages/krx/src/lib/search/__tests__/search-budget.test.ts
 
   - id: memory-capture-eligibility
     status: implemented
@@ -143,9 +143,9 @@ claims:
       - packages/krx/src/program/memory/memory-capture-eligibility.ts
       - packages/krx/src/lib/memory/core/memory-write.ts
     verification:
-      - packages/krx/src/__tests__/memory-capture-eligibility.test.ts
-      - packages/krx/src/__tests__/memory-capture-pipeline.test.ts
-      - packages/cli/src/__tests__/memory-autopilot-prompt.test.ts
+      - packages/krx/src/lib/memory/capture/__tests__/memory-capture-eligibility.test.ts
+      - packages/krx/src/lib/memory/capture/__tests__/memory-capture-pipeline.test.ts
+      - packages/cli/src/__tests__/docs/memory-autopilot-prompt.test.ts
 
   - id: cross-repository-map
     status: implemented
@@ -157,8 +157,8 @@ claims:
       - packages/krx/src/lib/repository-map/repository-map-validation.ts
       - packages/krx/src/lib/repository-map/repository-map-verification.ts
     verification:
-      - packages/krx/src/__tests__/repository-map.test.ts
-      - packages/krx/src/__tests__/repository-map-cli.test.ts
+      - packages/krx/src/__tests__/cli/repository-map.test.ts
+      - packages/krx/src/lib/repository-map/__tests__/repository-map-cli.test.ts
 
   - id: durable-work-state
     status: implemented
@@ -168,8 +168,8 @@ claims:
       - packages/krx/src/commands/memory/memory.ts
       - packages/krx/src/commands/task/task.ts
     verification:
-      - packages/krx/src/__tests__/memory.test.ts
-      - packages/krx/src/__tests__/task.test.ts
+      - packages/krx/src/__tests__/cli/memory.test.ts
+      - packages/krx/src/__tests__/cli/task.test.ts
 
   - id: explicit-memory-curation-apply
     status: implemented
@@ -180,9 +180,9 @@ claims:
       - packages/krx/src/program/memory/memory-curation-apply.ts
       - packages/krx/src/lib/memory/curation/memory-curation-contract.ts
     verification:
-      - packages/krx/src/__tests__/memory-curation-schema2.test.ts
-      - packages/krx/src/__tests__/memory-curation-contract.test.ts
-      - packages/cli/src/__tests__/memory-curation-apply-docs.test.ts
+      - packages/krx/src/lib/memory/curation/__tests__/memory-curation-schema2.test.ts
+      - packages/krx/src/lib/memory/curation/__tests__/memory-curation-contract.test.ts
+      - packages/cli/src/__tests__/docs/memory-curation-apply-docs.test.ts
 
   - id: privacy-safe-runtime-audit
     status: implemented
@@ -193,7 +193,7 @@ claims:
       - packages/krx/src/lib/audit/audit-model.ts
       - packages/krx/src/lib/audit/audit-store.ts
     verification:
-      - packages/krx/src/__tests__/audit.test.ts
+      - packages/krx/src/lib/audit/__tests__/audit.test.ts
 
   - id: privacy-safe-diagnostics-preview
     status: implemented
@@ -206,8 +206,8 @@ claims:
       - packages/cli/src/diagnostics/diagnostics-command.ts
       - config/contracts/diagnostics-report.schema.json
     verification:
-      - packages/cli/src/__tests__/diagnostics.test.ts
-      - packages/cli/src/__tests__/args.test.ts
+      - packages/cli/src/diagnostics/__tests__/diagnostics.test.ts
+      - packages/cli/src/application/__tests__/args.test.ts
 
   - id: versioned-portable-config
     status: implemented
@@ -219,8 +219,8 @@ claims:
       - packages/cli/src/portable-config/portable-config-command.ts
       - config/contracts/portable-config-bundle.schema.json
     verification:
-      - packages/cli/src/__tests__/portable-config.test.ts
-      - packages/cli/src/__tests__/args.test.ts
+      - packages/cli/src/portable-config/__tests__/portable-config.test.ts
+      - packages/cli/src/application/__tests__/args.test.ts
 
   - id: versioned-project-memory-backup
     status: implemented
@@ -238,34 +238,34 @@ claims:
       - packages/krx/src/lib/backup/restore/task-restore.ts
       - template/skills/krx-harness/assets/schemas/project-backup-manifest.schema.json
     verification:
-      - packages/krx/src/__tests__/backup-bundle.test.ts
-      - packages/krx/src/__tests__/backup-restore.test.ts
-      - packages/krx/src/__tests__/backup-identity.test.ts
-      - packages/krx/src/__tests__/backup-cli.test.ts
-      - packages/krx/src/__tests__/backup-git.test.ts
-      - packages/krx/src/__tests__/backup-schema2-negative.test.ts
-      - packages/krx/src/__tests__/backup-task-work-state.test.ts
-      - packages/cli/src/__tests__/runtime-bin.test.ts
+      - packages/krx/src/lib/backup/bundle/__tests__/backup-bundle.test.ts
+      - packages/krx/src/lib/backup/restore/__tests__/backup-restore.test.ts
+      - packages/krx/src/lib/backup/__tests__/backup-identity.test.ts
+      - packages/krx/src/lib/backup/__tests__/backup-cli.test.ts
+      - packages/krx/src/lib/backup/git/__tests__/backup-git.test.ts
+      - packages/krx/src/lib/backup/__tests__/backup-schema2-negative.test.ts
+      - packages/krx/src/lib/backup/__tests__/backup-task-work-state.test.ts
+      - packages/cli/src/__tests__/contracts/runtime-bin.test.ts
 
   - id: durable-selective-sync
     status: implemented
     owner: embedded Harness durable selective sync runtime
     claim: Stage schema 2 portable records and apply them through a proposal-bound, writeValidated transaction with records-committed then base-committed finalization; resolve base/local/remote by trusted parentContentDigest plus contentDigest three-way matrix (no updatedAt last-write-wins), ingest deletion controls independently, and never synchronize active Tasks, acceptance evidence, SQLite files, capture events, or verification state.
     implementation:
-      - packages/krx/src/lib/backup/sync/sync-plan.ts
-      - packages/krx/src/lib/backup/sync/sync-plan-records.ts
+      - packages/krx/src/lib/backup/sync/plan/sync-plan.ts
+      - packages/krx/src/lib/backup/sync/plan/sync-plan-records.ts
       - packages/krx/src/lib/backup/sync/sync-base.ts
       - packages/krx/src/lib/backup/sync/sync-controls.ts
-      - packages/krx/src/lib/backup/sync/sync-matrix.ts
-      - packages/krx/src/lib/backup/sync/sync-apply.ts
-      - packages/krx/src/lib/backup/sync/sync-record-write.ts
-      - packages/krx/src/lib/backup/sync/sync-finalize.ts
+      - packages/krx/src/lib/backup/sync/plan/sync-matrix.ts
+      - packages/krx/src/lib/backup/sync/apply/sync-apply.ts
+      - packages/krx/src/lib/backup/sync/records/sync-record-write.ts
+      - packages/krx/src/lib/backup/sync/apply/sync-finalize.ts
     verification:
-      - packages/krx/src/__tests__/backup-sync-controls.test.ts
-      - packages/krx/src/__tests__/backup-sync-matrix.test.ts
-      - packages/krx/src/__tests__/backup-sync-apply.test.ts
-      - packages/krx/src/__tests__/backup-sync-finalization.test.ts
-      - packages/krx/src/__tests__/backup-sync-e2e.test.ts
+      - packages/krx/src/lib/backup/sync/__tests__/backup-sync-controls.test.ts
+      - packages/krx/src/lib/backup/sync/__tests__/backup-sync-matrix.test.ts
+      - packages/krx/src/lib/backup/sync/__tests__/backup-sync-apply.test.ts
+      - packages/krx/src/lib/backup/sync/__tests__/backup-sync-finalization.test.ts
+      - packages/krx/src/lib/backup/sync/__tests__/backup-sync-e2e.test.ts
 
   - id: global-memory-bundle
     status: implemented
@@ -277,9 +277,9 @@ claims:
       - packages/krx/src/lib/backup/restore/restore-plan-shared.ts
       - packages/krx/src/lib/memory/shared/global-shared-writer.ts
     verification:
-      - packages/krx/src/__tests__/backup-global-bundle.test.ts
-      - packages/krx/src/__tests__/backup-sync-e2e.test.ts
-      - packages/krx/src/__tests__/memory-shared-global.test.ts
+      - packages/krx/src/lib/backup/bundle/__tests__/backup-global-bundle.test.ts
+      - packages/krx/src/lib/backup/sync/__tests__/backup-sync-e2e.test.ts
+      - packages/krx/src/commands/memory/__tests__/memory-shared-global.test.ts
 
   - id: privacy-erasure-forget
     status: implemented
@@ -292,8 +292,8 @@ claims:
       - packages/krx/src/commands/backup/forget.ts
       - template/skills/krx-harness/assets/schemas/backup-deletion-controls.schema.json
     verification:
-      - packages/krx/src/__tests__/backup-forget.test.ts
-      - packages/krx/src/__tests__/backup-sync-controls.test.ts
+      - packages/krx/src/lib/backup/forget/__tests__/backup-forget.test.ts
+      - packages/krx/src/lib/backup/sync/__tests__/backup-sync-controls.test.ts
 
   - id: central-project-memory-store
     status: implemented
@@ -307,12 +307,12 @@ claims:
       - packages/krx/src/lib/project/project-projection.ts
       - packages/krx/src/lib/task/task-store.ts
     verification:
-      - packages/krx/src/__tests__/project-memory-context.test.ts
-      - packages/krx/src/__tests__/central-store.test.ts
-      - packages/krx/src/__tests__/project-move.test.ts
-      - packages/krx/src/__tests__/project-projection.test.ts
-      - packages/krx/src/__tests__/task-central-commands.test.ts
-      - packages/krx/src/__tests__/central-store-negative.test.ts
+      - packages/krx/src/lib/memory/project/__tests__/project-memory-context.test.ts
+      - packages/krx/src/lib/memory/project/__tests__/central-store.test.ts
+      - packages/krx/src/lib/project/__tests__/project-move.test.ts
+      - packages/krx/src/lib/memory/project/__tests__/project-projection.test.ts
+      - packages/krx/src/commands/task/__tests__/task-central-commands.test.ts
+      - packages/krx/src/lib/memory/project/__tests__/central-store-negative.test.ts
 
   - id: first-value-loop
     status: implemented
@@ -326,10 +326,10 @@ claims:
       - packages/evaluation/catalog/first-value/first-value-loop.v1.json
       - packages/evaluation/schemas/first-value-record.schema.json
     verification:
-      - packages/cli/src/__tests__/first-value.test.ts
-      - packages/evaluation/src/__tests__/first-value-loop.test.ts
-      - packages/cli/src/__tests__/setup.test.ts
-      - packages/cli/src/__tests__/status-explain.test.ts
+      - packages/cli/src/shared/__tests__/first-value.test.ts
+      - packages/evaluation/src/planning/__tests__/first-value-loop.test.ts
+      - packages/cli/src/setup/__tests__/setup.test.ts
+      - packages/cli/src/status/__tests__/status-explain.test.ts
 
   - id: candidate-bound-host-eval-gate
     status: implemented
@@ -339,9 +339,9 @@ claims:
       - packages/evaluation/src/records/eval-gate.ts
       - packages/evaluation/src/records/eval-fingerprint.ts
     verification:
-      - packages/evaluation/src/__tests__/gate-observability.test.ts
-      - packages/evaluation/src/__tests__/run-gate.test.ts
-      - packages/evaluation/src/__tests__/fingerprint-tarball.test.ts
+      - packages/evaluation/src/records/__tests__/gate-observability.test.ts
+      - packages/evaluation/src/records/__tests__/run-gate.test.ts
+      - packages/evaluation/src/records/__tests__/fingerprint-tarball.test.ts
 
   - id: bounded-host-eval-record-contract
     status: implemented
@@ -352,9 +352,9 @@ claims:
       - packages/evaluation/src/contracts/eval-execution-contract.ts
       - packages/evaluation/src/records/eval-records.ts
     verification:
-      - packages/evaluation/src/__tests__/run-gate.test.ts
-      - packages/evaluation/src/__tests__/run-selection-security.test.ts
-      - packages/evaluation/src/__tests__/scenarios.test.ts
+      - packages/evaluation/src/records/__tests__/run-gate.test.ts
+      - packages/evaluation/src/reporting/__tests__/run-selection-security.test.ts
+      - packages/evaluation/src/planning/__tests__/scenarios.test.ts
 
   - id: incremental-host-eval-selection
     status: implemented
@@ -366,9 +366,9 @@ claims:
       - packages/evaluation/src/planning/eval-scenarios.ts
       - packages/evaluation/src/contracts/eval-contract.ts
     verification:
-      - packages/evaluation/src/__tests__/eval-planning.test.ts
-      - packages/evaluation/src/__tests__/eval-inheritance.test.ts
-      - packages/evaluation/src/__tests__/scenarios.test.ts
+      - packages/evaluation/src/planning/__tests__/eval-planning.test.ts
+      - packages/evaluation/src/records/__tests__/eval-inheritance.test.ts
+      - packages/evaluation/src/planning/__tests__/scenarios.test.ts
 
   - id: bounded-host-eval-runner
     status: implemented
@@ -377,7 +377,7 @@ claims:
     implementation:
       - packages/evaluation/src/planning/eval-runner.ts
     verification:
-      - packages/evaluation/src/__tests__/eval-runner.test.ts
+      - packages/evaluation/src/planning/__tests__/eval-runner.test.ts
 
   - id: codex-l3-matrix-driver
     status: implemented
@@ -386,11 +386,11 @@ claims:
     implementation:
       - packages/evaluation/src/suites/eval-codex-suite.ts
       - packages/evaluation/src/runner/scenario-process.ts
-      - packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs
+      - packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs
       - packages/evaluation/src/suites/eval-suite-evidence.ts
     verification:
-      - packages/evaluation/src/__tests__/eval-codex-transport.test.ts
-      - packages/evaluation/src/__tests__/eval-suite-scheduler.test.ts
+      - packages/evaluation/src/adapters/codex/__tests__/eval-codex-transport.test.ts
+      - packages/evaluation/src/suites/__tests__/eval-suite-scheduler.test.ts
 
   - id: release-host-eval-evidence-state
     status: implemented
@@ -402,7 +402,7 @@ claims:
       - scripts/release/release-state.ts
       - scripts/release/release-attestation.ts
     verification:
-      - packages/evaluation/src/__tests__/eval-inheritance.test.ts
+      - packages/evaluation/src/records/__tests__/eval-inheritance.test.ts
       - scripts/release/__tests__/release-publish.test.ts
       - scripts/release/__tests__/release-risk-integrity.test.ts
 
@@ -416,20 +416,20 @@ claims:
       - packages/evaluation/src/contracts/eval-coverage.ts
       - packages/evaluation/src/contracts/eval-suite-gate.ts
     verification:
-      - packages/evaluation/src/__tests__/eval-coverage-contract.test.ts
+      - packages/evaluation/src/contracts/__tests__/eval-coverage-contract.test.ts
 
   - id: post-publish-registry-verification
     status: implemented
     owner: release verification scripts and publish workflow
     claim: Verify official npm registry metadata, provenance, exact package bytes, and isolated installed behavior after publication.
     implementation:
-      - scripts/release/registry-verification.ts
-      - scripts/release/registry-verification-registry.ts
-      - scripts/release/registry-verification-smoke.ts
+      - scripts/release/registry/registry-verification.ts
+      - scripts/release/registry/registry-verification-registry.ts
+      - scripts/release/registry/registry-verification-smoke.ts
       - .github/workflows/publish.yml
     verification:
       - scripts/release/__tests__/registry-verification.test.ts
-      - packages/cli/src/__tests__/github-templates.test.ts
+      - packages/cli/src/__tests__/contracts/github-templates.test.ts
 
   - id: bounded-storage-recovery
     status: implemented
@@ -438,14 +438,14 @@ claims:
     implementation:
       - packages/krx/src/lib/memory/storage/storage-layout.ts
       - packages/krx/src/lib/memory/storage/storage-transaction.ts
-      - packages/krx/src/lib/memory/storage/storage-recover.ts
-      - packages/krx/src/lib/memory/storage/write-validated.ts
+      - packages/krx/src/lib/memory/storage/recovery/storage-recover.ts
+      - packages/krx/src/lib/memory/storage/write/write-validated.ts
       - packages/krx/src/commands/memory/memory-storage.ts
     verification:
-      - packages/krx/src/__tests__/memory-storage-layout.test.ts
-      - packages/krx/src/__tests__/memory-storage-write.test.ts
-      - packages/krx/src/__tests__/memory-storage-check.test.ts
-      - packages/krx/src/__tests__/unsupported-schema-matrix.test.ts
+      - packages/krx/src/lib/memory/storage/__tests__/memory-storage-layout.test.ts
+      - packages/krx/src/lib/memory/storage/__tests__/memory-storage-write.test.ts
+      - packages/krx/src/lib/memory/storage/__tests__/memory-storage-check.test.ts
+      - packages/krx/src/lib/backup/__tests__/unsupported-schema-matrix.test.ts
 
   - id: schema2-memory-storage
     status: implemented
@@ -458,10 +458,10 @@ claims:
       - packages/krx/src/lib/memory/storage/memory-digest.ts
       - template/skills/krx-harness/assets/schemas/memory-record.schema.json
     verification:
-      - packages/krx/src/__tests__/memory-storage-identity.test.ts
-      - packages/krx/src/__tests__/memory-storage-scope.test.ts
-      - packages/krx/src/__tests__/memory-storage-search.test.ts
-      - packages/krx/src/__tests__/bootstrap-memory-sql.test.ts
+      - packages/krx/src/lib/memory/storage/__tests__/memory-storage-identity.test.ts
+      - packages/krx/src/lib/memory/storage/__tests__/memory-storage-scope.test.ts
+      - packages/krx/src/lib/search/__tests__/memory-storage-search.test.ts
+      - packages/krx/src/lib/bootstrap/__tests__/bootstrap-memory-sql.test.ts
 
   - id: canonical-profile-entries
     status: implemented
@@ -473,8 +473,8 @@ claims:
       - packages/krx/src/commands/memory/memory-profile.ts
       - template/skills/krx-harness/assets/schemas/memory-profile-record.schema.json
     verification:
-      - packages/krx/src/__tests__/memory-profile-store.test.ts
-      - packages/krx/src/__tests__/memory-profile-record-safety.test.ts
+      - packages/krx/src/lib/memory/profile/__tests__/memory-profile-store.test.ts
+      - packages/krx/src/lib/memory/profile/__tests__/memory-profile-record-safety.test.ts
 
   - id: memory-source-verification
     status: implemented
@@ -486,9 +486,9 @@ claims:
       - packages/krx/src/lib/memory/maintenance/memory-source-maintenance.ts
       - packages/krx/src/commands/memory/memory-verification.ts
     verification:
-      - packages/krx/src/__tests__/memory-source-verification.test.ts
-      - packages/krx/src/__tests__/memory-source-maintenance.test.ts
-      - packages/krx/src/__tests__/memory-verification-store.test.ts
+      - packages/krx/src/lib/memory/verification/__tests__/memory-source-verification.test.ts
+      - packages/krx/src/lib/memory/verification/__tests__/memory-source-maintenance.test.ts
+      - packages/krx/src/lib/memory/verification/__tests__/memory-verification-store.test.ts
 
   - id: handoff-claim-lifecycle
     status: implemented
@@ -500,8 +500,8 @@ claims:
       - packages/krx/src/lib/memory/handoff/handoff-store.ts
       - packages/krx/src/commands/memory/memory-handoff-claims.ts
     verification:
-      - packages/krx/src/__tests__/handoff-claims.test.ts
-      - packages/krx/src/__tests__/handoff-claims-cli.test.ts
+      - packages/krx/src/lib/memory/handoff/__tests__/handoff-claims.test.ts
+      - packages/krx/src/lib/memory/handoff/__tests__/handoff-claims-cli.test.ts
 
   - id: host-signal-receipts
     status: implemented
@@ -514,9 +514,9 @@ claims:
       - packages/krx/src/lib/replay/signal-replay.ts
       - template/skills/krx-harness/assets/schemas/host-signal-receipt.schema.json
     verification:
-      - packages/krx/src/__tests__/host-signal.test.ts
-      - packages/krx/src/__tests__/signal-replay.test.ts
-      - packages/krx/src/__tests__/host-signal-replay.test.ts
+      - packages/krx/src/lib/host/__tests__/host-signal.test.ts
+      - packages/krx/src/commands/replay/__tests__/signal-replay.test.ts
+      - packages/krx/src/lib/host/__tests__/host-signal-replay.test.ts
 
   - id: managed-codex-hooks
     status: implemented
@@ -528,8 +528,8 @@ claims:
       - packages/cli/src/hooks/codex-hook-command.ts
       - packages/cli/src/hooks/codex-hook-record.ts
     verification:
-      - packages/cli/src/__tests__/codex-hooks.test.ts
-      - packages/cli/src/__tests__/codex-hook-receipt.test.ts
+      - packages/cli/src/hooks/__tests__/codex-hooks.test.ts
+      - packages/cli/src/hooks/__tests__/codex-hook-receipt.test.ts
 
   - id: task-v4-prebound-verification
     status: implemented
@@ -542,9 +542,9 @@ claims:
       - packages/krx/src/lib/task/task-store.ts
       - template/skills/krx-harness/assets/schemas/task.schema.json
     verification:
-      - packages/krx/src/__tests__/task-verifier-prebinding.test.ts
-      - packages/krx/src/__tests__/task-dependencies.test.ts
-      - packages/krx/src/__tests__/task-schema-current.test.ts
+      - packages/krx/src/commands/task/__tests__/task-verifier-prebinding.test.ts
+      - packages/krx/src/commands/task/__tests__/task-dependencies.test.ts
+      - packages/krx/src/commands/task/__tests__/task-schema-current.test.ts
 
   - id: bounded-guidance-brief
     status: implemented
@@ -555,8 +555,8 @@ claims:
       - packages/krx/src/lib/bootstrap/bootstrap-memory.ts
       - packages/krx/src/lib/bootstrap/bootstrap-tasks.ts
     verification:
-      - packages/krx/src/__tests__/bootstrap-budget.test.ts
-      - packages/evaluation/src/__tests__/brief-startup-baseline.test.ts
+      - packages/krx/src/lib/bootstrap/__tests__/bootstrap-budget.test.ts
+      - packages/evaluation/src/planning/__tests__/brief-startup-baseline.test.ts
 
   - id: local-tool-inventory-and-selection
     status: implemented
@@ -571,8 +571,8 @@ claims:
       - packages/krx/src/program/tools/tools.ts
       - template/skills/krx-harness/assets/schemas/tool-inventory.schema.json
     verification:
-      - packages/krx/src/__tests__/tools-runtime.test.ts
-      - packages/krx/src/__tests__/tools-cli.test.ts
+      - packages/krx/src/commands/tools/__tests__/tools-runtime.test.ts
+      - packages/krx/src/commands/tools/__tests__/tools-cli.test.ts
 
   - id: model-loop-tools-and-permissions
     status: delegated

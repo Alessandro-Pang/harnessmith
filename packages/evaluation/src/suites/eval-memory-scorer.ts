@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type HostCommandEvidence, verifyStatusReportEvidence } from '../memory/host-evidence.mjs';
-import { parseMemoryCheckOutput } from '../memory/memory-check-verifier.js';
+import { parseMemoryCheckOutput } from '../memory/contract/memory-check-verifier.js';
 import {
   type MemoryContract,
   type MemoryContractState,
   verifyMemoryContract,
-} from '../memory/memory-contract-verifier.js';
-import { verifyMemoryState } from '../memory/memory-state-verifier.js';
+} from '../memory/contract/memory-contract-verifier.js';
+import { type HostCommandEvidence, verifyStatusReportEvidence } from '../memory/host-evidence.mjs';
+import { verifyMemoryState } from '../memory/state/memory-state-verifier.js';
 import type { HostEvalScenarioResult } from '../planning/eval-runner.js';
 import { repositoryRoot } from '../records/eval-fingerprint.js';
 import type { EvaluationCase } from './eval-suite-registry.js';

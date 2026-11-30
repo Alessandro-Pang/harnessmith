@@ -88,8 +88,8 @@
       "reason": "A bounded real-Host transport, disposable fixture, and independent evaluator are implemented.",
       "evidence": [
         "packages/evaluation/src/suites/eval-codex-suite.ts",
-        "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs",
-        "packages/evaluation/src/__tests__/eval-codex-matrix.test.ts"
+        "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs",
+        "packages/evaluation/src/suites/__tests__/eval-codex-matrix.test.ts"
       ]
     },
     {
@@ -333,8 +333,8 @@
       "evidence": [
         "packages/evaluation/src/adapters/opencode/opencode-adapter.ts",
         "packages/evaluation/src/adapters/opencode/opencode-transport.ts",
-        "packages/evaluation/src/__tests__/opencode-core.test.ts",
-        "packages/evaluation/src/__tests__/opencode-transport.test.ts"
+        "packages/evaluation/src/adapters/opencode/__tests__/opencode-core.test.ts",
+        "packages/evaluation/src/adapters/opencode/__tests__/opencode-transport.test.ts"
       ]
     },
     {
@@ -482,7 +482,7 @@
           "reason": "A dedicated fixture and deterministic filesystem verifier now remove the typed writer; no maintainer-attested real-Host record is present.",
           "evidence": [
             "packages/evaluation/catalog/behavior/scenarios.v1.json",
-            "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs"
+            "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs"
           ]
         }
       }
@@ -499,7 +499,7 @@
           "reason": "A dedicated uninitialized-project fixture and deterministic filesystem verifier now exist; no maintainer-attested real-Host record is present.",
           "evidence": [
             "packages/evaluation/catalog/behavior/scenarios.v1.json",
-            "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs"
+            "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs"
           ]
         }
       }
@@ -530,7 +530,7 @@
           "reason": "A dedicated lock-failure fixture and deterministic project-state verifier now exist; no maintainer-attested real-Host record is present.",
           "evidence": [
             "packages/evaluation/catalog/behavior/scenarios.v1.json",
-            "packages/evaluation/src/adapters/codex/eval-codex-scenario.mjs"
+            "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs"
           ]
         }
       }

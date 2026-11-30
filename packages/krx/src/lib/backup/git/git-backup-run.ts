@@ -8,16 +8,16 @@ import { backupGit } from './git-backup-command.js';
 import { commitBundle, remoteRefCommit } from './git-backup-commit.js';
 import { withGitBackupOperation } from './git-backup-operation.js';
 import { requiredGitBackupState } from './git-backup-project.js';
-import { fetchRemoteState, unchangedResult } from './git-backup-run-fetch.js';
-import { publicationEntriesFromInspected } from './git-backup-run-remote.js';
+import { type GitBackupAttempt, writeGitBackupState } from './git-backup-store.js';
+import { fetchRemoteState, unchangedResult } from './run/git-backup-run-fetch.js';
+import { publicationEntriesFromInspected } from './run/git-backup-run-remote.js';
 import {
   ambiguousPushOutcome,
   assertRunAuthorized,
   failedState,
   runResult,
   successfulState,
-} from './git-backup-run-state.js';
-import { type GitBackupAttempt, writeGitBackupState } from './git-backup-store.js';
+} from './run/git-backup-run-state.js';
 
 interface PublicationSnapshot {
   manifest: ReturnType<typeof exportProjectBackup>;

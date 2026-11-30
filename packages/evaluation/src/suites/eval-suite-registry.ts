@@ -9,6 +9,7 @@ import { hostAdapterDispatchIdentity } from '../adapters/registry.js';
 import { worktreeScenarioCatalog } from '../planning/eval-scenarios.js';
 import { reasoningScenarioManifest } from '../reasoning/reasoning-scenarios.js';
 import { repositoryRoot } from '../records/eval-fingerprint.js';
+import { toPosixPath } from '../support/portable-path.js';
 import { caseFingerprintMap } from './eval-case-fingerprints.js';
 
 export type EvaluationCase = {
@@ -121,8 +122,14 @@ function collectSourceFiles(
 
 function digestSourceFiles(paths: string[], root: string): string {
   const hash = createHash('sha256');
-  for (const path of paths.sort())
-    hash.update(relative(root, path)).update('\0').update(readFileSync(path)).update('\0');
+  const relativePaths = paths.map((path) => toPosixPath(relative(root, path))).sort();
+  for (const path of relativePaths) {
+    hash
+      .update(path)
+      .update('\0')
+      .update(readFileSync(join(root, path)))
+      .update('\0');
+  }
   return hash.digest('hex');
 }
 
