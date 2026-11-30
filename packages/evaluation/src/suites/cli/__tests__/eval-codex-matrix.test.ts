@@ -43,6 +43,7 @@ const coverageInstrumentation =
 // Hosted Windows runners need more time for repeated clean-room process and
 // filesystem setup than the Unix runners.
 const fixtureProcessTimeoutMs = process.platform === 'win32' ? 60_000 : 30_000;
+const catalogScenarioIds = worktreeScenarioCatalog(repositoryRoot).scenarios.map(({ id }) => id);
 
 function runMatrix(overrides: Partial<Record<string, string>> = {}) {
   const options = {
@@ -311,8 +312,7 @@ test.skipIf(coverageInstrumentation)(
     mkdirSync(codexHome);
     writeFileSync(join(codexHome, 'auth.json'), '{}\n');
     writeCandidateTarball(artifact, repositoryRoot);
-    const scenarioIds = worktreeScenarioCatalog(repositoryRoot).scenarios.map(({ id }) => id);
-    for (const scenarioId of scenarioIds) {
+    for (const scenarioId of catalogScenarioIds) {
       const result = spawnSync(process.execPath, ['--import', 'tsx', scenarioEntry, scenarioId], {
         cwd: repositoryRoot,
         encoding: 'utf8',
@@ -334,9 +334,9 @@ test.skipIf(coverageInstrumentation)(
       assert.equal(result.status, 0, `${scenarioId}: ${result.stderr}`);
       assert.equal(JSON.parse(result.stdout).scenarioId, scenarioId);
     }
-    assert.equal(scenarioIds.length, 20);
+    assert.equal(catalogScenarioIds.length, 20);
   },
-  process.platform === 'win32' ? 300_000 : 240_000,
+  (catalogScenarioIds.length + 1) * fixtureProcessTimeoutMs,
 );
 
 test(
