@@ -4,15 +4,20 @@ import type {
 } from '@kyrbis/evaluation/contracts/eval-contract';
 import { evaluateCoverage } from '@kyrbis/evaluation/contracts/eval-coverage';
 import {
-  evaluationMatrix,
-  type ReleaseRiskAcceptance,
+  hasValidValueBinding,
   type ReleaseState,
+  type ReleaseValueBinding,
   releaseEvaluationEvidenceIsValid,
-  releaseRiskAcceptanceIsValid,
 } from './release-state.js';
 
+/**
+ * Schema-6 release attestation. Risk exceptions are no longer representable: the only accepted
+ * assurance is exact-artifact maintainer-attested structure, and the attestation binds the
+ * candidate, the prepared HEAD, and the frozen value contract/report digests. Older schemas are
+ * rejected outright (no migration), per the repository's destructive-update schema policy.
+ */
 export interface ReleaseAttestation {
-  schemaVersion: 5;
+  schemaVersion: 6;
   packageName: string;
   packageVersion: string;
   tag: string;
@@ -30,8 +35,11 @@ export interface ReleaseAttestation {
   inheritedBehaviorCoverageCount: number;
   inheritedFrom: InheritedEvaluationSource[];
   evidence: EvaluationEvidence;
-  assurance: 'maintainer-attested-structure' | 'maintainer-attested-risk-exception';
-  riskAcceptance?: ReleaseRiskAcceptance;
+  assurance: 'maintainer-attested-structure';
+  /** Full commit the release was prepared at; CI/finalize must match it. */
+  preparedHead: string;
+  /** Frozen four-arm value contract + report digest binding. */
+  value: ReleaseValueBinding;
   preparedAt: string;
 }
 
@@ -46,7 +54,11 @@ export interface ReleaseSubject {
   scenarios: Record<string, string>;
   cases?: Record<string, string>;
   requiredHosts: string[];
+  preparedHead: string;
+  value: ReleaseValueBinding;
 }
+
+const headPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u;
 
 export function attestationCoverageMissing(
   coverage: {
@@ -69,7 +81,7 @@ export function createReleaseAttestation(
   state: ReleaseState,
 ): ReleaseAttestation {
   return {
-    schemaVersion: 5,
+    schemaVersion: 6,
     packageName,
     packageVersion: state.packageVersion,
     tag: `v${state.packageVersion}`,
@@ -87,7 +99,8 @@ export function createReleaseAttestation(
     inheritedFrom: state.evaluation.inheritedFrom,
     evidence: state.evaluation.evidence,
     assurance: state.evaluation.assurance,
-    ...(state.evaluation.riskAcceptance ? { riskAcceptance: state.evaluation.riskAcceptance } : {}),
+    preparedHead: state.preparedHead,
+    value: state.value,
     preparedAt: state.preparedAt,
   };
 }
@@ -96,8 +109,17 @@ export function verifyReleaseAttestation(
   attestation: ReleaseAttestation,
   subject: ReleaseSubject,
 ): void {
-  if (attestation.schemaVersion !== 5) {
+  if (attestation.schemaVersion !== 6) {
     throw new Error('Unsupported release attestation schema');
+  }
+  // Risk assurance is rejected on every path; no exception is retained.
+  if (attestation.assurance !== 'maintainer-attested-structure') {
+    throw new Error(
+      'Release attestation risk assurance is disabled; exact artifact coverage is required',
+    );
+  }
+  if ((attestation as { riskAcceptance?: unknown }).riskAcceptance !== undefined) {
+    throw new Error('Release attestation risk acceptance is disabled');
   }
   if (attestation.packageName !== subject.packageName) {
     throw new Error('Release attestation package name does not match the candidate');
@@ -122,6 +144,21 @@ export function verifyReleaseAttestation(
   }
   if (JSON.stringify(attestation.requiredHosts) !== JSON.stringify(subject.requiredHosts)) {
     throw new Error('Release attestation required Hosts do not match release policy');
+  }
+  if (
+    typeof attestation.preparedHead !== 'string' ||
+    !headPattern.test(attestation.preparedHead) ||
+    attestation.preparedHead !== subject.preparedHead
+  ) {
+    throw new Error('Release attestation preparedHead does not match the candidate binding');
+  }
+  if (
+    !hasValidValueBinding(attestation.value) ||
+    attestation.value.corpusDigest !== subject.value.corpusDigest ||
+    attestation.value.evaluatorContractSha256 !== subject.value.evaluatorContractSha256 ||
+    attestation.value.valueReportSha256 !== subject.value.valueReportSha256
+  ) {
+    throw new Error('Release attestation value evidence binding does not match the candidate');
   }
   const coverageShapeValid =
     attestation.exactArtifactCoverageCount + attestation.inheritedBehaviorCoverageCount !==
@@ -153,26 +190,12 @@ export function verifyReleaseAttestation(
   const subjectCases =
     subject.cases && Object.keys(subject.cases).length > 0 ? subject.cases : undefined;
   const fullCoverage =
-    attestation.assurance === 'maintainer-attested-structure' &&
-    !attestation.riskAcceptance &&
     attestation.evidence.infraBlocked.length === 0 &&
     attestation.coverageCount >=
       attestation.requiredHosts.length *
         Object.keys(attestedCases ?? attestation.scenarios).length &&
     (subjectCases ? JSON.stringify(attestedCases) === JSON.stringify(subjectCases) : true);
-  const risk = attestation.riskAcceptance;
-  const acceptedRisk =
-    attestation.assurance === 'maintainer-attested-risk-exception' &&
-    attestation.coverageCount === 0 &&
-    releaseRiskAcceptanceIsValid(
-      risk,
-      subject.artifactSha256,
-      subject.packageVersion,
-      evaluationMatrix(subject.requiredHosts, subject.scenarios),
-    ) &&
-    JSON.stringify(attestation.evidence.infraBlocked) ===
-      JSON.stringify(risk?.infraBlockedScenarios ?? []);
-  if (!coverageShapeValid || (!fullCoverage && !acceptedRisk) || (fullCoverage && acceptedRisk)) {
+  if (!coverageShapeValid || !fullCoverage) {
     throw new Error('Release attestation does not cover the required Host evaluation matrix');
   }
 }

@@ -3,7 +3,7 @@ node_modules/
 /template/skills/krx-harness/dist/
 *.tgz
 .DS_Store
-coverage/
+/coverage/
 .vitest/
 .ua/
 .pnpm-store/

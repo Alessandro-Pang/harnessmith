@@ -1,7 +1,48 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { type ReleaseAttestation, verifyReleaseAttestation } from '../release-attestation.js';
+import {
+  type ReleaseAttestation,
+  type ReleaseSubject,
+  verifyReleaseAttestation,
+} from '../release-attestation.js';
 import { releaseRiskAcceptanceIsValid } from '../release-state.js';
+
+const preparedHead = 'a'.repeat(40);
+const value = {
+  corpusDigest: 'e'.repeat(64),
+  evaluatorContractSha256: 'f'.repeat(64),
+  valueReportSha256: '1'.repeat(64),
+};
+
+function baseSubject(): ReleaseSubject {
+  return {
+    packageName: 'kyrbis',
+    packageVersion: '0.9.0',
+    tag: 'v0.9.0',
+    artifactSha256: 'a'.repeat(64),
+    behaviorSha256: 'b'.repeat(64),
+    harnessVersion: '2.8.0',
+    rulesSha256: 'c'.repeat(64),
+    scenarios: { one: 'd'.repeat(64) },
+    requiredHosts: ['codex'],
+    preparedHead,
+    value,
+  };
+}
+
+function baseAttestation(subject: ReleaseSubject): ReleaseAttestation {
+  return {
+    schemaVersion: 6,
+    ...subject,
+    coverageCount: 1,
+    exactArtifactCoverageCount: 1,
+    inheritedBehaviorCoverageCount: 0,
+    inheritedFrom: [],
+    evidence: { exact: ['codex/one'], inherited: [], infraBlocked: [] },
+    assurance: 'maintainer-attested-structure',
+    preparedAt: '2026-08-30T09:00:00.000Z',
+  };
+}
 
 test('risk acceptance covers the exact canonical uncovered evaluation matrix', () => {
   const acceptance = {
@@ -32,174 +73,72 @@ test('risk acceptance covers the exact canonical uncovered evaluation matrix', (
     ),
     false,
   );
-  assert.equal(
-    releaseRiskAcceptanceIsValid(
-      { ...acceptance, uncoveredScenarios: ['codex/one', 'codex/two'] },
-      acceptance.packageArtifactSha256,
-      acceptance.packageVersion,
-      ['claude-code/one', 'claude-code/two'],
-    ),
-    false,
-  );
-  assert.equal(
-    releaseRiskAcceptanceIsValid(
-      { ...acceptance, infraBlockedScenarios: ['claude-code/three'] },
-      acceptance.packageArtifactSha256,
-      acceptance.packageVersion,
-      ['claude-code/one', 'claude-code/two'],
-    ),
-    false,
+});
+
+test('release attestation rejects any risk assurance, even with a complete risk acceptance', () => {
+  const subject = baseSubject();
+  const attestation = {
+    ...baseAttestation(subject),
+    coverageCount: 0,
+    exactArtifactCoverageCount: 0,
+    evidence: { exact: [], inherited: [], infraBlocked: [] },
+    assurance: 'maintainer-attested-risk-exception',
+    riskAcceptance: {
+      schemaVersion: 1,
+      acceptedAt: '2026-08-30T09:00:00.000Z',
+      authorizedBy: 'user',
+      reason: 'Accepted the exact uncovered matrix.',
+      uncoveredScenarios: ['codex/one'],
+      packageVersion: subject.packageVersion,
+      packageArtifactSha256: subject.artifactSha256,
+    },
+  } as unknown as ReleaseAttestation;
+
+  assert.throws(
+    () => verifyReleaseAttestation(attestation, subject),
+    /risk assurance is disabled/i,
   );
 });
 
-test('release attestation rejects a risk exception for only part of the uncovered matrix', () => {
-  const digestValue = 'a'.repeat(64);
-  const subject = {
-    packageName: 'kyrbis',
-    packageVersion: '0.7.0',
-    tag: 'v0.7.0',
-    artifactSha256: digestValue,
-    behaviorSha256: 'b'.repeat(64),
-    harnessVersion: '2.6.0',
-    rulesSha256: 'c'.repeat(64),
-    scenarios: { one: 'd'.repeat(64), two: 'e'.repeat(64) },
-    requiredHosts: ['codex'],
-  };
-  const riskAcceptance = {
-    schemaVersion: 1 as const,
-    acceptedAt: '2026-08-26T09:00:00.000Z',
-    authorizedBy: 'user' as const,
-    reason: 'Accepted only one uncovered cell.',
-    uncoveredScenarios: ['codex/one'],
-    packageVersion: subject.packageVersion,
-    packageArtifactSha256: subject.artifactSha256,
-  };
-
+test('release attestation rejects a lingering riskAcceptance field on a structure attestation', () => {
+  const subject = baseSubject();
+  const attestation = {
+    ...baseAttestation(subject),
+    riskAcceptance: { schemaVersion: 1 },
+  } as unknown as ReleaseAttestation;
   assert.throws(
-    () =>
-      verifyReleaseAttestation(
-        {
-          schemaVersion: 5,
-          ...subject,
-          coverageCount: 0,
-          exactArtifactCoverageCount: 0,
-          inheritedBehaviorCoverageCount: 0,
-          inheritedFrom: [],
-          evidence: {
-            exact: [],
-            inherited: [],
-            infraBlocked: [],
-          },
-          assurance: 'maintainer-attested-risk-exception',
-          riskAcceptance,
-          preparedAt: '2026-08-26T09:05:00.000Z',
-        },
-        subject,
-      ),
-    /does not cover the required Host evaluation matrix/i,
+    () => verifyReleaseAttestation(attestation, subject),
+    /risk acceptance is disabled/i,
   );
 });
 
 test('release attestation rejects overlapping passing and infrastructure-blocked evidence', () => {
-  const digestValue = 'a'.repeat(64);
-  const subject = {
-    packageName: 'kyrbis',
-    packageVersion: '0.9.0',
-    tag: 'v0.9.0',
-    artifactSha256: digestValue,
-    behaviorSha256: 'b'.repeat(64),
-    harnessVersion: '2.8.0',
-    rulesSha256: 'c'.repeat(64),
-    scenarios: { one: 'd'.repeat(64) },
-    requiredHosts: ['codex'],
+  const subject = baseSubject();
+  const attestation = {
+    ...baseAttestation(subject),
+    evidence: { exact: ['codex/one'], inherited: [], infraBlocked: ['codex/one'] },
   };
-
-  assert.throws(
-    () =>
-      verifyReleaseAttestation(
-        {
-          schemaVersion: 5,
-          ...subject,
-          coverageCount: 1,
-          exactArtifactCoverageCount: 1,
-          inheritedBehaviorCoverageCount: 0,
-          inheritedFrom: [],
-          evidence: {
-            exact: ['codex/one'],
-            inherited: [],
-            infraBlocked: ['codex/one'],
-          },
-          assurance: 'maintainer-attested-structure',
-          preparedAt: '2026-08-30T09:00:00.000Z',
-        },
-        subject,
-      ),
-    /Host evaluation evidence/i,
-  );
+  assert.throws(() => verifyReleaseAttestation(attestation, subject), /Host evaluation evidence/i);
 });
 
-test('release attestation accepts an infra-blocked subset only under an exact risk exception', () => {
-  const digestValue = 'a'.repeat(64);
-  const subject = {
-    packageName: 'kyrbis',
-    packageVersion: '0.9.0',
-    tag: 'v0.9.0',
-    artifactSha256: digestValue,
-    behaviorSha256: 'b'.repeat(64),
-    harnessVersion: '2.8.0',
-    rulesSha256: 'c'.repeat(64),
-    scenarios: { one: 'd'.repeat(64), two: 'e'.repeat(64) },
-    requiredHosts: ['codex'],
+test('release attestation rejects an infra-blocked subset now that risk exceptions are disabled', () => {
+  const subject = baseSubject();
+  const attestation = {
+    ...baseAttestation(subject),
+    coverageCount: 0,
+    exactArtifactCoverageCount: 0,
+    evidence: { exact: [], inherited: [], infraBlocked: ['codex/one'] },
   };
-  const riskAcceptance = {
-    schemaVersion: 1 as const,
-    acceptedAt: '2026-08-30T09:00:00.000Z',
-    authorizedBy: 'user' as const,
-    reason: 'Accepted the exact uncovered matrix.',
-    uncoveredScenarios: ['codex/one', 'codex/two'],
-    infraBlockedScenarios: ['codex/two'],
-    packageVersion: subject.packageVersion,
-    packageArtifactSha256: subject.artifactSha256,
-  };
-
-  assert.doesNotThrow(() =>
-    verifyReleaseAttestation(
-      {
-        schemaVersion: 5,
-        ...subject,
-        coverageCount: 0,
-        exactArtifactCoverageCount: 0,
-        inheritedBehaviorCoverageCount: 0,
-        inheritedFrom: [],
-        evidence: {
-          exact: [],
-          inherited: [],
-          infraBlocked: ['codex/two'],
-        },
-        assurance: 'maintainer-attested-risk-exception',
-        riskAcceptance,
-        preparedAt: '2026-08-30T09:00:00.000Z',
-      },
-      subject,
-    ),
+  assert.throws(
+    () => verifyReleaseAttestation(attestation, subject),
+    /does not cover the required Host evaluation matrix/i,
   );
 });
 
 test('current release attestation requires exact artifact coverage and rejects inherited coverage fail-closed', () => {
-  const subject = {
-    packageName: 'kyrbis',
-    packageVersion: '0.9.0',
-    tag: 'v0.9.0',
-    artifactSha256: 'a'.repeat(64),
-    behaviorSha256: 'b'.repeat(64),
-    harnessVersion: '2.8.0',
-    rulesSha256: 'c'.repeat(64),
-    scenarios: { one: 'd'.repeat(64) },
-    requiredHosts: ['codex'],
-  };
-  const inheritedAttestation = {
-    schemaVersion: 5 as const,
-    ...subject,
+  const subject = baseSubject();
+  const inheritedAttestation: ReleaseAttestation = {
+    ...baseAttestation(subject),
     coverageCount: 1,
     exactArtifactCoverageCount: 0,
     inheritedBehaviorCoverageCount: 1,
@@ -207,109 +146,72 @@ test('current release attestation requires exact artifact coverage and rejects i
     evidence: {
       exact: [],
       inherited: [
-        {
-          cell: 'codex/one',
-          packageVersion: '0.8.0',
-          packageArtifactSha256: 'e'.repeat(64),
-        },
+        { cell: 'codex/one', packageVersion: '0.8.0', packageArtifactSha256: 'e'.repeat(64) },
       ],
       infraBlocked: [],
     },
-    assurance: 'maintainer-attested-structure' as const,
-    preparedAt: '2026-08-30T09:00:00.000Z',
   };
 
   assert.throws(
     () => verifyReleaseAttestation(inheritedAttestation, subject),
     /inherited.*historical|inherited.*exact/i,
   );
-  assert.doesNotThrow(() =>
-    verifyReleaseAttestation(
-      {
-        ...inheritedAttestation,
-        exactArtifactCoverageCount: 1,
-        inheritedBehaviorCoverageCount: 0,
-        inheritedFrom: [],
-        evidence: {
-          exact: ['codex/one'],
-          inherited: [],
-          infraBlocked: [],
-        },
-      },
-      subject,
-    ),
-  );
+  assert.doesNotThrow(() => verifyReleaseAttestation(baseAttestation(subject), subject));
 });
 
 test('release attestation fails closed with a stable error for malformed inherited evidence', () => {
-  const subject = {
-    packageName: 'kyrbis',
-    packageVersion: '0.9.0',
-    tag: 'v0.9.0',
-    artifactSha256: 'a'.repeat(64),
-    behaviorSha256: 'b'.repeat(64),
-    harnessVersion: '2.8.0',
-    rulesSha256: 'c'.repeat(64),
-    scenarios: { one: 'd'.repeat(64) },
-    requiredHosts: ['codex'],
-  };
-
+  const subject = baseSubject();
+  const attestation = {
+    ...baseAttestation(subject),
+    coverageCount: 1,
+    exactArtifactCoverageCount: 0,
+    inheritedBehaviorCoverageCount: 1,
+    inheritedFrom: [{ packageVersion: '0.8.0', packageArtifactSha256: 'e'.repeat(64) }],
+    evidence: { exact: [], inherited: [null], infraBlocked: [] },
+  } as unknown as ReleaseAttestation;
   assert.throws(
-    () =>
-      verifyReleaseAttestation(
-        {
-          schemaVersion: 5,
-          ...subject,
-          coverageCount: 1,
-          exactArtifactCoverageCount: 0,
-          inheritedBehaviorCoverageCount: 1,
-          inheritedFrom: [{ packageVersion: '0.8.0', packageArtifactSha256: 'e'.repeat(64) }],
-          evidence: {
-            exact: [],
-            inherited: [null] as never,
-            infraBlocked: [],
-          },
-          assurance: 'maintainer-attested-structure',
-          preparedAt: '2026-08-30T09:00:00.000Z',
-        },
-        subject,
-      ),
+    () => verifyReleaseAttestation(attestation, subject),
     /Host evaluation evidence is invalid/i,
   );
 });
 
+test('release attestation binds preparedHead and the value contract/report digests', () => {
+  const subject = baseSubject();
+  assert.doesNotThrow(() => verifyReleaseAttestation(baseAttestation(subject), subject));
+  assert.throws(
+    () =>
+      verifyReleaseAttestation(
+        { ...baseAttestation(subject), preparedHead: 'b'.repeat(40) },
+        subject,
+      ),
+    /preparedHead/i,
+  );
+  assert.throws(
+    () =>
+      verifyReleaseAttestation(
+        { ...baseAttestation(subject), value: { ...value, valueReportSha256: '2'.repeat(64) } },
+        subject,
+      ),
+    /value evidence binding/i,
+  );
+  assert.throws(
+    () =>
+      verifyReleaseAttestation(
+        { ...baseAttestation(subject), value: { ...value, corpusDigest: 'not-a-digest' } },
+        subject,
+      ),
+    /value evidence binding/i,
+  );
+});
+
 test('release attestation fails closed on legacy schema versions and missing evidence', () => {
-  const subject = {
-    packageName: 'kyrbis',
-    packageVersion: '0.9.0',
-    tag: 'v0.9.0',
-    artifactSha256: 'a'.repeat(64),
-    behaviorSha256: 'b'.repeat(64),
-    harnessVersion: '2.8.0',
-    rulesSha256: 'c'.repeat(64),
-    scenarios: { one: 'd'.repeat(64) },
-    requiredHosts: ['codex'],
-  };
-  const current: ReleaseAttestation = {
-    schemaVersion: 5,
-    ...subject,
-    coverageCount: 1,
-    exactArtifactCoverageCount: 1,
-    inheritedBehaviorCoverageCount: 0,
-    inheritedFrom: [],
-    evidence: {
-      exact: ['codex/one'],
-      inherited: [],
-      infraBlocked: [],
-    },
-    assurance: 'maintainer-attested-structure',
-    preparedAt: '2026-08-30T09:00:00.000Z',
-  };
+  const subject = baseSubject();
+  const current = baseAttestation(subject);
 
   assert.doesNotThrow(() => verifyReleaseAttestation(current, subject));
-  for (const schemaVersion of [2, 3, 4, 6]) {
+  for (const schemaVersion of [2, 3, 4, 5]) {
     assert.throws(
-      () => verifyReleaseAttestation({ ...current, schemaVersion: schemaVersion as 5 }, subject),
+      () => verifyReleaseAttestation({ ...current, schemaVersion: schemaVersion as 6 }, subject),
       /Unsupported release attestation schema/i,
     );
   }

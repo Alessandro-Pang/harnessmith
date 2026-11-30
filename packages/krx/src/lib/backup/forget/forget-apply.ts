@@ -1,30 +1,31 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
-import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Runtime } from '../../../types.js';
-import { forgetProfileEntry } from '../../memory/profile/profile-store.js';
-import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';
-import { canonicalJsonFile } from '../../memory/storage/canonical-json.js';
+import { forgetProfileEntry, readProfileEntry } from '../../memory/profile/profile-store.js';
 import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
 import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
 import { readDocumentRow } from '../../memory/storage/storage-rows.js';
 import { withStorageTransaction } from '../../memory/storage/storage-transaction.js';
-import {
-  canonicalDeletionControls,
-  type DeletionControlEntry,
-  type DeletionControlsFile,
-  deletionControlDigest,
-} from '../bundle/backup-contract.js';
 import { postApplyInvalidation } from '../sync/records/sync-record-write.js';
+import { validSyncDigest } from '../sync/sync-contract.js';
+import { controlIdFor } from '../sync/sync-controls.js';
+import { triggerSyncTestFault } from '../sync/sync-test-faults.js';
 import {
-  cleanCompletedStaging,
+  cleanRebuildableCopies,
   cleanSyncBase,
   deleteRecord,
   scrubRecord,
 } from './forget-apply-write.js';
+import {
+  type ForgetJournal,
+  journalIdentityMatches,
+  journalTargetsFor,
+  normalizeForgetRequest,
+  readForgetJournal,
+  writeForgetJournal,
+} from './forget-journal.js';
 import { type ForgetPlan, type ForgetTargetRequest, planForget } from './forget-plan.js';
+import { conflictError, prepareCrashReplay } from './forget-replay.js';
+import { buildTombstones } from './forget-tombstones.js';
 
 /**
  * Explicit forget apply (design §4.6, WP7 T07-03). Sensitive DB/body content is
@@ -42,62 +43,65 @@ export interface ForgetResult {
   unerasable: string[];
 }
 
-interface ForgetJournal {
-  schemaVersion: 2;
-  proposalId: string;
-  status: 'pending' | 'committed';
-  forgottenKeys: string[];
-  updatedAt: string;
+/** The plan does not retain the raw request; targets carry the authorized identities. */
+function planRequestFromTargets(plan: ForgetPlan): ForgetTargetRequest {
+  return {
+    memoryIds: plan.targets
+      .filter((target) => target.kind === 'record' && target.memoryId)
+      .map((target) => target.memoryId as string),
+    profileKeys: plan.targets
+      .filter((target) => target.kind === 'profile' && target.profileKey)
+      .map((target) => target.profileKey as string),
+  };
 }
 
-function forgetJournalPath(stateRoot: string, proposalId: string): string {
-  const hex = proposalId.slice('sha256:'.length);
-  return join(backupRegistryRoot(stateRoot), 'forget', `${hex}.json`);
-}
-
-function writeForgetJournal(stateRoot: string, journal: ForgetJournal): void {
-  const path = forgetJournalPath(stateRoot, journal.proposalId);
-  assertSafePath(backupRegistryRoot(stateRoot), path);
-  atomicWrite(path, canonicalJsonFile(journal), 0o600);
-}
-
-function readForgetJournal(stateRoot: string, proposalId: string): ForgetJournal | undefined {
-  const path = forgetJournalPath(stateRoot, proposalId);
-  if (!existsSync(path)) return undefined;
-  return JSON.parse(readFileSync(path, 'utf8')) as ForgetJournal;
-}
-
-function buildTombstones(
+function forgetTarget(
+  runtime: Runtime,
+  root: string,
   db: SqliteConnection,
-  plan: ForgetPlan,
+  target: ForgetPlan['targets'][number],
+  controls: ReturnType<typeof buildTombstones>['controls'],
+  controlDigest: string,
+  proposalId: string,
   now: string,
-): { controls: DeletionControlEntry[]; controlDigest: string } {
-  const controls: DeletionControlEntry[] = [];
-  for (const target of plan.targets) {
-    if (target.kind !== 'record' || !target.found) continue;
-    const row = readDocumentRow(db, target.memoryId as string);
-    if (!row) continue;
-    controls.push({
-      namespace: target.namespace as MemoryNamespace,
-      memoryId: target.memoryId as string,
-      typedIdentity: {
-        type: row.type as DeletionControlEntry['typedIdentity']['type'],
-        kind: row.kind as DeletionControlEntry['typedIdentity']['kind'],
-      },
-      ...(row.parent_content_digest ? { parentContentDigest: row.parent_content_digest } : {}),
+): void {
+  if (target.kind === 'profile') {
+    const profileKey = target.profileKey as string;
+    const entry = readProfileEntry(db, profileKey);
+    forgetProfileEntry(db, profileKey, now, {
+      controlId: controlIdFor({
+        namespace: 'global',
+        memoryId: profileKey,
+        contentDigest: target.contentDigest as string,
+      }),
+      proposalId,
+      controlDigest,
       contentDigest: target.contentDigest as string,
+      parentContentDigest: entry?.parent_content_digest ?? null,
       deletedAt: now,
     });
+    return;
   }
-  const file: DeletionControlsFile = {
-    format: 'kyrbis-deletion-controls',
-    schemaVersion: 2,
-    kind: 'deletion-controls',
-    controls: canonicalDeletionControls(controls),
-    controlDigest: '',
-  };
-  file.controlDigest = deletionControlDigest(file);
-  return { controls, controlDigest: file.controlDigest };
+  const memoryId = target.memoryId as string;
+  const namespace = target.namespace as MemoryNamespace;
+  const parentDigest = readDocumentRow(db, memoryId)?.parent_content_digest ?? null;
+  scrubRecord(root, db, memoryId, now);
+  deleteRecord(
+    root,
+    db,
+    runtime,
+    memoryId,
+    namespace,
+    target.contentDigest as string,
+    parentDigest,
+    controls.find((control) => control.memoryId === memoryId)?.typedIdentity ?? {
+      type: 'finding',
+      kind: 'distilled',
+    },
+    controlDigest,
+    proposalId,
+    now,
+  );
 }
 
 function executeForget(
@@ -107,44 +111,40 @@ function executeForget(
   db: SqliteConnection,
   now: string,
   proposalId: string,
+  prior?: ForgetJournal,
 ): ForgetResult {
-  const { controls, controlDigest } = buildTombstones(db, plan, now);
-  const forgottenKeys: string[] = [];
+  const { controls, profileControls, controlDigest } = buildTombstones(db, plan, now);
+  const forgottenKeys: string[] = [...(prior?.forgottenKeys ?? [])];
+  const journalBase = {
+    schemaVersion: 2 as const,
+    proposalId,
+    scope: plan.scope,
+    projectId: plan.projectId,
+    targetMemoryRoot: plan.targetMemoryRoot,
+    request: prior?.request ?? normalizeForgetRequest(planRequestFromTargets(plan)),
+    targets: prior?.targets ?? journalTargetsFor(plan),
+  };
   for (const target of plan.targets) {
-    if (!target.found) continue;
-    if (target.kind === 'profile') {
-      forgetProfileEntry(db, target.profileKey as string, now);
-      forgottenKeys.push(target.key);
-      continue;
-    }
-    const memoryId = target.memoryId as string;
-    const namespace = target.namespace as MemoryNamespace;
-    const parentDigest = readDocumentRow(db, memoryId)?.parent_content_digest ?? null;
-    scrubRecord(root, db, memoryId, now);
-    deleteRecord(
-      root,
-      db,
-      runtime,
-      memoryId,
-      namespace,
-      target.contentDigest as string,
-      parentDigest,
-      controls.find((control) => control.memoryId === memoryId)?.typedIdentity ?? {
-        type: 'finding',
-        kind: 'distilled',
-      },
-      controlDigest,
-      proposalId,
-      now,
-    );
+    if (!target.found || forgottenKeys.includes(target.key)) continue;
+    forgetTarget(runtime, root, db, target, controls, controlDigest, proposalId, now);
+    // Real crash window: the delete committed but progress is not yet durable.
+    triggerSyncTestFault('forget-target-deleted');
     forgottenKeys.push(target.key);
+    // Progress is durable after every target: a crash leaves a pending journal
+    // that names exactly what is already cleaned.
+    writeForgetJournal(runtime.stateRoot, {
+      ...journalBase,
+      status: 'pending',
+      forgottenKeys: [...forgottenKeys],
+      updatedAt: now,
+    });
+    triggerSyncTestFault('forget-target-committed');
   }
   cleanSyncBase(runtime, plan, forgottenKeys);
   postApplyInvalidation(runtime, { scope: plan.scope, projectId: plan.projectId }, []);
-  cleanCompletedStaging(runtime, plan);
+  cleanRebuildableCopies(runtime, plan);
   writeForgetJournal(runtime.stateRoot, {
-    schemaVersion: 2,
-    proposalId,
+    ...journalBase,
     status: 'committed',
     forgottenKeys,
     updatedAt: now,
@@ -153,7 +153,9 @@ function executeForget(
     proposalId,
     status: 'complete',
     forgottenKeys,
-    tombstones: controls.length,
+    // On replay, prior progress already names tombstoned identities; the fresh
+    // controls only cover targets deleted in this run, so the two never overlap.
+    tombstones: controls.length + profileControls.length + (prior?.forgottenKeys.length ?? 0),
     unerasable: plan.unerasable,
   };
 }
@@ -167,28 +169,33 @@ function applyWithinLock(
   db: SqliteConnection,
   now: string,
 ): ForgetResult {
+  // Strict proposal identity before any journal path is derived.
+  if (!validSyncDigest(proposalId)) throw new Error('Invalid forget proposal ID');
   const plan = planForget(runtime, projectRoot, request);
   if (plan.proposalId === proposalId) {
-    if (plan.conflicts.length > 0) {
-      throw new Error(
-        `Forget has conflicts: ${plan.conflicts
-          .map((conflict) => `${conflict.path} (${conflict.reasonCode})`)
-          .join(', ')}`,
-      );
-    }
+    if (plan.conflicts.length > 0) throw conflictError(plan.conflicts);
     writeForgetJournal(runtime.stateRoot, {
       schemaVersion: 2,
       proposalId,
       status: 'pending',
+      scope: plan.scope,
+      projectId: plan.projectId,
+      targetMemoryRoot: plan.targetMemoryRoot,
+      request: normalizeForgetRequest(request),
+      targets: journalTargetsFor(plan),
       forgottenKeys: [],
       updatedAt: now,
     });
     return executeForget(runtime, plan, root, db, now, proposalId);
   }
-  // Replay: a pending journal whose targets are already gone only finalises.
+  // Replay: only a journal describing exactly this scope/request/target set
+  // may resume; a committed journal never extends to different targets.
   const journal = readForgetJournal(runtime.stateRoot, proposalId);
   if (!journal) {
     throw new Error('Forget proposal is stale, changed, or no longer applicable');
+  }
+  if (!journalIdentityMatches(journal, plan, request)) {
+    throw new Error('Forget journal identity does not match the request or targets');
   }
   if (journal.status === 'committed') {
     return {
@@ -199,18 +206,10 @@ function applyWithinLock(
       unerasable: plan.unerasable,
     };
   }
-  if (plan.targets.some((target) => target.found)) {
-    throw new Error('Forget replay found targets still present; recovery-required');
-  }
-  cleanSyncBase(runtime, plan, journal.forgottenKeys);
-  writeForgetJournal(runtime.stateRoot, { ...journal, status: 'committed', updatedAt: now });
-  return {
-    proposalId,
-    status: 'complete',
-    forgottenKeys: journal.forgottenKeys,
-    tombstones: 0,
-    unerasable: plan.unerasable,
-  };
+  // Pending crash replay: prove deleted targets against the durable journal and
+  // matching tombstones, adopt their canonical keys, then finish the cleanup.
+  const prior = prepareCrashReplay(runtime, plan, root, db, now, proposalId, journal);
+  return executeForget(runtime, plan, root, db, now, proposalId, prior);
 }
 
 export function applyForget({

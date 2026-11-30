@@ -6,6 +6,7 @@ import {
   requiredEvaluationAdapters,
 } from '@kyrbis/evaluation/records/eval-fingerprint';
 import { evaluationCaseFingerprints } from '@kyrbis/evaluation/suites/eval-suite-registry';
+import { loadValueContract } from '@kyrbis/evaluation/value/value-contract';
 import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
 import { execaSync } from 'execa';
 import writeFileAtomic from 'write-file-atomic';
@@ -15,6 +16,7 @@ import {
   type ReleaseSubject,
   verifyReleaseAttestation,
 } from './release-attestation.js';
+import type { ReleaseValueBinding } from './release-state.js';
 import { checkedPreparedState, readReleaseState } from './release-state.js';
 
 interface CommandResult {
@@ -59,7 +61,12 @@ function packageManifest(root: string): { name: string; version: string } {
   };
 }
 
-function attestationSubject(artifact: string, tag: string, root: string): ReleaseSubject {
+function attestationSubject(
+  artifact: string,
+  tag: string,
+  root: string,
+  binding: { preparedHead: string; value: ReleaseValueBinding },
+): ReleaseSubject {
   const manifest = packageManifest(root);
   const fingerprint = evaluationFingerprint(artifact);
   return {
@@ -76,6 +83,8 @@ function attestationSubject(artifact: string, tag: string, root: string): Releas
     // the release worktree by evaluationFingerprint.
     cases: evaluationCaseFingerprints(),
     requiredHosts: [...requiredEvaluationAdapters],
+    preparedHead: binding.preparedHead,
+    value: binding.value,
   };
 }
 
@@ -116,7 +125,13 @@ export function finalizeReleaseVersion(
     if (!allowed.has(path)) throw new Error(`Unexpected release worktree change: ${path}`);
   }
   const attestation = createReleaseAttestation(manifest.name, prepared);
-  verifyReleaseAttestation(attestation, attestationSubject(prepared.artifactPath, tag, root));
+  verifyReleaseAttestation(
+    attestation,
+    attestationSubject(prepared.artifactPath, tag, root, {
+      preparedHead: prepared.preparedHead,
+      value: prepared.value,
+    }),
+  );
   writeFileAtomic.sync(
     join(root, 'release-attestation.json'),
     `${JSON.stringify(attestation, null, 2)}\n`,
@@ -138,7 +153,19 @@ export function finalizeReleaseVersion(
 export function verifyCiRelease(artifact: string, tag: string, root = repositoryRoot): void {
   const path = join(root, 'release-attestation.json');
   const attestation = JSON.parse(readFileSync(path, 'utf8')) as ReleaseAttestation;
-  verifyReleaseAttestation(attestation, attestationSubject(resolve(artifact), tag, root));
+  // CI rebuilds the candidate and re-proves the attestation. The value contract digests are
+  // re-derived from the checked-out repository; the report digest and preparedHead are bound by
+  // the signed tag (redacted transcripts live outside Git) and must be present and well-formed.
+  const contract = loadValueContract(root);
+  const subject = attestationSubject(resolve(artifact), tag, root, {
+    preparedHead: attestation.preparedHead,
+    value: {
+      corpusDigest: contract.corpusDigest,
+      evaluatorContractSha256: contract.evaluatorContractSha256,
+      valueReportSha256: attestation.value?.valueReportSha256 ?? '',
+    },
+  });
+  verifyReleaseAttestation(attestation, subject);
 }
 
 export { verifyReleaseAttestation };

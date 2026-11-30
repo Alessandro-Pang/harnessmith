@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { Runtime } from '../../types.js';
 import { withMemoryLock } from '../filesystem/locking/memory-lock.js';
-import { writeValidated } from '../memory/core/memory-write.js';
 import {
   centralProjectMemoryRoot,
   centralProjectTaskRoot,
@@ -21,6 +20,7 @@ import {
   readProjectionRecord,
   removeProjectionRecord,
 } from '../memory/project/projection-record.js';
+import { writeTaskValidated } from '../task/task-work-state.js';
 import {
   type MemoryTreeEntry,
   memoryEntryPath,
@@ -51,7 +51,7 @@ function restoreCentralTasks(
   journal: MoveJournal,
 ): void {
   if (original.length > 0) {
-    writeValidated(taskRoot, entryPaths(taskRoot, original), console, { rootKind: 'task' });
+    writeTaskValidated(taskRoot, entryPaths(taskRoot, original), console);
   }
   writeMoveJournal(runtime, { ...journal, status: 'failed' });
 }
@@ -158,7 +158,7 @@ export function applyCentralMove(
       };
       writeMoveJournal(runtime, journal);
       if (rebased.length > 0) {
-        writeValidated(taskRoot, entryPaths(taskRoot, rebased), console, { rootKind: 'task' });
+        writeTaskValidated(taskRoot, entryPaths(taskRoot, rebased), console);
       }
       const rebasedDigest = memoryTreeDigest(rebased);
       writeMoveJournal(runtime, { ...journal, rebasedDigest });
@@ -221,9 +221,7 @@ export function recoverCentralMove(runtime: Runtime, journal: MoveJournal) {
             })
           : [];
         if (rebased.length > 0) {
-          writeValidated(taskRoot, entryPaths(taskRoot, rebased), console, {
-            rootKind: 'task',
-          });
+          writeTaskValidated(taskRoot, entryPaths(taskRoot, rebased), console);
         }
         if (!newBinding) {
           publishProjectBinding(runtime.stateRoot, journal.newBinding);

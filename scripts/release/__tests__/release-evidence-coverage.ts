@@ -3,6 +3,8 @@ import {
   evaluationMatrix,
   releaseEvaluationEvidenceIsValid,
 } from '../release-evaluation-evidence.js';
+import { coverValueReportLoader } from './release-value-evidence-coverage.js';
+import { coverValueReportGate, coverValueResumeBinding } from './release-value-gate-coverage.js';
 
 const digest = 'a'.repeat(64);
 const source = { packageVersion: '0.8.0', packageArtifactSha256: digest };
@@ -57,3 +59,8 @@ assert.equal(
   ),
   false,
 );
+
+// Strict release value evidence loader/gate/resume behavior coverage (plain-node, deterministic).
+coverValueReportLoader();
+coverValueReportGate();
+coverValueResumeBinding();

@@ -4,8 +4,9 @@ import type { MemoryCandidate } from '../input/memory-candidate-discovery.js';
 import type { CaptureEligibilityInput } from '../input/memory-capture-eligibility.js';
 import { readProfileEntry } from '../profile/profile-store.js';
 import { bodySemanticDigest, conclusionSemanticDigest } from '../storage/memory-digest.js';
+import { StorageFailureError } from '../storage/storage-errors.js';
 import { detectStorageLayout } from '../storage/storage-layout.js';
-import { queryDocumentRows } from '../storage/storage-query.js';
+import { querySemanticDuplicateIds } from '../storage/storage-query.js';
 import { resolveStorageScope, withStorageTransaction } from '../storage/storage-transaction.js';
 import type { CapturePipelineInput } from './capture-pipeline.js';
 
@@ -49,11 +50,14 @@ export function existingMatchFor(
   }
   if (rootInitialized && scope && candidate.namespace !== 'global') {
     return withStorageTransaction(runtime, scopeInput, ({ db }) => {
-      const rows = queryDocumentRows(db, {
-        namespaces: [scope.namespace],
-        limit: 256,
-      }).filter((row) => row.semantic_digest === semanticDigest);
-      return rows.length > 0 ? 'same' : 'none';
+      const matches = querySemanticDuplicateIds(db, scope.namespace, semanticDigest);
+      if (matches.length > 1) {
+        throw new StorageFailureError(
+          'storage-inconsistent',
+          `Ambiguous semantic duplicate: ${matches.length} documents share one digest`,
+        );
+      }
+      return matches.length === 1 ? 'same' : 'none';
     });
   }
   return 'none';

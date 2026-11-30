@@ -20,7 +20,11 @@ export type SyncFaultPoint =
   | 'control-ingestion'
   | 'after-control-ingestion'
   | 'after-records-committed'
-  | 'before-base-committed';
+  | 'before-base-committed'
+  | 'post-apply-invalidation'
+  | 'forget-target-deleted'
+  | 'forget-target-committed'
+  | 'staging-resources-written';
 
 export interface SyncFaultOptions {
   /** How many matching calls fail before the fault disarms. Defaults to 1. */
@@ -40,11 +44,22 @@ interface ArmedFault {
 }
 
 const faults = new Map<SyncFaultPoint, ArmedFault>();
+const barriers = new Map<SyncFaultPoint, () => void>();
 
 function assertTestEnvironment(): void {
   if (process.env.VITEST !== 'true' && process.env.NODE_ENV !== 'test') {
     throw new Error('Sync fault injection hooks are test-only');
   }
+}
+
+/**
+ * Test-only barrier: runs a real callback at a trigger point so interleaving
+ * tests can perform a genuine concurrent operation mid read-modify-write.
+ * Production code never arms barriers.
+ */
+export function armSyncTestBarrier(point: SyncFaultPoint, callback: () => void): void {
+  assertTestEnvironment();
+  barriers.set(point, callback);
 }
 
 export function armSyncTestFault(point: SyncFaultPoint, options: SyncFaultOptions = {}): void {
@@ -59,12 +74,15 @@ export function armSyncTestFault(point: SyncFaultPoint, options: SyncFaultOption
 
 export function clearSyncTestFaults(): void {
   faults.clear();
+  barriers.clear();
 }
 
 export function triggerSyncTestFault(
   point: SyncFaultPoint,
   context: { journalStatus?: SyncJournalStatus } = {},
 ): void {
+  const barrier = barriers.get(point);
+  if (barrier) barrier();
   const fault = faults.get(point);
   if (!fault) return;
   if (fault.journalStatus !== undefined && fault.journalStatus !== context.journalStatus) return;

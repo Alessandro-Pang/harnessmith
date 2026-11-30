@@ -174,6 +174,15 @@ export function countPreservedHandlers(document: HooksDocument): number {
   return count;
 }
 
+/** Whether the document contains any Kyrbis-managed group. */
+export function hasManagedGroups(document: HooksDocument): boolean {
+  for (const groups of Object.values(document.hooks ?? {})) {
+    if (!Array.isArray(groups)) continue;
+    if (groups.some((group) => isManagedGroup(group))) return true;
+  }
+  return false;
+}
+
 /** Remove only Kyrbis-managed groups; every other hook stays untouched. */
 export function withoutManagedGroups(document: HooksDocument): HooksDocument {
   const hooks: Record<string, unknown> = {};

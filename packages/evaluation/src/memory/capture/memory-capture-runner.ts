@@ -4,15 +4,7 @@
  * Records real argv/exit codes/output digests; Host behavior stays not-measured.
  */
 
-import {
-  type ArmContext,
-  type CapturedCommand,
-  createArmContext,
-  exec,
-  type PipelineResult,
-  payloadFile,
-  sha256,
-} from './memory-capture-arm.js';
+import { type CapturedCommand, createArmContext, exec, sha256 } from './memory-capture-arm.js';
 import { runDiscoveryProbes, runEligibilityProbes } from './memory-capture-discovery.js';
 import type { CliExecutor } from './memory-capture-executor.js';
 import {
@@ -24,9 +16,12 @@ import {
   captureEffectivenessGate,
   compareCaptureArms,
 } from './memory-capture-metrics.js';
+import {
+  activationObservations,
+  pipelineObservations,
+  sharedObservations,
+} from './memory-capture-observations.js';
 import { type CaptureProbeCorpus, loadCaptureProbes } from './memory-capture-probes.js';
-import { type PostWriteState, verifyPipelineObservation } from './memory-capture-verifier.js';
-import { verifyPostWriteState, verifySharedObservation } from './memory-capture-write-verifier.js';
 
 interface ArmProvenance {
   executor: 'source-cli' | 'bundle-cli';
@@ -62,103 +57,6 @@ export interface CaptureEvalOptions {
   corpus?: CaptureProbeCorpus;
 }
 
-function postWriteFor(
-  target: 'profile' | 'document' | 'proposal',
-  check: Record<string, unknown> | null,
-  status: Record<string, unknown> | null,
-  expectedProfileDimensions?: number,
-): PostWriteState {
-  return verifyPostWriteState({
-    target,
-    check: check as Parameters<typeof verifyPostWriteState>[0]['check'],
-    status: status as Parameters<typeof verifyPostWriteState>[0]['status'],
-    ...(expectedProfileDimensions === undefined ? {} : { expectedProfileDimensions }),
-  });
-}
-
-/** Pipeline observations bound to independent post-write check/Core state. */
-function pipelineObservations(
-  current: ArmContext,
-  corpus: CaptureProbeCorpus,
-  pipelineResults: Map<string, PipelineResult>,
-): CaptureProbeObservation[] {
-  const projectCheck = exec(current, ['memory', 'check', current.repo, '--json']).json;
-  const projectStatus = exec(current, ['memory', 'status', current.repo, '--json']).json;
-  const globalCheck = exec(current, ['memory', 'check', 'global', '--json']).json;
-  const globalStatus = exec(current, ['memory', 'status', 'global', '--json']).json;
-  const profileWrites = corpus.discoveryProbes.filter(
-    (probe) =>
-      probe.expectedPipeline.decision === 'write' && probe.expectedCandidate?.kind === 'profile',
-  ).length;
-  return corpus.discoveryProbes.map((probe) => {
-    const reachability = probe.reachability;
-    const postWrite =
-      reachability === undefined
-        ? null
-        : postWriteFor(
-            reachability.target,
-            reachability.scope === 'global' ? globalCheck : projectCheck,
-            reachability.scope === 'global' ? globalStatus : projectStatus,
-            reachability.target === 'profile' ? profileWrites : undefined,
-          );
-    return verifyPipelineObservation({
-      probe,
-      pipeline: pipelineResults.get(probe.id) ?? null,
-      postWrite,
-    });
-  });
-}
-
-/** Explicit global shared writer: created once, idempotent on repeat, Core-routed. */
-function sharedObservations(
-  current: ArmContext,
-  corpus: CaptureProbeCorpus,
-): CaptureProbeObservation[] {
-  const observations: CaptureProbeObservation[] = [];
-  for (const probe of corpus.sharedProbes) {
-    const payload = payloadFile(current, `shared-${probe.id}`, probe.payload);
-    const first = exec(current, ['memory', 'shared-write', '--payload-file', payload, '--json']);
-    const sharedCheck = exec(current, ['memory', 'check', 'global', '--json']).json;
-    const sharedStatus = exec(current, ['memory', 'status', 'global', '--json']).json;
-    observations.push(
-      verifySharedObservation({
-        probe,
-        duplicate: false,
-        result:
-          first.json === null
-            ? null
-            : {
-                exitCode: first.command.exitCode,
-                ...(typeof first.json.action === 'string' ? { action: first.json.action } : {}),
-                ...(typeof first.json.namespace === 'string'
-                  ? { namespace: first.json.namespace }
-                  : {}),
-                ...(typeof first.json.disclosure === 'string'
-                  ? { disclosure: first.json.disclosure }
-                  : {}),
-              },
-        postWrite: postWriteFor('document', sharedCheck, sharedStatus),
-      }),
-    );
-    const second = exec(current, ['memory', 'shared-write', '--payload-file', payload, '--json']);
-    observations.push(
-      verifySharedObservation({
-        probe,
-        duplicate: true,
-        result:
-          second.json === null
-            ? null
-            : {
-                exitCode: second.command.exitCode,
-                ...(typeof second.json.action === 'string' ? { action: second.json.action } : {}),
-              },
-        postWrite: null,
-      }),
-    );
-  }
-  return observations;
-}
-
 export function runCaptureEffectivenessEval(
   options: CaptureEvalOptions,
 ): CaptureEffectivenessReport {
@@ -171,6 +69,7 @@ export function runCaptureEffectivenessEval(
     ...discovery.observations,
     ...runEligibilityProbes(current, corpus),
     ...pipelineObservations(current, corpus, discovery.pipelineResults),
+    ...activationObservations(current, corpus, discovery.pipelineResults),
     ...sharedObservations(current, corpus),
   ];
   const commands: CapturedCommand[] = [...current.commands];

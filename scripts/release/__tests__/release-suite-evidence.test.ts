@@ -23,6 +23,12 @@ function temporaryDirectory(): string {
 const packageArtifactSha256 = 'a'.repeat(64);
 const behaviorSha256 = 'b'.repeat(64);
 const rulesSha256 = 'c'.repeat(64);
+const preparedHead = 'a'.repeat(40);
+const valueBinding = {
+  corpusDigest: 'e'.repeat(64),
+  evaluatorContractSha256: 'f'.repeat(64),
+  valueReportSha256: '1'.repeat(64),
+};
 
 function suiteResult() {
   const entries = evaluationRegistry();
@@ -119,13 +125,14 @@ test('suite gate result round-trips through release state and attestation end to
   const scenarios = evaluationScenarioFingerprints();
   const directory = temporaryDirectory();
   const state: ReleaseState = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     status: 'prepared',
     artifactPath: join(directory, 'candidate.tgz'),
     artifactSha256: packageArtifactSha256,
     packageVersion: '0.9.0',
     preparedAt: '2026-11-29T12:00:00.000Z',
-    preparedHead: 'a'.repeat(40),
+    preparedHead,
+    value: valueBinding,
     evaluation: {
       assurance: 'maintainer-attested-structure',
       coverageCount: gate.coverageCount,
@@ -160,6 +167,8 @@ test('suite gate result round-trips through release state and attestation end to
     scenarios,
     cases: gate.cases,
     requiredHosts: ['codex'],
+    preparedHead,
+    value: valueBinding,
   };
   assert.doesNotThrow(() => verifyReleaseAttestation(attestation, subject));
   // Drifted case fingerprints between attestation and candidate fail closed.
@@ -177,13 +186,14 @@ test('a prepared state without full-case binding cannot resume as current exact 
   const gate = suiteResult();
   const directory = temporaryDirectory();
   const state: ReleaseState = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     status: 'prepared',
     artifactPath: join(directory, 'candidate.tgz'),
     artifactSha256: packageArtifactSha256,
     packageVersion: '0.9.0',
     preparedAt: '2026-11-29T12:00:00.000Z',
-    preparedHead: 'a'.repeat(40),
+    preparedHead,
+    value: valueBinding,
     evaluation: {
       assurance: 'maintainer-attested-structure',
       coverageCount: gate.coverageCount,

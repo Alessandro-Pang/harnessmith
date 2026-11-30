@@ -32,6 +32,7 @@ import type {
   ProjectBackupManifest,
 } from './backup-contract.js';
 import {
+  assertCanonicalProfileControls,
   canonicalDeletionControls,
   closedTaskHistoryPattern,
   deletionControlDigest,
@@ -146,6 +147,7 @@ export function parseDeletionControls(resource: BackupResourceContent): Deletion
     if (seen.has(key)) throw new Error(`Duplicate deletion control identity: ${key}`);
     seen.add(key);
   }
+  assertCanonicalProfileControls(file.profileControls ?? []);
   return file;
 }
 

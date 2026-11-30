@@ -6,10 +6,11 @@ import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { initProject } from '../../commands/init.js';
 import { initTask, taskStatus } from '../../commands/task/task.js';
-import { canonicalTaskLedgerId } from '../../lib/contract/task-ledger.js';
 import { assertHandoffSessionId } from '../../lib/memory/core/memory-handoff-identity.js';
 import { validatePortableMemoryPaths } from '../../lib/memory/core/memory-root-path-rules.js';
 import { validateMemoryRoot } from '../../lib/memory/core/memory-validation.js';
+import { canonicalTaskLedgerId } from '../../lib/task/task-ledger.js';
+import { taskValidationHooks } from '../../lib/task/task-validation-hooks.js';
 import { capturedIo, harnessRuntime } from '../helpers/harness.js';
 import { resolveTaskRoot } from '../helpers/task-store.js';
 
@@ -236,7 +237,12 @@ test.skipIf(process.platform === 'win32')(
     const io = capturedIo();
 
     assert.throws(
-      () => validateMemoryRoot(taskRoot, io, { quietSuccess: true, rootKind: 'task' }),
+      () =>
+        validateMemoryRoot(taskRoot, io, {
+          quietSuccess: true,
+          rootKind: 'task',
+          taskHooks: taskValidationHooks,
+        }),
       /issue/i,
     );
     assert.match(io.errors.join('\n'), /non-portable path component/i);

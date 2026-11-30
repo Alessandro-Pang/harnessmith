@@ -1,5 +1,7 @@
-import { withStorageDb } from '../storage-db.js';
+import { existsSync } from 'node:fs';
+import { storageDbPath, withStorageDb } from '../storage-db.js';
 import { StorageFailureError } from '../storage-errors.js';
+import { managedRegularFileIssues } from '../storage-files.js';
 import { detectStorageLayout } from '../storage-layout.js';
 import { runDatabaseChecks } from './storage-check-db.js';
 
@@ -49,6 +51,30 @@ export function storageCheck(root: string): StorageCheckReport {
       checks.push({ id, status: 'passed', message: okMessage });
     }
   };
+
+  // DB/WAL/SHM file safety is verified before opening: an unsafe store stays
+  // reportable instead of throwing, and nothing is opened or repaired.
+  const dbPath = storageDbPath(root);
+  const fileIssues = managedRegularFileIssues(dbPath, 'Memory SQLite database');
+  for (const suffix of ['-wal', '-shm']) {
+    const sidecar = `${dbPath}${suffix}`;
+    if (existsSync(sidecar)) {
+      fileIssues.push(...managedRegularFileIssues(sidecar, `Memory SQLite sidecar ${suffix}`));
+    }
+  }
+  if (fileIssues.length > 0) {
+    record('db-file-safety', fileIssues, 'DB/WAL/SHM are non-linked regular 0600 files');
+    return {
+      version: 2,
+      root,
+      valid: false,
+      storageState: 'managed',
+      totalDocuments: 0,
+      checks,
+      issues,
+    };
+  }
+  record('db-file-safety', [], 'DB/WAL/SHM are non-linked regular 0600 files');
 
   let totalDocuments = 0;
   withStorageDb(

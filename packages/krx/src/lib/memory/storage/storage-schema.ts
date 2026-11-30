@@ -258,13 +258,10 @@ export function assertStorageUserVersion(db: SqliteConnection): void {
 /** Read-only table/column contract check; never repairs. */
 export function storageSchemaIssues(db: SqliteConnection): string[] {
   const issues: string[] = [];
-  const tables = new Set(
-    (
-      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Array<{
-        name: string;
-      }>
-    ).map((row) => row.name),
-  );
+  const objects = db
+    .prepare("SELECT type, name, sql FROM sqlite_master WHERE type IN ('table', 'index')")
+    .all() as Array<{ type: string; name: string; sql: string | null }>;
+  const tables = new Set(objects.filter((row) => row.type === 'table').map((row) => row.name));
   for (const [table, columns] of Object.entries(storageSchemaColumns)) {
     if (!tables.has(table)) {
       issues.push(`Missing table: ${table}`);
@@ -279,6 +276,34 @@ export function storageSchemaIssues(db: SqliteConnection): string[] {
     for (const column of actual) {
       if (!columns.includes(column)) issues.push(`Unexpected column: ${table}.${column}`);
     }
+  }
+  // Column names alone cannot prove the contract: normalized CREATE statements
+  // must also match, covering PRIMARY KEY/UNIQUE/CHECK/DEFAULT and foreign-key
+  // actions. Same columns with different constraints fail closed.
+  const normalized = (sql: string) => sql.replace(/\s+/gu, '').toLowerCase();
+  const actualByName = new Map(objects.map((row) => [row.name, row]));
+  for (const statement of storageSchemaStatements) {
+    const nameMatch = statement.match(/CREATE (?:TABLE|INDEX) (\w+)/i);
+    const name = nameMatch?.[1];
+    if (name === undefined) continue;
+    const actual = actualByName.get(name);
+    if (!actual) {
+      issues.push(`Missing schema object: ${name}`);
+      continue;
+    }
+    if (actual.sql === null || normalized(actual.sql) !== normalized(statement)) {
+      issues.push(`Schema definition constraint mismatch: ${name}`);
+    }
+  }
+  const expectedIndexes = new Set(
+    storageSchemaStatements.flatMap((statement) => {
+      const match = statement.match(/CREATE INDEX (\w+)/i);
+      return match?.[1] === undefined ? [] : [match[1]];
+    }),
+  );
+  for (const row of objects) {
+    if (row.type !== 'index' || row.sql === null) continue;
+    if (!expectedIndexes.has(row.name)) issues.push(`Unexpected index: ${row.name}`);
   }
   return issues;
 }

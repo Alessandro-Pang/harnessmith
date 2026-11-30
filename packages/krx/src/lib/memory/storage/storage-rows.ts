@@ -9,6 +9,7 @@ import type {
   MemoryRelevance,
 } from './memory-digest.js';
 import { assertMemoryNamespace, type MemoryNamespace } from './memory-identity.js';
+import { StorageFailureError } from './storage-errors.js';
 
 /** Raw `memory_documents` row shape (snake_case is storage-internal only). */
 export interface DocumentRow {
@@ -85,14 +86,22 @@ export function readDocumentRow(db: SqliteConnection, memoryId: string): Documen
     | undefined;
 }
 
+/** Hard source-ref budget; writes enforce it and reads never truncate silently. */
+export const maximumDocumentSourceRefs = 512;
+
 export function readDocumentSources(db: SqliteConnection, memoryId: string): string[] {
-  return (
-    db
-      .prepare(
-        'SELECT source_ref FROM memory_sources WHERE memory_id = ? ORDER BY source_ref LIMIT 512',
-      )
-      .all(memoryId) as Array<{ source_ref: string }>
-  ).map((row) => row.source_ref);
+  const rows = db
+    .prepare(
+      'SELECT source_ref FROM memory_sources WHERE memory_id = ? ORDER BY source_ref LIMIT ?',
+    )
+    .all(memoryId, maximumDocumentSourceRefs + 1) as Array<{ source_ref: string }>;
+  if (rows.length > maximumDocumentSourceRefs) {
+    throw new StorageFailureError(
+      'storage-inconsistent',
+      `Memory source refs exceed the ${maximumDocumentSourceRefs} ref budget: ${memoryId}`,
+    );
+  }
+  return rows.map((row) => row.source_ref);
 }
 
 export function metadataWithSources(
@@ -245,8 +254,10 @@ function insertDocumentLinks(
   memoryId: string,
   links: readonly MemoryLinkInput[],
 ): void {
+  // OR IGNORE keeps repeated relational writes idempotent against the
+  // (source, target, relation) primary key.
   const insert = db.prepare(
-    'INSERT INTO memory_links (source_memory_id, target_memory_id, relation) VALUES (?, ?, ?)',
+    'INSERT OR IGNORE INTO memory_links (source_memory_id, target_memory_id, relation) VALUES (?, ?, ?)',
   );
   const seen = new Set<string>();
   for (const link of links) {

@@ -86,7 +86,7 @@ payload 是 Agent 对单个候选的扁平自评，不是 `discover-candidates` 
 `discover-candidates` 的候选只给出 `kind`、`retention`、`purpose` 等线索；Agent 需把 `kind` 映射为 `candidateKind`、
 选定 `typedWriter`，并自行补齐来源、价值、授权与 root 状态。`memory capture` 把 discovery → eligibility →
 writer/proposal → check → event 固定为一条管线；自动路径只产生 proposal/unverified，自报 origin/authorized/source
-不能扩权。
+不能扩权。durable proposal 只有经显式 `memory activate <scope> <memoryId>` 才转为 active；自动路径不自行激活。
 
 资格结果使用 `unchanged`、`proposed`、`blocked`、`not-evaluated`；实际 writer 返回 `created`、`updated`、
 `unchanged`。每个结果带稳定 `reasonCode`：没有运行资格判断必须是 `not-evaluated`，缺少 writer 或未初始化的

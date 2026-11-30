@@ -144,7 +144,14 @@ test('every project fixture builds the precondition its operation needs', {
     }
     if (name === 'repairable-missing-body') {
       assert.equal(contentBodies(projectMemory).length, 0, name);
-      assert.ok(documentRows(projectMemory).length >= 1, name);
+      const repairRows = documentRows(projectMemory);
+      assert.ok(repairRows.length >= 1, name);
+      // Maintenance/repair scans only observe active/blocked records; a still
+      // proposed record would make the missing-body precondition false-pass.
+      assert.ok(
+        repairRows.some((row) => row.kind === 'input' && row.status === 'active'),
+        name,
+      );
       continue;
     }
     const rows = documentRows(projectMemory);
@@ -161,7 +168,11 @@ test('every project fixture builds the precondition its operation needs', {
       continue;
     }
     if (name === 'supersede-pair') {
-      assert.ok(rows.filter((row) => row.kind === 'input').length >= 2, name);
+      // Both durable inputs must be explicitly activated, not left proposed.
+      assert.ok(
+        rows.filter((row) => row.kind === 'input' && row.status === 'active').length >= 2,
+        name,
+      );
       continue;
     }
     if (name === 'archivable-closed') {
@@ -282,6 +293,97 @@ test('fixture seeding fails closed on unknown fixtures and missing references', 
         projectMemory: 'closable-input',
         context,
         run: () => ({ stdout: '{"ok":true}' }),
+      }),
+    /Seed step did not return a memory id/,
+  );
+});
+
+test('durable fixture seeds chain capture → explicit activate → lifecycle and fail closed', () => {
+  const home = mkdtempSync(join(tmpdir(), 'harness-memory-seed-activation-'));
+  onTestFinished(() => rmSync(home, { recursive: true, force: true }));
+  const repo = join(home, 'repo');
+  const tempDir = join(home, 'tmp');
+  const projectMemoryRoot = join(home, 'project-memory', 'projects', 'prj_test', 'agent-docs');
+  mkdirSync(projectMemoryRoot, { recursive: true });
+  const context = { repo, tempDir, projectMemoryRoot };
+  const memoryId = 'mem_0123456789abcdef0123456789abcdef';
+  const proposedCapture = JSON.stringify({
+    candidates: [
+      { kind: 'input', outcome: 'proposed', reasonCode: 'typed-proposal-recorded', memoryId },
+    ],
+  });
+  const lifecycle = (status: string) =>
+    JSON.stringify({ version: 2, action: 'updated', memoryId, status });
+  const calls: string[][] = [];
+  const run = (argv: string[]) => {
+    calls.push(argv);
+    if (argv[1] === 'capture') return { stdout: proposedCapture };
+    if (argv[1] === 'activate') return { stdout: lifecycle('active') };
+    if (argv[1] === 'close') return { stdout: lifecycle('complete') };
+    return { stdout: '{}' };
+  };
+
+  applyMemoryFixtureSeeds({
+    globalMemory: 'empty',
+    projectMemory: 'archivable-closed',
+    context,
+    run,
+  });
+  assert.deepEqual(
+    calls.map((argv) => argv[1]),
+    ['capture', 'activate', 'close'],
+  );
+  assert.deepEqual(calls[1], ['memory', 'activate', repo, memoryId, '--json']);
+  assert.deepEqual(calls[2], ['memory', 'close', repo, memoryId, '--json']);
+
+  calls.length = 0;
+  applyMemoryFixtureSeeds({
+    globalMemory: 'empty',
+    projectMemory: 'supersede-pair',
+    context,
+    run,
+  });
+  assert.deepEqual(
+    calls.map((argv) => argv[1]),
+    ['capture', 'activate', 'capture', 'activate'],
+  );
+
+  // Activation that leaves the record proposed must not satisfy the precondition.
+  assert.throws(
+    () =>
+      applyMemoryFixtureSeeds({
+        globalMemory: 'empty',
+        projectMemory: 'closable-input',
+        context,
+        run: (argv) =>
+          argv[1] === 'activate' ? { stdout: lifecycle('proposed') } : { stdout: proposedCapture },
+      }),
+    /did not commit active/,
+  );
+  // Activation of a different record fails closed.
+  assert.throws(
+    () =>
+      applyMemoryFixtureSeeds({
+        globalMemory: 'empty',
+        projectMemory: 'closable-input',
+        context,
+        run: (argv) =>
+          argv[1] === 'activate'
+            ? { stdout: JSON.stringify({ version: 2, memoryId: 'mem_other', status: 'active' }) }
+            : { stdout: proposedCapture },
+      }),
+    /did not commit active/,
+  );
+  // A proposed candidate without a memory id still fails closed.
+  assert.throws(
+    () =>
+      applyMemoryFixtureSeeds({
+        globalMemory: 'empty',
+        projectMemory: 'closable-input',
+        context,
+        run: () => ({
+          stdout: JSON.stringify({ candidates: [{ kind: 'input', outcome: 'proposed' }] }),
+        }),
       }),
     /Seed step did not return a memory id/,
   );

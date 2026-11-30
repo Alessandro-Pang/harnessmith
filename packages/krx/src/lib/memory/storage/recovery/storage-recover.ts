@@ -6,11 +6,13 @@ import memoryStorageOperationSchema from '../../../../../../../template/skills/k
 import { assertMatchesSchema, compileJsonSchema } from '../../../schema/assert-json-schema.js';
 import { sha256Text } from '../canonical-json.js';
 import { documentConsistencyIssues, readStorageBody } from '../check/storage-check.js';
+import { committedCoreReachabilityIssues } from '../core-projection.js';
 import type { SqliteConnection } from '../driver/contracts.js';
 import { withImmediateTransaction } from '../storage-db.js';
 import { readDocumentRow } from '../storage-rows.js';
 import { readStorageOperation, type StorageOperationRow } from '../write/write-validated.js';
-import { bodyState, removeOperationFile, restorePreimage } from './storage-recover-scene.js';
+import { blocked, rollbackToPreimage } from './storage-recover-rollback.js';
+import { bodyState, removeOperationFile } from './storage-recover-scene.js';
 
 const storageOperationValidator = compileJsonSchema(memoryStorageOperationSchema);
 
@@ -34,36 +36,6 @@ export interface StorageRecoveryOutcome {
     | 'recovery-required';
 }
 
-function blocked(operationId: string, phase: StorageOperationRow['phase']): StorageRecoveryOutcome {
-  return { status: 'blocked', operationId, phase, reasonCode: 'identity-drift' };
-}
-
-/** Restore the recorded pre-image and mark the operation rolled back. */
-function rollbackToPreimage(
-  root: string,
-  db: SqliteConnection,
-  operation: StorageOperationRow,
-  now: string,
-): StorageRecoveryOutcome {
-  const operationId = operation.operation_id;
-  const state = bodyState(root, operation);
-  if (state === 'unknown') return blocked(operationId, operation.phase);
-  if (state === 'new') restorePreimage(root, operation);
-  removeOperationFile(root, operation.staging_path, operation.body_file_digest);
-  if (operation.preimage_path) removeOperationFile(root, operation.preimage_path);
-  withImmediateTransaction(db, () => {
-    db.prepare(
-      'UPDATE storage_operations SET phase = ?, updated_at = ? WHERE operation_id = ?',
-    ).run('rolled-back', now, operationId);
-  });
-  return {
-    status: 'recovered',
-    operationId,
-    phase: 'rolled-back',
-    reasonCode: 'recovered-pre-image',
-  };
-}
-
 /** After the metadata commit the operation may only roll forward. */
 function rollForward(
   root: string,
@@ -74,7 +46,14 @@ function rollForward(
   const operationId = operation.operation_id;
   const row = readDocumentRow(db, operation.memory_id);
   const state = bodyState(root, operation);
-  const issues = documentConsistencyIssues(db, root, operation.memory_id);
+  // Roll-forward reuses the post-commit check, including Core reachability:
+  // an unreachable Core keeps the operation blocked and the scene intact.
+  const issues = [
+    ...documentConsistencyIssues(db, root, operation.memory_id),
+    ...(row === undefined
+      ? []
+      : committedCoreReachabilityIssues(db, operation.memory_id, row.status)),
+  ];
   if (
     !row ||
     row.content_digest !== operation.content_digest ||
@@ -103,7 +82,36 @@ function rollForward(
   };
 }
 
-function cleanupTerminal(root: string, operation: StorageOperationRow): StorageRecoveryOutcome {
+function cleanupTerminal(
+  root: string,
+  db: SqliteConnection,
+  operation: StorageOperationRow,
+): StorageRecoveryOutcome {
+  // Cleanup is only safe while the committed scene still matches the journal:
+  // row digest, body identity/content, operation paths and Core reachability
+  // are all verified. Manual edits block cleanup so the pre-image is never
+  // destroyed silently.
+  const row = readDocumentRow(db, operation.memory_id);
+  const issues = [
+    ...documentConsistencyIssues(db, root, operation.memory_id),
+    ...(row === undefined
+      ? []
+      : committedCoreReachabilityIssues(db, operation.memory_id, row.status)),
+  ];
+  if (
+    !row ||
+    row.content_digest !== operation.content_digest ||
+    row.body_path !== operation.body_path ||
+    bodyState(root, operation) !== 'new' ||
+    issues.length > 0
+  ) {
+    return {
+      status: 'blocked',
+      operationId: operation.operation_id,
+      phase: operation.phase,
+      reasonCode: 'recovery-required',
+    };
+  }
   removeOperationFile(root, operation.staging_path, operation.body_file_digest);
   if (operation.preimage_path) removeOperationFile(root, operation.preimage_path);
   return {
@@ -200,7 +208,7 @@ export function recoverStorageOperation(
     case 'metadata-committed':
       return rollForward(root, db, operation, now);
     case 'committed':
-      return cleanupTerminal(root, operation);
+      return cleanupTerminal(root, db, operation);
     case 'rolled-back':
       return terminalRolledBack(root, operation);
     default:

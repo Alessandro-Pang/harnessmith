@@ -273,8 +273,9 @@ acceptance evidence or a source of truth. Relationships are relationships; accep
 anomalies; it never deletes or rewrites on its own. Only the current schema 2 metadata is supported; there is
 no legacy-format migration command.
 `supersede` establishes supersession relationships, `archive` handles only closed content, `close` completes
-active/blocked/proposed memories, and `promote` only outputs proposals to promote content to the authoritative
-fact layer.
+active/blocked/proposed memories, `activate` explicitly turns a proposed memory into an active one (automatic
+capture only produces proposals and never auto-activates durable memory), and `promote` only outputs proposals
+to promote content to the authoritative fact layer.
 
 `memory curate` still defaults to a zero-write `proposal-only` report; Task close does not automatically execute
 candidates. Each promote, close, supersede, or archive candidate contains a stable `proposalId`, `sourceDigest`,

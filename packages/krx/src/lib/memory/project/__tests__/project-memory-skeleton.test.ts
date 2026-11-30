@@ -35,6 +35,117 @@ function fixture() {
   return { root, runtime, projectRoot };
 }
 
+/**
+ * Capability probe for the user-immutable file flag. `chflags uchg` is a BSD/darwin
+ * mechanism; linux has no `chflags` binary. Only an explicitly unsupported mechanism or a
+ * missing binary (ENOENT) may skip the real assertion; any other failure (EPERM, EIO, or a
+ * failed clear) must propagate instead of being masked as "unsupported". Set and clear are
+ * separate steps so a rollback (clear) failure is never swallowed.
+ */
+type ChflagsRunner = (args: string[]) => void;
+
+function classifyChflagsError(error: unknown): 'unsupported' | 'fatal' {
+  const e = error as NodeJS.ErrnoException & { stderr?: Buffer | string };
+  if (e.code === 'ENOENT') return 'unsupported';
+  if (e.code === 'ENOTSUP' || e.code === 'EOPNOTSUPP' || e.code === 'EINVAL') return 'unsupported';
+  const stderr = typeof e.stderr === 'string' ? e.stderr : (e.stderr?.toString('utf8') ?? '');
+  if (/not supported|unsupported|unknown flag|invalid flag/iu.test(stderr)) return 'unsupported';
+  return 'fatal';
+}
+
+function probeUserImmutableFlag(probeFile: string, chflags: ChflagsRunner): boolean {
+  try {
+    chflags(['uchg', probeFile]);
+  } catch (error) {
+    if (classifyChflagsError(error) === 'unsupported') return false;
+    throw error;
+  }
+  // Clear is a separate step: a failed clear is a real rollback failure and must propagate.
+  chflags(['nouchg', probeFile]);
+  return true;
+}
+
+function supportsUserImmutableFlag(): boolean {
+  if (process.platform === 'win32') return false;
+  const probeRoot = mkdtempSync(join(tmpdir(), 'krx-chflags-probe-'));
+  const probeFile = join(probeRoot, 'probe');
+  writeFileSync(probeFile, 'probe');
+  const chflags: ChflagsRunner = (args) => {
+    execFileSync('chflags', args, { stdio: 'pipe' });
+  };
+  try {
+    return probeUserImmutableFlag(probeFile, chflags);
+  } finally {
+    try {
+      execFileSync('chflags', ['nouchg', probeFile], { stdio: 'ignore' });
+    } catch {
+      // The flag may never have been set; nothing to clear.
+    }
+    rmSync(probeRoot, { recursive: true, force: true });
+  }
+}
+
+const userImmutableFlagSupported = supportsUserImmutableFlag();
+
+test('chflags probe skips only for an explicitly unsupported mechanism or missing binary', () => {
+  const enoent = Object.assign(new Error('spawn chflags ENOENT'), { code: 'ENOENT' });
+  const unsupported = Object.assign(new Error('chflags failed'), {
+    code: 'EOPNOTSUPP',
+    stderr: 'chflags: Operation not supported',
+  });
+  assert.equal(
+    probeUserImmutableFlag('/probe', () => {
+      throw enoent;
+    }),
+    false,
+  );
+  assert.equal(
+    probeUserImmutableFlag('/probe', () => {
+      throw unsupported;
+    }),
+    false,
+  );
+});
+
+test('chflags probe rethrows EPERM/EIO instead of masking them as unsupported', () => {
+  const eperm = Object.assign(new Error('operation not permitted'), { code: 'EPERM' });
+  const eio = Object.assign(new Error('input/output error'), { code: 'EIO' });
+  assert.throws(
+    () =>
+      probeUserImmutableFlag('/probe', () => {
+        throw eperm;
+      }),
+    /not permitted/,
+  );
+  assert.throws(
+    () =>
+      probeUserImmutableFlag('/probe', () => {
+        throw eio;
+      }),
+    /input\/output/,
+  );
+});
+
+test('chflags probe treats a failed clear as a rollback failure, not a skip', () => {
+  const eio = Object.assign(new Error('input/output error'), { code: 'EIO' });
+  const chflags: ChflagsRunner = (args) => {
+    if (args[0] === 'nouchg') throw eio;
+  };
+  assert.throws(() => probeUserImmutableFlag('/probe', chflags), /input\/output/);
+});
+
+test('chflags probe reports support when set and clear both succeed', () => {
+  const calls: string[][] = [];
+  const chflags: ChflagsRunner = (args) => {
+    calls.push(args);
+  };
+  assert.equal(probeUserImmutableFlag('/probe', chflags), true);
+  assert.deepEqual(calls, [
+    ['uchg', '/probe'],
+    ['nouchg', '/probe'],
+  ]);
+});
+
 test('projection path availability fails closed on occupied and unmanaged entries', () => {
   const { runtime, projectRoot } = fixture();
   assert.doesNotThrow(() => assertProjectionPathAvailable(runtime, projectRoot));
@@ -221,7 +332,7 @@ test('skeleton rollback retains foreign entries, unreadable databases and non-em
   assert.ok(existedErrors.includes(existedRoot));
 });
 
-test.skipIf(process.platform === 'win32')(
+test.skipIf(!userImmutableFlagSupported)(
   'skeleton rollback reports a root it cannot remove',
   () => {
     const { runtime, projectRoot } = fixture();

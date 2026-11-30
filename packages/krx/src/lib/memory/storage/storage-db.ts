@@ -1,10 +1,11 @@
 import './sqlite-warning.js';
-import { existsSync } from 'node:fs';
+import { chmodSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import type { SqliteConnection, SqliteObserver } from './driver/contracts.js';
 import { openNodeSqlite } from './driver/node-sqlite.js';
 import { StorageFailureError } from './storage-errors.js';
+import { assertManagedRegularFile, storageFileMode } from './storage-files.js';
 import { assertStorageUserVersion, createStorageSchema } from './storage-schema.js';
 
 /**
@@ -19,6 +20,18 @@ export const storageQueryRowLimit = 256;
 
 export function storageDbPath(root: string): string {
   return join(root, 'metadata.sqlite');
+}
+
+/** DB and any existing WAL/SHM sidecars must be non-linked regular 0600 files. */
+function assertStorageFileSafety(root: string): void {
+  const path = storageDbPath(root);
+  assertManagedRegularFile(root, path, 'Memory SQLite database');
+  for (const suffix of ['-wal', '-shm']) {
+    const sidecar = `${path}${suffix}`;
+    if (existsSync(sidecar)) {
+      assertManagedRegularFile(root, sidecar, `Memory SQLite sidecar ${suffix}`);
+    }
+  }
 }
 
 export interface OpenStorageOptions {
@@ -38,6 +51,7 @@ export function openStorageDb(
       `Memory SQLite database is missing: ${path}`,
     );
   }
+  assertStorageFileSafety(root);
   const db = openNodeSqlite(path, { readOnly, observer });
   try {
     db.exec(`PRAGMA busy_timeout = ${storageBusyTimeoutMs}`);
@@ -75,6 +89,15 @@ export function createStorageDb(
     db.exec('PRAGMA journal_mode = WAL');
     db.exec('PRAGMA synchronous = FULL');
     createStorageSchema(db);
+    // The managed creator emits contract-mode files directly; SQLite creates
+    // WAL/SHM with the DB mode, so 0600 here keeps every later open valid.
+    if (process.platform !== 'win32') {
+      chmodSync(path, storageFileMode);
+      for (const suffix of ['-wal', '-shm']) {
+        const sidecar = `${path}${suffix}`;
+        if (existsSync(sidecar)) chmodSync(sidecar, storageFileMode);
+      }
+    }
     return db;
   } catch (error) {
     db.close();

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import * as nodePath from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { toPosixPath } from '../../support/portable-path.js';
 import { repositoryRoot } from '../../support/repository-root.js';
@@ -66,23 +67,97 @@ export function valueCellDigest(cell: ValueCell, scenarioSha256: string | null):
 }
 
 /**
- * Freeze the value evaluator itself: every scoring/contract source file plus the corpus and its
- * schema. Any change here invalidates all four arms' evidence (T00-02/T08-04 contractChangePolicy).
+ * Platform-neutral containment: `candidate` must live inside `root`. Uses relative + isAbsolute
+ * + `..` so it behaves identically on POSIX and Windows (a hardcoded `/` prefix silently skipped
+ * every Windows local import, collapsing the evaluator closure to its seeds).
+ */
+export function isContainedPath(
+  root: string,
+  candidate: string,
+  pathImpl: typeof nodePath = nodePath,
+): boolean {
+  const rel = pathImpl.relative(root, candidate);
+  if (rel === '') return true;
+  if (pathImpl.isAbsolute(rel)) return false;
+  return rel !== '..' && !rel.startsWith(`..${pathImpl.sep}`);
+}
+
+/** Resolve a relative import specifier to one repo-local source file, or null when external. */
+function resolveLocalImport(fromFile: string, specifier: string, root: string): string | null {
+  if (!specifier.startsWith('.')) return null;
+  const base = resolve(dirname(fromFile), specifier);
+  const candidates = [
+    base,
+    base.replace(/\.js$/u, '.ts'),
+    base.replace(/\.js$/u, '.mjs'),
+    `${base}.ts`,
+    `${base}.mjs`,
+    `${base}.json`,
+    join(base, 'index.ts'),
+    join(base, 'index.mjs'),
+  ];
+  const resolvedRoot = resolve(root);
+  for (const candidate of candidates) {
+    if (!isContainedPath(resolvedRoot, candidate)) continue;
+    if (candidate.split(nodePath.sep).includes('node_modules')) continue;
+    if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
+  }
+  return null;
+}
+
+/** Static relative import/export-from/dynamic-import specifiers in one source file. */
+function localImportSpecifiers(content: string): string[] {
+  const specifiers: string[] = [];
+  const patterns = [
+    /(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]/gu,
+    /import\s*['"]([^'"]+)['"]/gu,
+    /import\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
+  ];
+  for (const pattern of patterns) {
+    for (const match of content.matchAll(pattern)) {
+      if (match[1]) specifiers.push(match[1]);
+    }
+  }
+  return specifiers;
+}
+
+/**
+ * Freeze the value evaluator itself: every scoring/contract source file under `src/value`, the
+ * corpus and its schema, PLUS the full transitive closure of repo-local modules the evaluator
+ * imports (bounded runner/host-process, Codex invocation/completion, the shared scenario runner,
+ * support helpers and the candidate tarball reader). Any change in this closure invalidates all
+ * four arms' evidence (T00-02/T08-04 contractChangePolicy); a digest that only covered `src/value`
+ * would let a modified transport or tarball reader reuse stale evidence.
  */
 export function valueEvaluatorContractSha256(root: string = valueRepositoryRoot): string {
-  const paths: string[] = [];
+  const seeds: string[] = [];
   const visit = (directory: string): void => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (entry.name === '__tests__' || entry.name === 'runs') continue;
       const path = join(directory, entry.name);
       if (entry.isDirectory()) visit(path);
-      else if (entry.isFile() && /\.(?:json|ts|mjs)$/u.test(entry.name)) paths.push(path);
+      else if (entry.isFile() && /\.(?:json|ts|mjs)$/u.test(entry.name)) seeds.push(path);
     }
   };
   visit(join(root, 'packages', 'evaluation', 'src', 'value'));
-  for (const path of [VALUE_CORPUS_PATH, VALUE_SCHEMA_PATH]) paths.push(join(root, path));
+  for (const path of [VALUE_CORPUS_PATH, VALUE_SCHEMA_PATH]) seeds.push(join(root, path));
+
+  const collected = new Set<string>();
+  const queue = [...seeds];
+  while (queue.length > 0) {
+    const file = queue.pop() as string;
+    if (collected.has(file)) continue;
+    collected.add(file);
+    if (!/\.(?:ts|mjs)$/u.test(file)) continue;
+    const content = readFileSync(file, 'utf8');
+    for (const specifier of localImportSpecifiers(content)) {
+      const resolved = resolveLocalImport(file, specifier, root);
+      if (resolved && !collected.has(resolved)) queue.push(resolved);
+    }
+  }
+
   const hash = createHash('sha256');
-  const relativePaths = paths.map((path) => toPosixPath(relative(root, path))).sort();
+  const relativePaths = [...collected].map((path) => toPosixPath(relative(root, path))).sort();
   for (const path of relativePaths) {
     hash
       .update(path)

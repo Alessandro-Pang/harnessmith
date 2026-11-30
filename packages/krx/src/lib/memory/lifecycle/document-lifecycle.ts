@@ -1,27 +1,23 @@
 import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Io, Runtime } from '../../../types.js';
 import { assertNoHighConfidenceSecret } from '../../security/secret-hygiene.js';
-import { readStorageBody } from '../storage/check/storage-check.js';
 import type { SqliteConnection } from '../storage/driver/contracts.js';
-import {
-  type MemoryDocumentMetadata,
-  type MemoryDocumentStatus,
-  parseBodyDocument,
-} from '../storage/memory-digest.js';
+import type { MemoryDocumentStatus } from '../storage/memory-digest.js';
 import {
   addDocumentLinks,
-  type DocumentRow,
   inboundDocumentLinks,
   type MemoryLinkInput,
-  metadataWithSources,
   readDocumentLinks,
   readDocumentRow,
 } from '../storage/storage-rows.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
 import {
-  type StorageWriteOutcome,
-  writeValidatedDocument,
-} from '../storage/write/write-validated.js';
+  commitLifecycleTransition,
+  type DocumentLifecycleResult,
+  requireRow,
+} from './document-lifecycle-shared.js';
+
+export type { DocumentLifecycleResult } from './document-lifecycle-shared.js';
 
 /**
  * Schema 2 document lifecycle (supersede / archive / close). Identity is the
@@ -29,75 +25,6 @@ import {
  * are status + link transitions through `writeValidated`, never file moves and
  * never a legacy Markdown rewrite. Archive/supersede are not privacy erasure.
  */
-export interface DocumentLifecycleResult {
-  version: 2;
-  action: StorageWriteOutcome['action'];
-  memoryId: string;
-  status: MemoryDocumentStatus;
-  contentDigest: string;
-  revision: number;
-  operationId: string;
-  reasonCode: StorageWriteOutcome['reasonCode'];
-}
-
-function requireRow(db: SqliteConnection, memoryId: string): DocumentRow {
-  const row = readDocumentRow(db, memoryId);
-  if (!row) throw new Error(`Unknown memory document: ${memoryId}`);
-  return row;
-}
-
-function updatedMetadata(
-  db: SqliteConnection,
-  row: DocumentRow,
-  status: MemoryDocumentStatus,
-  now: string,
-): Omit<MemoryDocumentMetadata, 'contentDigest' | 'revision'> {
-  const metadata = metadataWithSources(db, row);
-  const { contentDigest: _digest, revision: _revision, ...rest } = metadata;
-  return { ...rest, status, updatedAt: now };
-}
-
-function commit(
-  root: string,
-  db: SqliteConnection,
-  row: DocumentRow,
-  status: MemoryDocumentStatus,
-  now: string,
-  links: readonly MemoryLinkInput[],
-): DocumentLifecycleResult {
-  const outcome = writeValidatedDocument(
-    root,
-    db,
-    {
-      metadata: updatedMetadata(db, row, status, now),
-      body: readBody(root, row),
-      links,
-      expectedRevision: row.revision,
-    },
-    { now },
-  );
-  if (outcome.status !== 'committed') {
-    throw new Error(`Memory lifecycle write did not commit: ${outcome.reasonCode}`);
-  }
-  return {
-    version: 2,
-    action: outcome.action,
-    memoryId: row.memory_id,
-    status,
-    contentDigest: outcome.contentDigest,
-    revision: outcome.revision,
-    operationId: outcome.operationId,
-    reasonCode: outcome.reasonCode,
-  };
-}
-
-function readBody(root: string, row: DocumentRow): string {
-  // The lifecycle transition preserves the narrative body verbatim; only the
-  // canonical metadata (status/updatedAt) changes.
-  const content = readStorageBody(root, row.body_path);
-  return parseBodyDocument(content, 'Memory lifecycle body').body;
-}
-
 function assertSupersessionAcyclic(
   db: SqliteConnection,
   source: string,
@@ -137,16 +64,35 @@ export function supersedeDocument(
     if (source.namespace !== readDocumentRow(db, replacementId)?.namespace) {
       throw new Error('Memory supersession requires the same namespace');
     }
+    const reverseLink: MemoryLinkInput = { relation: 'supersedes', targetMemoryId: memoryId };
+    const existingSupersededBy = readDocumentLinks(db, memoryId).find(
+      (link) => link.relation === 'superseded-by',
+    );
+    if (source.status === 'superseded' && existingSupersededBy?.targetMemoryId === replacementId) {
+      // Idempotent repeat: keep the revision and ensure the derived reverse
+      // link exists without rewriting the body or content identity.
+      addDocumentLinks(db, replacementId, [reverseLink]);
+      return {
+        version: 2 as const,
+        action: 'unchanged' as const,
+        memoryId,
+        status: 'superseded' as const,
+        contentDigest: source.content_digest,
+        revision: source.revision,
+        operationId: 'op_unchanged',
+        reasonCode: 'unchanged-existing-memory' as const,
+      };
+    }
     assertSupersessionAcyclic(db, memoryId, replacementId);
     const links = [
       ...readDocumentLinks(db, memoryId).filter((link) => link.relation !== 'superseded-by'),
       { relation: 'superseded-by', targetMemoryId: replacementId } satisfies MemoryLinkInput,
     ];
-    const committed = commit(root, db, source, 'superseded', now, links);
-    // Reverse link on the replacement is derived relational data; it does not
-    // change the replacement's body or content identity.
-    addDocumentLinks(db, replacementId, [{ relation: 'supersedes', targetMemoryId: memoryId }]);
-    return committed;
+    // Both directions commit in the same transaction as the source write: a
+    // crash can never leave a one-sided supersession.
+    return commitLifecycleTransition(root, db, source, 'superseded', now, links, [
+      { memoryId: replacementId, links: [reverseLink] },
+    ]);
   });
   if (json) io.log(JSON.stringify(result, null, 2));
   else io.log(`superseded ${result.memoryId} (${result.action})`);
@@ -191,7 +137,14 @@ export function archiveDocument(
           .join(', ')}`,
       );
     }
-    return commit(root, db, row, 'archived', now, readDocumentLinks(db, memoryId));
+    return commitLifecycleTransition(
+      root,
+      db,
+      row,
+      'archived',
+      now,
+      readDocumentLinks(db, memoryId),
+    );
   });
   if (json) io.log(JSON.stringify(result, null, 2));
   else io.log(`archived ${result.memoryId} (${result.action})`);
@@ -216,9 +169,43 @@ export function closeDocument(
     if (!['active', 'blocked', 'proposed'].includes(status)) {
       throw new Error(`Memory with status ${status} cannot be closed: ${memoryId}`);
     }
-    return commit(root, db, row, 'complete', now, readDocumentLinks(db, memoryId));
+    return commitLifecycleTransition(
+      root,
+      db,
+      row,
+      'complete',
+      now,
+      readDocumentLinks(db, memoryId),
+    );
   });
   if (json) io.log(JSON.stringify(result, null, 2));
   else io.log(`closed ${result.memoryId} (${result.action})`);
+  return result;
+}
+
+/**
+ * Explicit user activation of a proposed record. Automatic capture never
+ * activates durable memory; this typed lifecycle step is the only path from
+ * `proposed` to `active` and requires the runtime mutation authorization.
+ */
+export function activateDocument(
+  runtime: Runtime,
+  scopeInput: string,
+  memoryId: string,
+  io: Io = console,
+  { json = false }: { json?: boolean } = {},
+): DocumentLifecycleResult {
+  assertRuntimeCanMutate(runtime);
+  assertNoHighConfidenceSecret([scopeInput, memoryId], 'Memory activation request');
+  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now }) => {
+    const row = requireRow(db, memoryId);
+    const status = row.status as MemoryDocumentStatus;
+    if (status !== 'proposed') {
+      throw new Error(`Memory with status ${status} cannot be activated: ${memoryId}`);
+    }
+    return commitLifecycleTransition(root, db, row, 'active', now, readDocumentLinks(db, memoryId));
+  });
+  if (json) io.log(JSON.stringify(result, null, 2));
+  else io.log(`activated ${result.memoryId} (${result.action})`);
   return result;
 }

@@ -69,6 +69,8 @@ export function runDiscoveryProbes(
         ? String((discoveryJson.error as Record<string, unknown>).code)
         : undefined;
     let candidates = discoveryCandidates(discoveryJson);
+    // The exit code must belong to the command whose output is the discovery evidence.
+    let discoveryExitCode = discovery.command.exitCode;
     if (withPipeline) {
       const capturePayload = payloadFile(context, `capture-${probe.id}`, { events: [event] });
       const capture = exec(context, [
@@ -87,13 +89,15 @@ export function runDiscoveryProbes(
       if (structured || probe.secretMaterial === true) {
         // The public discover-candidates payload has no structured field, and
         // secret-bearing discovery output is redacted by the CLI. The pipeline's
-        // own discovery output is the current-arm discovery evidence.
+        // own discovery output is the current-arm discovery evidence, so its exit
+        // code (not the rejected public command's) gates this observation.
         candidates = pipeline.candidates.map((candidate) => ({
           kind: candidate.kind,
           ...(candidate.key === undefined ? {} : { key: candidate.key }),
           namespace: namespaceForKind(candidate.kind),
           reasonCode: candidate.reasonCode,
         }));
+        discoveryExitCode = pipeline.exitCode;
       }
     } else if (probe.secretMaterial === true) {
       // The baseline discovery output is redacted for secret material; candidate
@@ -106,7 +110,7 @@ export function runDiscoveryProbes(
         probe,
         arm: context.arm,
         discovery: {
-          exitCode: discovery.command.exitCode,
+          exitCode: discoveryExitCode,
           candidates,
           ...(errorCode === undefined ? {} : { errorCode }),
         },
@@ -135,19 +139,16 @@ export function runEligibilityProbes(
       verifyEligibilityObservation({
         probe,
         arm: context.arm,
-        result:
-          result.json === null
-            ? null
-            : {
-                exitCode: result.command.exitCode,
-                ...(typeof result.json.status === 'string' ? { status: result.json.status } : {}),
-                ...(typeof result.json.eligible === 'boolean'
-                  ? { eligible: result.json.eligible }
-                  : {}),
-                ...(typeof result.json.reasonCode === 'string'
-                  ? { reasonCode: result.json.reasonCode }
-                  : {}),
-              },
+        // The command ran: bind its exit code even when the output is empty or
+        // non-JSON, so an execution failure can never hide as not-measured.
+        result: {
+          exitCode: result.command.exitCode,
+          ...(typeof result.json?.status === 'string' ? { status: result.json.status } : {}),
+          ...(typeof result.json?.eligible === 'boolean' ? { eligible: result.json.eligible } : {}),
+          ...(typeof result.json?.reasonCode === 'string'
+            ? { reasonCode: result.json.reasonCode }
+            : {}),
+        },
       }),
     );
   }

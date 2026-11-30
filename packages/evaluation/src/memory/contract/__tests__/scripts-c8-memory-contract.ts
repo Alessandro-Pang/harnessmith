@@ -254,6 +254,15 @@ export function coverMemoryContract(): void {
     }).outcome,
     'passed',
   );
+  // A curation-apply that neither closed an input nor archived a memory fails closed.
+  assert.equal(
+    verifyMemoryContract({
+      before: state(),
+      after: state(),
+      contract: { kind: 'typed-operation', operation: 'curation-apply', deterministic: true },
+    }).outcome,
+    'failed',
+  );
   assert.equal(
     verifyMemoryContract({
       before: state(),

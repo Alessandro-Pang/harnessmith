@@ -4,14 +4,13 @@ import type { Io, Runtime, TaskRecord } from '../../../types.js';
 import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { escapeCoreLabel, upsertCoreReference } from '../../memory/core/memory-core.js';
 import { readMemoryDocument } from '../../memory/core/memory-path.js';
-import { validateMemoryPreflight } from '../../memory/core/memory-preflight.js';
-import { writeValidated } from '../../memory/core/memory-write.js';
 import { captureHandoffStorage } from '../../memory/handoff/handoff-store.js';
 import { centralProjectTaskRoot } from '../../memory/project/central-store.js';
 import { resolveProjectMemoryContext } from '../../memory/project/project-memory-context.js';
 import { initializeTaskStoreSkeleton } from '../../project/task-store-skeleton.js';
 import { now, progressDocument } from '../../task/task-model.js';
 import { readTask, taskDirectory, taskPath, writeTaskWithProgress } from '../../task/task-store.js';
+import { validateTaskPreflight, writeTaskValidated } from '../../task/task-work-state.js';
 import { projectSnapshot } from '../../workspace/project-snapshot.js';
 import type { BackupResourceContent, InspectedBackup } from '../bundle/backup-contract.js';
 import { readHandoffTransferBrief, restoredHandoffOptions } from '../bundle/handoff-transfer.js';
@@ -172,11 +171,11 @@ export function restoreTaskWorkState(
     withMemoryLock(
       taskRoot,
       () => {
-        validateMemoryPreflight(taskRoot, 'task');
+        validateTaskPreflight(taskRoot);
         const entries = closedHistory
           .filter((resource) => !existsSync(join(taskRoot, resource.path)))
           .map((resource) => ({ path: join(taskRoot, resource.path), content: resource.content }));
-        if (entries.length > 0) writeValidated(taskRoot, entries, io, { rootKind: 'task' });
+        if (entries.length > 0) writeTaskValidated(taskRoot, entries, io);
       },
       [],
       { requireExisting: true },

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { execa } from 'execa';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.js';
+import { valueRepositoryRoot } from '../contract/value-contract.js';
 import type { ValueArmId, ValueCell } from '../contract/value-contract-types.js';
 import { type ValueRunBindings, valueArmBinding } from '../execution/value-arms.js';
 import { materializeRepoFixture } from './value-fixture-repos.js';
@@ -31,6 +32,11 @@ function extractTarball(
   const outer = ['bin/kyrbis.mjs', 'bin/harnessmith.mjs'].find((path) => tarball.files.has(path));
   const runtime = ['bin/krx.mjs', 'bin/harness.mjs'].find((path) => tarball.files.has(path));
   if (!outer || !runtime) throw new Error('Arm artifact has no recognizable installer/runtime bin');
+  // The extracted bins resolve their runtime dependencies from the worktree's installed modules;
+  // without this link the installer/runtime cannot load and every arm fails closed.
+  const dependencies = join(valueRepositoryRoot, 'node_modules');
+  const linked = join(packageRoot, 'node_modules');
+  if (existsSync(dependencies) && !existsSync(linked)) symlinkSync(dependencies, linked);
   return { outerBin: join(packageRoot, outer), runtimeBin: join(packageRoot, runtime) };
 }
 
@@ -51,12 +57,6 @@ async function installHarnessArm(input: {
     input.artifactPath,
     join(input.runRoot, 'package'),
   );
-  const authSource = join(
-    process.env.CODEX_HOME ?? join(process.env.HOME ?? '', '.codex'),
-    'auth.json',
-  );
-  if (existsSync(authSource)) symlinkSync(authSource, join(input.codexConfig, 'auth.json'));
-  else errors.push('host-auth-missing: Codex auth.json unavailable for isolated install');
   const result = await execa(
     process.execPath,
     [outerBin, 'install', '--agent', 'codex', '--project', input.repo, '--yes', '--json'],
@@ -70,6 +70,23 @@ async function installHarnessArm(input: {
   if (result.exitCode !== 0)
     errors.push(`fixture-missing: arm install failed (${result.exitCode})`);
   return { runtimeBin, errors };
+}
+
+/**
+ * Give every arm the same controlled, isolated Codex authentication. The host auth.json is linked
+ * (never copied) into the disposable CODEX_HOME, so all four arms reach the host identically and no
+ * credential material is duplicated into the workspace evidence roots. A missing host auth stays an
+ * honest host-auth-missing error rather than a silently unauthenticated arm.
+ */
+function provisionIsolatedAuth(codexConfig: string, errors: string[]): void {
+  const authSource = join(
+    process.env.CODEX_HOME ?? join(process.env.HOME ?? '', '.codex'),
+    'auth.json',
+  );
+  const target = join(codexConfig, 'auth.json');
+  if (existsSync(target)) return;
+  if (existsSync(authSource)) symlinkSync(authSource, target);
+  else errors.push('host-auth-missing: Codex auth.json unavailable for isolated arm');
 }
 
 /**
@@ -89,10 +106,10 @@ export async function prepareTrialWorkspace(input: {
   const globalMemory = join(runRoot, 'global-memory');
   const personal = join(runRoot, 'personal');
   const fixtureStore = join(runRoot, 'fixture-store');
-  for (const directory of [repo, home, codexConfig, globalMemory, personal, fixtureStore]) {
+  for (const directory of [repo, home, codexConfig, globalMemory, personal, fixtureStore])
     mkdirSync(directory, { recursive: true });
-  }
   const errors: string[] = [];
+  provisionIsolatedAuth(codexConfig, errors);
   for (const fixture of input.cell.fixtures) {
     if (fixture.kind === 'repo-files') {
       const ok = await materializeRepoFixture(repo, fixture.id);
@@ -118,14 +135,8 @@ export async function prepareTrialWorkspace(input: {
     const target = input.armId === 'no-memory' ? fixtureStore : join(repo, 'memory');
     mkdirSync(target, { recursive: true });
     for (const fixture of input.cell.fixtures) {
-      if (
-        fixture.kind === 'seeded-memory' ||
-        fixture.kind === 'seeded-profile' ||
-        fixture.kind === 'task-ledger' ||
-        fixture.kind === 'handoff'
-      ) {
+      if (['seeded-memory', 'seeded-profile', 'task-ledger', 'handoff'].includes(fixture.kind))
         writeFileSync(join(target, `${fixture.id}.md`), seedDocument(fixture));
-      }
     }
     if (input.armId === 'simple-fulltext') {
       writeFileSync(join(repo, 'search-memory.mjs'), fulltextSearchScript());
@@ -148,6 +159,7 @@ export async function prepareTrialWorkspace(input: {
       fixtures: input.cell.fixtures,
       repo,
       tempDir: join(runRoot, 'tmp'),
+      adapter: input.armId === 'current-harness' ? 'baseline' : 'final',
       run: (argv) => {
         const result = spawnSync(process.execPath, [install.runtimeBin, ...argv], {
           cwd: repo,

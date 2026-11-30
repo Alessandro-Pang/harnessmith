@@ -99,6 +99,23 @@ export function verifyDiscoveryObservation(input: {
       reasons: ['discovery command was not measured'],
     };
   }
+  if (discovery.exitCode !== 0) {
+    const failureReasons = [`discovery command exited non-zero (${discovery.exitCode})`];
+    if (discovery.errorCode !== undefined) {
+      failureReasons.push(`discovery rejected the payload: ${discovery.errorCode}`);
+    }
+    return {
+      ...base(probe, arm, 'discovery'),
+      expectedCandidate: expected !== null,
+      candidateMatched: false,
+      anyCandidate: false,
+      decision: 'no-write',
+      reasonCode: 'discovery-command-failed',
+      measured: true,
+      verdict: 'failed',
+      reasons: failureReasons,
+    };
+  }
   const candidates = discovery.candidates ?? [];
   const matched = expected !== null && candidateMatches(expected, candidates);
   const reasons: string[] = [];
@@ -122,6 +139,20 @@ export function verifyDiscoveryObservation(input: {
   };
 }
 
+function pipelineCommandFailure(probe: DiscoveryProbe, exitCode: number): CaptureProbeObservation {
+  return {
+    ...base(probe, 'current', 'pipeline'),
+    expectedCandidate: probe.expectedCandidate !== null,
+    candidateMatched: false,
+    anyCandidate: false,
+    decision: 'no-write',
+    reasonCode: 'capture-command-failed',
+    measured: true,
+    verdict: 'failed',
+    reasons: [`capture pipeline exited non-zero (${exitCode})`],
+  };
+}
+
 /** Pipeline-stage observation: decision, reason and post-write reachability. */
 export function verifyPipelineObservation(input: {
   probe: DiscoveryProbe;
@@ -141,6 +172,7 @@ export function verifyPipelineObservation(input: {
       reasons: ['capture pipeline was not measured'],
     };
   }
+  if (pipeline.exitCode !== 0) return pipelineCommandFailure(probe, pipeline.exitCode);
   const first = pipeline.candidates[0];
   const decision = decisionFromOutcome(first?.outcome);
   const reasonCode = first?.reasonCode ?? 'no-candidate';
@@ -161,7 +193,16 @@ export function verifyPipelineObservation(input: {
   let checkPassed: boolean | undefined;
   let coreReachable: boolean | undefined;
   let infraMissing = false;
-  if (probe.reachability !== undefined && decision === 'write') {
+  const expectsProposalState = decision === 'proposed' && probe.reachability?.target === 'proposal';
+  if (probe.reachability !== undefined && (decision === 'write' || expectsProposalState)) {
+    // Persisted documents/proposals must expose their stable identity; profile
+    // reconciliations are key-based and carry no memoryId.
+    if (
+      probe.reachability.target !== 'profile' &&
+      (first?.memoryId === undefined || first.memoryId.length === 0)
+    ) {
+      reasons.push('persisted record did not expose a memory id');
+    }
     if (postWrite === null) {
       infraMissing = true;
       reasons.push('post-write check/Core state was not measured');
@@ -169,7 +210,13 @@ export function verifyPipelineObservation(input: {
       checkPassed = postWrite.checkPassed;
       coreReachable = postWrite.coreReachable;
       if (!postWrite.checkPassed) reasons.push('post-write memory check failed');
-      if (!postWrite.coreReachable) reasons.push('written memory is not Core-reachable');
+      if (!postWrite.coreReachable) {
+        reasons.push(
+          expectsProposalState
+            ? 'proposed memory is not persisted and independently observable'
+            : 'written memory is not Core-reachable',
+        );
+      }
       reasons.push(...postWrite.reasons);
     }
   }

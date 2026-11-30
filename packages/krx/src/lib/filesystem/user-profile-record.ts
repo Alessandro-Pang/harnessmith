@@ -2,7 +2,6 @@ import { isValidCalendarDate } from './calendar-date.js';
 
 export const userProfileKeyPattern = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 export const maximumUserProfileKeyLength = 100;
-export const maximumUserProfileRecords = 32;
 
 const profileRecordPayloadPattern =
   /^([a-z0-9]+(?:[.-][a-z0-9]+)*) \| ([^|]{1,200}) \| (explicit|observed|inferred) \| (high|medium|low) \| (\d{4}-\d{2}-\d{2})$/;

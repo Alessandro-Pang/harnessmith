@@ -5,6 +5,7 @@ import { emptyRelevance } from '../storage/memory-digest.js';
 import { documentBodyPath, type MemoryNamespace, newMemoryId } from '../storage/memory-identity.js';
 import { documentConsistencyIssues } from '../storage/storage-body.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
+import type { FaultInjector } from '../storage/write/write-journal.js';
 import { writeValidatedDocument } from '../storage/write/write-validated.js';
 
 export interface ProfileReconcileOutcome {
@@ -45,9 +46,18 @@ export interface CandidateWriteOutcome {
   isProposal: boolean;
 }
 
+/** Structured facts keep their conclusion and evidence in the narrative body. */
+function candidateBody(candidate: MemoryCandidate): string {
+  if (candidate.structuredEvidence === undefined) return `${candidate.text}\n`;
+  const evidence = candidate.structuredEvidence.map((item) => `- ${item}`).join('\n');
+  return `# 结论\n\n${candidate.text}\n\n# 证据\n\n${evidence}\n`;
+}
+
 /**
  * Write one eligible project candidate through the phased storage writer.
- * Findings/experiences stay proposal-first; inputs become active records.
+ * Findings/experiences and automatic durable inputs stay proposal-first; only
+ * session-scoped workstream inputs become active records. Durable activation
+ * is a separate explicit typed lifecycle step, never an automatic write.
  */
 export function writeCandidateRecord(
   runtime: Runtime,
@@ -56,8 +66,13 @@ export function writeCandidateRecord(
   namespace: MemoryNamespace,
   semanticDigest: string,
   now: string,
+  fault?: FaultInjector,
 ): CandidateWriteOutcome {
-  const isProposal = candidate.kind === 'finding' || candidate.kind === 'experience';
+  const isProposal =
+    candidate.kind === 'finding' ||
+    candidate.kind === 'experience' ||
+    (candidate.kind === 'input' && candidate.retention === 'durable');
+  const sourceRefs = candidate.structuredSourceRefs ?? [`capture:${now.slice(0, 10)}`];
   const memoryId = newMemoryId();
   const bodyPath = documentBodyPath(namespace, memoryId);
   const written = withStorageTransaction(runtime, scopeInput, ({ root, db }) => {
@@ -85,15 +100,15 @@ export function writeCandidateRecord(
             workstreams: candidate.workstream ? [candidate.workstream] : [],
           },
           retention: candidate.retention,
-          sourceRefs: [`capture:${now.slice(0, 10)}`],
+          sourceRefs,
           createdAt: now,
           updatedAt: now,
           bodyPath,
           semanticDigest,
         },
-        body: `${candidate.text}\n`,
+        body: candidateBody(candidate),
       },
-      { now },
+      { now, ...(fault === undefined ? {} : { fault }) },
     );
     if (outcome.status !== 'committed') {
       throw new Error(`Capture write did not commit: ${outcome.reasonCode}`);

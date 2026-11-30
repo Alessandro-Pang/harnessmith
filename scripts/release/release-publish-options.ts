@@ -9,6 +9,7 @@ export interface ReleaseCliOptions {
   provenance?: boolean;
   stateDir?: string;
   tag?: string;
+  valueReport?: string;
 }
 
 export function publishArguments(options: ReleaseCliOptions): string[] {
@@ -38,7 +39,14 @@ export function releaseOptions(args: string[]): ReleaseCliOptions {
     .option('--provenance', 'ask npm to publish provenance')
     .option('--tag <tag>', 'npm distribution tag')
     .option('--access <access>', 'npm access level')
-    .option('--accept-eval-risk <path>', 'explicit user-authorized Host Eval risk acceptance JSON');
+    .option(
+      '--value-report <path>',
+      'frozen measured four-arm value report bound to the exact candidate/HEAD',
+    )
+    .option(
+      '--accept-eval-risk <path>',
+      'disabled this iteration: Host Eval risk acceptance JSON is rejected',
+    );
   try {
     command.parse(args, { from: 'user' });
   } catch (error) {

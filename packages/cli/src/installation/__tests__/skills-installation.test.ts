@@ -117,6 +117,23 @@ test('uninstalling custom-home Pi preserves the shared skill while DeepSeek rema
   assert.equal(existsSync(join(root, 'custom-dsh', 'AGENTS.md')), true);
 });
 
+test('installing DeepSeek with a custom DSH_AGENTS_HOME fails closed before writing the skill', async () => {
+  const { root, env } = fixture();
+  env.DSH_AGENTS_HOME = join(root, 'custom-agents');
+  const result = await executeResult(env, [
+    'install',
+    '--agent',
+    'deepseek',
+    '--no-init-global',
+    '--yes',
+    '--json',
+  ]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.errors.join('\n'), /DSH_AGENTS_HOME/i);
+  assert.equal(existsSync(join(root, 'custom-agents', 'skills', 'krx-harness')), false);
+  assert.equal(existsSync(join(root, '.agents', 'skills', 'krx-harness')), false);
+});
+
 test('canonical skills IDs are declarative: kimi-code-cli and claude-code install under their own names', async () => {
   const { root, env } = fixture();
   env.CLAUDE_CONFIG_DIR = join(root, 'claude-home');

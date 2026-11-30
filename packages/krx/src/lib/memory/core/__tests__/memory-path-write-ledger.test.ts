@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { capturedIo, harnessRuntime } from '../../../../__tests__/helpers/harness.js';
-import { canonicalTaskLedgerId, validateTaskLedgerMemory } from '../../../contract/task-ledger.js';
+import { canonicalTaskLedgerId, validateTaskLedgerMemory } from '../../../task/task-ledger.js';
 import {
   MemoryPathError,
   managedMemoryEntries,

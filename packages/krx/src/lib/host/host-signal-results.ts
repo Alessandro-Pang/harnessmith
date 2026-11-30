@@ -1,4 +1,5 @@
 import type { Runtime } from '../../types.js';
+import type { SignalReplayReport } from '../replay/signal-replay.js';
 import type { HostSignalResult } from './host-signal-contract.js';
 import type { ReplayClassifier } from './host-signal-input.js';
 import { readHostSignalReceipt } from './host-signal-store.js';
@@ -12,6 +13,10 @@ export interface DeterministicPaths {
   checkpointPath: string;
 }
 
+/**
+ * Only callers that verified every persisted artifact under the store lock may
+ * use this shape; a receipt alone never proves checkpoint/cursor persistence.
+ */
 export function unchangedSignalResult(signalId: string, receiptPath: string): HostSignalResult {
   return {
     version: 1,
@@ -68,24 +73,18 @@ export function notPersistedResult(
   };
 }
 
-/** Replay classification happens before any write: drift gets zero mutation. */
-export function replayShortCircuit(
-  runtime: Runtime,
-  scopeKey: string,
+/** Drift gets zero mutation; the same signal ID cannot mutate with a new identity. */
+export function signalDriftResult(
   signalId: string,
-  receiptPath: string,
-  classify: ReplayClassifier,
-): HostSignalResult | null {
-  const first = classify(readHostSignalReceipt(runtime, scopeKey, signalId));
-  if (first.decision === 'execute') return null;
-  if (first.decision === 'skip-duplicate') return unchangedSignalResult(signalId, receiptPath);
+  checks: SignalReplayReport['checks'],
+): HostSignalResult {
   return {
     version: 1,
     status: 'new-payload-required',
     signalId,
     action: 'none',
-    reasonCode: first.checks.pathIdentity
-      ? first.checks.commandIdentity
+    reasonCode: checks.pathIdentity
+      ? checks.commandIdentity
         ? 'signal-payload-drift'
         : 'signal-command-drift'
       : 'signal-path-drift',
@@ -94,4 +93,20 @@ export function replayShortCircuit(
     guidance:
       'The same signal ID cannot mutate with a changed path, command or digest; present a new payload identity.',
   };
+}
+
+/**
+ * Pre-lock drift short circuit only. A duplicate receipt is NOT short-circuited
+ * here: claiming `unchanged` requires verifying every persisted artifact under
+ * the store lock, which the locked pipeline performs.
+ */
+export function replayShortCircuit(
+  runtime: Runtime,
+  scopeKey: string,
+  signalId: string,
+  classify: ReplayClassifier,
+): HostSignalResult | null {
+  const first = classify(readHostSignalReceipt(runtime, scopeKey, signalId));
+  if (first.decision !== 'new-payload-required') return null;
+  return signalDriftResult(signalId, first.checks);
 }

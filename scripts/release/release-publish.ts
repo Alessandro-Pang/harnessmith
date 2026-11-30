@@ -10,21 +10,20 @@ import {
   releaseArtifactPath,
   requiredEvaluationAdapters,
 } from '@kyrbis/evaluation/records/eval-fingerprint';
+import type { ValueReport } from '@kyrbis/evaluation/value/value-report';
 import { sanitizeGitEnvironment } from '@kyrbis/shared/git/environment';
 import { execaSync } from 'execa';
 import { readNpmPackageTarball } from './package/npm-tarball.js';
 import { readPreparedHead } from './release-checkout.js';
 import { publishArguments, releaseOptions } from './release-publish-options.js';
 import {
-  checkedPreparedState,
-  evaluationMatrix,
-  type ReleaseRiskAcceptance,
+  checkedResumeState,
   type ReleaseState,
   readReleaseState,
   releaseStateDirectory,
   writeReleaseState,
 } from './release-state.js';
-import { loadReleaseRiskAcceptance } from './risk/release-risk-acceptance.js';
+import { persistReleaseValueBinding, requireReleaseValueReport } from './release-value-evidence.js';
 
 interface ReleaseResult {
   status: number | null;
@@ -83,7 +82,7 @@ function prepareRelease(
   directory: string,
   runner: ReleaseRunner,
   evaluator: ReleaseEvaluator,
-  riskAcceptancePath?: string,
+  valueReportPath?: string,
 ): ReleaseState {
   const preparedHead = readPreparedHead(runner);
   const fingerprint = evaluationFingerprint(source);
@@ -102,27 +101,21 @@ function prepareRelease(
   const env = { ...process.env, HARNESS_RELEASE_ARTIFACT: artifact };
   const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
   let evaluation: EvaluationGateResult | undefined;
-  let riskAcceptance: ReleaseRiskAcceptance | undefined;
+  let valueReport: ValueReport | undefined;
   try {
-    if (riskAcceptancePath) {
-      riskAcceptance = loadReleaseRiskAcceptance(
-        riskAcceptancePath,
-        fingerprint.packageVersion,
-        fingerprint.packageArtifactSha256,
-        evaluationMatrix(requiredEvaluationAdapters, fingerprint.scenarios),
+    checkedRun('Release checks', pnpm, ['run', 'release:check'], env, runner);
+    evaluation = evaluator(artifact);
+    if (evaluation.inheritedBehaviorCoverageCount !== 0) {
+      throw new Error(
+        'Inherited Host evaluation coverage is historical read-only; current releases require exact artifact coverage',
       );
-      for (const script of ['preflight', 'test:coverage']) {
-        checkedRun(`Release ${script}`, pnpm, ['run', script], env, runner);
-      }
-    } else {
-      checkedRun('Release checks', pnpm, ['run', 'release:check'], env, runner);
-      evaluation = evaluator(artifact);
-      if (evaluation.inheritedBehaviorCoverageCount !== 0) {
-        throw new Error(
-          'Inherited Host evaluation coverage is historical read-only; current releases require exact artifact coverage',
-        );
-      }
     }
+    // This iteration disables the risk exception: a frozen measured four-arm report is mandatory.
+    valueReport = requireReleaseValueReport(
+      valueReportPath,
+      fingerprint.packageArtifactSha256,
+      preparedHead,
+    );
     const after = readNpmPackageTarball(artifact).sha256;
     if (fingerprint.packageArtifactSha256 !== after) {
       throw new Error('Candidate package artifact changed during release checks');
@@ -138,28 +131,31 @@ function prepareRelease(
     if (created) rmSync(artifact, { force: true });
     throw error;
   }
+  const reportPath = resolve(valueReportPath ?? (process.env.HARNESS_VALUE_REPORT as string));
+  const value = persistReleaseValueBinding(
+    directory,
+    reportPath,
+    fingerprint.packageArtifactSha256,
+    preparedHead,
+    valueReport.contract,
+  );
   const previous = readReleaseState(directory);
   const state: ReleaseState = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     status: 'prepared',
     artifactPath: artifact,
     artifactSha256: fingerprint.packageArtifactSha256,
     packageVersion: fingerprint.packageVersion,
     preparedAt: new Date().toISOString(),
     preparedHead,
+    value,
     evaluation: {
-      assurance: riskAcceptance
-        ? 'maintainer-attested-risk-exception'
-        : 'maintainer-attested-structure',
+      assurance: 'maintainer-attested-structure',
       coverageCount: evaluation?.coverageCount ?? 0,
       exactArtifactCoverageCount: evaluation?.exactArtifactCoverageCount ?? 0,
       inheritedBehaviorCoverageCount: evaluation?.inheritedBehaviorCoverageCount ?? 0,
       inheritedFrom: evaluation?.inheritedFrom ?? [],
-      evidence: evaluation?.evidence ?? {
-        exact: [],
-        inherited: [],
-        infraBlocked: riskAcceptance?.infraBlockedScenarios ?? [],
-      },
+      evidence: evaluation?.evidence ?? { exact: [], inherited: [], infraBlocked: [] },
       packageArtifactSha256: fingerprint.packageArtifactSha256,
       behaviorSha256: fingerprint.behaviorSha256,
       harnessVersion: fingerprint.harnessVersion,
@@ -167,7 +163,6 @@ function prepareRelease(
       scenarios: fingerprint.scenarios,
       cases: evaluation?.cases ?? {},
       requiredHosts: [...requiredEvaluationAdapters],
-      ...(riskAcceptance ? { riskAcceptance } : {}),
     },
   };
   writeReleaseState(directory, state);
@@ -194,6 +189,11 @@ export function releaseCandidate(
   evaluator: ReleaseEvaluator = (artifact) => gateEvaluationRecords({ packageArtifact: artifact }),
 ): void {
   const options = releaseOptions(args);
+  if (options.acceptEvalRisk) {
+    throw new Error(
+      'The Host-eval risk exception is disabled for this iteration; a release requires a frozen measured four-arm value report bound to the exact candidate/HEAD.',
+    );
+  }
   const directory = releaseStateDirectory(options.stateDir);
   const existing = readReleaseState(directory);
   const configuredArtifact = options.packageArtifact ?? process.env.HARNESS_RELEASE_ARTIFACT;
@@ -204,8 +204,8 @@ export function releaseCandidate(
         : releaseArtifactPath()
       : releaseArtifactPath(configuredArtifact);
   const state = source
-    ? prepareRelease(source, directory, runner, evaluator, options.acceptEvalRisk)
-    : checkedPreparedState(directory, existing as ReleaseState);
+    ? prepareRelease(source, directory, runner, evaluator, options.valueReport)
+    : checkedResumeState(directory, existing as ReleaseState, readPreparedHead(runner));
   if (options.prepareOnly) return;
 
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';

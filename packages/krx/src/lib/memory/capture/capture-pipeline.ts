@@ -5,9 +5,10 @@ import {
   discoverMemoryCandidates,
   type MemoryCandidate,
 } from '../input/memory-candidate-discovery.js';
-import { evaluateCaptureEligibility } from '../input/memory-capture-eligibility.js';
 import { detectStorageLayout } from '../storage/storage-layout.js';
 import { resolveStorageScope, withStorageTransaction } from '../storage/storage-transaction.js';
+import type { FaultInjector } from '../storage/write/write-journal.js';
+import { type CaptureCandidateResult, captureOneCandidate } from './capture-candidate.js';
 import {
   appendCaptureEvents,
   type CaptureEvent,
@@ -17,14 +18,6 @@ import {
   readCaptureEventWindow,
 } from './capture-events.js';
 import { projectCaptureEvents } from './capture-projection.js';
-import {
-  candidateSemanticDigest,
-  candidateTarget,
-  eligibilityInputFor,
-  existingMatchFor,
-  mappedReason,
-} from './capture-stage.js';
-import { reconcileProfileCandidate, writeCandidateRecord } from './capture-writer.js';
 
 /**
  * Fixed capture path (WP2 T02-04/05, design §4.3.2):
@@ -49,15 +42,6 @@ export interface CapturePipelineInput {
   highValue?: boolean;
 }
 
-interface CaptureCandidateResult {
-  kind: MemoryCandidate['kind'];
-  key?: string;
-  candidateDigest?: string;
-  outcome: CaptureEventOutcome;
-  reasonCode: string;
-  memoryId?: string;
-}
-
 export interface CapturePipelineResult {
   version: 2;
   runId: string;
@@ -66,6 +50,9 @@ export interface CapturePipelineResult {
   eventsPersisted: boolean;
   eventsReasonCode?: 'capture-diagnostics-unavailable';
 }
+
+/** Fault injection seam for crash-gap tests; production callers omit it. */
+export type CapturePipelineFault = FaultInjector;
 
 function storageStateFor(runtime: Runtime, scopeInput: string): string {
   try {
@@ -84,23 +71,26 @@ export function runCapturePipeline(
   runtime: Runtime,
   scopeInput: string,
   input: CapturePipelineInput,
+  { fault }: { fault?: CapturePipelineFault } = {},
 ): CapturePipelineResult {
   const runId = newCaptureRunId();
   const now = new Date().toISOString();
   const storageState = storageStateFor(runtime, scopeInput);
   const discovered = input.events.flatMap((event) => discoverMemoryCandidates(event));
-  const events: CaptureEvent[] = [];
+  const discoveryEvents: CaptureEvent[] = [];
+  const outcomeEvents: CaptureEvent[] = [];
   const results: CaptureCandidateResult[] = [];
   const authorized = verifyRuntimeIdentity(runtime).valid;
 
   const pushEvent = (
+    target: CaptureEvent[],
     outcome: CaptureEventOutcome,
     reasonCode: string,
     candidate?: MemoryCandidate,
     memoryId?: string,
     namespace?: string,
   ) => {
-    events.push({
+    target.push({
       schemaVersion: 2,
       eventId: newCaptureEventId(),
       runId,
@@ -114,18 +104,47 @@ export function runCapturePipeline(
     });
   };
 
-  if (discovered.length === 0) pushEvent('discovered', 'no-candidate');
+  if (discovered.length === 0) pushEvent(discoveryEvents, 'discovered', 'no-candidate');
   for (const candidate of discovered) {
-    pushEvent('discovered', candidate.reasonCode, candidate, undefined, candidate.namespace);
+    pushEvent(
+      discoveryEvents,
+      'discovered',
+      candidate.reasonCode,
+      candidate,
+      undefined,
+      candidate.namespace,
+    );
   }
+  // Discovery is persisted before any writer runs: a crash mid-write must
+  // still leave the discovery audit trail on disk (design §4.3.2).
+  const discoveryAppend = appendCaptureEvents(runtime.stateRoot, discoveryEvents);
 
   for (const candidate of discovered) {
-    const result = captureOneCandidate(runtime, scopeInput, input, candidate, authorized, now);
+    const result = captureOneCandidate(
+      runtime,
+      scopeInput,
+      input,
+      candidate,
+      authorized,
+      now,
+      fault,
+    );
     results.push(result);
-    pushEvent(result.outcome, result.reasonCode, candidate, result.memoryId, candidate.namespace);
+    pushEvent(
+      outcomeEvents,
+      result.outcome,
+      result.reasonCode,
+      candidate,
+      result.memoryId,
+      candidate.namespace,
+    );
   }
 
-  const appended = appendCaptureEvents(runtime.stateRoot, events);
+  const outcomeAppend = appendCaptureEvents(runtime.stateRoot, outcomeEvents);
+  const appended = {
+    persisted: discoveryAppend.persisted && outcomeAppend.persisted,
+    reasonCode: discoveryAppend.reasonCode ?? outcomeAppend.reasonCode,
+  };
   if (storageState === 'managed') {
     try {
       const window = readCaptureEventWindow(runtime.stateRoot);
@@ -144,87 +163,4 @@ export function runCapturePipeline(
     eventsPersisted: appended.persisted,
     ...(appended.reasonCode === undefined ? {} : { eventsReasonCode: appended.reasonCode }),
   };
-}
-
-function captureOneCandidate(
-  runtime: Runtime,
-  scopeInput: string,
-  input: CapturePipelineInput,
-  candidate: MemoryCandidate,
-  authorized: boolean,
-  now: string,
-): CaptureCandidateResult {
-  const base = {
-    kind: candidate.kind,
-    ...(candidate.key === undefined ? {} : { key: candidate.key }),
-    ...(candidate.sourceDigest === undefined ? {} : { candidateDigest: candidate.sourceDigest }),
-  };
-  const fail = (reasonCode: string): CaptureCandidateResult => ({
-    ...base,
-    outcome: 'failed',
-    reasonCode,
-  });
-  try {
-    if (input.taskReadOnly && candidate.kind !== 'profile') {
-      return { ...base, outcome: 'skipped', reasonCode: 'task-read-only' };
-    }
-    const { scope, rootInitialized } = candidateTarget(runtime, scopeInput, candidate);
-    const semanticDigest = candidateSemanticDigest(candidate);
-    const existingMatch = existingMatchFor(
-      runtime,
-      scopeInput,
-      candidate,
-      scope,
-      rootInitialized,
-      semanticDigest,
-    );
-    const eligibility = evaluateCaptureEligibility(
-      eligibilityInputFor(candidate, input, authorized, rootInitialized, existingMatch),
-    );
-    if (!eligibility.eligible) {
-      const outcome: CaptureEventOutcome =
-        eligibility.status === 'proposed'
-          ? 'proposed'
-          : eligibility.status === 'unchanged'
-            ? 'skipped'
-            : 'failed';
-      return { ...base, outcome, reasonCode: mappedReason(eligibility.reasonCode) };
-    }
-
-    if (candidate.kind === 'profile') {
-      const reconciled = reconcileProfileCandidate(runtime, candidate, now);
-      return { ...base, outcome: reconciled.outcome, reasonCode: reconciled.reasonCode };
-    }
-
-    if (candidate.namespace === 'project' && scope?.rootKind !== 'project') {
-      return { ...base, outcome: 'skipped', reasonCode: 'namespace-mismatch' };
-    }
-    if (!scope) {
-      return { ...base, outcome: 'proposed', reasonCode: 'uninitialized' };
-    }
-    const written = writeCandidateRecord(
-      runtime,
-      scopeInput,
-      candidate,
-      scope.namespace,
-      semanticDigest,
-      now,
-    );
-    return {
-      ...base,
-      outcome: written.isProposal ? 'proposed' : 'written',
-      reasonCode: written.isProposal ? 'typed-proposal-recorded' : 'typed-create-ready',
-      memoryId: written.memoryId,
-    };
-  } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (typeof code === 'string') return fail(code);
-    if (/paused/i.test(String(error))) return fail('profile-paused');
-    if (/capacity/i.test(String(error))) return fail('capacity-blocked');
-    if (/conflict/i.test(String(error))) return fail('conflict');
-    if (/identity invalid|write commands are disabled/i.test(String(error))) {
-      return fail('authorization-missing');
-    }
-    return fail('storage-inconsistent');
-  }
 }

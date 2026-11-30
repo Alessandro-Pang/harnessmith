@@ -1,16 +1,11 @@
 import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import {
-  maximumUserProfileKeyLength,
-  userProfileKeyPattern,
-} from '../../lib/filesystem/user-profile-record.js';
-import {
   type MemoryWriteCandidate,
   type MemoryWriteResult,
   output,
 } from '../../lib/memory/core/memory-write.js';
 import { registeredDimension } from '../../lib/memory/profile/dimension-registry.js';
 import {
-  forgetProfileEntry,
   profileAutopilotState,
   profileCapacity,
   readProfileEntries,
@@ -29,6 +24,8 @@ import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
 
+export { type RemoveProfileOptions, removeProfileEntry } from './memory-profile-forget.js';
+
 /**
  * Schema 2 profile commands: the current profile lives only in the global
  * root's `profile_entries`. `profile.md` is neither read nor written.
@@ -44,11 +41,6 @@ export interface ProfileOptions {
   userDirected?: boolean;
   sourceRef?: string;
   expectedDigest?: string;
-  json?: boolean;
-}
-
-export interface RemoveProfileOptions {
-  key: string;
   json?: boolean;
 }
 
@@ -197,35 +189,6 @@ export function setProfileAutopilot(
   const result = withStorageTransaction(runtime, 'global', ({ root, db }) => {
     const action = setProfileAutopilotState(db, options.state);
     return profileResult(action, storageDbPath(root));
-  });
-  return output(result, Boolean(options.json), io);
-}
-
-export function removeProfileEntry(
-  runtime: Runtime,
-  options: RemoveProfileOptions,
-  io: Io = console,
-): MemoryWriteResult {
-  assertRuntimeCanMutate(runtime);
-  assertNoHighConfidenceSecret([options.key], 'User profile forget request');
-  if (
-    !userProfileKeyPattern.test(options.key) ||
-    options.key.length > maximumUserProfileKeyLength
-  ) {
-    throw new Error(
-      'Profile key must be 1-100 characters using lowercase ASCII letters, digits, dots, or hyphens',
-    );
-  }
-  const result = withStorageTransaction(runtime, 'global', ({ root, db, now }) => {
-    const removed = forgetProfileEntry(db, options.key, now);
-    if (!removed) return profileResult('unchanged', storageDbPath(root));
-    const persisted = db
-      .prepare('SELECT COUNT(*) AS total FROM profile_entries WHERE key = ?')
-      .get(options.key) as { total: number };
-    if (persisted.total !== 0) {
-      throw new Error(`Profile forget postcondition failed: ${options.key}`);
-    }
-    return profileResult('updated', storageDbPath(root));
   });
   return output(result, Boolean(options.json), io);
 }

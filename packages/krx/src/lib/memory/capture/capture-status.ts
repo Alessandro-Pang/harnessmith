@@ -1,16 +1,11 @@
 import type { Runtime } from '../../../types.js';
 import { profileCapacity } from '../profile/profile-store.js';
-import { coreUnreachableDocuments } from '../storage/core-projection.js';
-import type { SqliteConnection } from '../storage/driver/contracts.js';
-import type { MemoryNamespace } from '../storage/memory-identity.js';
-import { boundedAll, openStorageDb, storageQueryRowLimit } from '../storage/storage-db.js';
+import { openStorageDb } from '../storage/storage-db.js';
 import { detectStorageLayout } from '../storage/storage-layout.js';
-import type { DocumentRow } from '../storage/storage-rows.js';
 import { resolveStorageScope } from '../storage/storage-transaction.js';
 import { pendingStorageOperations } from '../storage/write/write-validated.js';
-import type { VerificationIdentity } from '../verification/source-verification.js';
-import { effectiveVerificationState } from '../verification/verification-state.js';
 import { type CaptureEvent, readCaptureEventWindow } from './capture-events.js';
+import { dbStatistics, type StorageStatistics } from './capture-status-db.js';
 
 /**
  * Read-only `memory status --json` (WP2 T02-11). Event statistics come from the
@@ -44,74 +39,11 @@ export interface MemoryStatusReport {
   profileCapacity: { used: number; limit: number };
   coreReachable: { reachable: number; active: number };
   unindexedDocuments: number;
+  /** Honest coverage of the per-document verification annotation. */
+  verificationWindow: { assessed: number; total: number; truncated: boolean };
   captureWindow: { since: string | null; truncated: boolean };
   lastCaptureAt: string | null;
   diagnosticsReasonCode?: 'capture-diagnostics-unavailable';
-}
-
-function countBy(rows: Array<{ key: string; total: number }>): Record<string, number> {
-  return Object.fromEntries(rows.map((row) => [row.key, row.total]));
-}
-
-function dbStatistics(
-  db: SqliteConnection,
-  stateRoot: string,
-  identity: VerificationIdentity,
-): {
-  documentsByKind: Record<string, number>;
-  documentsByStatus: Record<string, number>;
-  documentsByVerification: Record<string, number>;
-  profileDimensions: number;
-  coreReachable: { reachable: number; active: number };
-  unindexedDocuments: number;
-} {
-  const documentsByKind = countBy(
-    db
-      .prepare('SELECT kind AS key, COUNT(*) AS total FROM memory_documents GROUP BY kind LIMIT 64')
-      .all() as Array<{ key: string; total: number }>,
-  );
-  const documentsByStatus = countBy(
-    db
-      .prepare(
-        'SELECT status AS key, COUNT(*) AS total FROM memory_documents GROUP BY status LIMIT 64',
-      )
-      .all() as Array<{ key: string; total: number }>,
-  );
-  const active = (
-    db.prepare("SELECT COUNT(*) AS total FROM memory_documents WHERE status = 'active'").get() as {
-      total: number;
-    }
-  ).total;
-  const unreachable = coreUnreachableDocuments(db).length;
-  const profileDimensions = (
-    db.prepare('SELECT COUNT(*) AS total FROM profile_entries').get() as { total: number }
-  ).total;
-  // Real device-local verification annotation (WP4): cheap, no external source
-  // reads. Bounded by the same row budget as every other storage read.
-  const documentsByVerification: Record<string, number> = {};
-  const rows = boundedAll<DocumentRow>(
-    db,
-    'SELECT * FROM memory_documents ORDER BY memory_id LIMIT ?',
-    [storageQueryRowLimit],
-    storageQueryRowLimit,
-  );
-  for (const row of rows) {
-    const { state } = effectiveVerificationState(
-      stateRoot,
-      row.namespace as MemoryNamespace,
-      row,
-      identity,
-    );
-    documentsByVerification[state] = (documentsByVerification[state] ?? 0) + 1;
-  }
-  return {
-    documentsByKind,
-    documentsByStatus,
-    documentsByVerification,
-    profileDimensions,
-    coreReachable: { reachable: Math.max(0, active - unreachable), active },
-    unindexedDocuments: unreachable,
-  };
 }
 
 interface EventStatistics {
@@ -143,7 +75,8 @@ function eventStatistics(events: readonly CaptureEvent[]): EventStatistics {
     runIds.add(event.runId);
     switch (event.outcome) {
       case 'discovered':
-        stats.candidatesDiscovered += 1;
+        // A `no-candidate` run marker is not a discovered candidate.
+        if (event.candidateKind !== undefined) stats.candidatesDiscovered += 1;
         break;
       case 'proposed':
         stats.candidatesProposed += 1;
@@ -174,11 +107,11 @@ function storageStatistics(
 ): {
   root: string;
   storageState: MemoryStatusReport['storageState'];
-  stats: ReturnType<typeof dbStatistics> | undefined;
+  stats: StorageStatistics | undefined;
 } {
   let root = '';
   let storageState: MemoryStatusReport['storageState'] = 'uninitialized';
-  let stats: ReturnType<typeof dbStatistics> | undefined;
+  let stats: StorageStatistics | undefined;
   try {
     const scope = resolveStorageScope(runtime, scopeInput);
     root = scope.root;
@@ -244,6 +177,7 @@ export function memoryStatus(runtime: Runtime, scopeInput = '.'): MemoryStatusRe
     profileCapacity: { used: stats?.profileDimensions ?? 0, limit: profileCapacity },
     coreReachable: stats?.coreReachable ?? { reachable: 0, active: 0 },
     unindexedDocuments: stats?.unindexedDocuments ?? 0,
+    verificationWindow: stats?.verificationWindow ?? { assessed: 0, total: 0, truncated: false },
     captureWindow: { since: window.since, truncated: window.truncated },
     lastCaptureAt,
     ...(window.reasonCode === undefined ? {} : { diagnosticsReasonCode: window.reasonCode }),

@@ -1,6 +1,9 @@
 import type { MemoryDocumentKind, MemoryDocumentType } from '../../memory/storage/memory-digest.js';
 import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
-import type { DeletionControlEntry } from '../bundle/backup-contract.js';
+import type {
+  DeletionControlEntry,
+  ProfileDeletionControlEntry,
+} from '../bundle/backup-contract.js';
 
 /**
  * Sync schema 2 (design §3.6, WP7). Identity is the stable memoryId / profile
@@ -64,6 +67,7 @@ export interface SyncControlsProposal {
   resourceSha256: string;
   controlDigest: string;
   entries: DeletionControlEntry[];
+  profileEntries: ProfileDeletionControlEntry[];
   action: 'ingest' | 'already-ingested';
 }
 

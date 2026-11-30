@@ -165,10 +165,12 @@ export function collectBudgetExhaustion(
   if (memory.discoveredMetadata > bootstrapMemoryCandidateRowLimit)
     exhausted.push('memory-metadata');
   if (tasks.budgetExhausted) exhausted.push('task-ledger');
-  if (snapshotResult.statusRawBytes > statusRawByteLimit) {
+  if (snapshotResult.statusRawBytes > statusRawByteLimit || snapshotResult.statusRawTruncated) {
     exhausted.push('status-raw');
     reasons.push(
-      `Status raw input budget-exhausted: ${snapshotResult.statusRawBytes} bytes, ${statusRawByteLimit} limit`,
+      snapshotResult.statusRawTruncated
+        ? `Status raw input budget-exhausted: producer stopped at the ${statusRawByteLimit} byte limit`
+        : `Status raw input budget-exhausted: ${snapshotResult.statusRawBytes} bytes, ${statusRawByteLimit} limit`,
     );
   }
   if (snapshotResult.workspace.status === 'budget-exhausted') {

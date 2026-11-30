@@ -193,6 +193,145 @@ test('an unmanaged shared target still requires --force for every peer', () => {
   assert.equal(existsSync(second.record), false);
 });
 
+test('shared preimage survives uninstalling the backup-owner peer first', () => {
+  const { env } = fixture('kyrbis-shared-preimage-owner-first-');
+  const { first, second } = pair(env, 'antigravity', 'antigravity-cli');
+  const target = sharedTarget(first);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, 'original personal rules\n');
+
+  installAll([first, second], { env, noInitGlobal: true, force: true });
+  const firstOutput = elementAt(readInstallRecord(first)?.outputs ?? [], 0);
+  const secondOutput = elementAt(readInstallRecord(second)?.outputs ?? [], 0);
+  assert.ok(firstOutput.backup, 'the first installer backs up the user preimage');
+  assert.equal(secondOutput.backup, null);
+
+  // Uninstall the backup owner while a peer still owns the canonical file.
+  uninstallAll([first], { peers: [second] });
+  assert.ok(existsSync(target));
+  assert.equal(existsSync(firstOutput.backup as string), true, 'the preimage must not be orphaned');
+  uninstallAll([second]);
+
+  assert.equal(readFileSync(target, 'utf8'), 'original personal rules\n');
+  assert.deepEqual(backupsBeside(target), []);
+});
+
+test('shared preimage survives uninstalling the non-backup peer first', () => {
+  const { env } = fixture('kyrbis-shared-preimage-peer-first-');
+  const { first, second } = pair(env, 'antigravity', 'antigravity-cli');
+  const target = sharedTarget(first);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, 'original personal rules\n');
+
+  installAll([first, second], { env, noInitGlobal: true, force: true });
+  uninstallAll([second], { peers: [first] });
+  assert.ok(existsSync(target));
+  uninstallAll([first]);
+
+  assert.equal(readFileSync(target, 'utf8'), 'original personal rules\n');
+  assert.deepEqual(backupsBeside(target), []);
+});
+
+test('restore returns the shared preimage after the backup-owner peer restores first', () => {
+  const { env } = fixture('kyrbis-shared-preimage-restore-');
+  const { first, second } = pair(env, 'devin', 'windsurf');
+  const target = sharedTarget(first);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, 'original personal rules\n');
+
+  installAll([first], { env, noInitGlobal: true, force: true });
+  installAll([second], { env, noInitGlobal: true, peers: [first] });
+
+  restoreAll([first], { peers: [second] });
+  assert.ok(existsSync(target), 'the remaining peer still owns the canonical file');
+  restoreAll([second]);
+
+  assert.equal(readFileSync(target, 'utf8'), 'original personal rules\n');
+  assert.deepEqual(backupsBeside(target), []);
+});
+
+test('layered shared restore reverts intermediate layers and returns the user preimage last', () => {
+  const { env } = fixture('kyrbis-shared-layered-restore-');
+  const { first, second } = pair(env, 'antigravity', 'antigravity-cli');
+  const target = sharedTarget(first);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, 'original personal rules\n');
+
+  // U → v1 (first backs up the user preimage) + peer (second owns the same managed content).
+  installAll([first], { env, noInitGlobal: true, force: true });
+  installAll([second], { env, noInitGlobal: true, peers: [first] });
+  // A user edit, then v2 on first: the intermediate layer backs up the edit, not the preimage.
+  writeFileSync(target, 'user edited rules\n');
+  installAll([first], { env, noInitGlobal: true, force: true, peers: [second] });
+  const v2 = readInstallRecord(first);
+  assert.ok(v2?.recordBackup, 'v2 keeps the direct previous record');
+  const intermediateBackup = elementAt(v2?.outputs ?? [], 0).backup;
+  assert.ok(intermediateBackup, 'v2 backs up the intermediate (edited) content');
+
+  // First restore unwinds v2 → the intermediate layer, NOT a hand-off of the edit to the peer.
+  restoreAll([first], { peers: [second] });
+  assert.equal(readFileSync(target, 'utf8'), 'user edited rules\n');
+  assert.ok(readInstallRecord(first), 'the previous record is reactivated');
+  assert.equal(elementAt(readInstallRecord(second)?.outputs ?? [], 0).backup, null);
+
+  // Second restore unwinds the reactivated v1 layer; the reactivated record describes rendered
+  // content, so the surviving edit reads as modified and requires --force per contract.
+  assert.throws(() => restoreAll([first], { peers: [second] }), /modified/);
+  restoreAll([first], { peers: [second], force: true });
+  assert.equal(readInstallRecord(first), null);
+  assert.ok(existsSync(target), 'the peer still owns the canonical file');
+
+  // The last peer uninstalls and must return the original user preimage, not an intermediate layer.
+  uninstallAll([second], { force: true });
+  assert.equal(readFileSync(target, 'utf8'), 'original personal rules\n');
+  assert.deepEqual(backupsBeside(target), [], 'no backup may be orphaned');
+});
+
+test('layered shared restore returns the preimage when the non-backup peer restores first', () => {
+  const { env } = fixture('kyrbis-shared-layered-order-');
+  const { first, second } = pair(env, 'devin', 'windsurf');
+  const target = sharedTarget(first);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, 'original personal rules\n');
+
+  installAll([first], { env, noInitGlobal: true, force: true });
+  installAll([second], { env, noInitGlobal: true, peers: [first] });
+  writeFileSync(target, 'user edited rules\n');
+  installAll([first], { env, noInitGlobal: true, force: true, peers: [second] });
+
+  // The non-backup peer leaves first; the shared file and the backup chain stay with first.
+  restoreAll([second], { peers: [first] });
+  assert.equal(readInstallRecord(second), null);
+  assert.ok(existsSync(target));
+
+  restoreAll([first], { peers: [] });
+  restoreAll([first], { force: true });
+  assert.equal(readFileSync(target, 'utf8'), 'original personal rules\n');
+  assert.deepEqual(backupsBeside(target), []);
+});
+
+test('layered shared restore fails closed when an intermediate backup is missing', () => {
+  const { env } = fixture('kyrbis-shared-layered-crash-');
+  const { first, second } = pair(env, 'antigravity', 'antigravity-cli');
+  const target = sharedTarget(first);
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, 'original personal rules\n');
+
+  installAll([first], { env, noInitGlobal: true, force: true });
+  installAll([second], { env, noInitGlobal: true, peers: [first] });
+  writeFileSync(target, 'user edited rules\n');
+  installAll([first], { env, noInitGlobal: true, force: true, peers: [second] });
+  const intermediateBackup = elementAt(readInstallRecord(first)?.outputs ?? [], 0).backup as string;
+  const recordBefore = readFileSync(first.record, 'utf8');
+  const targetBefore = readFileSync(target, 'utf8');
+  rmSync(intermediateBackup);
+
+  assert.throws(() => restoreAll([first], { peers: [second] }), /backup files are missing/i);
+  assert.equal(readFileSync(first.record, 'utf8'), recordBefore);
+  assert.equal(readFileSync(target, 'utf8'), targetBefore);
+  assert.ok(readInstallRecord(second), 'the rejected restore leaves the peer untouched');
+});
+
 test('a modified shared target blocks peer uninstall without --force', () => {
   const { env } = fixture('kyrbis-shared-modified-');
   const { first, second } = pair(env, 'antigravity', 'antigravity-cli');

@@ -1,6 +1,6 @@
 import { relative, sep } from 'node:path';
 import type { Io } from '../../types.js';
-import { isPortableIdentityComponent } from './portable-path-component.js';
+import { isPortableIdentityComponent } from '../contract/portable-path-component.js';
 
 function validArchiveMonth(year: string | undefined, month: string | undefined): boolean {
   if (!/^\d{4}$/.test(year || '') || !/^\d{2}$/.test(month || '')) return false;

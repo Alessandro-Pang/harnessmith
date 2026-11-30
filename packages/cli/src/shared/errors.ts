@@ -1,4 +1,8 @@
 import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import {
+  isUnsupportedSchemaError,
+  type UnsupportedSchemaPayload,
+} from '@kyrbis/shared/errors/unsupported-schema';
 import { SafePathError } from '@kyrbis/shared/filesystem/path';
 
 /** @public Stable code emitted by the CLI error contract. */
@@ -33,6 +37,20 @@ export class KyrbisError extends Error {
   }
 }
 
+/**
+ * Self-contained mirror of the shared unsupported-schema payload for the public CLI report. The
+ * packed declarations must not reference the private shared workspace, so the five contract fields
+ * are declared here structurally instead of importing the shared type into the public surface.
+ * @public
+ */
+export interface MachineUnsupportedSchema {
+  artifact: string;
+  foundVersion: unknown;
+  expectedVersion: number;
+  reasonCode: 'unsupported-schema';
+  nextAction: string;
+}
+
 /** @public Machine-readable CLI error report used by launchers and JSON consumers. */
 export interface MachineErrorReport {
   version: 1;
@@ -42,6 +60,46 @@ export interface MachineErrorReport {
     message: string;
     exitCode: number;
   };
+  /**
+   * Full fail-closed payload for an unsupported artifact schema. Present whenever the failure is
+   * an UnsupportedSchemaError so launchers keep all five contract fields instead of a wrapped message.
+   */
+  unsupportedSchema?: MachineUnsupportedSchema;
+}
+
+/**
+ * Recover the unified unsupported-schema payload even across bundle boundaries. The runtime
+ * bundle and the CLI error module each inline the shared error class, so `instanceof` alone is
+ * not reliable when a krx-thrown error reaches the kyrbis/krx bin reporter; fall back to the
+ * stable error name and the five contract fields.
+ */
+function unsupportedSchemaPayload(error: unknown): UnsupportedSchemaPayload | null {
+  if (isUnsupportedSchemaError(error)) return error.payload();
+  if (!(error instanceof Error) || error.name !== 'UnsupportedSchemaError') return null;
+  const candidate = error as Error & {
+    artifact?: unknown;
+    foundVersion?: unknown;
+    expectedVersion?: unknown;
+    reasonCode?: unknown;
+    nextAction?: unknown;
+    payload?: () => UnsupportedSchemaPayload;
+  };
+  if (typeof candidate.payload === 'function') return candidate.payload();
+  if (
+    typeof candidate.artifact === 'string' &&
+    candidate.reasonCode === 'unsupported-schema' &&
+    typeof candidate.expectedVersion === 'number' &&
+    typeof candidate.nextAction === 'string'
+  ) {
+    return {
+      artifact: candidate.artifact,
+      foundVersion: candidate.foundVersion,
+      expectedVersion: candidate.expectedVersion,
+      reasonCode: 'unsupported-schema',
+      nextAction: candidate.nextAction,
+    };
+  }
+  return null;
 }
 
 function isSafePathError(error: unknown): error is SafePathError {
@@ -69,18 +127,23 @@ export function machineErrorReport(error: unknown): MachineErrorReport {
     error instanceof Error && 'code' in error
       ? String((error as Error & { code?: string }).code)
       : '';
+  const schemaPayload = unsupportedSchemaPayload(error);
   const failure =
     error instanceof KyrbisError
       ? error
-      : isSafePathError(error)
-        ? unsafePathError(error)
-        : commanderCode.startsWith('commander.')
-          ? new KyrbisError('CLI_USAGE', errorMessage(error), 2, {
-              cause: error instanceof Error ? error : undefined,
-            })
-          : new KyrbisError('INTERNAL_ERROR', errorMessage(error), 1, {
-              cause: error instanceof Error ? error : undefined,
-            });
+      : schemaPayload
+        ? new KyrbisError('INTEGRITY_ERROR', errorMessage(error), 3, {
+            cause: error instanceof Error ? error : undefined,
+          })
+        : isSafePathError(error)
+          ? unsafePathError(error)
+          : commanderCode.startsWith('commander.')
+            ? new KyrbisError('CLI_USAGE', errorMessage(error), 2, {
+                cause: error instanceof Error ? error : undefined,
+              })
+            : new KyrbisError('INTERNAL_ERROR', errorMessage(error), 1, {
+                cause: error instanceof Error ? error : undefined,
+              });
   return {
     version: 1,
     ok: false,
@@ -89,5 +152,6 @@ export function machineErrorReport(error: unknown): MachineErrorReport {
       message: failure.message,
       exitCode: failure.exitCode,
     },
+    ...(schemaPayload ? { unsupportedSchema: schemaPayload } : {}),
   };
 }

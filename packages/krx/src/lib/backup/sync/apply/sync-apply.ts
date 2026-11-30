@@ -91,7 +91,6 @@ function applyFreshProposal(
       finalizationError: finalization.error,
     };
   }
-  postApplyInvalidation(runtime, proposal, appliedRecords);
   return { result: resultFor(proposal, 'complete', appliedKeys, controls) };
 }
 
@@ -110,6 +109,13 @@ function resumeDriftedProposal(
       (record) => record.action === 'already-present' || record.action === 'local-ahead',
     )
   ) {
+    // Every replay verifies/redoes the required idempotent invalidation stage;
+    // a rebuilt cache or re-verified record never survives a completed replay.
+    postApplyInvalidation(
+      runtime,
+      proposal,
+      proposal.records.filter((record) => completed.appliedKeys.includes(record.key)),
+    );
     return { result: resultFor(proposal, 'complete', completed.appliedKeys, null) };
   }
   if (requestedJournal?.status === 'records-committed') {

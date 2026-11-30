@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { assertMatchesSchema } from '../../../schema/assert-json-schema.js';
 import { sha256Text } from '../canonical-json.js';
+import { committedCoreReachabilityIssues } from '../core-projection.js';
 import type { SqliteConnection } from '../driver/contracts.js';
 import {
   documentContentDigest,
@@ -17,6 +18,7 @@ import {
   type FaultInjector,
   type FaultPoint,
   newOperationId,
+  readStorageOperation,
   SimulatedCrashError,
   type StorageOperationRow,
   setPhase,
@@ -27,7 +29,7 @@ import {
   memoryRecordValidator,
   operationIdPattern,
 } from './write-preflight.js';
-import { rollbackBody } from './write-rollback.js';
+import { cleanupUnregisteredStage, rollbackBody } from './write-rollback.js';
 import {
   checkCommitted,
   cleanupOperation,
@@ -51,7 +53,7 @@ export {
 export type { DocumentWriteInput } from './write-preflight.js';
 export type { StorageWriteOutcome } from './write-stages.js';
 
-/** Identical content stays unchanged, but only after a consistency check. */
+/** Identical content stays unchanged, but only after consistency and Core checks. */
 function unchangedWriteOutcome(
   db: SqliteConnection,
   root: string,
@@ -59,7 +61,13 @@ function unchangedWriteOutcome(
   metadata: MemoryDocumentMetadata,
   operationId: string,
 ): StorageWriteOutcome {
-  const issues = documentConsistencyIssues(db, root, metadata.memoryId);
+  // An active/blocked document must stay Core-reachable even when the write
+  // itself changes nothing; a missing projection is an explicit failure, never
+  // a false committed/unchanged success.
+  const issues = [
+    ...documentConsistencyIssues(db, root, metadata.memoryId),
+    ...committedCoreReachabilityIssues(db, metadata.memoryId, existing.status),
+  ];
   if (issues.length > 0) {
     throw new StorageFailureError(
       'recovery-required',
@@ -114,6 +122,7 @@ function prepareWriteContext(
     metadata,
     body: input.body,
     links: input.links ?? [],
+    relatedLinks: input.relatedLinks ?? [],
     operation,
     action,
     revision,
@@ -187,10 +196,10 @@ export function writeValidatedDocument(
     now,
     inject,
   );
-  stageOperation(context);
 
   let metadataCommitted = false;
   try {
+    stageOperation(context);
     replaceBody(context);
     commitMetadata(context);
     metadataCommitted = true;
@@ -202,6 +211,20 @@ export function writeValidatedDocument(
     inject('after-committed');
   } catch (error) {
     if (error instanceof SimulatedCrashError) throw error;
+    if (!readStorageOperation(db, operationId)) {
+      // The failure landed before journal registration. Journal-first
+      // persistence means no operation files exist yet; the cleanup stays as a
+      // defensive no-op that never touches foreign or drifted content.
+      const cleanupErrors = cleanupUnregisteredStage(root, context.operation);
+      if (cleanupErrors.length > 0) {
+        throw new StorageFailureError(
+          'recovery-required',
+          `Memory write failed before journal registration: ${cleanupErrors.join('; ')}`,
+          operationId,
+        );
+      }
+      throw error;
+    }
     return rollbackFailedWrite(context, metadataCommitted, error);
   }
 

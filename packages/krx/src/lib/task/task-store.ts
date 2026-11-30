@@ -17,14 +17,13 @@ import { withExclusiveDirectoryLock } from '../filesystem/locking/exclusive-lock
 import { withMemoryLock } from '../filesystem/locking/memory-lock.js';
 import { removeCoreReference, upsertCoreReference } from '../memory/core/memory-core.js';
 import { maximumMemoryDocumentBytes, readMemoryDocument } from '../memory/core/memory-path.js';
-import { validateMemoryPreflight } from '../memory/core/memory-preflight.js';
-import { writeValidated } from '../memory/core/memory-write.js';
 import {
   assertNoHighConfidenceSecret,
   assertNoHighConfidenceSecretInValue,
 } from '../security/secret-hygiene.js';
 import { projectSnapshot, resolveProjectRoot } from '../workspace/project-snapshot.js';
 import { normalizeTaskRecord } from './task-record.js';
+import { validateTaskPreflight, writeTaskValidated } from './task-work-state.js';
 
 export function projectRoot(input: string): string {
   return resolveProjectRoot(input);
@@ -178,8 +177,8 @@ export function writeTask(path: string, task: TaskRecord, io: Io, memoryRoot: st
   }
   withMemoryLock(memoryRoot, () => {
     assertSafePath(memoryRoot, path);
-    validateMemoryPreflight(memoryRoot, 'task');
-    writeValidated(memoryRoot, [{ path, content }], io, { rootKind: 'task' });
+    validateTaskPreflight(memoryRoot);
+    writeTaskValidated(memoryRoot, [{ path, content }], io);
   });
 }
 
@@ -214,7 +213,7 @@ export function writeTaskWithProgress(
   }
   const corePath = join(memoryRoot, 'core.md');
   withMemoryLock(memoryRoot, () => {
-    validateMemoryPreflight(memoryRoot, 'task');
+    validateTaskPreflight(memoryRoot);
     let core = readMemoryDocument(corePath);
     const reference = `memory:working/${task.id}/progress`;
     const coreMetadata = parseFrontmatter(core);
@@ -236,7 +235,7 @@ export function writeTaskWithProgress(
       const entry = `- ${task.status} task ${task.id}: ${objective}; next: ${nextAction}; ${reference}`;
       core = upsertCoreReference(core, 'Active Work', entry, reference, updated);
     }
-    writeValidated(
+    writeTaskValidated(
       memoryRoot,
       [
         { path: taskFile, content: taskContent },
@@ -244,7 +243,6 @@ export function writeTaskWithProgress(
         { path: corePath, content: core },
       ],
       io,
-      { rootKind: 'task' },
     );
   });
 }

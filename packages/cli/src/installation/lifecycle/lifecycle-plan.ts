@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { assertSafePath, entryExists } from '@kyrbis/shared/filesystem/path';
 import { KyrbisError } from '../../shared/errors.js';
@@ -102,6 +103,72 @@ export function previousRecord(scope: Adapter, record: InstallRecord): InstallRe
     );
   }
   return previous;
+}
+
+/** The recordBackup chain walked from the current layer: every file path and its bottom layer. */
+export interface RecordChain {
+  /** scope.record followed by each recordBackup path walked, including an unreadable tail. */
+  paths: string[];
+  /** The deepest readable layer: its file path and strictly validated record. */
+  bottom: { path: string; record: InstallRecord };
+}
+
+/**
+ * Walk the recordBackup chain with cycle detection on absolute normalized paths. The snapshot
+ * coverage and the strict transfer descent share this one guard, so both reject the same
+ * damaged chains: a repeated path is always an INTEGRITY_ERROR, in both modes, before the
+ * caller writes anything. `strict` re-reads every layer through previousRecord and fails
+ * closed on a missing or damaged backup; the best-effort mode stops at the first unreadable
+ * layer because only readable layers can be copied or adopted.
+ */
+export function readRecordChain(
+  scope: Adapter,
+  record: InstallRecord,
+  strict: boolean,
+): RecordChain {
+  const paths = [scope.record];
+  const visited = new Set<string>([resolve(scope.record)]);
+  let bottom = { path: scope.record, record };
+  let current = record;
+  while (current.recordBackup) {
+    const backupPath = current.recordBackup;
+    const key = resolve(backupPath);
+    if (visited.has(key)) {
+      throw new KyrbisError(
+        'INTEGRITY_ERROR',
+        `Installation record backup chain contains a cycle: ${backupPath}`,
+        3,
+      );
+    }
+    visited.add(key);
+    paths.push(backupPath);
+    let next: InstallRecord | null;
+    if (strict) {
+      next = previousRecord(scope, current);
+    } else {
+      try {
+        next = readInstallRecordAt(scope, backupPath);
+      } catch {
+        next = null;
+      }
+    }
+    if (!next) break;
+    bottom = { path: backupPath, record: next };
+    current = next;
+  }
+  return { paths, bottom };
+}
+
+/**
+ * Record files of the current layer and its recordBackup chain, for exact snapshot coverage.
+ * A shared-preimage transfer can park a backup on any layer of a peer's chain, so every readable
+ * layer must be snapshotted before the unwind. The walk is best-effort: an unreadable deeper layer
+ * stops it, because only readable layers can be copied; the transfer itself re-reads the chain
+ * strictly and fails closed before writing, so it never mutates a layer that was not snapshotted.
+ * A cyclic chain is an INTEGRITY_ERROR here exactly as in the strict transfer descent.
+ */
+export function recordChainPaths(scope: Adapter, record: InstallRecord): string[] {
+  return readRecordChain(scope, record, false).paths;
 }
 
 /**

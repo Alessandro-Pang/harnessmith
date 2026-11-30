@@ -20,6 +20,7 @@ import type {
   BackupResourceContent,
   DeletionControlEntry,
   DeletionControlsFile,
+  ProfileDeletionControlEntry,
   ProjectBackupManifest,
 } from './backup-contract.js';
 
@@ -78,6 +79,32 @@ export function canonicalDeletionControls(
     (left, right) =>
       left.namespace.localeCompare(right.namespace) || left.memoryId.localeCompare(right.memoryId),
   );
+}
+
+export function canonicalProfileDeletionControls(
+  controls: readonly ProfileDeletionControlEntry[],
+): ProfileDeletionControlEntry[] {
+  return [...controls].sort((left, right) => left.key.localeCompare(right.key));
+}
+
+/** Canonical order, safe dimension keys and unique identities fail closed. */
+export function assertCanonicalProfileControls(
+  controls: readonly ProfileDeletionControlEntry[],
+): void {
+  const sorted = canonicalProfileDeletionControls(controls);
+  if (JSON.stringify(sorted) !== JSON.stringify(controls)) {
+    throw new Error('Profile deletion controls are not canonically ordered');
+  }
+  const seen = new Set<string>();
+  for (const control of controls) {
+    if (!/^[a-z0-9][a-z0-9.-]*$/.test(control.key)) {
+      throw new Error(`Invalid profile deletion control key: ${control.key}`);
+    }
+    if (seen.has(control.key)) {
+      throw new Error(`Duplicate profile deletion control identity: ${control.key}`);
+    }
+    seen.add(control.key);
+  }
 }
 
 /** Content class of a portable record, derived only from kind + status. */

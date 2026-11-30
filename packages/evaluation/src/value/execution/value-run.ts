@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
+import { execaSync } from 'execa';
 import { runHostEvalScenarios } from '../../planning/eval-runner.js';
 import { loadValueContract, type ValueContract } from '../contract/value-contract.js';
 import { emptyCost } from '../reporting/value-cost.js';
@@ -79,6 +80,17 @@ function writeReport(outputDir: string, report: ValueReport): void {
   });
 }
 
+/** Capture the worktree HEAD so the report can be bound to one exact release candidate/commit. */
+function captureHead(): string | null {
+  try {
+    const result = execaSync('git', ['rev-parse', '--verify', 'HEAD'], { reject: false });
+    const head = result.stdout?.trim() ?? '';
+    return result.exitCode === 0 && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(head) ? head : null;
+  } catch {
+    return null;
+  }
+}
+
 function buildReportFromDisk(input: {
   contract: ValueContract;
   bindings: ValueRunBindings;
@@ -86,6 +98,7 @@ function buildReportFromDisk(input: {
   dir: string;
   hostVersion?: string;
   model: string;
+  head?: string | null;
 }): ValueReport {
   const records = readTrialRecords(input.dir);
   return buildValueReport({
@@ -97,6 +110,7 @@ function buildReportFromDisk(input: {
     hostVersion: input.hostVersion ?? records[0]?.hostVersion ?? 'not-measured',
     modelId: input.model,
     generatedAt: new Date().toISOString(),
+    head: input.head ?? null,
   });
 }
 
@@ -125,6 +139,7 @@ export async function executeValueRun(
       dir: options.outputDir,
       hostVersion,
       model: options.model,
+      head: captureHead(),
     });
     writeReport(options.outputDir, report);
     return { report, hostAvailable: false };
@@ -176,6 +191,7 @@ export async function executeValueRun(
     dir: options.outputDir,
     hostVersion,
     model: options.model,
+    head: captureHead(),
   });
   writeReport(options.outputDir, report);
   return { report, hostAvailable: true };
@@ -193,5 +209,6 @@ export function executeValueReport(options: ValueReportOptions): ValueReport {
     plans,
     dir: options.runsDir,
     model: options.model,
+    head: captureHead(),
   });
 }

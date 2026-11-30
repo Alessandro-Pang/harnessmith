@@ -8,6 +8,34 @@ import {
 } from '../../memory/project/project-registry-files.js';
 import type { BackupResourceContent, InspectedBackup } from '../bundle/backup-contract.js';
 import type { TaskTransferBrief } from '../bundle/task-transfer.js';
+import type { SyncControlsProposal } from '../sync/sync-contract.js';
+
+/**
+ * Revival disclosure per identity category (design §4.6): record namespaces need
+ * covering record controls, profiles need non-empty profileControls. Returns the
+ * disclosure string when the bundle cannot distinguish missing identities from
+ * historical deletions, or null when controls cover the target identities.
+ */
+export function revivalDisclosureFor(
+  records: ReadonlyArray<{ kind: 'record' | 'profile'; namespace: string | null }>,
+  controls: SyncControlsProposal | null,
+): string | null {
+  const recordNamespaces = new Set<string>();
+  let hasProfiles = false;
+  for (const record of records) {
+    if (record.kind === 'profile') hasProfiles = true;
+    else if (record.namespace) recordNamespaces.add(record.namespace);
+  }
+  const controlsCoverTarget =
+    controls !== null &&
+    (recordNamespaces.size === 0 ||
+      (controls.entries.length > 0 &&
+        [...recordNamespaces].every((n) => controls.entries.some((e) => e.namespace === n)))) &&
+    (!hasProfiles || controls.profileEntries.length > 0);
+  return controlsCoverTarget
+    ? null
+    : '无法识别旧备份复活风险：bundle 未携带覆盖目标身份的 deletion controls，缺失身份无法与历史删除区分。';
+}
 
 type RestoreAction = 'create' | 'already-present' | 'conflict' | 'transfer';
 

@@ -1,8 +1,11 @@
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
+import { withMemoryLock } from '../../filesystem/locking/memory-lock.js';
 import { canonicalJsonFile } from '../../memory/storage/canonical-json.js';
 import {
   type SyncBase,
@@ -174,4 +177,51 @@ export function withAppliedBase(
     applied: application,
     updatedAt: new Date().toISOString(),
   };
+}
+
+function syncBaseLockKey(scope: 'project' | 'global', projectId?: string): string {
+  if (scope === 'global') return 'global';
+  if (!projectId) throw new Error('Project sync base requires a projectId');
+  return createHash('sha256').update(projectId.normalize('NFC')).digest('hex');
+}
+
+/**
+ * Per-scope/device base mutation lock. Every published/applied read-modify-write
+ * must hold it (design §3.6.4). Lock order is always: git operation lock →
+ * Memory root lock → sync base lock (innermost). No code path may acquire the
+ * operation or Memory root lock while holding a base lock, so the ordering is
+ * acyclic and a concurrent mutation fails closed instead of losing a section.
+ */
+function syncBaseLockRoot(
+  stateRoot: string,
+  scope: 'project' | 'global',
+  projectId?: string,
+): string {
+  return join(syncStateRoot(stateRoot), 'base-locks', syncBaseLockKey(scope, projectId));
+}
+
+export function withSyncBaseLock<T>(
+  stateRoot: string,
+  scope: 'project' | 'global',
+  projectId: string | undefined,
+  operation: () => T,
+): T {
+  return withMemoryLock(syncBaseLockRoot(stateRoot, scope, projectId), operation, [], {
+    directoryMode: 0o700,
+  });
+}
+
+/** Locked read-modify-write: the only safe way to advance a base section. */
+export function mutateSyncBase(
+  stateRoot: string,
+  scope: 'project' | 'global',
+  projectId: string | undefined,
+  mutate: (base: SyncBase | undefined) => SyncBase,
+): SyncBase {
+  return withSyncBaseLock(stateRoot, scope, projectId, () => {
+    const base = readSyncBase(stateRoot, scope, projectId);
+    const next = mutate(base);
+    writeSyncBase(stateRoot, next);
+    return next;
+  });
 }

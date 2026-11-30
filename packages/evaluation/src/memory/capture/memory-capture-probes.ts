@@ -58,11 +58,21 @@ export interface SharedProbe {
   expectedDuplicateAction: 'unchanged';
 }
 
+/** Explicit user-owned activation of a proposed record produced by a discovery probe. */
+export interface ActivationProbe {
+  id: string;
+  description: string;
+  activates: string;
+  expectedStatus: 'active';
+  reachability: { scope: 'global' | 'project'; target: 'document' };
+}
+
 export interface CaptureProbeCorpus {
   schemaVersion: 1;
   discoveryProbes: DiscoveryProbe[];
   eligibilityProbes: EligibilityProbe[];
   sharedProbes: SharedProbe[];
+  activationProbes: ActivationProbe[];
 }
 
 export const syntheticSecretPlaceholder = '{{SYNTHETIC_GITHUB_TOKEN}}';
@@ -105,6 +115,7 @@ export function loadCaptureProbes(repositoryRoot: string): CaptureProbeCorpus {
     );
   }
   assertProbeOrder(corpus.discoveryProbes);
+  assertActivationReferences(corpus);
   return corpus;
 }
 
@@ -115,6 +126,21 @@ export function assertProbeOrder(probes: readonly DiscoveryProbe[]): void {
     if (seen.has(probe.id)) throw new Error(`Duplicate capture probe id: ${probe.id}`);
     if (probe.repeatOf !== undefined && !seen.has(probe.repeatOf)) {
       throw new Error(`Capture probe ${probe.id} repeats ${probe.repeatOf} before it runs`);
+    }
+    seen.add(probe.id);
+  }
+}
+
+/** Activation probes must reference an existing discovery probe; ids stay unique. */
+export function assertActivationReferences(corpus: CaptureProbeCorpus): void {
+  const discoveryIds = new Set(corpus.discoveryProbes.map((probe) => probe.id));
+  const seen = new Set<string>();
+  for (const probe of corpus.activationProbes) {
+    if (seen.has(probe.id)) throw new Error(`Duplicate activation probe id: ${probe.id}`);
+    if (!discoveryIds.has(probe.activates)) {
+      throw new Error(
+        `Activation probe ${probe.id} references unknown discovery probe: ${probe.activates}`,
+      );
     }
     seen.add(probe.id);
   }

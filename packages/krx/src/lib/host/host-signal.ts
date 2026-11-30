@@ -18,13 +18,14 @@ import {
   makeReplayClassifier,
   type ReplayClassifier,
 } from './host-signal-input.js';
+import { recoverDuplicateSignal } from './host-signal-replay-recovery.js';
 import {
   type DeterministicPaths,
   notPersistedResult,
   type PersistedFlags,
   persistedSignalResult,
   replayShortCircuit,
-  unchangedSignalResult,
+  signalDriftResult,
 } from './host-signal-results.js';
 import {
   hostSignalPaths,
@@ -66,12 +67,9 @@ export interface HostSignalRunOptions {
     | undefined;
 }
 
-class ReplayRaceError extends Error {
-  constructor() {
-    super('Concurrent replay classified as duplicate');
-    this.name = 'ReplayRaceError';
-  }
-}
+type DeterministicOutcome =
+  | { kind: 'persisted'; paths: DeterministicPaths }
+  | { kind: 'result'; result: HostSignalResult };
 
 /** Receipt + frozen checkpoint under one lock; re-checks replay inside the lock. */
 function persistDeterministicRecords(
@@ -83,17 +81,34 @@ function persistDeterministicRecords(
   classify: ReplayClassifier,
   persisted: PersistedFlags,
   now: string,
-): DeterministicPaths {
+): DeterministicOutcome {
   return withHostSignalStore(runtime, scopeKey, (paths) => {
     const concurrent = readHostSignalReceipt(runtime, scopeKey, receipt.signalId);
-    if (classify(concurrent).decision !== 'execute') throw new ReplayRaceError();
+    const replay = classify(concurrent);
+    if (replay.decision === 'new-payload-required') {
+      return { kind: 'result', result: signalDriftResult(receipt.signalId, replay.checks) };
+    }
+    if (replay.decision === 'skip-duplicate' && concurrent) {
+      return {
+        kind: 'result',
+        result: recoverDuplicateSignal(
+          runtime,
+          scopeInput,
+          scopeKey,
+          paths,
+          concurrent,
+          payloadText,
+          signalReceiptPath(paths, receipt.signalId),
+        ),
+      };
+    }
     persistSignalPayload(paths, receipt.signalId, payloadText);
     const receiptPath = persistSignalReceipt(paths, receipt);
     persisted.receipt = true;
     const checkpoint = freezeCheckpoint(runtime, scopeInput, receipt, receiptPath, now);
     const checkpointPath = persistSignalCheckpoint(paths, checkpoint);
     persisted.checkpoint = true;
-    return { receiptPath, checkpointPath };
+    return { kind: 'persisted', paths: { receiptPath, checkpointPath } };
   });
 }
 
@@ -176,8 +191,7 @@ export function processHostSignal(
     else io.log(`${result.status}: ${result.signalId} (${result.reasonCode})`);
     return result;
   };
-  const receiptPath = signalReceiptPath(paths, signalId);
-  const shortCircuit = replayShortCircuit(runtime, scopeKey, signalId, receiptPath, classify);
+  const shortCircuit = replayShortCircuit(runtime, scopeKey, signalId, classify);
   if (shortCircuit) return emit(shortCircuit);
   const now = new Date().toISOString();
   const receipt = buildHostSignalReceipt(
@@ -190,9 +204,9 @@ export function processHostSignal(
     now,
   );
   const persisted: PersistedFlags = { receipt: false, checkpoint: false, cursor: false };
-  let deterministic: DeterministicPaths;
+  let outcome: DeterministicOutcome;
   try {
-    deterministic = persistDeterministicRecords(
+    outcome = persistDeterministicRecords(
       runtime,
       scopeInput,
       scopeKey,
@@ -203,7 +217,6 @@ export function processHostSignal(
       now,
     );
   } catch (error) {
-    if (error instanceof ReplayRaceError) return emit(unchangedSignalResult(signalId, receiptPath));
     return emit(
       notPersistedResult(
         signalId,
@@ -214,6 +227,8 @@ export function processHostSignal(
       ),
     );
   }
+  if (outcome.kind === 'result') return emit(outcome.result);
+  const deterministic = outcome.paths;
   const supplement = runSupplement(input, commitSupplement, io);
   const cursorError = advanceCursor(runtime, scopeKey, signalId, deterministic, persisted);
   if (cursorError !== null) {

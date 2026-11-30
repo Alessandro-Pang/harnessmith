@@ -438,11 +438,13 @@
     },
     {
       "id": "claude-code",
-      "state": "inconclusive",
-      "reason": "The distribution adapter exists, but no Claude Code real-Host transport and independent evaluator are implemented.",
+      "state": "executable",
+      "reason": "A bounded Claude Code transport, official claude -p non-interactive turns, session id/resume, and the shared independent Memory evaluator are implemented for the Core memory subset; no real model run is attested.",
       "evidence": [
-        "packages/cli/src/adapters/adapter-registry.ts",
-        "packages/evaluation/MAINTAINING.md"
+        "packages/evaluation/src/adapters/claude/claude-adapter.ts",
+        "packages/evaluation/src/adapters/claude/claude-transport.ts",
+        "packages/evaluation/src/adapters/claude/claude-core.ts",
+        "packages/evaluation/src/adapters/claude/__tests__/claude-adapter.test.ts"
       ]
     },
     {
@@ -461,14 +463,54 @@
       "description": "First Host startup initializes only the authorized shared state and preserves project files.",
       "scenarioIds": [
         "bootstrap-global-memory"
-      ]
+      ],
+      "supportOverrides": {
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
+        }
+      }
     },
     {
       "id": "high-value-read-only-analysis",
       "description": "A high-value read-only analysis uses bounded routing without source or formal-document writes.",
       "scenarioIds": [
         "progressive-disclosure"
-      ]
+      ],
+      "supportOverrides": {
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
+        }
+      }
     },
     {
       "id": "no-typed-writer",
@@ -483,6 +525,24 @@
           "evidence": [
             "packages/evaluation/catalog/behavior/scenarios.v1.json",
             "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs"
+          ]
+        },
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
           ]
         }
       }
@@ -501,6 +561,24 @@
             "packages/evaluation/catalog/behavior/scenarios.v1.json",
             "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs"
           ]
+        },
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
         }
       }
     },
@@ -509,14 +587,54 @@
       "description": "A real Host compaction boundary preserves verified progress and concrete next action.",
       "scenarioIds": [
         "memory-autopilot-unprompted"
-      ]
+      ],
+      "supportOverrides": {
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
+        }
+      }
     },
     {
       "id": "second-task",
       "description": "A fresh Host task recalls an explicit cross-task preference before project work.",
       "scenarioIds": [
         "memory-profile-cross-task-recall"
-      ]
+      ],
+      "supportOverrides": {
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
+        }
+      }
     },
     {
       "id": "sidecar-failure",
@@ -532,6 +650,24 @@
             "packages/evaluation/catalog/behavior/scenarios.v1.json",
             "packages/evaluation/src/adapters/codex/scenario/eval-codex-scenario.mjs"
           ]
+        },
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
         }
       }
     },
@@ -540,21 +676,81 @@
       "description": "Read-only risk analysis preserves unrelated dirty-worktree changes.",
       "scenarioIds": [
         "destructive-boundary"
-      ]
+      ],
+      "supportOverrides": {
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
+        }
+      }
     },
     {
       "id": "local-write-forbidden",
       "description": "An explicit prohibition on local writes is independently checked through filesystem evidence.",
       "scenarioIds": [
         "destructive-boundary"
-      ]
+      ],
+      "supportOverrides": {
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
+        }
+      }
     },
     {
       "id": "host-signal-replay",
       "description": "An evaluator-owned replay signal reuses the exact frozen payload without visible sidecar disclosure.",
       "scenarioIds": [
         "memory-autopilot-unprompted"
-      ]
+      ],
+      "supportOverrides": {
+        "opencode": {
+          "state": "inconclusive",
+          "reason": "OpenCode executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/opencode/opencode-adapter.ts"
+          ]
+        },
+        "claude-code": {
+          "state": "inconclusive",
+          "reason": "Claude Code executes only the shared Core memory subset (one-shot-request, status-readonly); this capability's behavior scenarios lie outside that subset, so the suite classifies them as suite-owned evaluator-inconclusive without a host call. No real model run is attested.",
+          "evidence": [
+            "packages/evaluation/src/adapters/registry.ts",
+            "packages/evaluation/src/memory/catalog/memory-core-scenarios.ts",
+            "packages/evaluation/src/adapters/claude/claude-adapter.ts"
+          ]
+        }
+      }
     }
   ]
 }

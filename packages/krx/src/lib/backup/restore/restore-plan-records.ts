@@ -16,14 +16,18 @@ import {
   recordIdentityKey,
   type SyncControlsProposal,
 } from '../sync/sync-contract.js';
-import { controlsAlreadyIngested } from '../sync/sync-controls.js';
-import { type RestoreLocalState, readRestoreLocalState } from './restore-local-state.js';
+import { controlsAlreadyIngested, deletionControlVersionConflicts } from '../sync/sync-controls.js';
+import {
+  type RestoreLocalState,
+  readRestoreLocalState,
+  restoreBundleIdentities,
+} from './restore-local-state.js';
 import type {
   BackupRestoreProposal,
   DetailedRestorePlan,
   RestoreRecordProposal,
 } from './restore-plan.js';
-import { identityConflicts } from './restore-plan-shared.js';
+import { identityConflicts, revivalDisclosureFor } from './restore-plan-shared.js';
 
 const recordRoles = new Set(['durable', 'closed-history', 'sensitive-history']);
 
@@ -39,7 +43,7 @@ function classifyRestoreRecord(
   localDigest: string | null;
 } {
   const localDigest = (isProfile ? local.profiles.get(key) : local.documents.get(key)) ?? null;
-  if (!isProfile && (local.controls.has(key) || bundleControlKeys.has(key))) {
+  if (local.controls.has(key) || bundleControlKeys.has(key)) {
     return { action: 'conflict', conflictReason: 'deletion-conflict', localDigest };
   }
   if (localDigest === remoteDigest) return { action: 'already-present', localDigest };
@@ -55,18 +59,20 @@ function restoreControls(
 ): {
   controls: SyncControlsProposal | null;
   bundleControlKeys: Set<string>;
-  hasControlFile: boolean;
 } {
   const controlResource = inspected.resources.find(
     (resource) => resource.role === 'deletion-controls',
   );
   const bundleControlKeys = new Set<string>();
   if (!controlResource) {
-    return { controls: null, bundleControlKeys, hasControlFile: false };
+    return { controls: null, bundleControlKeys };
   }
   const file = parseDeletionControls(controlResource);
   for (const control of file.controls) {
     bundleControlKeys.add(recordIdentityKey(control.namespace, control.memoryId));
+  }
+  for (const control of file.profileControls ?? []) {
+    bundleControlKeys.add(profileIdentityKey(control.key));
   }
   staged.push(controlResource);
   return {
@@ -75,10 +81,10 @@ function restoreControls(
       resourceSha256: controlResource.sha256,
       controlDigest: file.controlDigest,
       entries: file.controls,
+      profileEntries: file.profileControls ?? [],
       action: 'ingest',
     },
     bundleControlKeys,
-    hasControlFile: true,
   };
 }
 
@@ -177,14 +183,17 @@ export function planRecordRestore(
     conflicts.push({ path: memoryRoot, reasonCode: 'storage-inconsistent' });
   }
   const staged: BackupResourceContent[] = [];
-  const { controls, bundleControlKeys, hasControlFile } = restoreControls(inspected, staged);
+  const { controls, bundleControlKeys } = restoreControls(inspected, staged);
   let records: RestoreRecordProposal[];
   if (layout === 'managed') {
     const db = openStorageDb(memoryRoot, { readOnly: true });
     try {
-      const local = readRestoreLocalState(db, scope, projectId);
+      const local = readRestoreLocalState(db, scope, projectId, restoreBundleIdentities(inspected));
       records = planRestoreResources(inspected, local, bundleControlKeys, staged);
       if (controls && controlsAlreadyIngested(db, controls)) controls.action = 'already-ingested';
+      if (controls && deletionControlVersionConflicts(db, controls).length > 0) {
+        conflicts.push({ path: 'control/deletions.json', reasonCode: 'deletion-conflict' });
+      }
     } finally {
       db.close();
     }
@@ -221,9 +230,7 @@ export function planRecordRestore(
     controls,
     resources: [],
     conflicts,
-    revivalDisclosure: hasControlFile
-      ? null
-      : '无法识别旧备份复活风险：bundle 未携带 deletion controls，缺失身份无法与历史删除区分。',
+    revivalDisclosure: revivalDisclosureFor(records, controls),
   };
   proposal.proposalId = sha256Text(canonicalJsonString({ ...proposal, proposalId: '' }));
   return { proposal, inspected, entries: [], durable: [], transfers: [], handoffs: [], staged };

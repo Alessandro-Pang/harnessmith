@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
@@ -81,6 +81,47 @@ test('host probe distinguishes missing binary, failed version probe, and missing
     }),
     { available: true, hostId: 'codex', hostVersion: 'codex 1.2.3' },
   );
+});
+
+test('host probe default version and auth paths fail closed on real evidence', async () => {
+  // The default version probe runs the resolved executable's real --version; node itself is a
+  // safe stand-in for the Codex binary, so no real Host is contacted.
+  const probed = await probeValueHost({
+    which: async () => process.execPath,
+    authExists: () => true,
+  });
+  assert.equal(probed.available, true);
+  if (probed.available) assert.match(probed.hostVersion, /^v\d+/u);
+  // A resolved path that cannot execute fails closed through the version-probe catch.
+  assert.deepEqual(await probeValueHost({ which: async () => '/nonexistent/kyrbis-codex-probe' }), {
+    available: false,
+    hostId: 'codex',
+    reason: 'transport-unavailable',
+  });
+  // The default auth detection reads CODEX_HOME/auth.json.
+  const previous = process.env.CODEX_HOME;
+  const home = tempDirectory();
+  try {
+    process.env.CODEX_HOME = home;
+    assert.deepEqual(
+      await probeValueHost({
+        which: async () => process.execPath,
+        version: async () => 'codex 1.2.3',
+      }),
+      { available: false, hostId: 'codex', reason: 'host-auth-missing' },
+    );
+    writeFileSync(join(home, 'auth.json'), '{}');
+    assert.deepEqual(
+      await probeValueHost({
+        which: async () => process.execPath,
+        version: async () => 'codex 1.2.3',
+      }),
+      { available: true, hostId: 'codex', hostVersion: 'codex 1.2.3' },
+    );
+  } finally {
+    if (previous === undefined) delete process.env.CODEX_HOME;
+    else process.env.CODEX_HOME = previous;
+  }
 });
 
 test('in-process run without a Host writes only not-measured evidence', async () => {

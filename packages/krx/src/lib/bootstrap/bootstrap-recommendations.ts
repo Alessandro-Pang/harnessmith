@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { memoryReference } from '../memory/core/memory-path.js';
-import type { BootstrapMemoryRead } from './bootstrap-memory.js';
+import type { BootstrapCoreIdentity, BootstrapMemoryRead } from './bootstrap-memory.js';
 
 export const bootstrapRecommendationLimit = 32;
 export const bootstrapBriefRecommendationLimit = 8;
@@ -36,6 +36,13 @@ export function recommendedBootstrapReads(
       document,
     ]),
   );
+  // Core carries its own bounded identity so entries beyond the metadata slice
+  // keep their status/reverification semantics instead of silently dropping.
+  const identityByReference = new Map<string, BootstrapCoreIdentity>(
+    (memory.core?.identities ?? []).map((identity) => [identity.reference, identity]),
+  );
+  const identityOf = (reference: string) =>
+    metadataByReference.get(reference) ?? identityByReference.get(reference);
   const byReference = new Map<string, RankedRecommendation>();
   const add = (
     reference: string,
@@ -43,7 +50,7 @@ export function recommendedBootstrapReads(
     priority: number,
     source: 'core',
   ) => {
-    const metadata = metadataByReference.get(reference);
+    const metadata = identityOf(reference);
     const existing = byReference.get(reference) ?? {
       reference,
       reasonCodes: [],
@@ -58,7 +65,7 @@ export function recommendedBootstrapReads(
     byReference.set(reference, existing);
   };
   for (const reference of memory.core?.references ?? []) {
-    const status = metadataByReference.get(reference)?.status;
+    const status = identityOf(reference)?.status;
     if (status === 'blocked') add(reference, 'core-blocked', 100, 'core');
     if (status === 'active') add(reference, 'core-active', 90, 'core');
   }

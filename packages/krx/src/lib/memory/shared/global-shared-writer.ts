@@ -2,6 +2,7 @@ import { assertRuntimeCanMutate } from '../../../runtime.js';
 import type { Io, Runtime } from '../../../types.js';
 import { assertNoHighConfidenceSecret } from '../../security/secret-hygiene.js';
 import { canonicalSet } from '../storage/canonical-json.js';
+import type { SqliteConnection } from '../storage/driver/contracts.js';
 import {
   conclusionSemanticDigest,
   documentContentDigest,
@@ -10,8 +11,8 @@ import {
   normalizeRelevance,
 } from '../storage/memory-digest.js';
 import { documentBodyPath, newMemoryId } from '../storage/memory-identity.js';
-import { assertDisclosurePolicy, queryDocumentRows } from '../storage/storage-query.js';
-import { readDocumentSources } from '../storage/storage-rows.js';
+import { assertDisclosurePolicy } from '../storage/storage-query.js';
+import { type DocumentRow, readDocumentSources } from '../storage/storage-rows.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
 import { writeValidatedDocument } from '../storage/write/write-validated.js';
 
@@ -99,6 +100,44 @@ function renderSharedBody(options: SharedWriteOptions): string {
   return `${sections.join('\n\n')}\n`;
 }
 
+/**
+ * Direct semantic-identity lookup: a bounded ranking window could miss an
+ * existing match beyond its first page and silently create a duplicate.
+ * LIMIT 2 keeps the read bounded while proving ambiguity.
+ */
+function findSharedIdentity(db: SqliteConnection, semanticDigest: string): DocumentRow | undefined {
+  const matches = db
+    .prepare(
+      `SELECT * FROM memory_documents
+       WHERE namespace = 'global:shared' AND disclosure = 'shared' AND semantic_digest = ?
+       ORDER BY memory_id LIMIT 2`,
+    )
+    .all(semanticDigest) as unknown as DocumentRow[];
+  if (matches.length > 1) {
+    throw new Error(`Ambiguous shared memory identity: ${semanticDigest}`);
+  }
+  return matches[0];
+}
+
+function sharedResult(
+  action: SharedWriteResult['action'],
+  memoryId: string,
+  bodyPath: string,
+  contentDigest: string,
+  operationId: string,
+): SharedWriteResult {
+  return {
+    version: 2,
+    action,
+    memoryId,
+    namespace: 'global:shared',
+    disclosure: 'shared',
+    contentDigest,
+    reference: `memory:${bodyPath.replace(/\.md$/, '')}`,
+    operationId,
+  };
+}
+
 export function writeGlobalShared(
   runtime: Runtime,
   options: SharedWriteOptions,
@@ -112,15 +151,7 @@ export function writeGlobalShared(
   const relevance = normalizeRelevance(options.relevance ?? emptyRelevance());
   const semanticDigest = conclusionSemanticDigest(options.kind, options.conclusion);
   const result = withStorageTransaction(runtime, 'global', ({ root, db, now }) => {
-    const matches = queryDocumentRows(db, {
-      namespaces: [namespace],
-      disclosures: [disclosure],
-      limit: 256,
-    }).filter((row) => row.semantic_digest === semanticDigest);
-    if (matches.length > 1) {
-      throw new Error(`Ambiguous shared memory identity: ${semanticDigest}`);
-    }
-    const existing = matches[0];
+    const existing = findSharedIdentity(db, semanticDigest);
     const memoryId = existing?.memory_id ?? newMemoryId();
     const bodyPath = documentBodyPath(namespace, memoryId);
     const priorRefs = existing ? readDocumentSources(db, memoryId) : [];
@@ -155,16 +186,13 @@ export function writeGlobalShared(
         body,
       );
       if (candidateDigest === existing.content_digest) {
-        return {
-          version: 2 as const,
-          action: 'unchanged' as const,
+        return sharedResult(
+          'unchanged',
           memoryId,
-          namespace,
-          disclosure,
-          contentDigest: existing.content_digest,
-          reference: `memory:${bodyPath.replace(/\.md$/, '')}`,
-          operationId: 'op_unchanged',
-        };
+          bodyPath,
+          existing.content_digest,
+          'op_unchanged',
+        );
       }
     }
     const outcome = writeValidatedDocument(
@@ -181,16 +209,13 @@ export function writeGlobalShared(
     if (outcome.status !== 'committed') {
       throw new Error(`Global shared write did not commit: ${outcome.reasonCode}`);
     }
-    return {
-      version: 2 as const,
-      action: outcome.action,
+    return sharedResult(
+      outcome.action,
       memoryId,
-      namespace,
-      disclosure,
-      contentDigest: outcome.contentDigest,
-      reference: `memory:${bodyPath.replace(/\.md$/, '')}`,
-      operationId: outcome.operationId,
-    };
+      bodyPath,
+      outcome.contentDigest,
+      outcome.operationId,
+    );
   });
   if (options.json) io.log(JSON.stringify(result, null, 2));
   else io.log(`${result.action} shared ${options.kind}: ${result.reference}`);

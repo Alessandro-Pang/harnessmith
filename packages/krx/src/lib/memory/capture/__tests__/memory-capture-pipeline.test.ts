@@ -7,6 +7,7 @@ import { harnessRuntime } from '../../../../__tests__/helpers/harness.js';
 import { storageFixture } from '../../../../__tests__/helpers/memory-storage.js';
 import { readProfileEntries } from '../../profile/profile-store.js';
 import { withStorageTransaction } from '../../storage/storage-transaction.js';
+import { SimulatedCrashError } from '../../storage/write/write-journal.js';
 import { readCaptureEventWindow } from '../capture-events.js';
 import { runCapturePipeline } from '../capture-pipeline.js';
 import { memoryStatus } from '../capture-status.js';
@@ -53,7 +54,8 @@ test('frozen example: repository test constraint stays a project input, never pr
   });
   assert.equal(result.candidates.length, 1);
   assert.equal(result.candidates[0]?.kind, 'input');
-  assert.equal(result.candidates[0]?.outcome, 'written');
+  // Automatic durable capture is proposal-first; activation is explicit.
+  assert.equal(result.candidates[0]?.outcome, 'proposed');
   const docs = withStorageTransaction(
     fixture.runtime,
     fixture.projectRoot,
@@ -67,10 +69,73 @@ test('frozen example: repository test constraint stays a project input, never pr
   assert.equal(docs.length, 1);
   assert.equal(docs[0]?.namespace, fixture.namespace);
   assert.equal(docs[0]?.type, 'input');
+  assert.equal(docs[0]?.status, 'proposed');
   const profile = withStorageTransaction(fixture.runtime, 'global', ({ db }) =>
     readProfileEntries(db),
   );
   assert.equal(profile.length, 0);
+});
+
+test('current/this project scope forms stay project inputs with an empty global profile', () => {
+  const fixture = storageFixture();
+  for (const text of ['当前项目以后 HTTP 请求优先使用 got', '此仓库以后都用中文回答']) {
+    const result = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
+      events: [{ source: 'chat', text }],
+    });
+    assert.equal(result.candidates.length, 1, text);
+    assert.equal(result.candidates[0]?.kind, 'input', text);
+    // Automatic durable capture is proposal-first; activation is explicit.
+    assert.equal(result.candidates[0]?.outcome, 'proposed', text);
+  }
+  const docs = withStorageTransaction(
+    fixture.runtime,
+    fixture.projectRoot,
+    ({ db }) =>
+      db.prepare('SELECT namespace, type, status FROM memory_documents').all() as Array<{
+        namespace: string;
+        type: string;
+        status: string;
+      }>,
+  );
+  assert.equal(docs.length, 2);
+  assert.ok(docs.every((row) => row.namespace === fixture.namespace));
+  assert.ok(docs.every((row) => row.type === 'input' && row.status === 'proposed'));
+  const profile = withStorageTransaction(fixture.runtime, 'global', ({ db }) =>
+    readProfileEntries(db),
+  );
+  assert.equal(profile.length, 0);
+  // A truly global preference still reconciles into the global profile.
+  const global = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
+    events: [{ source: 'chat', text: '以后 HTTP 请求优先使用 got' }],
+  });
+  assert.equal(global.candidates[0]?.outcome, 'written');
+  const after = withStorageTransaction(fixture.runtime, 'global', ({ db }) =>
+    readProfileEntries(db),
+  );
+  assert.equal(after.length, 1);
+  assert.equal(after[0]?.key, 'engineering.library-preference');
+});
+
+test('role requests never write identity profile; explicit role assertions do', () => {
+  const fixture = storageFixture();
+  const request = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
+    events: [{ source: 'chat', text: '我的PR需要维护者审阅' }],
+  });
+  assert.deepEqual(request.candidates, []);
+  const empty = withStorageTransaction(fixture.runtime, 'global', ({ db }) =>
+    readProfileEntries(db),
+  );
+  assert.equal(empty.length, 0);
+  const assertion = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
+    events: [{ source: 'chat', text: '我是后端工程师' }],
+  });
+  assert.equal(assertion.candidates[0]?.outcome, 'written');
+  assert.equal(assertion.candidates[0]?.key, 'identity.current-role');
+  const entries = withStorageTransaction(fixture.runtime, 'global', ({ db }) =>
+    readProfileEntries(db),
+  );
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0]?.key, 'identity.current-role');
 });
 
 test('structured findings and experiences become proposed records, not durable facts', () => {
@@ -212,4 +277,45 @@ test('DB corruption still leaves capture events queryable through memory status'
   assert.ok(status.candidatesDiscovered >= 1);
   assert.ok(status.discoveryRuns >= 1);
   assert.deepEqual(status.documentsByKind, {});
+});
+
+test('discovery events are persisted before the writer runs (crash gap)', () => {
+  const fixture = storageFixture();
+  const crash: import('../capture-pipeline.js').CapturePipelineFault = {
+    inject(at) {
+      if (at === 'before-metadata-commit') {
+        throw new SimulatedCrashError('before-metadata-commit');
+      }
+    },
+  };
+  assert.throws(
+    () =>
+      runCapturePipeline(
+        fixture.runtime,
+        fixture.projectRoot,
+        {
+          events: [
+            {
+              source: 'tool',
+              text: '',
+              structured: {
+                kind: 'finding',
+                conclusion: 'Crash-gap finding.',
+                evidence: ['evidence'],
+                sourceRefs: ['test:crash-gap'],
+              },
+            },
+          ],
+        },
+        { fault: crash },
+      ),
+    SimulatedCrashError,
+  );
+  // The writer crashed mid-operation: discovery must already be on disk.
+  const window = readCaptureEventWindow(fixture.runtime.stateRoot);
+  assert.ok(
+    window.entries.some(
+      (entry) => entry.outcome === 'discovered' && entry.candidateKind === 'finding',
+    ),
+  );
 });

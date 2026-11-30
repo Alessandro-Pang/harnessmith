@@ -1,4 +1,8 @@
 import { sha256Text } from '../storage/canonical-json.js';
+import {
+  discoverProfileDimensionCandidates,
+  registeredProfileCandidates,
+} from './memory-profile-dimensions.js';
 
 export const candidateDiscoverySources = ['chat', 'tool'] as const;
 type CandidateDiscoverySource = (typeof candidateDiscoverySources)[number];
@@ -33,6 +37,10 @@ export interface MemoryCandidate {
   workstream?: string;
   /** Containment target: global profile candidates vs project-only candidates. */
   namespace?: 'global' | 'project';
+  /** Structured fact evidence; retained verbatim into the record body. */
+  structuredEvidence?: string[];
+  /** Structured fact real sources; retained into the record sourceRefs. */
+  structuredSourceRefs?: string[];
   /** Stable digest of the normalized candidate text (audit, not authority). */
   sourceDigest?: string;
   reasonCode:
@@ -45,15 +53,13 @@ export interface MemoryCandidate {
     | 'structured-experience';
 }
 
-const reviewSignal = /(?:review|评审|审查|审核)/iu;
-const standardSignal =
-  /(?:以后|今后|未来|默认|始终|所有|长期|偏好|习惯|必须|要求|标准|逐项|证据|位置|影响|修复)/iu;
 const requirementSignal = /(?:必须|要求|验收|完成条件|不要|禁止|不能|不得)/iu;
 const crossTaskSignal = /(?:以后|今后|未来|默认|始终|长期|每次|所有|今后都|一直)/iu;
 const languageSignal = /(?:中文|Chinese|汉语)/iu;
 const httpLibrarySignal = /(?:HTTP|http|请求)/u;
-const gotSignal = /\bgot\b/iu;
-const projectScopeSignal = /(?:这个仓库|本仓库|这个仓|本仓|该项目|这个项目|这个 repo|本 repo)/iu;
+const reviewSignal = /(?:review|评审|审查|审核)/iu;
+const projectScopeSignal =
+  /(?:(?:这个|本|该|此|当前)\s*(?:仓库|仓|项目|代码库|repo|repository)|(?:this|current)\s+(?:repo|repository|project|codebase))/iu;
 const projectTestConstraintSignal = /(?:定向测试|测试|test)/iu;
 
 function normalizedText(text: string): string {
@@ -85,69 +91,9 @@ function discoverStructuredFact(event: CandidateDiscoveryEvent): MemoryCandidate
         text: normalizedText(fact.conclusion),
         source: event.source,
         namespace: 'project',
+        structuredEvidence: [...fact.evidence],
+        structuredSourceRefs: [...fact.sourceRefs],
         reasonCode: fact.kind === 'finding' ? 'structured-finding' : 'structured-experience',
-      }),
-    ];
-  }
-  return [];
-}
-
-/** Explicit cross-task preferences route to the global profile dimensions. */
-function discoverProfileCandidate(
-  source: CandidateDiscoverySource,
-  text: string,
-): MemoryCandidate[] {
-  if (source !== 'chat') return [];
-  if (reviewSignal.test(text) && standardSignal.test(text)) {
-    if (/(?:以后|今后|未来|默认|始终|所有|长期|偏好|习惯)/iu.test(text)) {
-      return [
-        withDigest({
-          version: 1,
-          kind: 'profile',
-          key: 'engineering.review-standard',
-          purpose: 'explicit-retain',
-          retention: 'durable',
-          evidence: 'explicit',
-          confidence: 'high',
-          text,
-          source,
-          namespace: 'global',
-          reasonCode: 'explicit-cross-task-standard',
-        }),
-      ];
-    }
-  }
-  if (crossTaskSignal.test(text) && languageSignal.test(text)) {
-    return [
-      withDigest({
-        version: 1,
-        kind: 'profile',
-        key: 'communication.language',
-        purpose: 'explicit-retain',
-        retention: 'durable',
-        evidence: 'explicit',
-        confidence: 'high',
-        text,
-        source,
-        namespace: 'global',
-        reasonCode: 'explicit-cross-task-language',
-      }),
-    ];
-  }
-  if (crossTaskSignal.test(text) && httpLibrarySignal.test(text) && gotSignal.test(text)) {
-    return [
-      withDigest({
-        version: 1,
-        kind: 'profile',
-        key: 'engineering.library-preference',
-        purpose: 'explicit-retain',
-        retention: 'durable',
-        evidence: 'explicit',
-        confidence: 'high',
-        text,
-        source,
-        namespace: 'global',
-        reasonCode: 'explicit-cross-task-library',
       }),
     ];
   }
@@ -156,11 +102,18 @@ function discoverProfileCandidate(
 
 /** Repository constraints and task acceptance requirements stay project inputs. */
 function discoverProjectInput(event: CandidateDiscoveryEvent, text: string): MemoryCandidate[] {
+  const projectScoped = event.source === 'chat' && projectScopeSignal.test(text);
+  const projectPreference =
+    crossTaskSignal.test(text) &&
+    (projectTestConstraintSignal.test(text) ||
+      httpLibrarySignal.test(text) ||
+      languageSignal.test(text) ||
+      reviewSignal.test(text));
   if (
-    event.source === 'chat' &&
-    projectScopeSignal.test(text) &&
-    projectTestConstraintSignal.test(text) &&
-    (crossTaskSignal.test(text) || requirementSignal.test(text))
+    projectScoped &&
+    (projectPreference ||
+      (projectTestConstraintSignal.test(text) &&
+        (crossTaskSignal.test(text) || requirementSignal.test(text))))
   ) {
     return [
       withDigest({
@@ -205,15 +158,20 @@ function discoverProjectInput(event: CandidateDiscoveryEvent, text: string): Mem
  * - `这个仓库以后所有变更都先跑定向测试` → project input only, never profile;
  * - `这次请用中文回答` → no durable candidate (one-shot);
  * - structured finding/experience facts → project proposals.
+ *
+ * Project containment gates profile discovery: a project-scoped preference can
+ * never be promoted into the global profile by matching a global rule first.
  */
 export function discoverMemoryCandidates(event: CandidateDiscoveryEvent): MemoryCandidate[] {
   const text = normalizedText(event.text);
   if (!text && !event.structured) return [];
   const structured = discoverStructuredFact(event);
   if (structured.length > 0) return structured;
-  const profile = discoverProfileCandidate(event.source, text);
-  if (profile.length > 0) return profile;
+  if (!projectScopeSignal.test(text)) {
+    const profile = registeredProfileCandidates(
+      discoverProfileDimensionCandidates(event.source, text),
+    );
+    if (profile.length > 0) return profile;
+  }
   return discoverProjectInput(event, text);
 }
-
-/** One-shot requests never produce durable candidates (negative contract). */

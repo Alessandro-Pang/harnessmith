@@ -50,16 +50,40 @@ export function assertBlockedBy(
     }
     declared.add(dependency);
   }
-  const visited = new Set<string>([task.id]);
-  const pending = [...task.blockedBy];
-  while (pending.length > 0) {
-    const id = pending.pop() as string;
-    if (visited.has(id)) {
+  // DFS with an explicit active path: a node reached again through another
+  // branch (diamond/converging chains) is only a cycle while it is still on
+  // the current path (`visiting`); fully explored nodes (`visited`) are shared
+  // ancestors, not cycles. Iterative frames keep deep chains off the JS stack.
+  const visited = new Set<string>();
+  const visiting = new Set<string>([task.id]);
+  const frames: Array<{ id: string; dependencies: string[]; index: number }> = [];
+  const enter = (id: string): void => {
+    if (visiting.has(id)) {
       throw new Error(`Task dependency cycle detected at: ${id}`);
     }
-    visited.add(id);
+    if (visited.has(id)) return;
     const blocker = readBlocker(root, id, memoryRoot, task.projectId);
-    pending.push(...blocker.blockedBy);
+    visiting.add(id);
+    frames.push({ id, dependencies: blocker.blockedBy, index: 0 });
+  };
+  // Synthetic root: the task's direct blockers are expanded one branch at a
+  // time by the same loop, so a sibling dependency (b blockedBy a) is never
+  // mistaken for a cycle just because both roots were entered up front.
+  frames.push({ id: task.id, dependencies: task.blockedBy, index: 0 });
+  while (frames.length > 0) {
+    const frame = frames[frames.length - 1] as {
+      id: string;
+      dependencies: string[];
+      index: number;
+    };
+    if (frame.index >= frame.dependencies.length) {
+      visiting.delete(frame.id);
+      visited.add(frame.id);
+      frames.pop();
+      continue;
+    }
+    enter(frame.dependencies[frame.index] as string);
+    frame.index += 1;
   }
 }
 

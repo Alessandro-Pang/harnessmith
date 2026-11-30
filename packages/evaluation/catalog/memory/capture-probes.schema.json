@@ -3,7 +3,7 @@
   "$id": "urn:kyrbis:memory-capture-probes:v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schemaVersion", "discoveryProbes", "eligibilityProbes", "sharedProbes"],
+  "required": ["schemaVersion", "discoveryProbes", "eligibilityProbes", "sharedProbes", "activationProbes"],
   "properties": {
     "schemaVersion": { "const": 1 },
     "discoveryProbes": {
@@ -26,6 +26,13 @@
       "maxItems": 8,
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/sharedProbe" }
+    },
+    "activationProbes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/activationProbe" }
     }
   },
   "$defs": {
@@ -169,6 +176,26 @@
         },
         "expectedAction": { "enum": ["created", "updated"] },
         "expectedDuplicateAction": { "const": "unchanged" }
+      }
+    },
+    "activationProbe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "description", "activates", "expectedStatus", "reachability"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "description": { "$ref": "#/$defs/text" },
+        "activates": { "$ref": "#/$defs/id" },
+        "expectedStatus": { "const": "active" },
+        "reachability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["scope", "target"],
+          "properties": {
+            "scope": { "enum": ["global", "project"] },
+            "target": { "const": "document" }
+          }
+        }
       }
     }
   }

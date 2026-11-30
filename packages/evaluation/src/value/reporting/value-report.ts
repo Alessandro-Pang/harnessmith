@@ -17,6 +17,8 @@ export interface ValueReport {
   schemaVersion: 1;
   recordType: 'value-comparison-report';
   generatedAt: string;
+  /** Git HEAD the four-arm evidence was produced at; null when not captured. */
+  head: string | null;
   contract: {
     corpusId: string;
     corpusDigest: string;
@@ -61,6 +63,7 @@ export interface BuildValueReportInput {
   hostVersion: string;
   modelId: string;
   generatedAt: string;
+  head?: string | null;
 }
 
 function reportNotes(contract: ValueContract, mixedDigests: boolean): string[] {
@@ -109,15 +112,19 @@ export function buildValueReport(input: BuildValueReportInput): ValueReport {
   }
   const anyNonProduct = records.some((record) => !isProductOutcome(record.outcome));
   const anyMissing = plans.some((plan) => !byTrial.has(plan.trialId));
+  // A proposed (unfrozen) contract can never serve as measured release evidence; its results
+  // stay provisional/inconclusive until WP0 freezes the corpus and evaluator digests (T00-02).
+  const proposed = contract.corpus.freeze.status !== 'frozen';
   const result = mixedDigests
     ? 'stale-contract'
-    : anyNonProduct || anyMissing || validationErrors.length > 0
+    : proposed || anyNonProduct || anyMissing || validationErrors.length > 0
       ? 'inconclusive'
       : 'measured';
   return {
     schemaVersion: 1,
     recordType: 'value-comparison-report',
     generatedAt: input.generatedAt,
+    head: input.head ?? null,
     contract: {
       corpusId: contract.corpus.corpusId,
       corpusDigest: contract.corpusDigest,

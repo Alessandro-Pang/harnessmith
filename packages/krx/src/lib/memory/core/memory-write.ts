@@ -8,6 +8,7 @@ import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { modeMatches } from '../../filesystem/portable-mode.js';
 import { readMemoryDocument } from './memory-path.js';
 import { validateMemoryRoot } from './memory-validation.js';
+import type { TaskValidationHooks } from './task-validation-hooks.js';
 
 export interface MemoryWriteCandidate {
   version: 1;
@@ -170,7 +171,10 @@ export function writeValidated(
   root: string,
   entries: Array<{ path: string; content: string }>,
   io: Io,
-  { rootKind = 'auto' }: { rootKind?: MemoryRootKind } = {},
+  {
+    rootKind = 'auto',
+    taskHooks,
+  }: { rootKind?: MemoryRootKind; taskHooks?: TaskValidationHooks } = {},
 ): void {
   for (const { path } of entries) assertSafePath(root, path);
   const snapshots = entries.map(({ path }) => ({
@@ -195,7 +199,7 @@ export function writeValidated(
       attempted.set(entry.path, candidate);
       atomicWrite(entry.path, candidate.content, candidate.mode);
     }
-    validateMemoryRoot(root, io, { quietSuccess: true, rootKind });
+    validateMemoryRoot(root, io, { quietSuccess: true, rootKind, taskHooks });
   } catch (error) {
     failed = true;
     operationError = error;

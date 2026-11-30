@@ -61,7 +61,7 @@ export function signalPayloadPath(paths: HostSignalPaths, signalId: string): str
   return join(paths.payloads, `${signalId}.json`);
 }
 
-function signalCheckpointPath(paths: HostSignalPaths, signalId: string): string {
+export function signalCheckpointPath(paths: HostSignalPaths, signalId: string): string {
   return join(paths.checkpoints, `${signalId}.json`);
 }
 
@@ -92,6 +92,21 @@ export function readHostSignalCursor(runtime: Runtime, scopeKey: string): HostSi
     throw new Error(`Invalid host signal cursor: ${path}`);
   }
   return value;
+}
+
+/**
+ * Read a frozen checkpoint for replay verification. Identity fields are checked
+ * by the caller; invalid JSON or an unreadable path throws so a drifted or
+ * occupied artifact is never mistaken for a missing stage.
+ */
+export function readHostSignalCheckpoint(
+  runtime: Runtime,
+  scopeKey: string,
+  signalId: string,
+): HostSignalCheckpoint | null {
+  const path = signalCheckpointPath(hostSignalPaths(runtime, scopeKey), signalId);
+  if (!existsSync(path)) return null;
+  return readSignalJson(path, 'Host signal checkpoint') as HostSignalCheckpoint;
 }
 
 function writeSignalFile(path: string, value: unknown): void {

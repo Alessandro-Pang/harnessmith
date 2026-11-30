@@ -9,8 +9,13 @@ import type {
 } from '../contract/value-contract-types.js';
 import { assertCostComplete } from '../reporting/value-cost.js';
 import type { ValueTermination } from '../reporting/value-outcomes.js';
-import { assertOutcomeReason, isValueOutcome } from '../reporting/value-outcomes.js';
+import {
+  assertOutcomeReason,
+  isProductOutcome,
+  isValueOutcome,
+} from '../reporting/value-outcomes.js';
 import { assertRecordArmBinding, type ValueRunBindings } from './value-arms.js';
+import { validateProductEvidence } from './value-checks.js';
 import type { ValueTrialPlan } from './value-plan.js';
 
 export interface ValueCheckResult {
@@ -152,6 +157,9 @@ export function validateTrialRecord(
     } catch (error) {
       errors.push(`${label}: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+  if (isProductOutcome(record.outcome)) {
+    errors.push(...validateProductEvidence(record, cell, label));
   }
   try {
     assertCostComplete(record.cost);

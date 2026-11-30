@@ -10,6 +10,7 @@ import {
   disposeTemporaryWorkspace,
   type TemporaryWorkspace,
 } from '../../temporary-resources/temporary-resource.js';
+import { recordChainPaths } from './lifecycle-plan.js';
 
 interface PathSnapshot {
   root: string;
@@ -44,9 +45,10 @@ export function mutableLifecyclePaths(scope: Adapter, record: InstallRecord): Mu
   const add = (root: string, path: string): void => {
     paths.set(path, { root, path });
   };
-  add(scope.home, scope.record);
   for (const ignore of scope.localIgnoreFiles || []) add(ignoreRoot(scope, ignore), ignore.path);
-  if (record.recordBackup) add(scope.home, record.recordBackup);
+  // A shared-preimage transfer can park a backup on any layer of this adapter's recordBackup
+  // chain, so snapshot the whole readable chain, not just the current record and direct backup.
+  for (const path of recordChainPaths(scope, record)) add(scope.home, path);
   for (const output of record.outputs) {
     const contract = scope.outputs.find((item) => item.path === output.path);
     const root = outputRoot(scope, contract ?? {});

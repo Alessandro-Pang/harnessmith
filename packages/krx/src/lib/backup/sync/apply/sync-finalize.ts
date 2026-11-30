@@ -2,7 +2,8 @@ import type { Runtime } from '../../../../types.js';
 import { openStorageDb } from '../../../memory/storage/storage-db.js';
 import type { DetailedSyncPlan } from '../plan/sync-plan.js';
 import { readSyncJournal, syncJournalFor, writeSyncJournal } from '../records/sync-journal.js';
-import { readSyncBase, withAppliedBase, writeSyncBase } from '../sync-base.js';
+import { postApplyInvalidation } from '../records/sync-record-write.js';
+import { mutateSyncBase, withAppliedBase } from '../sync-base.js';
 import type { SyncBaseEntry, SyncProposal, SyncResourceProposal } from '../sync-contract.js';
 import { triggerSyncTestFault } from '../sync-test-faults.js';
 import { assertRecordsCommitted } from '../sync-verify.js';
@@ -43,27 +44,29 @@ export function finalizeSyncApply(
 ): { error?: unknown } {
   const appliedKeys = appliedRecords.map((record) => record.key);
   try {
-    const base = readSyncBase(runtime.stateRoot, proposal.scope, proposal.projectId ?? undefined);
-    const entries: Record<string, SyncBaseEntry> = { ...base?.applied?.entries };
-    for (const record of appliedRecords) {
-      entries[record.key] = baseEntryForRecord(record);
-    }
-    const sorted: Record<string, SyncBaseEntry> = {};
-    for (const key of Object.keys(entries).sort()) {
-      const entry = entries[key];
-      if (entry) sorted[key] = entry;
-    }
-    triggerSyncTestFault('before-base-committed');
-    writeSyncBase(
-      runtime.stateRoot,
-      withAppliedBase(base, proposal.scope, proposal.targetProjectRoot, proposal.projectId, {
+    mutateSyncBase(runtime.stateRoot, proposal.scope, proposal.projectId ?? undefined, (base) => {
+      const entries: Record<string, SyncBaseEntry> = { ...base?.applied?.entries };
+      for (const record of appliedRecords) {
+        entries[record.key] = baseEntryForRecord(record);
+      }
+      const sorted: Record<string, SyncBaseEntry> = {};
+      for (const key of Object.keys(entries).sort()) {
+        const entry = entries[key];
+        if (entry) sorted[key] = entry;
+      }
+      triggerSyncTestFault('before-base-committed');
+      return withAppliedBase(base, proposal.scope, proposal.targetProjectRoot, proposal.projectId, {
         bundleId: proposal.bundleId,
         sourceDigest: proposal.sourceDigest,
         bundleDigest: proposal.bundleDigest,
         appliedAt: new Date().toISOString(),
         entries: sorted,
-      }),
-    );
+      });
+    });
+    // Invalidation is a required idempotent stage: it must succeed before the
+    // journal may claim complete, so any crash leaves a recoverable
+    // records-committed journal instead of a completed one with stale indexes.
+    postApplyInvalidation(runtime, proposal, appliedRecords);
     writeSyncJournal(
       runtime.stateRoot,
       syncJournalFor(proposal, 'complete', appliedKeys, proposal.controls !== null),

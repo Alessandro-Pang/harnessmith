@@ -6,9 +6,9 @@ import {
   applyRecord,
   postApplyInvalidation,
 } from '../sync/records/sync-record-write.js';
-import { readSyncBase, withAppliedBase, writeSyncBase } from '../sync/sync-base.js';
+import { mutateSyncBase, withAppliedBase } from '../sync/sync-base.js';
 import type { SyncBaseEntry, SyncResourceProposal } from '../sync/sync-contract.js';
-import { ingestDeletionControls } from '../sync/sync-controls.js';
+import { ingestDeletionControls, readDeletionControl } from '../sync/sync-controls.js';
 import { triggerSyncTestFault } from '../sync/sync-test-faults.js';
 import { assertRecordsCommitted } from '../sync/sync-verify.js';
 import type { BackupRestoreResult } from './backup-restore.js';
@@ -53,6 +53,27 @@ function syncRecordFor(record: RestoreRecordProposal): SyncResourceProposal {
   };
 }
 
+/**
+ * Per-identity anti-revival guard immediately before apply: even if a tombstone
+ * was ingested after planning (e.g. by this bundle's own controls), a deleted
+ * identity must never be re-created. Keyed read, bounded by the bundle size.
+ */
+function assertNotTombstoned(db: SqliteConnection, record: SyncResourceProposal): void {
+  const control =
+    record.kind === 'profile'
+      ? record.profileKey
+        ? readDeletionControl(db, 'global', record.profileKey)
+        : undefined
+      : record.namespace && record.memoryId
+        ? readDeletionControl(db, record.namespace, record.memoryId)
+        : undefined;
+  if (control) {
+    throw new Error(
+      `Restore cannot resurrect a tombstoned identity (deletion-conflict): ${record.key}`,
+    );
+  }
+}
+
 function assertNoRestoreConflicts(proposal: BackupRestoreProposal): void {
   if (proposal.conflicts.length > 0) {
     throw new Error(
@@ -68,29 +89,34 @@ function finalizeRestoreBase(
   proposal: BackupRestoreProposal,
   appliedRecords: readonly SyncResourceProposal[],
 ): void {
-  const base = readSyncBase(
+  mutateSyncBase(
     runtime.stateRoot,
     proposal.scope,
     proposal.sourceProjectId ?? undefined,
-  );
-  const entries: Record<string, SyncBaseEntry> = { ...base?.applied?.entries };
-  for (const record of appliedRecords) {
-    entries[record.key] = baseEntryForRecord(record);
-  }
-  const sorted: Record<string, SyncBaseEntry> = {};
-  for (const key of Object.keys(entries).sort()) {
-    const entry = entries[key];
-    if (entry) sorted[key] = entry;
-  }
-  writeSyncBase(
-    runtime.stateRoot,
-    withAppliedBase(base, proposal.scope, proposal.targetProjectRoot, proposal.sourceProjectId, {
-      bundleId: proposal.bundleId,
-      sourceDigest: proposal.sourceDigest,
-      bundleDigest: proposal.bundleDigest,
-      appliedAt: new Date().toISOString(),
-      entries: sorted,
-    }),
+    (base) => {
+      const entries: Record<string, SyncBaseEntry> = { ...base?.applied?.entries };
+      for (const record of appliedRecords) {
+        entries[record.key] = baseEntryForRecord(record);
+      }
+      const sorted: Record<string, SyncBaseEntry> = {};
+      for (const key of Object.keys(entries).sort()) {
+        const entry = entries[key];
+        if (entry) sorted[key] = entry;
+      }
+      return withAppliedBase(
+        base,
+        proposal.scope,
+        proposal.targetProjectRoot,
+        proposal.sourceProjectId,
+        {
+          bundleId: proposal.bundleId,
+          sourceDigest: proposal.sourceDigest,
+          bundleDigest: proposal.bundleDigest,
+          appliedAt: new Date().toISOString(),
+          entries: sorted,
+        },
+      );
+    },
   );
 }
 
@@ -129,6 +155,7 @@ function applyFreshRecordRestore(
     .filter((record) => record.action === 'create')
     .map(syncRecordFor);
   for (const record of targets) {
+    assertNotTombstoned(db, record);
     if (record.kind === 'profile') applyProfile(db, record, staged, now);
     else applyRecord(root, db, record, staged, now);
   }

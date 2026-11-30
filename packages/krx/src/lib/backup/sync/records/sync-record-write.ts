@@ -3,7 +3,11 @@ import type { Runtime } from '../../../../types.js';
 import { readProfileEntry } from '../../../memory/profile/profile-store.js';
 import { rebuildCoreProjection } from '../../../memory/storage/core-projection.js';
 import type { SqliteConnection } from '../../../memory/storage/driver/contracts.js';
-import { parseBodyDocument, profileContentDigest } from '../../../memory/storage/memory-digest.js';
+import {
+  type MemoryDisclosure,
+  parseBodyDocument,
+  profileContentDigest,
+} from '../../../memory/storage/memory-digest.js';
 import type { MemoryNamespace } from '../../../memory/storage/memory-identity.js';
 import { withImmediateTransaction } from '../../../memory/storage/storage-db.js';
 import { readDocumentRow } from '../../../memory/storage/storage-rows.js';
@@ -23,6 +27,7 @@ import {
   parsePortableProfileRecord,
 } from '../../bundle/backup-contract.js';
 import type { SyncProposal, SyncResourceProposal } from '../sync-contract.js';
+import { triggerSyncTestFault } from '../sync-test-faults.js';
 
 /** Record/profile commit primitives shared by sync and restore apply. */
 
@@ -157,7 +162,10 @@ export function applyProfile(
       portable.confidence,
       portable.sourceRef,
       existing?.created_at ?? portable.createdAt,
-      now,
+      // The portable updatedAt is part of the contentDigest; persisting the
+      // local apply clock would drift the stored row from its own digest and
+      // break the next export → inspect round-trip.
+      portable.updatedAt,
       portable.contentDigest,
       existing?.content_digest ?? portable.parentContentDigest ?? null,
       revision,
@@ -172,6 +180,7 @@ export function postApplyInvalidation(
   proposal: Pick<SyncProposal, 'scope' | 'projectId'>,
   appliedRecords: readonly SyncResourceProposal[],
 ): void {
+  triggerSyncTestFault('post-apply-invalidation');
   const byNamespace = new Map<MemoryNamespace, string[]>();
   for (const record of appliedRecords) {
     if (record.kind !== 'record' || !record.memoryId || !record.namespace) continue;
@@ -188,14 +197,22 @@ export function postApplyInvalidation(
       : proposal.projectId
         ? [`project:${proposal.projectId}`]
         : [];
-  for (const relevancePolicy of ['auto-inject', 'explicit-only'] as const) {
-    const cacheKey = memorySearchCacheKey({
-      rootKind: proposal.scope === 'global' ? 'global' : 'project',
-      namespaces,
-      disclosures: ['project', 'shared'],
-      relevancePolicy,
-    });
-    const path = memorySearchIndexPath(runtime, cacheKey);
-    if (existsSync(path)) rmSync(path);
+  // Every disclosure subset has its own derived cache key; invalidate the
+  // whole key space so no rebuilt index can retain applied/forgotten content.
+  const disclosureSets: MemoryDisclosure[][] = [[]];
+  for (const disclosure of ['project', 'shared', 'deny'] as const) {
+    for (const existing of [...disclosureSets]) disclosureSets.push([...existing, disclosure]);
+  }
+  for (const disclosures of disclosureSets) {
+    for (const relevancePolicy of ['auto-inject', 'explicit-only'] as const) {
+      const cacheKey = memorySearchCacheKey({
+        rootKind: proposal.scope === 'global' ? 'global' : 'project',
+        namespaces,
+        disclosures,
+        relevancePolicy,
+      });
+      const path = memorySearchIndexPath(runtime, cacheKey);
+      if (existsSync(path)) rmSync(path);
+    }
   }
 }
