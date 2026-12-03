@@ -21,9 +21,6 @@ export const crossTaskSignal = /(?:以后|今后|未来|默认|始终|长期|每
 export const languageSignal = /(?:中文|Chinese|汉语)/iu;
 export const httpLibrarySignal = /(?:HTTP|http|请求)/u;
 export const gotSignal = /\bgot\b/iu;
-/** Project scope: Chinese demonstratives plus the English "this repository/repo/project". */
-export const projectScopeSignal =
-  /(?:这个仓库|本仓库|这个仓|本仓|该项目|这个项目|这个 repo|本 repo|\bthis (?:repository|repo|project)\b)/iu;
 /** Conclusion-first expression order; the object is "lead with the conclusion". */
 export const conclusionFirstSignal =
   /(?:先给结论|先说结论|先给出结论|结论先行|conclusion[- ]first|lead with the conclusion|give the conclusion first)/iu;

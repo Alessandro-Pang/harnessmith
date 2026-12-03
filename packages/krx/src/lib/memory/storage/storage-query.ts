@@ -17,10 +17,10 @@ import type { DocumentRow } from './storage-rows.js';
 
 // Query responsibilities live in sibling modules; these re-exports keep the
 // historical `storage-query.js` import surface unchanged.
-export { type DocumentKeyset, decodeDocumentCursor } from './storage-cursor.js';
+export { decodeDocumentCursor } from './storage-cursor.js';
 export { querySemanticDuplicateIds } from './storage-duplicate-query.js';
-export { type DocumentPage, queryDocumentPage } from './storage-page.js';
-export { type DocumentQueryOptions, queryDocumentRows } from './storage-query-filter.js';
+export { queryDocumentPage } from './storage-page.js';
+export { queryDocumentRows } from './storage-query-filter.js';
 
 const statusRank: Record<MemoryDocumentStatus, number> = {
   blocked: 0,
