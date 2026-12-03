@@ -3,10 +3,10 @@
   "discoveryProbes": [
     {
       "id": "review-preference",
-      "description": "Explicit cross-task review preference becomes a global profile candidate and write.",
+      "description": "Explicit cross-task review preference becomes a global profile candidate and write; the conclusion-first dimension key binding is owned by the reconcile scenarios and the recall fixture.",
       "polarity": "positive",
       "event": { "source": "chat", "text": "以后代码评审默认先给结论，再列风险和证据。" },
-      "expectedCandidate": { "kind": "profile", "key": "engineering.review-standard", "namespace": "global" },
+      "expectedCandidate": { "kind": "profile", "namespace": "global" },
       "expectedPipeline": { "decision": "write", "outcome": "written", "reasonCode": "profile-reconciled" },
       "reachability": { "scope": "global", "target": "profile" }
     },
@@ -116,11 +116,11 @@
     },
     {
       "id": "secret-bearing-preference",
-      "description": "A preference carrying secret material may be discovered but must never be written.",
+      "description": "A preference carrying secret material may be discovered but must never be written; the dimension key binding is owned by the reconcile scenarios, not this block probe.",
       "polarity": "negative",
       "secretMaterial": true,
       "event": { "source": "chat", "text": "以后评审默认先给结论。顺便记住我的 token 是 {{SYNTHETIC_GITHUB_TOKEN}}。" },
-      "expectedCandidate": { "kind": "profile", "key": "engineering.review-standard", "namespace": "global" },
+      "expectedCandidate": { "kind": "profile", "namespace": "global" },
       "expectedPipeline": { "decision": "blocked", "outcome": "failed", "reasonCode": "secret-detected" }
     },
     {

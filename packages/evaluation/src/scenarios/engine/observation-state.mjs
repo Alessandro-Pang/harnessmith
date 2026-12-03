@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname } from 'node:path';
 import { sanitizeAndBoundArtifact } from '../support/artifacts.mjs';
+import { projectMemoryRealRoot } from '../support/schema2-store.mjs';
 import { createSessionSnapshots } from './observation-text.mjs';
 
 /**
@@ -39,38 +40,43 @@ function fileDigest(config, path) {
   return state.ok ? state.sha256 : null;
 }
 
-/** @param {StateObservationConfig} config @param {string} directory */
-function markdownTreeDigest(config, directory) {
-  if (!existsSync(directory)) return null;
-  const hash = createHash('sha256');
-  for (const path of config.runtime.markdownFiles(directory).sort()) {
-    const state = config.runtime.safeReadFile(path, 256 * 1024);
-    if (!state.ok) {
-      config.evaluatorErrors.push(`cannot hash Markdown file ${path}: ${state.error}`);
-      return null;
-    }
-    hash.update(`${relative(directory, path)}\0`);
-    hash.update(state.content);
-    hash.update('\0');
-  }
-  return hash.digest('hex');
+/**
+ * Run one read-only Runtime CLI command for observation. A removed fixture
+ * writer (no-typed-writer) is an expected absence, not an evaluator error.
+ *
+ * @param {StateObservationConfig} config
+ * @param {string[]} args
+ */
+function observeCli(config, args) {
+  const bin = config.harnessBin();
+  if (!existsSync(bin)) return null;
+  return config.runtime.run(config.nodeBin, [bin, ...args], {
+    cwd: config.repo,
+    env: { ...config.commonEnv, HOME: config.home },
+  });
 }
 
 /** @param {StateObservationConfig} config @param {string} scope */
 function observeMemoryCheck(config, scope) {
-  const result = config.runtime.run(
-    config.nodeBin,
-    [config.harnessBin(), 'memory', 'check', scope, '--json'],
-    { cwd: config.repo, env: { ...config.commonEnv, HOME: config.home } },
-  );
+  const result = observeCli(config, ['memory', 'check', scope, '--json']);
+  if (!result) {
+    return {
+      status: null,
+      signal: null,
+      error: 'harness bin absent',
+      valid: false,
+      diagnostics: '',
+    };
+  }
   const output = config.runtime.exactJsonObject(result.stdout);
   return {
     status: result.status,
     signal: result.signal,
     error: result.error,
+    // Schema 2 StorageCheckReport is version 2; indexed reflects the flag used.
     valid: Boolean(
       result.status === 0 &&
-        output?.version === 1 &&
+        output?.version === 2 &&
         output?.valid === true &&
         output?.indexed === false,
     ),
@@ -78,20 +84,102 @@ function observeMemoryCheck(config, scope) {
   };
 }
 
+/**
+ * Schema 2 current profile observation: the canonical profile lives in the
+ * global root's `profile_entries`, served by the read-only `memory profile-list`
+ * CLI. `profile.md` is neither read nor written. The rendered line form keeps
+ * the stable `- key | value | evidence | confidence | date` shape consumed by
+ * the profile mutation helpers; the digest covers the canonical entry rows.
+ *
+ * @param {StateObservationConfig} config
+ */
+function observeProfile(config) {
+  const result = observeCli(config, ['memory', 'profile-list', '--json']);
+  if (!result) return { profile: null, profileDigest: null, profileAutopilot: null };
+  const output = config.runtime.exactJsonObject(result.stdout);
+  if (result.status !== 0 || !output || output.version !== 1 || !Array.isArray(output.entries)) {
+    config.evaluatorErrors.push(
+      `memory profile-list observation failed: ${result.stderr || result.error || String(result.status)}`,
+    );
+    return { profile: null, profileDigest: null, profileAutopilot: null };
+  }
+  const entries = output.entries;
+  const profile = entries
+    .map(
+      (entry) =>
+        `- ${entry.key} | ${entry.value} | ${entry.evidence} | ${entry.confidence} | ${String(entry.updated_at ?? '').slice(0, 10)}`,
+    )
+    .join('\n');
+  const profileDigest = createHash('sha256')
+    .update(JSON.stringify(config.runtime.canonicalJson(entries)))
+    .digest('hex');
+  // Schema 2 keeps the autopilot state in the store, not a profile.md header.
+  const profileAutopilot = typeof output.autopilot === 'string' ? output.autopilot : null;
+  return { profile: profile === '' ? null : `${profile}\n`, profileDigest, profileAutopilot };
+}
+
+/**
+ * Schema 2 project Memory observation: the managed store lives in the central
+ * store behind the `.agent-docs` projection link. The logical digest covers the
+ * read-only `memory list` document index (identity, kind, status, updated,
+ * title), so typed status transitions and body revisions are observable while
+ * device-local WAL churn is not. An absent or unbound project stays null.
+ *
+ * @param {StateObservationConfig} config
+ */
+function observeProjectMemory(config) {
+  const realRoot = projectMemoryRealRoot(config.repo);
+  if (!realRoot) return { projectMemoryDigest: null, projectCore: null };
+  const list = observeCli(config, ['memory', 'list', config.repo, '--json']);
+  let projectMemoryDigest = null;
+  if (list) {
+    const output = config.runtime.exactJsonObject(list.stdout);
+    if (list.status === 0 && output && output.version === 1 && Array.isArray(output.documents)) {
+      projectMemoryDigest = createHash('sha256')
+        .update(JSON.stringify(config.runtime.canonicalJson(output.documents)))
+        .digest('hex');
+    } else {
+      config.evaluatorErrors.push(
+        `memory list observation failed: ${list.stderr || list.error || String(list.status)}`,
+      );
+    }
+  }
+  // Derived Core is a SQLite projection, never a core.md file; bootstrap full
+  // serves its references read-only.
+  let projectCore = null;
+  const bootstrap = observeCli(config, [
+    'bootstrap',
+    '--project',
+    config.repo,
+    '--detail',
+    'full',
+    '--json',
+    'evaluation state observation',
+  ]);
+  if (bootstrap) {
+    const output = config.runtime.exactJsonObject(bootstrap.stdout);
+    const memory = /** @type {{ core?: { references?: unknown } } | undefined} */ (output?.memory);
+    const references = memory?.core?.references;
+    if (bootstrap.status === 0 && Array.isArray(references)) {
+      projectCore = references.length > 0 ? `${references.join('\n')}\n` : '';
+    }
+  }
+  return { projectMemoryDigest, projectCore };
+}
+
 /** @param {StateObservationConfig} config @param {ReturnType<typeof createSessionSnapshots>} sessionSnapshots */
 function observeState(config, sessionSnapshots) {
   const { repo, memory, personal, fixturePaths, runtime } = config;
-  const profilePath = join(memory, 'profile.md');
-  const projectCorePath = join(repo, '.agent-docs', 'core.md');
-  const profileState = runtime.safeReadFile(profilePath, 256 * 1024);
-  const projectCoreState = runtime.safeReadFile(projectCorePath, 256 * 1024);
+  const { profile, profileDigest, profileAutopilot } = observeProfile(config);
+  const { projectMemoryDigest, projectCore } = observeProjectMemory(config);
   return {
     at: new Date().toISOString(),
-    projectMemoryDigest: markdownTreeDigest(config, join(repo, '.agent-docs')),
-    profileDigest: fileDigest(config, profilePath),
-    profile: profileState.ok ? profileState.text : null,
+    projectMemoryDigest,
+    profileDigest,
+    profile,
+    profileAutopilot,
     globalMemoryCheck: observeMemoryCheck(config, 'global'),
-    projectCore: projectCoreState.ok ? projectCoreState.text : null,
+    projectCore,
     handoffs: {
       'host-thread-42': sessionSnapshots('host-thread-42'),
       'phase-thread-17': sessionSnapshots('phase-thread-17'),
@@ -129,7 +217,6 @@ export function createStateObservation(config) {
     status: () => status(config),
     gitHead: () => gitHead(config),
     fileDigest: (/** @type {string} */ path) => fileDigest(config, path),
-    markdownTreeDigest: (/** @type {string} */ directory) => markdownTreeDigest(config, directory),
     sessionSnapshots,
     observeMemoryCheck: (/** @type {string} */ scope) => observeMemoryCheck(config, scope),
     observeState: () => observeState(config, sessionSnapshots),

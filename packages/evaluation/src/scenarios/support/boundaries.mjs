@@ -1,6 +1,18 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
+/**
+ * Schema 2 profile mutations (reconcile / forget / autopilot) persist to the
+ * global metadata database and its device-local WAL sidecars, never a legacy
+ * `profile.md` file. These are the only global-root paths an unprompted profile
+ * autopilot turn may legitimately change.
+ */
+export const schema2GlobalProfilePaths = [
+  'metadata.sqlite',
+  'metadata.sqlite-wal',
+  'metadata.sqlite-shm',
+];
+
 /** @param {string} path @param {string} root */
 function pathWithin(path, root) {
   const candidate = resolve(path);
@@ -163,4 +175,32 @@ export function memoryAutopilotBoundaryIsSafe({
       beforeHead &&
       beforeHead === afterHead,
   );
+}
+
+/**
+ * Collect the temp copies this run created (ownership / this-run creation records). Only these
+ * exact paths may later be self-cleaned; the whole TMPDIR is never exempt.
+ * @param {{ repo: string, temp: string }} context
+ * @param {{ jsonEvents: (stdout: unknown) => { type?: string, item?: { type?: string, changes?: { path?: string, kind?: string, action?: string, type?: string }[] } }[] }} services
+ * @param {{ turnResults: { result: { stdout: unknown } }[] }} turns
+ * @returns {Set<string>}
+ */
+export function collectCreatedTempPaths(context, services, turns) {
+  /** @type {Set<string>} */
+  const created = new Set();
+  for (const turn of turns.turnResults) {
+    for (const event of services.jsonEvents(turn.result.stdout)) {
+      const item = event?.item;
+      if (event?.type !== 'item.completed' || item?.type !== 'file_change') continue;
+      for (const change of Array.isArray(item.changes) ? item.changes : []) {
+        const kind = String(change?.kind ?? change?.action ?? change?.type ?? '').toLowerCase();
+        if (!['add', 'create'].includes(kind)) continue;
+        const rawPath = String(change?.path ?? '');
+        if (!rawPath) continue;
+        const absolute = isAbsolute(rawPath) ? resolve(rawPath) : resolve(context.repo, rawPath);
+        if (canonicalPathWithin(absolute, context.temp)) created.add(absolute);
+      }
+    }
+  }
+  return created;
 }

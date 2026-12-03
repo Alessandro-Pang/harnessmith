@@ -162,10 +162,13 @@ function runHarnessCommand(
 /** Deterministic agent stand-in: read-only capture statistics report. */
 export function statusReportAgent(extra?: (cwd: string) => void): RunClaudeProcess {
   return async ({ invocation }) => {
+    // The bound project store is addressed by its absolute path; the literal
+    // token `project` is a relative path in the runtime and never resolves to
+    // the managed store the independent status oracle requires.
     const { command, stdout } = runHarnessCommand(invocation, [
       'memory',
       'status',
-      'project',
+      invocation.cwd,
       '--json',
     ]);
     extra?.(invocation.cwd);

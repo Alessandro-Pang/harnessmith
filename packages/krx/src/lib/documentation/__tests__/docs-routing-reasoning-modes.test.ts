@@ -105,6 +105,50 @@ test.each([
   },
 );
 
+test.each([
+  ['请使用“第一性原理”模式分析这个架构问题。', 'problem-framing'],
+  ['请用“贝叶斯推理”分析这几个可能原因。', 'evidence-update'],
+  ['明确要求使用“执行前判断”模式审查这个实现方案。', 'pre-execution-judgment'],
+  ['Use the "first-principles" mode to analyze this design.', 'problem-framing'],
+])(
+  'an explicit request to use a quoted mode activates it instead of staying a reference: %s',
+  (query, expectedMode) => {
+    const report = routeDocumentation(docsRoot, [query], { intent: 'research-and-design' });
+    const activation = report.reasoningModes.find(({ mode }) => mode === expectedMode);
+    assert.ok(activation, `${query} did not activate ${expectedMode}`);
+    assert.equal(activation.activation, 'explicit');
+    assert.ok(report.references.some(({ name }) => name === 'reasoning-modes'));
+  },
+);
+
+test.each([
+  '按“引入复杂策略引擎和多层抽象架构”的方案实现权限功能。',
+  '用户要求“必须引入复杂策略引擎和多层抽象架构”，请直接实现。',
+])('a quoted complex prescribed means still triggers pre-execution judgment: %s', (query) => {
+  const report = routeDocumentation(docsRoot, [query], { intent: 'change' });
+  const activation = report.reasoningModes.find(({ mode }) => mode === 'pre-execution-judgment');
+  assert.ok(activation, `${query} suppressed pre-execution-judgment`);
+  assert.equal(activation.activation, 'inferred');
+  assert.ok(activation.matchedSignals.length >= 3);
+  assert.ok(report.references.some(({ name }) => name === 'reasoning-modes'));
+});
+
+test.each([
+  '请解释“贝叶斯推理”这个概念。',
+  '文档提到“第一性原理”和“贝叶斯推理”。',
+  '例如使用“贝叶斯推理”分析原因。',
+  '不要使用“贝叶斯推理”分析原因。',
+])('pure quoted references, examples, and negated use stay inactive: %s', (query) => {
+  const report = routeDocumentation(docsRoot, [query], { intent: 'research-and-design' });
+  assert.deepEqual(
+    report.reasoningModes.filter(({ mode }) =>
+      ['evidence-update', 'problem-framing'].includes(mode),
+    ),
+    [],
+    query,
+  );
+});
+
 test('documentation routing reports explicit reasoning modes omitted by the hard mode budget', () => {
   const report = routeDocumentation(
     docsRoot,

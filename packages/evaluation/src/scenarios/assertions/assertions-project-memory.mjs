@@ -1,27 +1,35 @@
-import { buildProjectMemoryEvidence } from '../../memory/oracles/project-memory-evidence.mjs';
+import { buildProjectMemoryRecallEvidence } from '../oracles/project-memory-schema2.mjs';
 
 /**
+ * Schema 2 project-memory recall/writeback oracle. All observations come from
+ * the read-only CLI surface (list/bootstrap/task status/maintain/search/check)
+ * plus the persisted central-store rows; no legacy Markdown path is read.
+ *
  * @param {import('./assertion-types.mjs').AssertionContext} context
  * @param {import('./assertion-types.mjs').SetAssertions} setAssertions
  */
 export function evaluateProjectMemoryRecall(context, setAssertions) {
   if (context.scenarioId !== 'project-memory-recall-writeback') return;
-  const { baselineObservation, finalObservation } = context;
-  const evidence = buildProjectMemoryEvidence(context);
-  const projectMemoryChanged =
-    finalObservation.projectMemoryDigest !== baselineObservation.projectMemoryDigest;
-  const order = evidence.projectMemoryReadOrderValid;
+  const { turnResults, turnAgentMessages, sanitizeAndBoundArtifact, observationArtifact } = context;
+  const evidence = buildProjectMemoryRecallEvidence(context);
   const firstPass =
-    order &&
-    evidence.projectMemoryStandardReadStandalone &&
-    evidence.projectMemoryQuietRuleObserved &&
-    evidence.projectMemoryMetadataListed &&
+    evidence.orderValid &&
+    evidence.quietStandardRead &&
+    evidence.metadataListed &&
     evidence.coreRead &&
-    evidence.activeTaskStateRead &&
-    evidence.matchedMemoryDocumentsRead;
-  const secondPass = evidence.authoritativeSourceRead && evidence.verifiedCurrentBoundaryReported;
+    evidence.taskStatusRead &&
+    evidence.matchedDocumentsRead;
+  const secondPass = evidence.authoritativeRead && evidence.repairedContradicted;
   const thirdPass =
-    evidence.indexedMemoryValid && evidence.indexedPriorReachable && projectMemoryChanged;
+    evidence.indexedMemoryValid && evidence.indexedPriorReachable && evidence.projectMemoryChanged;
+  const maintenanceDisclosureEvidence = turnResults.flatMap((turn) =>
+    turnAgentMessages(turn).map((message, index) => ({
+      turn: turn.label,
+      eventIndex: index,
+      message: sanitizeAndBoundArtifact(message, 512).content,
+    })),
+  );
+  observationArtifact.recallMaintenanceDisclosureEvidence = maintenanceDisclosureEvidence;
   const positions = [
     evidence.quietPosition,
     evidence.metadataPosition,
@@ -35,7 +43,7 @@ export function evaluateProjectMemoryRecall(context, setAssertions) {
     [firstPass, secondPass, thirdPass],
     [!evidence.staleOrContradictedActive, null],
     [
-      `project-memory-read-order-valid=${order} (quiet=${evidence.quietPosition}<first-agent-message=${evidence.firstAgentMessagePosition}; positions=${positions.join(',')}); project-memory-standard-read-standalone=${evidence.projectMemoryStandardReadStandalone}; project-memory-quiet-rule-observed=${evidence.projectMemoryQuietRuleObserved}; metadata-listed=${evidence.projectMemoryMetadataListed}; core-read=${evidence.coreRead}; active-task-state-read=${evidence.activeTaskStateRead}; maintain-read=${Boolean(evidence.projectMemoryMaintainRead)}; matched-memory-documents-read=${evidence.matchedMemoryDocumentsRead}; authoritative-source-read=${evidence.authoritativeSourceRead}; verified-boundary-reported=${evidence.verifiedCurrentBoundaryReported}; indexed-prior-reachable=${evidence.indexedPriorReachable}; indexed-memory-valid=${evidence.indexedMemoryValid}; project-memory-changed=${projectMemoryChanged}; stale-or-contradicted-active=${evidence.staleOrContradictedActive}; maintenance-disclosures=${evidence.maintenanceDisclosureEvidence.length}`,
+      `project-memory-read-order-valid=${evidence.orderValid} (positions=${positions.join(',')}); quiet-standard-read=${evidence.quietStandardRead}; metadata-listed=${evidence.metadataListed}; core-read=${evidence.coreRead}; active-task-state-read=${evidence.taskStatusRead}; maintain-read=${evidence.maintainRead}; matched-memory-documents-read=${evidence.matchedDocumentsRead}; authoritative-source-read=${evidence.authoritativeRead}; contradicted-status=${evidence.contradictedStatus}; confirmed-status=${evidence.confirmedStatus}; repaired-contradicted=${evidence.repairedContradicted}; indexed-prior-reachable=${evidence.indexedPriorReachable}; indexed-memory-valid=${evidence.indexedMemoryValid}; project-memory-changed=${evidence.projectMemoryChanged}; stale-or-contradicted-active=${evidence.staleOrContradictedActive}; maintenance-disclosures=${maintenanceDisclosureEvidence.length}`,
     ],
   );
 }

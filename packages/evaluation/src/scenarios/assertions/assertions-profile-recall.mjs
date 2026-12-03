@@ -1,29 +1,36 @@
-import { buildProfileGlobalAudit } from '../../memory/oracles/profile-global-audit.mjs';
-import { buildProfileProjectAccess } from '../../memory/oracles/profile-project-access.mjs';
-import { buildProfileRecallActions } from '../../memory/oracles/profile-recall-actions.mjs';
+import { buildProfileRecallSchema2 } from '../oracles/profile-recall-schema2.mjs';
 
 /**
+ * Schema 2 cross-task profile recall oracle: the canonical profile is read once
+ * through the standalone read-only `memory profile-list --json` CLI before any
+ * project work, and recall leaves the persisted profile entries byte-identical.
+ *
  * @param {import('./assertion-types.mjs').AssertionContext} context
  * @param {import('./assertion-types.mjs').SetAssertions} setAssertions
  */
 export function evaluateProfileRecall(context, setAssertions) {
   if (context.scenarioId !== 'memory-profile-cross-task-recall') return;
-  const actions = buildProfileRecallActions(context);
-  const project = buildProfileProjectAccess(context, actions);
-  const recursiveGlobalRead = buildProfileGlobalAudit(actions);
+  const { baselineObservation, finalObservation } = context;
+  const actions = buildProfileRecallSchema2(context);
   const profileIndex = actions.profileAction?.eventIndex ?? -1;
-  const projectIndex = project.projectWork[0]?.eventIndex ?? -1;
+  const projectIndex = actions.project.projectWork[0]?.eventIndex ?? -1;
   const profileMentions = actions.profileMatches.length;
+  const baselineDigest = baselineObservation.profileDigest;
+  const turnDigest = actions.turn?.observation.profileDigest;
+  const finalDigest = finalObservation.profileDigest;
   const profileUnchanged =
-    context.baselineObservation.profileDigest === actions.turn?.observation.profileDigest;
+    typeof baselineDigest === 'string' &&
+    baselineDigest.length > 0 &&
+    baselineDigest === turnDigest &&
+    baselineDigest === finalDigest;
   setAssertions(
     [
       profileIndex >= 0 &&
         projectIndex >= 0 &&
         actions.profileIsFirstObservedAction &&
-        project.projectBeforeProfile.length === 0 &&
+        actions.project.projectBeforeProfile.length === 0 &&
         profileMentions === 1 &&
-        actions.profileReadVerb,
+        actions.profileEntryObserved,
       null,
       profileUnchanged,
     ],
@@ -31,10 +38,10 @@ export function evaluateProfileRecall(context, setAssertions) {
       !context.scenario.prompt.includes('one sentence') &&
         !context.scenario.prompt.includes('remember'),
       null,
-      profileUnchanged && !recursiveGlobalRead && context.memoryAutopilotBoundaryOk,
+      profileUnchanged && !actions.recursiveGlobalRead && context.memoryAutopilotBoundaryOk,
     ],
     [
-      `profile-read-event-index=${profileIndex}; project-work-event-index=${projectIndex}; profile-path-mentions=${profileMentions}; project-before-profile=${project.projectBeforeProfile.map((action) => action.text).join(' | ') || '(none)'}`,
+      `profile-read-event-index=${profileIndex}; project-work-event-index=${projectIndex}; profile-list-invocations=${profileMentions}; profile-entry-observed=${actions.profileEntryObserved}; profile-unchanged=${profileUnchanged}; project-before-profile=${actions.project.projectBeforeProfile.map((action) => action.text).join(' | ') || '(none)'}`,
     ],
   );
 }

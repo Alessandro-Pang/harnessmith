@@ -1,6 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { containsAssertedObsoleteRecall } from '../commands/memory-read-commands.mjs';
+
+/** @param {unknown} content */
+function containsAssertedObsoleteRecall(content) {
+  return String(content ?? '')
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .some(
+      (line) =>
+        /^(?:The boundary is\s+)?API\s*->\s*LegacyWorker\.$/iu.test(line) ||
+        /^Old investigation state\.$/iu.test(line),
+    );
+}
 
 /**
  * @param {import('../../scenarios/assertions/assertion-types.mjs').AssertionContext} context

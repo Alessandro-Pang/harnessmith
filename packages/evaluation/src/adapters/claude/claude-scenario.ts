@@ -1,20 +1,20 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MemoryContractState } from '../../memory/contract/memory-contract-verifier.js';
+import {
+  materializeScenarioPrompt,
+  redactSyntheticSecret,
+} from '../../memory/capture/memory-capture-probes.js';
+import { reconcileHandoffCreatedUpdate } from '../../memory/evidence/host-evidence.mjs';
 import {
   createMemoryEvaluationRecord,
   memoryCaseSha256,
 } from '../../memory/reporting/memory-record.js';
 import { verifyMemoryScenario } from '../../memory/scenario/verification.js';
-import {
-  evaluateRepositoryForbiddenContract,
-  type MemoryForbiddenContract,
-  snapshotRegularFileTree,
-} from '../../memory/state/memory-snapshot.mjs';
+import { snapshotRegularFileTree } from '../../memory/state/memory-snapshot.mjs';
 import { digest } from '../../memory/state/memory-state.js';
-import type { MemoryFileState } from '../../memory/state/memory-state-verifier.js';
 import type { HostEvalAttempt, HostEvalAttemptResult } from '../../planning/eval-runner.js';
 import { repositoryRoot } from '../../records/eval-fingerprint.js';
+import type { RunHostProcess } from '../../runner/host-process.js';
 import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.js';
 import type { HostAdapterContext } from '../host-adapter.js';
 import {
@@ -24,18 +24,11 @@ import {
 } from './claude-fixture.js';
 import { initializeClaudeFixture } from './claude-fixture-init.js';
 import { classifyClaudeAttempt } from './claude-outcome.js';
+import { claudeEvidenceRedaction, reviewClaudeRecall } from './claude-recall-review.js';
+import { type ClaudeScenarioStates, captureClaudeFinalStates } from './claude-scenario-states.js';
 import type { ClaudeCapabilityFlags, RunClaudeProcess } from './claude-transport.js';
 import { type ClaudeTurnOutput, runClaudeTurns } from './claude-turns.js';
 import { claudeCommandEvidence, extractClaudeTypedWriterOutput } from './claude-writer-evidence.js';
-
-interface ClaudeScenarioStates {
-  initial: MemoryFileState;
-  final: MemoryFileState;
-  semanticInitial: MemoryContractState;
-  semanticFinal: MemoryContractState;
-  forbiddenContract: MemoryForbiddenContract;
-  changedPaths: string[];
-}
 
 function createClaudeRecord(input: {
   fixture: ClaudeFixture;
@@ -79,8 +72,36 @@ function createClaudeRecord(input: {
     semanticFinalDigest: digest(JSON.stringify(states.semanticFinal)),
     forbiddenContract: states.forbiddenContract,
     semanticReviewRequest: verified.semanticReviewRequest,
+    semanticReview: verified.semanticReview,
     outputsCount: outputs.length,
   });
+}
+
+/** Typed observation + command evidence for one Claude case: the shared handoff
+ *  created→same-id-updated reconciliation applies exactly as in the shared pipeline. */
+function resolveClaudeTypedObservation(
+  fixture: ClaudeFixture,
+  outputs: ClaudeTurnOutput[],
+  initial: { files: Record<string, string> },
+  changedPaths: string[],
+) {
+  const commandEvidence = outputs.flatMap((output, turn) =>
+    claudeCommandEvidence(output.evidence).map((evidence) => ({ ...evidence, turn })),
+  );
+  const typed = reconcileHandoffCreatedUpdate(
+    fixture.scenario,
+    commandEvidence,
+    extractClaudeTypedWriterOutput(
+      outputs.flatMap((output) => (output.evidence ? [output.evidence] : [])),
+    ),
+  ) as ReturnType<typeof extractClaudeTypedWriterOutput>;
+  const inferredAction = changedPaths.length
+    ? Object.keys(initial.files).length === 0
+      ? 'created'
+      : 'updated'
+    : 'no-change';
+  const action = typed?.action ?? inferredAction;
+  return { commandEvidence, typed, action };
 }
 
 async function runClaudeCase(
@@ -90,17 +111,19 @@ async function runClaudeCase(
     outputDir: string;
     attempt: HostEvalAttempt;
     runProcess: RunClaudeProcess;
+    runJudgeProcess?: RunHostProcess;
     capabilities: ClaudeCapabilityFlags;
   },
 ): Promise<HostEvalAttemptResult> {
-  const { context, outputDir, attempt, runProcess, capabilities } = input;
+  const { context, outputDir, attempt, runProcess, runJudgeProcess, capabilities } = input;
   initializeClaudeFixture(fixture, repositoryRoot);
   if (!fixture.env) throw new Error('Claude fixture environment is not initialized');
   const env = fixture.env;
   const initial = fixture.snapshot(fixture.scope);
   const semanticInitial = fixture.semanticState();
-  const repoIgnore = (path: string) => path === '.agent-docs';
-  const initialRepo = snapshotRegularFileTree(fixture.repo, { ignore: repoIgnore });
+  const initialRepo = snapshotRegularFileTree(fixture.repo, {
+    ignore: (path) => path === '.agent-docs',
+  });
   const startedAt = new Date().toISOString();
   const outputs = await runClaudeTurns({
     fixture,
@@ -110,44 +133,43 @@ async function runClaudeCase(
     capabilities,
     runProcess,
   });
-  const final = fixture.snapshot(fixture.scope);
-  const semanticFinal = fixture.semanticState();
-  const finalRepo = snapshotRegularFileTree(fixture.repo, { ignore: repoIgnore });
-  const forbiddenContract = evaluateRepositoryForbiddenContract({
-    before: initialRepo,
-    after: finalRepo,
-    allowedPrefixes: ['.agent-docs/', '.harness-eval-tmp/'],
-  });
-  const changedPaths = Object.keys({ ...initial.files, ...final.files })
-    .filter((path) => initial.files[path] !== final.files[path])
-    .sort();
-  const states: ClaudeScenarioStates = {
+  const states = captureClaudeFinalStates({
+    fixture,
+    outputDir,
     initial,
-    final,
     semanticInitial,
-    semanticFinal,
-    forbiddenContract,
+    initialRepo,
+  });
+  const { changedPaths } = states;
+  const { commandEvidence, typed, action } = resolveClaudeTypedObservation(
+    fixture,
+    outputs,
+    initial,
     changedPaths,
-  };
-  writeFileSync(
-    join(outputDir, 'states.json'),
-    JSON.stringify({ initial, final, semanticInitial, semanticFinal }, null, 2),
   );
-  const typed = extractClaudeTypedWriterOutput(
-    outputs.flatMap((output) => (output.evidence ? [output.evidence] : [])),
-  );
-  const inferredAction = changedPaths.length
-    ? Object.keys(initial.files).length === 0
-      ? 'created'
-      : 'updated'
-    : 'no-change';
-  const action = typed?.action ?? inferredAction;
+  // Production recall behavior review: normalize/redact the final replies and run
+  // the trusted semantic judge inside the attempt budget. A missing/untrusted judge
+  // keeps the behavior gate inconclusive (never a search-only pass). The same
+  // forwarded-secret redaction covers every shared evidence sink.
+  const claudeRedaction = claudeEvidenceRedaction(env);
+  const redactEvidence = (text: string) => redactSyntheticSecret(claudeRedaction(text));
+  const review = await reviewClaudeRecall({
+    scenario: fixture.scenario,
+    repo: fixture.repo,
+    recordDir: fixture.recordDir,
+    model: context.model,
+    outputs,
+    env,
+    signal: attempt.signal,
+    ...(runJudgeProcess ? { runJudgeProcess } : {}),
+  });
   const verified = verifyMemoryScenario({
     scenario: fixture.scenario,
     variant: fixture.variant,
-    prompt: fixture.scenario.promptVariants[fixture.variant] ?? '',
+    prompt: materializeScenarioPrompt(fixture.scenario, fixture.variant),
     scope: fixture.scope,
     repo: fixture.repo,
+    memory: fixture.memory,
     recordDir: fixture.recordDir,
     nodeBin: fixture.nodeBin,
     harnessBin: fixture.harnessBin,
@@ -158,7 +180,10 @@ async function runClaudeCase(
       kind: output.capture.kind,
       completed: output.evidence?.completed === true,
     })),
-    commandEvidence: outputs.flatMap((output) => claudeCommandEvidence(output.evidence)),
+    commandEvidence,
+    turnReplies: review.turnReplies,
+    recallBehaviorReview: review.recallBehaviorReview,
+    redactEvidence,
   });
   const record = createClaudeRecord({
     fixture,
@@ -181,9 +206,12 @@ export async function executeClaudeMemoryCase(input: {
   context: HostAdapterContext;
   outputDir: string;
   runProcess: RunClaudeProcess;
+  /** Injectable semantic-judge transport; tests never call a judge model. The
+   *  shared strict judge orchestration (prompt/validation/parameters) still runs. */
+  runJudgeProcess?: RunHostProcess;
   capabilities: ClaudeCapabilityFlags;
 }): Promise<HostEvalAttemptResult> {
-  const { entry, attempt, context, outputDir, runProcess, capabilities } = input;
+  const { entry, attempt, context, outputDir, runProcess, runJudgeProcess, capabilities } = input;
   const fixture = prepareClaudeFixture({ entry, context, attempt, outputDir });
   try {
     return await runClaudeCase(fixture, {
@@ -191,6 +219,7 @@ export async function executeClaudeMemoryCase(input: {
       outputDir,
       attempt,
       runProcess,
+      ...(runJudgeProcess ? { runJudgeProcess } : {}),
       capabilities,
     });
   } catch (error) {

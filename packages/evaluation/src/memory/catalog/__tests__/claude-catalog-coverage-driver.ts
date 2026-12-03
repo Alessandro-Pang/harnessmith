@@ -52,6 +52,25 @@ assert.deepEqual(full.stateContract, {
   deterministic: true,
 });
 
+// --- expectedKeys happy path (complete expected-key set, profile-create) ----
+const withExpectedKeys = readMemoryScenario(
+  catalog(
+    scenario({
+      stateContract: {
+        kind: 'profile-create',
+        deterministic: true,
+        expectedKeys: ['engineering.module-boundary', 'communication.status-summary'],
+      },
+    }),
+  ),
+  'case-a',
+);
+assert.deepEqual(withExpectedKeys.stateContract, {
+  kind: 'profile-create',
+  deterministic: true,
+  expectedKeys: ['engineering.module-boundary', 'communication.status-summary'],
+});
+
 // --- minimal happy path (no optional fields) -------------------------------
 const minimal = readMemoryScenario(catalog(scenario({ expectedAction: 'none' })), 'case-a');
 assert.equal(minimal.expectedAction, 'none');
@@ -192,5 +211,28 @@ assert.throws(
     ),
   /Invalid Memory scenario contract deterministic flag/u,
 );
+
+// --- expectedKeys fail-closed validation ------------------------------------
+const expectedKeysBad: Array<{ kind: string; expectedKeys: unknown }> = [
+  // Only profile-create may declare an expected-key set.
+  { kind: 'profile-update', expectedKeys: ['engineering.module-boundary'] },
+  { kind: 'no-write', expectedKeys: ['engineering.module-boundary'] },
+  // Non-array, empty, non-string, empty-string and duplicate sets fail closed.
+  { kind: 'profile-create', expectedKeys: 'engineering.module-boundary' },
+  { kind: 'profile-create', expectedKeys: [] },
+  { kind: 'profile-create', expectedKeys: [4] },
+  { kind: 'profile-create', expectedKeys: [''] },
+  {
+    kind: 'profile-create',
+    expectedKeys: ['engineering.module-boundary', 'engineering.module-boundary'],
+  },
+];
+for (const contract of expectedKeysBad) {
+  assert.throws(
+    () => readMemoryScenario(catalog(scenario({ stateContract: contract })), 'case-a'),
+    /Invalid Memory scenario contract expectedKeys/u,
+    JSON.stringify(contract),
+  );
+}
 
 process.stdout.write('OK claude-catalog-coverage\n');

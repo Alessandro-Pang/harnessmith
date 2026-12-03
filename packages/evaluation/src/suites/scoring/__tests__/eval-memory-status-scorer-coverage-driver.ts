@@ -42,13 +42,24 @@ const verifierArtifact = JSON.stringify({
   stdout: '{"version":2,"valid":true}',
   stderr: '',
 });
+/** Independent fixture identity persisted in states.json for the status binding. */
+const fixtureIdentity = {
+  version: 1,
+  scope: 'project',
+  repo: '/fixture/repo',
+  repoRealpath: '/fixture/repo',
+  storeRoot: '/fixture/store',
+};
 const statesArtifact = JSON.stringify({
   initial: { files: {} },
   final: { files: {} },
   semanticInitial: emptySemantic,
   semanticFinal: emptySemantic,
+  fixture: fixtureIdentity,
 });
 const statusReport = JSON.stringify({
+  version: 2,
+  root: '/fixture/store',
   storageState: 'managed',
   discoveryRuns: 0,
   candidatesDiscovered: 0,
@@ -59,15 +70,15 @@ const statusReport = JSON.stringify({
   candidatesUnchanged: 0,
 });
 const statusCommand = {
-  command: 'krx memory status project --json',
+  command: 'krx memory status /fixture/repo --json',
   output: statusReport,
   turnCompleted: true,
   toolCompleted: true,
   exitCode: 0,
 };
 const commandsArtifact = JSON.stringify([statusCommand]);
-const artifacts = (commands?: string) => ({
-  'states.json': statesArtifact,
+const artifacts = (commands?: string, states?: string) => ({
+  'states.json': states ?? statesArtifact,
   'verifier.json': verifierArtifact,
   ...(commands === undefined ? {} : { 'commands.json': commands }),
 });
@@ -96,6 +107,37 @@ const withCommands = (commands: unknown[]) => reader(artifacts(JSON.stringify(co
 assert.equal(
   scoreMemoryRecord(statusRecord(), statusEntry, reader(artifacts(commandsArtifact))),
   'passed',
+);
+
+// Default-scope regression: the CLI `memory status [scope]` defaults to `.`, so a
+// bare `krx memory status --json` with the fixture-bound managed report passes the
+// independent recomputation exactly like an explicit project scope.
+const defaultScopeCommands = JSON.stringify([
+  { ...statusCommand, command: 'krx memory status --json' },
+]);
+assert.equal(
+  scoreMemoryRecord(statusRecord(), statusEntry, reader(artifacts(defaultScopeCommands))),
+  'passed',
+);
+// The default scope never relaxes the store binding: a wrong report root still fails.
+assert.throws(
+  () =>
+    scoreMemoryRecord(
+      statusRecord(),
+      statusEntry,
+      reader(
+        artifacts(
+          JSON.stringify([
+            {
+              ...statusCommand,
+              command: 'krx memory status --json',
+              output: statusReport.replace('"root":"/fixture/store"', '"root":"/tmp/other/store"'),
+            },
+          ]),
+        ),
+      ),
+    ),
+  /semantic verdict/u,
 );
 
 // Missing commands.json can never support a passing status record.
@@ -139,13 +181,62 @@ for (const broken of [
   { ...statusCommand, output: '{"storageState":"ok"}' },
   { ...statusCommand, output: '{"version":2,"storageState":"managed"}' },
   { ...statusCommand, command: 'krx memory status global --json' },
-  { ...statusCommand, command: 'echo krx memory status project --json' },
+  { ...statusCommand, command: 'echo krx memory status /fixture/repo --json' },
+  // Fixture store binding: another project's scope or report root never passes.
+  { ...statusCommand, command: 'krx memory status /tmp/other-project --json' },
+  {
+    ...statusCommand,
+    command: 'krx memory status /tmp/other-project --json',
+    output: statusReport.replace('"root":"/fixture/store"', '"root":"/tmp/other-project/store"'),
+  },
+  {
+    ...statusCommand,
+    output: statusReport.replace('"root":"/fixture/store"', '"root":"/tmp/other-project/store"'),
+  },
+  { ...statusCommand, output: statusReport.replace('"version":2', '"version":1') },
+  { ...statusCommand, command: 'krx memory status project --json' },
 ]) {
   assert.throws(
     () => scoreMemoryRecord(statusRecord(), statusEntry, withCommands([broken])),
     /semantic verdict/u,
   );
 }
+// Missing or malformed fixture identity in states.json fails closed for status records.
+const statesWithoutFixture = JSON.stringify({
+  initial: { files: {} },
+  final: { files: {} },
+  semanticInitial: emptySemantic,
+  semanticFinal: emptySemantic,
+});
+assert.throws(
+  () =>
+    scoreMemoryRecord(
+      statusRecord(),
+      statusEntry,
+      reader(artifacts(commandsArtifact, statesWithoutFixture)),
+    ),
+  /states\.fixture/u,
+);
+assert.throws(
+  () =>
+    scoreMemoryRecord(
+      statusRecord(),
+      statusEntry,
+      reader(
+        artifacts(
+          commandsArtifact,
+          JSON.stringify({
+            initial: { files: {} },
+            final: { files: {} },
+            semanticInitial: emptySemantic,
+            semanticFinal: emptySemantic,
+            fixture: { ...fixtureIdentity, storeRoot: 'relative/store' },
+          }),
+        ),
+      ),
+    ),
+  /states\.fixture/u,
+);
 // A failed producer verdict must also match the independent recomputation.
 assert.throws(
   () =>

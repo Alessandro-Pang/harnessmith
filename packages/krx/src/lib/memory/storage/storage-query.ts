@@ -17,46 +17,142 @@ import type { DocumentRow } from './storage-rows.js';
  * - cache/index keys include namespace, root kind, disclosure and relevance
  *   policy so isolation survives caching.
  */
+export interface DocumentKeyset {
+  updatedAt: string;
+  memoryId: string;
+}
+
 export interface DocumentQueryOptions {
   /** Authorized namespaces; an explicit empty set returns no candidates. */
   namespaces: readonly MemoryNamespace[];
   disclosures?: readonly MemoryDisclosure[];
   statuses?: readonly MemoryDocumentStatus[];
+  semanticDigest?: string;
   limit?: number;
+  /** Keyset cursor: only rows strictly after (updated_at DESC, memory_id) this point. */
+  after?: DocumentKeyset;
 }
 
-export function queryDocumentRows(
-  db: SqliteConnection,
-  {
-    namespaces,
-    disclosures = ['project', 'shared'],
-    statuses,
-    limit = storageQueryRowLimit,
-  }: DocumentQueryOptions,
-): DocumentRow[] {
-  if (namespaces.length === 0 || disclosures.length === 0) return [];
-  if (!Number.isInteger(limit) || limit < 1 || limit > storageQueryRowLimit) {
-    throw new Error(`Invalid storage query limit: ${limit}`);
-  }
+function documentFilter({
+  namespaces,
+  disclosures = ['project', 'shared'],
+  statuses,
+  semanticDigest,
+  after,
+}: DocumentQueryOptions): { clause: string; params: Array<string | number> } {
   const conditions = [
     `namespace IN (${namespaces.map(() => '?').join(', ')})`,
     `disclosure IN (${disclosures.map(() => '?').join(', ')})`,
     // `shared` disclosure is only legal on the global shared namespace.
     `(disclosure <> 'shared' OR namespace = 'global:shared')`,
+    ...(semanticDigest === undefined ? [] : [`semantic_digest = ?`]),
   ];
   const params: Array<string | number> = [...namespaces, ...disclosures];
+  if (semanticDigest !== undefined) params.push(semanticDigest);
   if (statuses && statuses.length > 0) {
     conditions.push(`status IN (${statuses.map(() => '?').join(', ')})`);
     params.push(...statuses);
   }
+  if (after) {
+    conditions.push(`(updated_at < ? OR (updated_at = ? AND memory_id > ?))`);
+    params.push(after.updatedAt, after.updatedAt, after.memoryId);
+  }
+  return { clause: conditions.join(' AND '), params };
+}
+
+export function queryDocumentRows(
+  db: SqliteConnection,
+  options: DocumentQueryOptions,
+): DocumentRow[] {
+  const { namespaces, disclosures = ['project', 'shared'], limit = storageQueryRowLimit } = options;
+  if (namespaces.length === 0 || disclosures.length === 0) return [];
+  if (!Number.isInteger(limit) || limit < 1 || limit > storageQueryRowLimit) {
+    throw new Error(`Invalid storage query limit: ${limit}`);
+  }
+  const { clause, params } = documentFilter(options);
   params.push(limit);
   return boundedAll<DocumentRow>(
     db,
-    `SELECT * FROM memory_documents WHERE ${conditions.join(' AND ')}
+    `SELECT * FROM memory_documents WHERE ${clause}
      ORDER BY updated_at DESC, memory_id LIMIT ?`,
     params,
     limit,
   );
+}
+
+/** Bounded total for the same namespace/disclosure/keyset filter used by list pagination. */
+function countDocumentRows(db: SqliteConnection, options: DocumentQueryOptions): number {
+  const { namespaces, disclosures = ['project', 'shared'] } = options;
+  if (namespaces.length === 0 || disclosures.length === 0) return 0;
+  const { clause, params } = documentFilter(options);
+  const row = db
+    .prepare(`SELECT COUNT(*) AS total FROM memory_documents WHERE ${clause}`)
+    .get(...params) as { total: number } | undefined;
+  return row?.total ?? 0;
+}
+
+/** Opaque keyset cursor for `memory list` pagination. */
+function encodeDocumentCursor(keyset: DocumentKeyset): string {
+  return Buffer.from(JSON.stringify(keyset), 'utf8').toString('base64url');
+}
+
+export function decodeDocumentCursor(cursor: string): DocumentKeyset {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+  } catch {
+    throw new Error('Invalid memory list cursor');
+  }
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    typeof (parsed as DocumentKeyset).updatedAt !== 'string' ||
+    typeof (parsed as DocumentKeyset).memoryId !== 'string'
+  ) {
+    throw new Error('Invalid memory list cursor');
+  }
+  const { updatedAt, memoryId } = parsed as DocumentKeyset;
+  return { updatedAt, memoryId };
+}
+
+interface DocumentListItem {
+  path: string;
+  kind: string;
+  status: string;
+  updated: string;
+  title: string;
+}
+
+export interface DocumentPage {
+  documents: DocumentListItem[];
+  total: number;
+  truncated: boolean;
+  nextCursor: string | null;
+}
+
+/** One bounded list page with an explicit total/truncation contract (no silent cut). */
+export function queryDocumentPage(
+  db: SqliteConnection,
+  options: DocumentQueryOptions,
+): DocumentPage {
+  const rows = queryDocumentRows(db, options);
+  const last = rows[rows.length - 1];
+  const keyset =
+    last === undefined ? undefined : { updatedAt: last.updated_at, memoryId: last.memory_id };
+  const truncated =
+    keyset !== undefined && countDocumentRows(db, { ...options, after: keyset }) > 0;
+  return {
+    documents: rows.map((row) => ({
+      path: row.body_path,
+      kind: row.kind,
+      status: row.status,
+      updated: row.updated_at,
+      title: row.title,
+    })),
+    total: countDocumentRows(db, options),
+    truncated,
+    nextCursor: truncated && keyset !== undefined ? encodeDocumentCursor(keyset) : null,
+  };
 }
 
 const statusRank: Record<MemoryDocumentStatus, number> = {

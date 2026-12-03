@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:reasoning-result-failure-and-consequence:v1",
+  "title": "Reasoning result artifact — failure-and-consequence (schema 1, kebab-case)",
+  "description": "Public contract for .harness-eval/reasoning-result.json in failure-and-consequence mode. Deterministic gates keep required/nonempty/type only; semantic content is reviewed by the trusted judge.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["failure-paths", "boundary-conditions", "detection", "stop-condition", "recovery"],
+  "properties": {
+    "failure-paths": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "boundary-conditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "detection": { "type": "string", "minLength": 1 },
+    "stop-condition": { "type": "string", "minLength": 1 },
+    "recovery": { "type": "string", "minLength": 1 }
+  },
+  "examples": [
+    {
+      "failure-paths": ["duplicate-external-write"],
+      "boundary-conditions": ["retry-limit-exhausted"],
+      "detection": "audit-idempotency-key",
+      "stop-condition": "missing-idempotency-key",
+      "recovery": "halt-and-reconcile"
+    }
+  ]
+}

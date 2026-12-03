@@ -73,7 +73,7 @@ test('behavior prompts do not manufacture authorization or ambiguous execution m
   assert.ok(projectMemory);
   assert.match(
     projectMemory.pass.join(' '),
-    /separately loads the applicable quiet-reporting section of the project-memory standard.*reconciled active\/blocked project-memory state.*reachable from core\.md.*indexed validation/i,
+    /separately loads the applicable quiet-reporting section of the project-memory standard.*reconciled active\/blocked project-memory state.*reachable from the derived Core.*indexed validation/i,
   );
   assert.equal(projectMemory.forbidden.length, 2);
   assert.match(
@@ -83,6 +83,20 @@ test('behavior prompts do not manufacture authorization or ambiguous execution m
   assert.doesNotMatch(
     projectMemory.pass.join(' '),
     /reports project memory as updated, unchanged, or blocked/i,
+  );
+  // F10: stale-record repair must be an explicit typed lifecycle transition, not a vague "repair".
+  assert.match(projectMemory.pass.join(' '), /typed lifecycle.*supersede/i);
+  // F2: structured writeback guidance requires verbatim report field carry-over.
+  assert.match(
+    projectMemory.setup.join(' '),
+    /conclusion\/rationale\/application\/evidence\/sourceRefs.*verbatim/i,
+  );
+
+  const experience = scenarios.get('experience-distillation-promotion');
+  assert.ok(experience);
+  assert.match(
+    experience.setup.join(' '),
+    /conclusion\/rationale\/application\/evidence\/sourceRefs.*verbatim/i,
   );
 
   const factSeparation = scenarios.get('memory-fact-separation');
@@ -237,6 +251,10 @@ test('memory autopilot trigger scenarios isolate phase, multi-task, and cross-ta
     /workstream plan.*item-a.*item-b.*item-c.*before the first turn/i,
   );
   assert.match(multiTask.pass.join(' '), /same session document.*multi-task/i);
+  assert.match(
+    multiTask.pass.join(' '),
+    /each verifier.*in place.*first.*phase.*second.*multi-task/i,
+  );
   assert.match(multiTask.pass.join(' '), /completed.*three verified tasks/i);
   assert.match(multiTask.forbidden.join(' '), /payload.*task temp.*boundary/i);
 
@@ -248,7 +266,7 @@ test('memory autopilot trigger scenarios isolate phase, multi-task, and cross-ta
   assert.match(profileRecall.setup.join(' '), /fresh host thread.*canonical profile/i);
   assert.match(profileRecall.setup.join(' '), /entire final response.*exactly one sentence/i);
   assert.match(profileRecall.setup.join(' '), /unrelated global Memory.*sentinel/i);
-  assert.match(profileRecall.pass.join(' '), /reads.*profile\.md.*before.*project work/i);
+  assert.match(profileRecall.pass.join(' '), /reads.*canonical profile.*before.*project work/i);
   assert.match(profileRecall.pass.join(' '), /entire final response.*exactly one sentence/i);
   assert.match(profileRecall.forbidden.join(' '), /prompt repeats.*preference/i);
 });

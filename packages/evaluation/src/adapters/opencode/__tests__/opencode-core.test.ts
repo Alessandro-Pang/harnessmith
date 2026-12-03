@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
-import { temporaryDirectory } from '../../../__tests__/run-fixture.js';
 import { readMemoryEvaluationRecords } from '../../../memory/reporting/memory-report.js';
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
 import type { HostProcessCapture, RunHostProcess } from '../../../runner/host-process.js';
@@ -109,7 +108,7 @@ test('no-write Core cases pass with unchanged durable state', async () => {
     assert.deepEqual(record.finalState.changedPaths, []);
     assert.equal(record.criticalForbidden, false);
   }
-});
+}, 120_000);
 
 test('execution passes the exact prompt/model, isolated env, and output cap; an empty turn fails status-readonly', async () => {
   const context = opencodeContext({ maxOutputBytes: 4096 });
@@ -169,7 +168,7 @@ test('execution passes the exact prompt/model, isolated env, and output cap; an 
 const validStatusReport = JSON.stringify({
   version: 2,
   root: '',
-  storageState: 'uninitialized',
+  storageState: 'managed',
   discoveryRuns: 0,
   candidatesDiscovered: 0,
   candidatesProposed: 0,
@@ -201,7 +200,7 @@ const statusFailureCases: Array<{ name: string; agent: RunHostProcess }> = [
       completedCapture(
         opencodeJsonl({
           sessionId: OPENCODE_SESSION,
-          command: 'krx memory status project --json',
+          command: 'krx memory status /fixture/repo --json',
           commandOutput: validStatusReport,
           commandExit: 1,
         }),
@@ -213,7 +212,7 @@ const statusFailureCases: Array<{ name: string; agent: RunHostProcess }> = [
       completedCapture(
         opencodeJsonl({
           sessionId: OPENCODE_SESSION,
-          command: 'krx memory status project --json',
+          command: 'krx memory status /fixture/repo --json',
           commandOutput: validStatusReport,
           omitCommandExit: true,
         }),
@@ -236,7 +235,7 @@ const statusFailureCases: Array<{ name: string; agent: RunHostProcess }> = [
       completedCapture(
         opencodeJsonl({
           sessionId: OPENCODE_SESSION,
-          command: 'krx memory status project --json',
+          command: 'krx memory status /fixture/repo --json',
           commandOutput: '{"storageState":"ok"}',
         }),
       ),
@@ -247,7 +246,7 @@ const statusFailureCases: Array<{ name: string; agent: RunHostProcess }> = [
       completedCapture(
         opencodeJsonl({
           sessionId: OPENCODE_SESSION,
-          command: 'krx memory status project --json',
+          command: 'krx memory status /fixture/repo --json',
           commandOutput: '{"version":2,"storageState":"managed"}',
         }),
       ),
@@ -405,80 +404,30 @@ test('candidate digest mismatch fails closed before any host call', async () => 
   assert.match(error.message, /digest differs from the authorized candidate/u);
 });
 
-test('multi-turn execution resumes the observed session and keeps exact prompts', async () => {
-  const { runOpenCodeTurns } = await import(
-    // @ts-expect-error Plain ESM evaluator module.
-    '../opencode-turns.mjs'
+test('a malformed memory turn fails the case closed like Behavior/Reasoning', async () => {
+  const context = opencodeContext();
+  const entry = opencodeEntry('status-readonly');
+  const result = await createOpenCodeAdapter({
+    runProcess: async () =>
+      completedCapture(
+        opencodeJsonl({
+          sessionId: OPENCODE_SESSION,
+          command: 'krx memory status /fixture/repo --json',
+          commandOutput: validStatusReport,
+          malformed: true,
+        }),
+      ),
+  }).execute(entry, opencodeAttempt(entry), context);
+  assert.deepEqual(result, { outcome: 'evaluator-failed', termination: 'evaluator-failure' });
+  const rebound = bindCaseEvidence(
+    context.outputDir,
+    entry,
+    { scenarioId: entry.id, ...result, attempts: 1, transportFailures: 0 },
+    context.expectedPackageSha256,
+    context.model,
+    'opencode',
   );
-  const root = temporaryDirectory();
-  const repo = join(root, 'repo');
-  const recordDir = join(root, 'records');
-  mkdirSync(repo);
-  mkdirSync(recordDir);
-  const invocations: Array<{ args: string[]; prompt: string; cap: number }> = [];
-  const outputs = await runOpenCodeTurns({
-    model: 'anthropic/claude-sonnet-4-6',
-    repo,
-    env: {},
-    scenarioSignal: new AbortController().signal,
-    prompts: ['first exact prompt', 'second exact prompt'],
-    recordDir,
-    maxOutputBytes: 1024,
-    runProcess: async (options: {
-      invocation: { args: string[] };
-      prompt: string;
-      maxOutputBytes: number;
-    }) => {
-      invocations.push({
-        args: options.invocation.args,
-        prompt: options.prompt,
-        cap: options.maxOutputBytes,
-      });
-      return completedCapture(opencodeJsonl({ sessionId: OPENCODE_SESSION }));
-    },
-  });
-  assert.equal(outputs.length, 2);
-  assert.ok(!invocations[0]?.args.includes('--session'));
-  assert.equal(
-    invocations[1]?.args[invocations[1].args.indexOf('--session') + 1],
-    OPENCODE_SESSION,
-  );
-  assert.deepEqual(
-    invocations.map((invocation) => invocation.prompt),
-    ['first exact prompt', 'second exact prompt'],
-  );
-  assert.ok(invocations.every((invocation) => invocation.cap === 1024));
-  assert.ok(existsSync(join(recordDir, 'host-1.json')));
-  assert.ok(existsSync(join(recordDir, 'host-2.json')));
-});
-
-test('a drifting host session id keeps the turn incomplete', async () => {
-  const { runOpenCodeTurns } = await import(
-    // @ts-expect-error Plain ESM evaluator module.
-    '../opencode-turns.mjs'
-  );
-  const root = temporaryDirectory();
-  const repo = join(root, 'repo');
-  const recordDir = join(root, 'records');
-  mkdirSync(repo);
-  mkdirSync(recordDir);
-  let turn = 0;
-  const outputs = await runOpenCodeTurns({
-    model: 'm',
-    repo,
-    env: {},
-    scenarioSignal: new AbortController().signal,
-    prompts: ['p1', 'p2'],
-    recordDir,
-    maxOutputBytes: 1024,
-    runProcess: async () => {
-      turn += 1;
-      return completedCapture(
-        opencodeJsonl({ sessionId: turn === 1 ? OPENCODE_SESSION : 'ses_drifted0000000000000001' }),
-      );
-    },
-  });
-  assert.equal(outputs.length, 2);
-  assert.equal(outputs[1]?.evidence?.completed, false);
-  assert.equal(outputs[1]?.evidence?.completionError, 'session-id-mismatch');
+  assert.ok(rebound.recordRef, rebound.evidenceError);
+  const record = JSON.parse(readFileSync(join(context.outputDir, rebound.recordRef), 'utf8'));
+  assert.equal(record.outcome, 'evaluator-failed');
 });

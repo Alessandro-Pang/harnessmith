@@ -123,6 +123,19 @@ test('validator accepts a maintainer-attested record structure with verifiable l
   assert.match(result.stdout, /Validated 1 maintainer-attested host evaluation record structure/);
 });
 
+test('validator accepts the supported four-hour matrix budget', () => {
+  const runsDirectory = temporaryDirectory();
+  const path = writeRun(runsDirectory);
+  const record = JSON.parse(readFileSync(path, 'utf8'));
+  record.execution.matrixBudgetMs = 4 * 60 * 60 * 1000;
+  writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
+
+  const result = run(['validate', '--runs-dir', runsDirectory]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Validated 1 maintainer-attested host evaluation record structure/);
+});
+
 test('validator accepts an explicit local evidence directory from the environment', () => {
   const runsDirectory = temporaryDirectory();
   writeRun(runsDirectory);

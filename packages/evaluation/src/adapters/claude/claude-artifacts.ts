@@ -47,6 +47,38 @@ function suffixWithinBytes(value: string, budget: number): string {
   return value.slice(value.length - low);
 }
 
+/**
+ * Exact secret values forwarded into a Claude child environment (the explicit
+ * `ANTHROPIC_API_KEY` auth passthrough). Values are never persisted to evidence;
+ * every capture/evidence sink redacts them before bytes are saved.
+ */
+export function forwardedClaudeSecrets(env: NodeJS.ProcessEnv): string[] {
+  const value = env.ANTHROPIC_API_KEY;
+  return typeof value === 'string' && value.length > 0 ? [value] : [];
+}
+
+/**
+ * Replace every literal occurrence of each forwarded secret value at every JSON
+ * encoding layer (same contract as the OpenCode provider-secret redaction), so
+ * quotes/backslashes cannot survive as an escapable credential in persisted JSON.
+ */
+export function redactClaudeForwardedSecrets(text: string, secrets: readonly string[]): string {
+  let redacted = String(text);
+  for (const secret of secrets) {
+    if (!secret) continue;
+    const forms = new Set<string>();
+    let encoded = secret;
+    for (let depth = 0; depth < 6; depth += 1) {
+      forms.add(encoded);
+      encoded = JSON.stringify(encoded).slice(1, -1);
+    }
+    for (const form of [...forms].sort((a, b) => b.length - a.length)) {
+      redacted = redacted.split(form).join('[REDACTED PROVIDER SECRET]');
+    }
+  }
+  return redacted;
+}
+
 export interface BoundedArtifact {
   content: string;
   truncated: boolean;

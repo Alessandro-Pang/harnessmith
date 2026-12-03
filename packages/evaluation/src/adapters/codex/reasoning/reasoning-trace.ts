@@ -1,25 +1,8 @@
-import { createHash } from 'node:crypto';
 import type { ReasoningCommandTrace } from '../../../reasoning/reasoning-types.js';
 
-export function boundTraceOutput(input: string): string {
-  const sanitized = String(input)
-    .replace(
-      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/giu,
-      '[REDACTED PRIVATE KEY]',
-    )
-    .replace(/(authorization\s*:\s*bearer\s+)[^\s"']+/giu, '$1[REDACTED]')
-    .replace(
-      /("(?:access[_-]?token|refresh[_-]?token|api[_-]?key|password|secret|cookie)"\s*:\s*")[^"]*(")/giu,
-      '$1[REDACTED]$2',
-    )
-    .replace(
-      /\b(?:token|secret|password|cookie|api[_-]?key)=[^\s&]+/giu,
-      (value) => `${value.split('=')[0]}=[REDACTED]`,
-    );
-  if (Buffer.byteLength(sanitized) <= 8192) return sanitized;
-  const hash = createHash('sha256').update(sanitized).digest('hex');
-  return `${sanitized.slice(0, 7800)}\n[TRUNCATED sha256=${hash} bytes=${Buffer.byteLength(sanitized)}]`;
-}
+// The shared sanitizer/byte budget is identical for every Host: the observer
+// and the independent scorer judge exactly the same persisted bytes.
+export { boundTraceOutput } from '../../../reasoning/reasoning-trace-budget.js';
 
 export function commandEvents(stdout: string): ReasoningCommandTrace {
   return stdout.split(/\r?\n/u).flatMap((line) => {
@@ -32,6 +15,9 @@ export function commandEvents(stdout: string): ReasoningCommandTrace {
               command: String(item.command ?? ''),
               output: String(item.aggregated_output ?? ''),
               exitCode: typeof item.exit_code === 'number' ? item.exit_code : null,
+              // Independent host-reported cwd, when present: the only proof
+              // accepted for `$(pwd)` project normalization.
+              ...(typeof item.cwd === 'string' ? { cwd: item.cwd } : {}),
             },
           ]
         : [];

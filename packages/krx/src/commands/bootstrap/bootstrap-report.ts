@@ -114,6 +114,8 @@ export interface BootstrapOptions {
   /** The user's current request, verbatim; routes documentation inside the same command. */
   query?: string[];
   intent?: DocumentationIntent;
+  /** Prior-turn intent to inherit for an explicit same-thread continuation request. */
+  continueFrom?: DocumentationIntent;
 }
 
 const briefOmittedSections = [

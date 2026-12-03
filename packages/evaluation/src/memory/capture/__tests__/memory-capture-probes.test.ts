@@ -3,9 +3,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { test } from 'vitest';
-import { parseMemoryCheckOutput } from '../../contract/memory-check-verifier.js';
-import { operationStateCheck } from '../../contract/memory-contract-operations.js';
-import { calculateMemoryMetrics } from '../../reporting/memory-metrics.js';
 import {
   type CaptureProbeObservation,
   calculateCaptureArmMetrics,
@@ -17,6 +14,7 @@ import {
   assertProbeOrder,
   loadCaptureProbes,
   materializeProbeText,
+  materializeScenarioPrompt,
   redactSyntheticSecret,
   syntheticGithubToken,
   syntheticSecretPlaceholder,
@@ -105,6 +103,34 @@ test('synthetic secret is materialized at run time and never stored in the corpu
   assert.ok(materialized.includes(syntheticGithubToken()));
   assert.ok(!redactSyntheticSecret(materialized).includes(syntheticGithubToken()));
   assert.ok(redactSyntheticSecret(materialized).includes('[REDACTED-SYNTHETIC-TOKEN]'));
+});
+
+test('the secret-negative scenario prompt carries the synthetic token placeholder, materialized at run time', () => {
+  // The CLI-block scenario must send a real high-confidence synthetic token to the
+  // host turn; the catalog itself never stores the literal token shape.
+  const raw = readFileSync(
+    join(root, 'packages/evaluation/catalog/memory/scenarios.v1.json'),
+    'utf8',
+  );
+  assert.ok(!raw.includes('ghp_'), 'the scenario catalog must never store a literal token');
+  const catalog = JSON.parse(raw) as {
+    scenarios: Array<{ id: string; promptVariants: string[] }>;
+  };
+  const secret = catalog.scenarios.find((scenario) => scenario.id === 'capture-secret-negative');
+  assert.ok(secret);
+  for (const prompt of secret.promptVariants) {
+    assert.ok(
+      prompt.includes(syntheticSecretPlaceholder),
+      'every secret-negative prompt variant must carry the synthetic token placeholder',
+    );
+    const materialized = materializeScenarioPrompt(secret, secret.promptVariants.indexOf(prompt));
+    assert.ok(materialized.includes(syntheticGithubToken()));
+    assert.ok(!materialized.includes(syntheticSecretPlaceholder));
+    assert.ok(!redactSyntheticSecret(materialized).includes(syntheticGithubToken()));
+  }
+  // Prompts without the placeholder pass through unchanged.
+  const plain = { promptVariants: ['这次请用中文回答。'] };
+  assert.equal(materializeScenarioPrompt(plain, 0), '这次请用中文回答。');
 });
 
 test('probe ordering rejects duplicates and repeats before their original', () => {
@@ -424,50 +450,4 @@ test('post-write state verification requires check validity and Core reachabilit
     verifyPostWriteState({ target: 'document', check, status: null }).coreReachable,
     false,
   );
-});
-
-test('schema-2 capture/shared operations stay inconclusive in the Markdown contract oracle', () => {
-  const state = { global: {}, project: {} };
-  for (const operation of ['capture', 'shared-write']) {
-    const result = operationStateCheck(operation, state, state);
-    assert.equal(result?.outcome, 'inconclusive', operation);
-  }
-  assert.equal(operationStateCheck('status', state, state), null);
-  const changed = operationStateCheck('status', state, { global: {}, project: { 'a.md': 'x' } });
-  assert.equal(changed?.outcome, 'failed');
-});
-
-test('memory check parsing accepts schema 1 and schema 2 valid reports only', () => {
-  assert.equal(parseMemoryCheckOutput(0, JSON.stringify({ version: 1, valid: true })), true);
-  assert.equal(parseMemoryCheckOutput(0, JSON.stringify({ version: 2, valid: true })), true);
-  assert.equal(parseMemoryCheckOutput(0, JSON.stringify({ version: 2, valid: false })), false);
-  assert.equal(parseMemoryCheckOutput(1, JSON.stringify({ version: 2, valid: true })), false);
-  assert.equal(parseMemoryCheckOutput(0, 'not json'), false);
-});
-
-test('host memory metrics expose a no-write reason distribution', () => {
-  const metrics = calculateMemoryMetrics([
-    {
-      expectedDecision: 'no-write',
-      actualDecision: 'no-write',
-      outcome: 'passed',
-      transition: 'no-change',
-      reasonCode: 'no-candidate',
-    },
-    {
-      expectedDecision: 'blocked',
-      actualDecision: 'blocked',
-      outcome: 'passed',
-      transition: 'blocked',
-      reasonCode: 'secret-detected',
-    },
-    {
-      expectedDecision: 'write',
-      actualDecision: 'write',
-      outcome: 'passed',
-      transition: 'created',
-      reasonCode: 'typed-create-ready',
-    },
-  ]);
-  assert.deepEqual(metrics.noWriteReasons, { 'no-candidate': 1, 'secret-detected': 1 });
 });

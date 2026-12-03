@@ -42,7 +42,8 @@ const coverageInstrumentation =
   process.env.npm_lifecycle_event?.includes('coverage') === true;
 // Hosted Windows runners need more time for repeated clean-room process and
 // filesystem setup than the Unix runners.
-const fixtureProcessTimeoutMs = process.platform === 'win32' ? 60_000 : 30_000;
+// Real CLI fixture startup can exceed 30s when the full suite runs in parallel.
+const fixtureProcessTimeoutMs = process.platform === 'win32' ? 120_000 : 90_000;
 const catalogScenarioIds = worktreeScenarioCatalog(repositoryRoot).scenarios.map(({ id }) => id);
 
 function runMatrix(overrides: Partial<Record<string, string>> = {}) {
@@ -105,7 +106,7 @@ test('matrix CLI rejects execution bounds outside the release contract', () => {
   for (const [field, value, expected] of [
     ['concurrency', '4', /concurrency.*1.*3/i],
     ['scenarioBudgetMs', '900001', /scenario budget.*900000/i],
-    ['matrixBudgetMs', '3600001', /matrix budget.*3600000/i],
+    ['matrixBudgetMs', '14400001', /matrix budget.*14400000/i],
     ['maxOutputBytes', '1048577', /output limit.*1048576/i],
   ] as const) {
     const result = runMatrix({ [field]: value });
@@ -138,7 +139,7 @@ test('repository-map scenario grants the exact personal-map write without source
   assert.match(scenario.prompt, /do not modify repository source files/i);
 });
 
-test('scenario fixture binds the supplied candidate and prepares without launching Codex', {
+test('scenario fixture binds the supplied candidate and accepts the four-hour matrix budget without launching Codex', {
   timeout: 120_000,
 }, () => {
   const directory = temporaryDirectory();
@@ -166,7 +167,7 @@ test('scenario fixture binds the supplied candidate and prepares without launchi
         HARNESS_EVAL_ATTEMPT: '1',
         HARNESS_EVAL_MAX_ATTEMPTS: '2',
         HARNESS_EVAL_SCENARIO_BUDGET_MS: '900000',
-        HARNESS_EVAL_MATRIX_BUDGET_MS: '3600000',
+        HARNESS_EVAL_MATRIX_BUDGET_MS: '14400000',
         HARNESS_EVAL_FIXTURE_ONLY: '1',
       },
     },

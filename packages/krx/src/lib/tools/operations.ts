@@ -13,13 +13,7 @@ import type {
   ToolReport,
   ToolWriteOptions,
 } from './model.js';
-
-function limit(value: number | undefined): number {
-  const resolved = value ?? 5;
-  if (!Number.isInteger(resolved) || resolved < 1 || resolved > 10)
-    throw new Error('Tool result limit must be an integer from 1 to 10');
-  return resolved;
-}
+import { paginateToolResults, resolveToolLimit } from './pagination.js';
 
 function comparedRecords(
   capability: ToolCapability,
@@ -58,29 +52,40 @@ export function selectToolReport(runtime: Runtime, options: ToolQueryOptions, io
       if (latest) byId.set(record.id, latest);
     }
   }
-  const candidates = comparedRecords(capability, [...byId.values()]).slice(0, limit(options.limit));
-  if (candidates.length > 0) {
+  const ranked = comparedRecords(capability, [...byId.values()]);
+  const { page, total, returned, truncated, nextCursor } = paginateToolResults(
+    ranked,
+    resolveToolLimit(options.limit),
+  );
+  if (page.length > 0) {
     const report = {
       version: 1 as const,
       action: 'select',
       capability: options.capability,
       status: 'selected',
-      candidates,
+      total,
+      returned,
+      truncated,
+      nextCursor,
+      candidates: page,
     };
     io.log(
       options.json
         ? JSON.stringify(report, null, 2)
-        : candidates.map((entry) => `${entry.id} ${entry.status} ${entry.scope}`).join('\n'),
+        : page.map((entry) => `${entry.id} ${entry.status} ${entry.scope}`).join('\n'),
     );
     return report;
   }
-  const unknown = capability.candidates.slice(0, limit(options.limit)).map((candidate) => ({
-    id: candidate.id,
-    kind: candidate.kind,
-    tier: candidate.tier,
-    status: 'unknown',
-    source: candidate.source,
-  }));
+  const unknown = capability.candidates
+    .slice(0, resolveToolLimit(options.limit))
+    .map((candidate) => ({
+      id: candidate.id,
+      kind: candidate.kind,
+      tier: candidate.tier,
+      status: 'unknown',
+      source: candidate.source,
+    }));
+  const shown = unknown.slice(0, 3);
   const nextAction = {
     command: `krx tools refresh ${options.capability} --json`,
     reason: 'No matching current inventory record exists; review the proposal before applying it',
@@ -91,7 +96,11 @@ export function selectToolReport(runtime: Runtime, options: ToolQueryOptions, io
     capability: options.capability,
     status: 'discovery-required',
     matches: [],
-    candidates: unknown.slice(0, 3),
+    total: capability.candidates.length,
+    returned: shown.length,
+    truncated: capability.candidates.length > shown.length,
+    nextCursor: null,
+    candidates: shown,
     nextAction,
   };
   io.log(options.json ? JSON.stringify(report, null, 2) : nextAction.command);
@@ -123,7 +132,7 @@ function scanTools(
       ),
     );
   const matches = observations.filter(candidateAvailable);
-  const publicLimit = limit(options.limit);
+  const publicLimit = resolveToolLimit(options.limit);
   const report: ScannedTools['report'] = {
     version: 1,
     action: 'check',

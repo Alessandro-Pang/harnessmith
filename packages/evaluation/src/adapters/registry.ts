@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { isCoreMemoryCase } from '../memory/catalog/memory-core-scenarios.js';
 import type { EvaluationCase } from '../suites/registry/eval-suite-registry.js';
 import { createClaudeAdapter } from './claude/claude-adapter.js';
 import { isClaudeCoreCase } from './claude/claude-core.js';
@@ -57,7 +56,7 @@ export type HostAdapterCaseSupport =
 const adapterCaseSupport: Readonly<Record<string, HostAdapterCaseSupport>> = {
   codex: { mode: 'full' },
   'claude-code': { mode: 'core', supports: isClaudeCoreCase },
-  opencode: { mode: 'core', supports: isCoreMemoryCase },
+  opencode: { mode: 'full' },
 };
 
 export function hostAdapterCaseSupport(adapterId: string): HostAdapterCaseSupport {

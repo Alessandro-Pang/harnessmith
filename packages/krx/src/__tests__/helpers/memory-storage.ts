@@ -1,16 +1,32 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { onTestFinished } from 'vitest';
-import { conclusionSemanticDigest } from '../../lib/memory/storage/memory-digest.js';
+import { rebuildCoreProjection } from '../../lib/memory/storage/core-projection.js';
+import {
+  conclusionSemanticDigest,
+  documentContentDigest,
+  renderBodyDocument,
+} from '../../lib/memory/storage/memory-digest.js';
 import {
   documentBodyPath,
   type MemoryNamespace,
   newMemoryId,
   projectNamespace,
 } from '../../lib/memory/storage/memory-identity.js';
-import { initializeStorageRoot } from '../../lib/memory/storage/storage-layout.js';
-import { initializeProjectStorage } from '../../lib/memory/storage/storage-transaction.js';
+import { withImmediateTransaction } from '../../lib/memory/storage/storage-db.js';
+import {
+  initializeStorageRoot,
+  storageDirectoryMode,
+} from '../../lib/memory/storage/storage-layout.js';
+import {
+  replaceDocumentSources,
+  upsertDocumentRow,
+} from '../../lib/memory/storage/storage-rows.js';
+import {
+  initializeProjectStorage,
+  withStorageTransaction,
+} from '../../lib/memory/storage/storage-transaction.js';
 import type { DocumentWriteInput } from '../../lib/memory/storage/write/write-validated.js';
 import type { Runtime } from '../../types.js';
 import { harnessRuntime } from './harness.js';
@@ -87,4 +103,48 @@ export function testDocument(
     },
     body,
   };
+}
+
+/**
+ * Bulk-seed genuinely consistent documents through the storage owners' own
+ * digest/row/Core primitives in one transaction. Ids are deterministic and
+ * ascending (`mem_000…000` …), so index order equals the `memory_id` keyset
+ * order used by the bounded consistency pagination.
+ */
+export function bulkSeedDocuments(
+  fixture: StorageFixture,
+  count: number,
+  overridesFor?: (index: number) => Partial<DocumentWriteInput['metadata']>,
+): DocumentWriteInput[] {
+  const inputs: DocumentWriteInput[] = [];
+  withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ root, db, now }) => {
+    withImmediateTransaction(db, () => {
+      for (let index = 0; index < count; index += 1) {
+        const memoryId = `mem_${index.toString(16).padStart(32, '0')}`;
+        const input = testDocument(
+          fixture.namespace,
+          { memoryId, title: `Bulk finding ${index}`, ...overridesFor?.(index) },
+          `# 结论 ${index}\n\nFixture conclusion ${index}.\n`,
+        );
+        const metadata = {
+          ...input.metadata,
+          revision: 1,
+          contentDigest: documentContentDigest(
+            { ...input.metadata, revision: 1, contentDigest: '' },
+            input.body,
+          ),
+        };
+        const bodyFile = join(root, input.metadata.bodyPath);
+        mkdirSync(dirname(bodyFile), { recursive: true, mode: storageDirectoryMode });
+        writeFileSync(bodyFile, renderBodyDocument(input.metadata.memoryId, input.body), {
+          mode: 0o600,
+        });
+        upsertDocumentRow(db, metadata);
+        replaceDocumentSources(db, metadata.memoryId, metadata.sourceRefs);
+        inputs.push(input);
+      }
+      rebuildCoreProjection(db, now);
+    });
+  });
+  return inputs;
 }

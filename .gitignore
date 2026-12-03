@@ -4,6 +4,9 @@ node_modules/
 *.tgz
 .DS_Store
 coverage/
+# Evaluation coverage catalogs are source fixtures, not generated coverage reports.
+!packages/evaluation/catalog/coverage/
+!packages/evaluation/catalog/coverage/**
 .vitest/
 .ua/
 .pnpm-store/

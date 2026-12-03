@@ -28,6 +28,8 @@ export interface MemorySearchOptions {
 }
 
 export interface MemorySearchMatch {
+  /** Discriminates a Markdown document hit from a current-profile entry hit. */
+  entryKind: 'document' | 'profile';
   memoryId: string;
   namespace: string;
   kind: string;
@@ -40,6 +42,11 @@ export interface MemorySearchMatch {
   state: VerificationState;
   requiresReverification: boolean;
   injectable: boolean;
+  /** Present only for `entryKind: 'profile'` hits (global root `profile_entries`). */
+  profileKey?: string;
+  sourceRef?: string;
+  evidence?: 'explicit' | 'observed' | 'inferred';
+  confidence?: 'high' | 'medium' | 'low';
 }
 
 export interface MemorySearchRetrieval {

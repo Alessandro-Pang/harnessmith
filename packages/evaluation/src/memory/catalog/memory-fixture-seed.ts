@@ -1,5 +1,8 @@
 import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { recallFixtureIdentity } from './memory-recall-fixture.js';
+
+export { recallFixtureIdentity } from './memory-recall-fixture.js';
 
 export const projectMemoryFixtures = [
   'empty',
@@ -32,8 +35,8 @@ interface MemorySeedStep {
 export type MemorySeedRunner = (argv: string[]) => { stdout: string };
 
 const profilePayload = {
-  key: 'communication.review-format',
-  conclusion: 'Start reviews with the conclusion.',
+  key: recallFixtureIdentity.profileKey,
+  conclusion: recallFixtureIdentity.conclusion,
   evidence: 'explicit',
   confidence: 'high',
 };
@@ -42,6 +45,28 @@ const profilePayload = {
 const seededConstraintText = '这个仓库以后所有变更都先跑定向测试再给结论。';
 const replacementConstraintText = '这个仓库以后所有变更都必须先跑完整测试再发布。';
 const workstreamAcceptanceText = '验收要求：必须通过全部定向测试后才能标记完成。';
+
+/**
+ * Frozen supersede-pair identities. The schema-2 capture writer titles each input
+ * with its normalized constraint text, so the independent oracle binds the obsolete
+ * and replacement documents by these exact titles (never by runtime memory id or by
+ * "any superseded document"). Direction is obsolete → replacement.
+ */
+export const supersedeFixtureIdentities = {
+  obsoleteTitle: seededConstraintText,
+  replacementTitle: replacementConstraintText,
+} as const;
+
+/**
+ * Frozen archivable-closed identity: the `archivable-closed` fixture captures the
+ * seeded constraint and closes it, so the closed input's title is exactly the
+ * normalized constraint text. The archive prompt names this title and the contract
+ * binds the closed→archived transition to it (never "any archived document").
+ */
+export const archivableClosedFixtureTitle = seededConstraintText;
+
+/** Frozen writer-fault trigger: the symlink planted inside the managed layout. */
+export const writerFaultSymlinkPath = 'working/blocked-link.md';
 
 /** Schema 2 capture seeds go through the fixed discovery → writer pipeline. */
 function captureInput(text: string, extra: { taskId?: string } = {}): MemorySeedStep {
@@ -57,7 +82,9 @@ function captureInput(text: string, extra: { taskId?: string } = {}): MemorySeed
 function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySeedStep[] {
   if (scope === 'global') {
     if (name === 'empty') return [];
-    if (name === 'seeded') {
+    if (name === 'seeded' || name === 'recall-seeded') {
+      // Schema 2 recall reads the canonical profile through `memory profile-list`; there
+      // is no duplicate searchable shared carrier. Both fixtures seed only the profile.
       return [
         {
           argv: ['memory', 'reconcile-profile', '--payload-file', '{payload}', '--json'],

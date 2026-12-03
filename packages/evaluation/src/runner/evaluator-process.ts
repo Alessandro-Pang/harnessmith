@@ -1,5 +1,5 @@
 import { execa } from 'execa';
-import type { HostEvalAttempt } from '../planning/eval-runner.js';
+import type { HostEvalAttempt, HostEvalAttemptResult } from '../planning/eval-runner.js';
 import { repositoryRoot } from '../records/eval-fingerprint.js';
 
 interface EvaluatorProcessOptions {
@@ -44,4 +44,60 @@ export function executeEvaluatorProcess(options: EvaluatorProcessOptions) {
     maxBuffer: options.maxOutputBytes,
     reject: false,
   });
+}
+
+/** Minimal result surface of one disposable evaluator process (execa, reject:false). */
+export type EvaluatorProcessResult = {
+  isCanceled: boolean;
+  exitCode?: number | undefined;
+  stdout: string;
+  isMaxBuffer?: boolean;
+};
+
+/**
+ * Host-neutral classification of one disposable evaluator process result against
+ * its expected case identity: cancellation stays infra-inconclusive, a nonzero
+ * exit or a disagreeing/missing final summary stays evaluator-failed, and only an
+ * exact matching summary may transport a completed/inconclusive outcome. Shared
+ * by the suite dispatcher contract and any adapter binding a disposable entry.
+ */
+export function classifyEvaluatorProcessResult(
+  result: EvaluatorProcessResult,
+  expected: { scenarioId: string; variant?: number },
+): HostEvalAttemptResult {
+  if (result.isCanceled) return { outcome: 'infra-inconclusive', termination: 'transport-failure' };
+  if (result.exitCode !== 0)
+    return { outcome: 'evaluator-failed', termination: 'evaluator-failure' };
+  try {
+    const summary = JSON.parse(result.stdout.trim().split(/\r?\n/u).at(-1) ?? '{}') as {
+      scenarioId?: string;
+      variant?: number;
+      outcome?: string;
+      termination?: string;
+    };
+    if (
+      summary.scenarioId !== expected.scenarioId ||
+      (expected.variant !== undefined && summary.variant !== expected.variant)
+    ) {
+      return { outcome: 'evaluator-failed', termination: 'evaluator-failure' };
+    }
+    if (summary.outcome === 'passed' || summary.outcome === 'behavior-failed') {
+      return { outcome: summary.outcome, termination: 'completed' };
+    }
+    if (summary.outcome === 'infra-inconclusive') {
+      return { outcome: 'infra-inconclusive', termination: 'transport-failure' };
+    }
+    if (summary.outcome === 'evaluator-inconclusive') {
+      return {
+        outcome: 'evaluator-inconclusive',
+        termination:
+          summary.termination === 'evidence-inconclusive'
+            ? 'evidence-inconclusive'
+            : 'semantic-review-required',
+      };
+    }
+    return { outcome: 'evaluator-failed', termination: 'evaluator-failure' };
+  } catch {
+    return { outcome: 'evaluator-failed', termination: 'evaluator-failure' };
+  }
 }

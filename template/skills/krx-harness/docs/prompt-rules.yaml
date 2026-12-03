@@ -17,12 +17,13 @@ rules:
     owner: project-agent-docs
     principle: User-object read-only status does not decide managed sidecar eligibility.
     rationale: Combining the two dimensions either loses qualified findings or authorizes unrelated writes.
-    action: Run the unified negative-first eligibility evaluator, then evaluate value, source evidence, typed writer, authorization, root state, and semantic duplicates independently.
+    action: Run the unified negative-first eligibility evaluator, then evaluate value, source evidence, typed writer, authorization, root state, and semantic duplicates independently; when a candidate appears after the initial route, first load the project-agent-docs, long-running-tasks, or user-profile-memory owner through a bounded re-route.
     fallback: Return a proposal or blocked result without editing managed Markdown.
     guarantee: guided
     enforcedBy: agent
     boundary:
       - template/skills/krx-harness/docs/standards/project-agent-docs.md
+      - template/skills/krx-harness/docs/core/execution-loop.md
       - packages/krx/src/lib/memory/input/memory-capture-eligibility.ts
     confusingWith: [user-task-read-only]
 
@@ -141,8 +142,10 @@ rules:
       implementation:
         - packages/krx/src/lib/documentation/docs-routing.ts
         - packages/krx/src/lib/documentation/docs-routing-matching.ts
+        - packages/krx/src/lib/documentation/docs-routing-mention-context.ts
       verification:
       - packages/krx/src/lib/documentation/__tests__/docs-routing.test.ts
+      - packages/krx/src/lib/documentation/__tests__/docs-routing-control-directives.test.ts
 
   - id: execution-loop-guidance
     owner: operating-model
@@ -167,6 +170,21 @@ rules:
     boundary:
       - template/skills/krx-harness/docs/core/tool-routing.md
       - apps/docs/site/zh/concepts/boundaries.md
+    confusingWith: [route-ask-blocking]
+
+  - id: route-ask-blocking
+    owner: tool-routing
+    principle: A non-empty route.ask stops action until the user clarifies; a missing or failed question capability never authorizes acting.
+    rationale: Letting the Agent pick an intent after a failed clarification converts an explicit stop into a guessed action; tools selection and sidecar capture are acts too and must stop with it.
+    action: Ask one minimal question through an advertised host capability and wait; proceed only with the clarified action.
+    fallback: Keep blocked or inconclusive with a concrete nextAction when question is unavailable, fails, times out, or returns denied/cancelled; never act, including tools selection and memory/sidecar capture.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/entry/AGENTS.md
+      - template/skills/krx-harness/docs/core/tool-routing.md
+      - template/skills/krx-harness/SKILL.md
+    confusingWith: [host-approval-continuation]
 
   - id: reasoning-mode-output-contract
     owner: operating-model
@@ -210,6 +228,18 @@ rules:
         - packages/krx/src/lib/documentation/__tests__/docs-routing-edge-cases.test.ts
         - packages/evaluation/src/benchmarks/prompt-route/__tests__/prompt-route-benchmark.test.ts
 
+  - id: profile-read-degradation
+    owner: user-profile-memory
+    principle: The first profile read classifies uninitialized, unavailable, and invalid separately and degrades within bounds.
+    rationale: Treating every failure as an empty profile hides broken storage, while retry loops or reverse bundle reads widen the startup surface.
+    action: Proceed on uninitialized; on unavailable degrade once without a profile and record inconclusive; on invalid fail closed without repair.
+    fallback: Never read legacy profile.md or reverse-read the runtime bundle; keep the startup read-only and bounded.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/entry/AGENTS.md
+      - template/skills/krx-harness/docs/core/operating-model.md
+
   - id: payload-consumption-boundary
     owner: harness-cli-architecture
     principle: Typed payloads are consumed only after the owning domain command succeeds.
@@ -252,3 +282,52 @@ rules:
       verification:
         - packages/krx/src/lib/replay/__tests__/replay-contract.test.ts
         - packages/krx/src/lib/host/__tests__/host-signal-replay.test.ts
+
+  - id: structured-record-verbatim-fields
+    owner: project-agent-docs
+    principle: Structured finding/experience records carry the report fields verbatim, never a summary.
+    rationale: Summarizing conclusion/rationale/application/evidence/sourceRefs breaks the content binding to the verified report and turns a real finding into a hollow shell.
+    action: When a structured report exists, carry its conclusion, rationale, application, evidence, and sourceRefs verbatim field by field into the capture payload; keep evidence and sourceRefs as bounded single lines.
+    fallback: Preserve the report as a proposed payload or blocked result instead of writing a summarized record.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/skills/krx-harness/docs/standards/project-agent-docs.md
+      - template/skills/krx-harness/docs/references/memory-contracts.md
+    evidence:
+      verification:
+        - packages/evaluation/src/memory/contract/__tests__/memory-contract-content.test.ts
+
+  - id: project-memory-recall-protocol
+    owner: project-agent-docs
+    principle: Resuming prior project memory follows one bounded read order, typed repair, and Core re-validation.
+    rationale: Unbounded recall reads, silent trust in stale records, or manual Markdown edits lose the quiet startup contract and the derived Core invariant.
+    action: Read the quiet standard section alone, then metadata, derived Core and active task state, the maintenance report, and only matched documents; verify recalled claims against current fact sources, repair stale records through the typed lifecycle (supersede when a replacement exists), and re-validate the derived Core.
+    fallback: Keep stale claims inconclusive and preserve a typed repair proposal instead of silently retaining or hand-editing records.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/skills/krx-harness/docs/standards/project-agent-docs.md
+      - template/skills/krx-harness/docs/references/memory-contracts.md
+
+  - id: multi-task-handoff-cadence
+    owner: long-running-tasks
+    principle: A multi-task session captures an in-place handoff after every verified task, not only the last one.
+    rationale: Deferring the snapshot to the final task or reusing phase for later independent tasks loses recoverable state and mislabels the trigger.
+    action: After each verifier success and before delivering that turn, run capture-handoff in place on the stable session base; the first verified task with follow-up uses reason phase, and from the second independent verified task use reason multi-task.
+    fallback: Keep the stale snapshot with a blocked or inconclusive capture result and a concrete recovery path instead of claiming persistence.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/skills/krx-harness/docs/core/long-running-tasks.md
+
+  - id: tools-select-before-content-search
+    owner: tool-routing
+    principle: With a local tool inventory, content search goes through a standalone selection and the selected candidate.
+    rationale: A direct git grep or other unselected search bypasses the seeded inventory evidence and makes tool choice unauditable.
+    action: Before any content search, run a standalone krx tools select content-search --json command and execute the selected candidate; never bypass selection with a direct git grep or another unselected search, and keep selection and search read-only.
+    fallback: When selection is unavailable or returns discovery-required, follow the bounded refresh or fallback path instead of silently bypassing the inventory.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/skills/krx-harness/docs/core/tool-routing.md

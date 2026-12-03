@@ -83,11 +83,16 @@ export function bootstrapProject(
 export function bootstrapProject(
   runtime: Runtime,
   project: string,
-  { detail = 'brief', json = false, query = [], intent }: BootstrapOptions = {},
+  { detail = 'brief', json = false, query = [], intent, continueFrom }: BootstrapOptions = {},
   io: Io = console,
 ): BootstrapReport {
   assertNoHighConfidenceSecret([project], 'Bootstrap request');
-  const route = query.length > 0 ? bootstrapRoute(runtime, query, intent) : null;
+  const route =
+    query.length > 0
+      ? bootstrapRoute(runtime, query, intent, {
+          ...(continueFrom === undefined ? {} : { continueFrom }),
+        })
+      : null;
   const snapshotResult = projectSnapshotWithBudget(project, {
     runtime,
     memorySnapshot: projectMemorySnapshot,

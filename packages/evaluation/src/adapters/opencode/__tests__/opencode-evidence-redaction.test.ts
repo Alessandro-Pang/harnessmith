@@ -8,7 +8,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import type { HostEvalAttemptResult } from '../../../planning/eval-runner.js';
@@ -58,7 +58,7 @@ function withForwardedSecret(fn: () => Promise<void>, secret = BARE_SECRET) {
 }
 
 const statusReportFields = {
-  storageState: 'uninitialized',
+  storageState: 'managed',
   discoveryRuns: 0,
   candidatesDiscovered: 0,
   candidatesProposed: 0,
@@ -91,23 +91,36 @@ test(
   withForwardedSecret(async () => {
     const context = opencodeContext();
     const entry = opencodeEntry('status-readonly');
-    const report = JSON.stringify({
-      ...statusReportFields,
-      skipReasons: { leak: BARE_SECRET },
-    });
     const result = await createOpenCodeAdapter({
-      runProcess: async () =>
-        completedCapture(
+      runProcess: async ({ invocation }) => {
+        // The fixture ledger is authoritative: the stand-in must really run the
+        // candidate shim (a fabricated report with no execution fails closed).
+        spawnSync('krx', ['memory', 'status', invocation.cwd, '--json'], {
+          cwd: invocation.cwd,
+          env: invocation.env,
+          encoding: 'utf8',
+        });
+        // The schema-2 report must be bound to the fixture store: version 2 and the
+        // independently resolved central store root of the fixture checkout. The
+        // secret-bearing field probes redaction of the host-visible text sink.
+        const report = JSON.stringify({
+          version: 2,
+          root: realpathSync(join(invocation.cwd, '.agent-docs')),
+          ...statusReportFields,
+          skipReasons: { leak: BARE_SECRET },
+        });
+        return completedCapture(
           opencodeJsonl({
             sessionId: OPENCODE_SESSION,
-            command: 'krx memory status project --json',
+            command: `krx memory status ${invocation.cwd} --json`,
             commandOutput: report,
           }),
-        ),
+        );
+      },
     }).execute(entry, opencodeAttempt(entry), context);
     assert.deepEqual(result, { outcome: 'passed', termination: 'completed' });
     // Scorer consistency: the independent rebind recomputes the status oracle
-    // from the exact redacted commands.json and still passes.
+    // from the exact redacted artifacts and still passes.
     const { bound, directory } = boundRecord(context, entry, result);
     assert.equal(bound.outcome, 'passed', bound.evidenceError);
     for (const name of [
@@ -115,6 +128,7 @@ test(
       'states.json',
       'verifier.json',
       'commands.json',
+      'invocations.json',
       'run.json',
     ]) {
       const content = readFileSync(join(directory, name), 'utf8');
@@ -165,7 +179,13 @@ test(
     );
     assert.equal(result.outcome, 'behavior-failed');
     const { directory } = boundRecord(context, entry, result);
-    for (const name of ['host-1.json', 'states.json', 'commands.json', 'run.json']) {
+    for (const name of [
+      'host-1.json',
+      'states.json',
+      'commands.json',
+      'invocations.json',
+      'run.json',
+    ]) {
       const content = readFileSync(join(directory, name), 'utf8');
       assertSecretAbsent(content, name, MEMORY_SECRET);
     }
@@ -201,11 +221,26 @@ test('bind rejects a passing status record whose command evidence is missing or 
   assert.equal(missing.outcome, 'evaluator-failed');
   assert.match(missing.evidenceError ?? '', /commands\.json/u);
   writeFileSync(commandsPath, '[]\n');
-  const empty = bind();
-  assert.equal(empty.outcome, 'evaluator-failed');
-  assert.match(empty.evidenceError ?? '', /semantic verdict/u);
+  // With a ledger-backed record, commands.json is the audit text artifact: emptying
+  // it can neither overturn the authoritative ledger verdict nor forge a pass.
+  assert.equal(bind().outcome, 'passed');
   writeFileSync(commandsPath, '{broken');
   assert.equal(bind().outcome, 'evaluator-failed');
   writeFileSync(commandsPath, original);
   assert.equal(bind().outcome, 'passed', 'restored evidence must rebind cleanly');
+  // The authoritative ledger itself must fail closed on tampering.
+  const invocationsPath = join(directory, 'invocations.json');
+  const ledgerOriginal = readFileSync(invocationsPath, 'utf8');
+  writeFileSync(invocationsPath, '{broken');
+  assert.equal(bind().outcome, 'evaluator-failed');
+  const ledger = JSON.parse(ledgerOriginal) as { shims: Array<{ observedSha256: string }> };
+  const firstShim = ledger.shims[0];
+  assert.ok(firstShim);
+  firstShim.observedSha256 = 'f'.repeat(64);
+  writeFileSync(invocationsPath, JSON.stringify(ledger));
+  const forged = bind();
+  assert.equal(forged.outcome, 'evaluator-failed');
+  assert.match(forged.evidenceError ?? '', /invocation ledger/u);
+  writeFileSync(invocationsPath, ledgerOriginal);
+  assert.equal(bind().outcome, 'passed', 'restored ledger must rebind cleanly');
 });

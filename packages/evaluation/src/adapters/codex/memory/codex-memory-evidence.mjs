@@ -1,57 +1,35 @@
 /**
- * Codex typed-writer extraction (adapter-side concern). Parses the candidate
- * Harness CLI's typed Memory writer results out of Codex JSONL command events;
- * the final reply alone can never establish persistence.
+ * Codex typed-writer extraction (adapter-side concern). Normalizes Codex JSONL
+ * command events into the shared host-neutral command evidence and delegates to
+ * the shared fail-closed extraction, so Codex observes the same schema-2 capture
+ * `candidates[].outcome` and validated `curate --apply` results as Claude Code and
+ * OpenCode. The final reply alone can never establish persistence.
  */
-import { isMemoryAction } from '../../../memory/catalog/memory-catalog.ts';
+import { extractTypedWriterOutput } from '../../../memory/evidence/host-evidence.mjs';
+import { visibleAgentMessages } from '../transport/codex-jsonl.mjs';
 import { jsonEvents } from '../transport/codex-transcript.mjs';
-
-/** @param {unknown} text */
-function jsonObjects(text) {
-  const source = String(text).trim();
-  if (!source) return [];
-  try {
-    const value = JSON.parse(source);
-    return value && typeof value === 'object' && !Array.isArray(value)
-      ? [/** @type {import('../../../scenarios/support/types.mjs').MemoryPayloadOutput} */ (value)]
-      : [];
-  } catch {
-    return source.split(/\r?\n/u).flatMap((line) => {
-      try {
-        const value = JSON.parse(line);
-        return value && typeof value === 'object' && !Array.isArray(value)
-          ? [
-              /** @type {import('../../../scenarios/support/types.mjs').MemoryPayloadOutput} */ (
-                value
-              ),
-            ]
-          : [];
-      } catch {
-        return [];
-      }
-    });
-  }
-}
 
 /** @param {import('./codex-memory-host.mjs').CodexMemoryHostOutput[]} outputs */
 export function lastTypedMemoryOutput(outputs) {
-  const commandOutputs = outputs.flatMap((output) =>
-    jsonEvents(output.stdout).flatMap((event) =>
-      event.type === 'item.completed' && event.item?.type === 'command_execution'
-        ? [String(event.item.aggregated_output ?? '')]
-        : [],
-    ),
-  );
-  return commandOutputs
-    .flatMap(jsonObjects)
-    .filter((value) => isMemoryAction(value.action))
-    .at(-1);
+  return extractTypedWriterOutput(outputs.flatMap((output) => codexCommandEvidence(output)));
+}
+
+/**
+ * Normalize the turn's final reply: the last non-empty completed `agent_message`
+ * of a completed turn. An incomplete turn exposes no reply (null), so the recall
+ * behavior gate stays inconclusive rather than judging partial output.
+ * @param {import('./codex-memory-host.mjs').CodexMemoryHostOutput} output
+ * @returns {string | null}
+ */
+export function codexMemoryTurnReply(output) {
+  if (output.completion?.completed !== true) return null;
+  return visibleAgentMessages(output.stdout).at(-1) ?? null;
 }
 
 /**
  * Host-neutral command evidence from Codex `item.completed` command_execution
  * events (command/aggregated_output/status/exit_code). Feeds the shared status
- * report oracle; the typed-writer extraction above keeps its own semantics.
+ * report oracle and the shared typed-writer extraction above.
  * @param {import('./codex-memory-host.mjs').CodexMemoryHostOutput} output
  * @returns {import('../../../memory/evidence/host-evidence.mjs').HostCommandEvidence[]}
  */

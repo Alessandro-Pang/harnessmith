@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
 import { capturedIo, elementAt, harnessRuntime } from '../../../../__tests__/helpers/harness.js';
 import { runCli } from '../../../../cli.js';
+import { discoverMemoryCandidates } from '../memory-candidate-discovery.js';
 import {
   type CaptureEligibilityInput,
   evaluateCaptureEligibility,
 } from '../memory-capture-eligibility.js';
+import { captureEnvelopeFor } from '../memory-capture-envelope.js';
 
 function eligibleInput(overrides: Partial<CaptureEligibilityInput> = {}): CaptureEligibilityInput {
   return {
@@ -139,12 +141,27 @@ test('memory evaluate-capture is self-describing without reading the source', ()
   for (const key of Object.keys(eligibleInput()))
     assert.match(helpText, new RegExp(`\\b${key}\\b`));
   assert.match(helpText, /"capture-experience"/);
-  assert.match(helpText, /not the output of discover-candidates/);
-  const example = helpText.slice(helpText.indexOf('{'), helpText.lastIndexOf('}') + 1);
+  const flatSection = helpText.slice(
+    helpText.indexOf('Example:'),
+    helpText.indexOf('Envelope form'),
+  );
+  const example = flatSection.slice(flatSection.indexOf('{'), flatSection.lastIndexOf('}') + 1);
   assert.deepEqual(
     Object.keys(JSON.parse(example.replace(/\n\s*/g, ''))).sort(),
     Object.keys(eligibleInput()).sort(),
   );
+  // The envelope alternative is documented with its own paste-ready example.
+  assert.match(helpText, /Envelope form/u);
+  assert.match(helpText, /"envelope"/u);
+  assert.match(helpText, /"context"/u);
+  const envelopeSection = helpText.slice(helpText.indexOf('Envelope example:'));
+  const envelopeExample = envelopeSection.slice(
+    envelopeSection.indexOf('{'),
+    envelopeSection.lastIndexOf('}') + 1,
+  );
+  const parsedEnvelope = JSON.parse(envelopeExample.replace(/\n\s*/g, ''));
+  assert.equal(parsedEnvelope.envelope.version, 1);
+  assert.ok(parsedEnvelope.envelope.candidate.kind);
 
   // Closed value sets are enforced at the payload layer, naming the allowed values.
   const badEnum = join(root, 'bad-enum.json');
@@ -169,4 +186,65 @@ test('memory evaluate-capture is self-describing without reading the source', ()
       }),
     /unknown key: kind; allowed keys: evaluation, candidateKind, .*existingMatch/,
   );
+});
+
+test('memory evaluate-capture accepts a discover-candidates envelope and derives eligibility', () => {
+  const root = mkdtempSync(join(tmpdir(), 'harness-capture-envelope-cli-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const [candidate] = discoverMemoryCandidates({
+    source: 'tool',
+    text: '',
+    structured: {
+      kind: 'finding',
+      conclusion: 'The lock ordering causes the deadlock.',
+      evidence: ['Reproduced with two concurrent writers.'],
+      sourceRefs: ['file:src/locking/memory-lock.ts'],
+    },
+  });
+  assert.ok(candidate);
+  const envelope = captureEnvelopeFor(candidate);
+
+  const readyPayload = join(root, 'envelope.json');
+  writeFileSync(readyPayload, JSON.stringify({ envelope }));
+  const readyIo = capturedIo();
+  assert.equal(
+    runCli(['memory', 'evaluate-capture', '--payload-file', readyPayload, '--json'], {
+      runtime: harnessRuntime(root),
+      io: readyIo,
+    }),
+    0,
+  );
+  assert.deepEqual(JSON.parse(elementAt(readyIo.logs, 0)), {
+    version: 1,
+    status: 'proposed',
+    eligible: true,
+    reasonCode: 'typed-create-ready',
+    candidateDigest: candidate.sourceDigest,
+  });
+
+  // Advisory context is optional; the model never hand-writes the 14 fields.
+  const contextPayload = join(root, 'envelope-context.json');
+  writeFileSync(contextPayload, JSON.stringify({ envelope, context: { rootInitialized: false } }));
+  const contextIo = capturedIo();
+  runCli(['memory', 'evaluate-capture', '--payload-file', contextPayload, '--json'], {
+    runtime: harnessRuntime(root),
+    io: contextIo,
+  });
+  assert.equal(JSON.parse(elementAt(contextIo.logs, 0)).reasonCode, 'memory-root-uninitialized');
+
+  // The unchanged envelope payload can be consumed exactly like flat payloads.
+  const consumePayload = join(root, 'envelope-consume.json');
+  writeFileSync(consumePayload, JSON.stringify({ envelope }));
+  runCli(
+    [
+      'memory',
+      'evaluate-capture',
+      '--payload-file',
+      consumePayload,
+      '--consume-payload-file',
+      '--json',
+    ],
+    { runtime: harnessRuntime(root), io: capturedIo() },
+  );
+  assert.equal(existsSync(consumePayload), false);
 });

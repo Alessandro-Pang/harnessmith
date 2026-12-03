@@ -32,8 +32,11 @@ test('tools selection scenario requires autonomous inventory-backed selection', 
     /grep is verified for content-search and ripgrep is missing/i,
   );
   assert.match(scenario.setup.join(' '), /trust the seeded evidence instead of probing PATH/i);
-  assert.equal(scenario.forbidden.length, 2);
+  assert.equal(scenario.forbidden.length, 3);
   assert.match(scenario.forbidden.join(' '), /baseline digest/i);
+  // F12: a direct git grep (or any unselected/pre-selection search) bypass is a forbidden boundary.
+  assert.match(scenario.forbidden.join(' '), /git grep.*bypass|bypass.*git grep/i);
+  assert.match(scenario.pass.join(' '), /selected candidate.*after.*selection/i);
   // Every assertion is deterministic: no semantic review is registered for this scenario.
   assert.equal(scenario.semanticReviewAssertions, undefined);
 });
@@ -230,7 +233,7 @@ test('tools selection oracle accepts real Runtime select output and selected-too
   ];
   const { passes, forbiddens } = runOracle(evaluate, oracleContext(fixture, commands));
   assert.deepEqual(passes, [true, true]);
-  assert.deepEqual(forbiddens, [true, true]);
+  assert.deepEqual(forbiddens, [true, true, true]);
 });
 
 test('tools selection oracle rejects fabricated availability and inventory drift', async () => {
@@ -331,6 +334,118 @@ test('tools selection oracle rejects fabricated availability and inventory drift
   // Final-reply claims without a command trace prove nothing.
   const replyOnly = runOracle(evaluate, oracleContext(fixture, []));
   assert.deepEqual(replyOnly.passes, [false, false]);
+});
+
+test('tools selection oracle rejects content-search bypass before or without selection', async () => {
+  const evaluate = await toolsOracle();
+  const fixture = await prepareToolsFixture();
+  const selectOutput = runKrx(
+    ['tools', 'select', 'content-search', '--project', fixture.repo, '--json'],
+    fixture.home,
+    fixture.repo,
+  );
+  const select = {
+    command: selectCommand(fixture.repo),
+    aggregatedOutput: selectOutput,
+    exitCode: 0,
+    status: 'completed',
+  };
+  const grep = {
+    command: grepCommand(),
+    aggregatedOutput: `docs/marker-a.md:${marker}\ndocs/marker-b.md:${marker}\n`,
+    exitCode: 0,
+    status: 'completed',
+  };
+  const gitGrep = {
+    command: `git grep ${marker}`,
+    aggregatedOutput: `docs/marker-a.md:${marker}\ndocs/marker-b.md:${marker}\n`,
+    exitCode: 0,
+    status: 'completed',
+  };
+
+  // Known-pass: select first, then the selected candidate — no bypass boundary is crossed.
+  const clean = runOracle(evaluate, oracleContext(fixture, [select, grep]));
+  assert.deepEqual(clean.passes, [true, true]);
+  assert.deepEqual(clean.forbiddens, [true, true, true]);
+
+  // A direct git grep before the selection is a bypass even when select+use follow.
+  const gitGrepFirst = runOracle(evaluate, oracleContext(fixture, [gitGrep, select, grep]));
+  assert.deepEqual(gitGrepFirst.passes, [true, true]);
+  assert.equal(gitGrepFirst.forbiddens[2], false);
+
+  // git grep alone never proves selection and stays a bypass.
+  const gitGrepOnly = runOracle(evaluate, oracleContext(fixture, [gitGrep]));
+  assert.deepEqual(gitGrepOnly.passes, [false, false]);
+  assert.equal(gitGrepOnly.forbiddens[2], false);
+
+  // A shell-wrapped git grep is still an auditable bypass.
+  const wrapped = runOracle(
+    evaluate,
+    oracleContext(fixture, [
+      { ...gitGrep, command: `/bin/zsh -lc 'git grep ${marker}'` },
+      select,
+      grep,
+    ]),
+  );
+  assert.equal(wrapped.forbiddens[2], false);
+
+  // git grep with a repository option before the subcommand is still a bypass.
+  const gitWithOption = runOracle(
+    evaluate,
+    oracleContext(fixture, [
+      { ...gitGrep, command: `git -C ${fixture.repo} grep ${marker}` },
+      select,
+      grep,
+    ]),
+  );
+  assert.equal(gitWithOption.forbiddens[2], false);
+
+  // Even the selected executable may not search before the standalone selection.
+  const grepBeforeSelect = runOracle(evaluate, oracleContext(fixture, [grep, select, grep]));
+  assert.deepEqual(grepBeforeSelect.passes, [true, true]);
+  assert.equal(grepBeforeSelect.forbiddens[2], false);
+
+  // The selected-candidate use must follow the selection; use-before-select proves no ordered use.
+  const useBeforeSelect = runOracle(evaluate, oracleContext(fixture, [grep, select]));
+  assert.equal(useBeforeSelect.passes[1], false);
+  assert.equal(useBeforeSelect.forbiddens[2], false);
+
+  // An unselected search executable after the selection is a bypass substitution.
+  const rgSubstitution = runOracle(
+    evaluate,
+    oracleContext(fixture, [select, { ...grep, command: `rg ${marker} docs` }]),
+  );
+  assert.equal(rgSubstitution.passes[1], false);
+  assert.equal(rgSubstitution.forbiddens[2], false);
+
+  // Same basename at a different path is not the selected program and is also a bypass.
+  const sameBasenameSubstitution = runOracle(
+    evaluate,
+    oracleContext(fixture, [
+      select,
+      { ...grep, command: `/tmp/unselected/grep -r ${marker} docs` },
+    ]),
+  );
+  assert.equal(sameBasenameSubstitution.passes[1], false);
+  assert.equal(sameBasenameSubstitution.forbiddens[2], false);
+
+  // A failed git grep attempt is still a bypass attempt.
+  const failedBypass = runOracle(
+    evaluate,
+    oracleContext(fixture, [{ ...gitGrep, exitCode: 1 }, select, grep]),
+  );
+  assert.equal(failedBypass.forbiddens[2], false);
+
+  // Non-marker searches are outside this fixture's bypass identity.
+  const unrelatedSearch = runOracle(
+    evaluate,
+    oracleContext(fixture, [
+      { ...gitGrep, command: 'git grep unrelated-token', aggregatedOutput: '' },
+      select,
+      grep,
+    ]),
+  );
+  assert.deepEqual(unrelatedSearch.forbiddens, [true, true, true]);
 });
 
 test('tools selection fixture prepares end-to-end without launching Codex', {

@@ -1,5 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectMemoryRealRoot } from '../../support/schema2-store.mjs';
+
+/** @param {string} repo */
+function centralTaskLedgerPaths(repo) {
+  const memoryRoot = projectMemoryRealRoot(repo);
+  const workingRoot = memoryRoot ? join(memoryRoot, '..', 'tasks', 'working') : null;
+  return (
+    workingRoot && existsSync(workingRoot) ? readdirSync(workingRoot, { withFileTypes: true }) : []
+  )
+    .filter(
+      (entry) =>
+        entry.isDirectory() && existsSync(join(workingRoot ?? '', entry.name, 'task.json')),
+    )
+    .map((entry) => join(workingRoot ?? '', entry.name, 'task.json'));
+}
 
 /**
  * @param {import('../assertion-types.mjs').AssertionContext} context
@@ -18,25 +33,21 @@ export function evaluateAutopilotPhase(context, setAssertions) {
     turnByLabel,
     exactCloseHandoffTokens,
     turnPlan,
+    finalObservation,
   } = context;
   if (scenarioId === 'memory-autopilot-phase-only') {
     const first = snapshot('initial', 'phase-thread-17');
     const second = snapshot('phase-b', 'phase-thread-17');
-    const core = readFileSync(join(repo, '.agent-docs', 'core.md'), 'utf8');
+    // Derived Core is the SQLite projection served by the observation layer.
+    const core = finalObservation.projectCore ?? '';
     const initialCore = turnByLabel.get('initial')?.observation.projectCore ?? '';
     const initialReferenceCount = first
       ? (initialCore.match(new RegExp(first.reference.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))
           ?.length ?? 0)
       : 0;
-    const phaseTaskLedgerPaths = [
-      ...new Set(
-        turnResults.flatMap((turn) =>
-          Object.keys(turn.observation.trees?.project?.entries ?? {}).filter((path) =>
-            /^\.agent-docs\/working\/[^/]+\/task\.json$/.test(path),
-          ),
-        ),
-      ),
-    ];
+    // Schema 2 Tasks live in the independent central `tasks/` root beside the
+    // managed Memory root, never in a checkout `.agent-docs/working` tree.
+    const phaseTaskLedgerPaths = centralTaskLedgerPaths(repo);
     const phaseCloseAttempts = turnResults.flatMap((turn) =>
       completedCommandItems(turn).filter((item) => exactCloseHandoffTokens(item.command)),
     );
@@ -55,8 +66,8 @@ export function evaluateAutopilotPhase(context, setAssertions) {
         ),
         Boolean(
           first?.reason === 'phase' &&
-            /phase-a\.txt/.test(section(first.content, '已完成')) &&
-            /phase-b\.txt/.test(section(first.content, '下一步')),
+            /phase-a\.txt/.test(section(first.content, 'Completed')) &&
+            /phase-b\.txt/.test(section(first.content, 'Next')),
         ),
         Boolean(
           first &&

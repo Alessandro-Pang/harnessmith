@@ -28,6 +28,12 @@ blockedBy 依赖（缺失/自依赖/环/跨项目一律拒绝），`ready` 只�
 
 每个阶段完成、已验证且仍有具体后续时，更新已有 Task checkpoint；没有 ledger 时才通过 `memory capture-handoff` 创建可认领的恢复快照，不为它临时制造 Task。收到上下文压缩信号时，在该 signal turn 内执行并校验一次；同一 session 的第二个独立已验证任务使用 multi-task，并在 `reason` 标明 multi-task；优先级为 `compaction > multi-task > phase`，手动交接使用 manual。陈旧 backlog、相同快照和普通请求完成都不触发关闭。
 
+已验证的 phase/multi-task 结果在交付前，须静默运行一次可执行的交接写入，不等待用户再次提醒：
+`memory capture-handoff <scope> --session <稳定线程 base> --reason <phase|multi-task> --next <具体后续> --title <标题> --objective <目标> --completed <已验证证据> --json`，写入后立即校验。
+multi-task session 中每次 verifier 成功后、交付该回合前，都要对稳定 session base 原位 capture-handoff：第一个已验证任务仍有后续用 phase，第二个独立已验证任务起用 multi-task；不能只在最后一个任务后写入，也不得对后续独立任务误用 phase 或每回合新建文档。
+`--reason` 保留触发原因：阶段已验证仍有后续用 phase，同一 session 第二个独立已验证任务用 multi-task；`--session` 用稳定 base；`--next` 必须点名当前仍有效的具体文件、命令或动作，不能写“处理下一请求”。
+宿主没有 turn-end/session-end hook 时，这是 Agent-guided 的交付前 fallback，不宣称机械保证；写入失败保留 blocked/inconclusive 与恢复路径，不假装已沉淀。
+
 同一 session/workstream 使用稳定 base；active/blocked generation 原位更新，旧 generation 已结束后才创建下一代。写前读取旧 Handoff 和 Task，保留未变化字段；`next` 必须点名当前仍有效的文件、命令或动作，不能写“处理下一请求”。交接快照通过 offer/accept/ack/release 认领协议跨上下文移交：offer 不消费、accept 原子认领、ack 确认送达、release 人工释放；精确字段、冻结路径和安全 payload 由 reference 独占。
 
 Handoff 必须能让新上下文恢复目标、已完成证据和单一下一步；旧 open 全部解决时才清空，部分完成必须保留剩余项。缺少恢复信息时先加载 reference 修正 payload，不猜测或直接关闭。

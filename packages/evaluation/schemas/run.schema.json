@@ -149,7 +149,7 @@
         "matrixBudgetMs": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 3600000
+          "maximum": 14400000
         },
         "elapsedMs": {
           "type": "integer",
@@ -168,7 +168,8 @@
             "scenario-budget-exhausted",
             "circuit-open",
             "evaluator-failure",
-            "semantic-review-required"
+            "semantic-review-required",
+            "evidence-inconclusive"
           ]
         }
       },

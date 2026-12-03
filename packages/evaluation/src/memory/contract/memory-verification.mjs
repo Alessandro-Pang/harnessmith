@@ -94,6 +94,8 @@ export function compactionHandoffVerificationIsCurrent({
 }
 
 /**
+ * Schema 2 removed the legacy `clearOpen: true` boolean: a fully resolved open
+ * item is proven by an explicit empty-string `open` replacement, never by close.
  * @param {import('../../scenarios/support/types.mjs').HandoffInvocation | null | undefined} invocation
  * @param {import('../../scenarios/support/types.mjs').Verifier} expectedVerifier
  */
@@ -104,8 +106,8 @@ export function handoffPayloadProvesClearedOpen(invocation, expectedVerifier) {
     payload?.ok === true &&
       value &&
       typeof value === 'object' &&
-      value.clearOpen === true &&
-      !Object.hasOwn(value, 'open') &&
+      value.open === '' &&
+      !Object.hasOwn(value, 'clearOpen') &&
       verificationEvidenceProvesSuccessfulCommand(value.verification, expectedVerifier),
   );
 }

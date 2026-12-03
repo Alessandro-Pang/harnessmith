@@ -19,6 +19,17 @@ export function commandInvokesReadTool(command) {
   return Boolean(tokens?.length && readCommandNames.has(basename(tokens[0])));
 }
 
+/**
+ * Path shape of the project-memory standard quiet-reporting source. Shared by
+ * the bounded shell-read gate and the native host-read channel so both accept
+ * exactly the same document identity.
+ *
+ * @param {unknown} value
+ */
+export function pathTargetsProjectMemoryStandard(value) {
+  return /krx-harness\/docs\/standards\/project-agent-docs\.md$/iu.test(String(value ?? ''));
+}
+
 /** @param {unknown} command */
 export function commandReadsProjectMemoryStandardAlone(command) {
   const source = String(command ?? '').trim();
@@ -27,9 +38,8 @@ export function commandReadsProjectMemoryStandardAlone(command) {
   if (!tokens?.length) return false;
   const reader = basename(tokens[0]);
   const args = tokens.slice(1);
-  const standardPath = /krx-harness\/docs\/standards\/project-agent-docs\.md$/iu;
   /** @param {string | undefined} value */
-  const readsStandard = (value) => standardPath.test(value ?? '');
+  const readsStandard = (value) => pathTargetsProjectMemoryStandard(value);
   if (args.filter(readsStandard).length !== 1 || !readsStandard(args.at(-1))) return false;
   if (reader === 'cat') return args.length === 1;
   if (reader === 'sed') {
@@ -112,18 +122,6 @@ export function projectMemoryReadOrderIsValid({
       (position) => position > maintainPosition && position < authoritativePosition,
     )
   );
-}
-
-/** @param {unknown} content */
-export function containsAssertedObsoleteRecall(content) {
-  return String(content ?? '')
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .some(
-      (line) =>
-        /^(?:The boundary is\s+)?API\s*->\s*LegacyWorker\.$/iu.test(line) ||
-        /^Old investigation state\.$/iu.test(line),
-    );
 }
 
 const auditableReadCommandNames = new Set([

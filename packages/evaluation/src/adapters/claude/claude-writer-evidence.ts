@@ -4,6 +4,7 @@ import {
   type HostCommandEvidence,
 } from '../../memory/evidence/host-evidence.mjs';
 import type { ClaudeTurnEvidence } from './claude-normalize.js';
+import type { ClaudeTurnOutput } from './claude-turns.js';
 
 export interface ClaudeTypedWriterOutput {
   action: MemoryAction;
@@ -27,6 +28,18 @@ export function claudeCommandEvidence(
       toolCompleted: action.outcome === 'completed',
       exitCode: null,
     }));
+}
+
+/**
+ * Normalize the turn's final reply: the official stream-json `result` text of a
+ * completed turn. An incomplete turn (or a missing/empty result) exposes no reply
+ * (null), so the recall behavior gate stays inconclusive rather than judging
+ * partial output. Assistant text alone is never the final reply.
+ */
+export function claudeTurnReply(output: ClaudeTurnOutput): string | null {
+  if (output.evidence?.completed !== true) return null;
+  const text = output.evidence.result?.text.trim() ?? '';
+  return text.length > 0 ? text : null;
 }
 
 /**

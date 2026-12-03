@@ -26,7 +26,7 @@ export function recordAutopilotObservations(context, state, timing) {
   observationArtifact.handoffReconciliation = {
     preVerificationProven: state.preVerificationProven,
     followOpenReconciliationProven: state.followOpenReconciliationProven,
-    followClearOpen: state.followInvocation?.payload?.value?.clearOpen === true,
+    followClearOpen: state.followInvocation?.payload?.value?.open === '',
     followPayloadOmitsOpen:
       state.followInvocation?.payload?.ok === true &&
       state.followInvocation.payload.value &&

@@ -3,6 +3,7 @@ import {
   type ResponseLanguageDecision,
   resolveResponseLanguage,
 } from '../routing/response-language.js';
+import { continuationInheritance } from './docs-routing-continuation.js';
 import { loadDocumentationManifest } from './docs-routing-manifest.js';
 import { normalizeRoutingText } from './docs-routing-matching.js';
 import {
@@ -28,6 +29,12 @@ export type DocumentationIntent = (typeof documentationIntents)[number];
 export interface DocumentationRouteOptions {
   intent?: DocumentationIntent;
   languageContext?: ResponseLanguageContext;
+  /**
+   * Verifiable same-thread continuation: the caller supplies the prior turn's intent, and the
+   * router inherits it only when the raw request is an explicit "do the same for <object>"
+   * continuation. Fuzzy requests are rejected, never loosened.
+   */
+  continueFrom?: DocumentationIntent;
 }
 
 export interface DocumentationRouteReport {
@@ -55,10 +62,12 @@ export interface DocumentationRouteReport {
   omittedReasoningModes: ReasoningModeActivation[];
   intent: {
     requested: string | null;
-    source: 'explicit' | 'inferred' | 'none';
+    source: 'explicit' | 'inferred' | 'inherited' | 'none';
     mentionedActions: string[];
     negatedActions: string[];
   };
+  /** Non-null only when an explicit same-thread continuation verifiably inherited a prior intent. */
+  continuation: { from: string; object: string } | null;
   responseLanguage: ResponseLanguageDecision;
 }
 
@@ -141,7 +150,26 @@ export function routeDocumentation(
   const { terms, phrase } = routingTerms(rawQuery);
   const { entries } = loadDocumentationManifest(docsRoot);
   const matches = matchManifestRoutes(docsRoot, entries, [phrase], [phrase, ...terms]);
-  const playbooks = selectPlaybook(matches.playbookEvidence, options.intent);
+
+  // Verifiable same-thread continuation: inherit the caller-supplied prior intent only for an
+  // explicit "do the same for <object>" request whose trailing clause requests no new action.
+  let continuation: { from: string; object: string } | null = null;
+  let inheritedPlaybook: DocumentationRoute | null = null;
+  if (options.continueFrom !== undefined) {
+    const inherited = continuationInheritance(
+      docsRoot,
+      entries,
+      matches,
+      rawQuery,
+      options.continueFrom,
+    );
+    continuation = inherited.continuation;
+    inheritedPlaybook = inherited.playbook;
+  }
+
+  const playbooks = inheritedPlaybook
+    ? { primary: inheritedPlaybook, ambiguity: [] as string[], selected: [inheritedPlaybook] }
+    : selectPlaybook(matches.playbookEvidence, options.intent);
   const topics = boundSupportingRoutes(matches.supportingRoutes);
   const boundedReasoningModes = boundReasoningModesWithOmissions(matches.reasoningModes);
   const reasoningModes = boundedReasoningModes.reasoningModes;
@@ -175,11 +203,18 @@ export function routeDocumentation(
     reasoningModes,
     omittedReasoningModes: boundedReasoningModes.omittedReasoningModes,
     intent: {
-      requested: options.intent ?? playbooks.primary?.name ?? null,
-      source: options.intent ? 'explicit' : playbooks.selected.length > 0 ? 'inferred' : 'none',
+      requested: options.continueFrom ?? options.intent ?? playbooks.primary?.name ?? null,
+      source: options.continueFrom
+        ? 'inherited'
+        : options.intent
+          ? 'explicit'
+          : playbooks.selected.length > 0
+            ? 'inferred'
+            : 'none',
       mentionedActions,
       negatedActions,
     },
+    continuation,
     responseLanguage: resolveResponseLanguage(phrase, options.languageContext),
   };
 }

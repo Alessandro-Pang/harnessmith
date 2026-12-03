@@ -17,6 +17,9 @@ export interface OpenCodeMemoryCaseInput {
   signal: AbortSignal;
   /** Injectable real-process transport; tests never call the OpenCode model. */
   runProcess?: RunOpenCodeProcess;
+  /** Injectable semantic-judge transport; tests never call a judge model. The
+   *  shared strict judge orchestration (prompt/validation/parameters) still runs. */
+  runJudgeProcess?: RunOpenCodeProcess;
 }
 
 /** One Core memory case through the shared Memory pipeline with the OpenCode binding. */

@@ -189,6 +189,7 @@ export function createHarnessProgram(
     .version(manifest.harnessVersion)
     .exitOverride()
     .showHelpAfterError()
+    .showSuggestionAfterError()
     .configureHelp({ showGlobalOptions: true })
     .configureOutput(outputAdapter(io));
 

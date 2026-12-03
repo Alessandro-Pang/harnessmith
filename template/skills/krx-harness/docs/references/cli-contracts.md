@@ -2,7 +2,7 @@
 title: Harness CLI Contracts
 type: harness-reference
 status: active
-updated: 2026-11-29
+updated: 2026-12-02
 owner: harness-cli-architecture
 ---
 
@@ -45,8 +45,10 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 
 - 参数、退出码和 JSON 错误以 `--help`、源码和测试的当前实现为准；文档中的示例不是事实源。
 - 项目定位有三种形态，不可互换：`bootstrap`、`health`、`task *` 用 `--project <path>`；读写 Memory 的
-  `memory *` 用位置参数 `<scope>`（`.` 为当前项目）；`memory evaluate-capture`、`discover-candidates` 是不触盘的
-  纯函数，两者都不接受。
+  `memory *` 用位置参数 `<scope>`（`.` 为当前项目）或统一 `--global` / `--project <path>`。省略位置参数
+  （Commander 默认 undefined）不等于显式 `.`：只有省略形态可与 flag 组合，显式 `.`（或任何路径）与
+  `--global`/`--project` 同用是 CLI_USAGE，不得改写为 flag 指定的 root。字面 `project` 不是可用 scope
+  （`shared-write` 只接受 `--global`）；`memory evaluate-capture`、`discover-candidates` 是不触盘的纯函数，两者都不接受。
 - `route`/`explain` 只读 manifest，不读取正文；报告区分 `rawQuery`、`normalizedQuery`、playbook、supporting
   topic、required topic 与 deferred reference。
 - required topic 与 supporting topic 各有最多四个的独立预算；required 超出时列入 `omittedRequiredTopics` 并返回非零，可选 topic 与 reference 的省略只表示延迟加载。

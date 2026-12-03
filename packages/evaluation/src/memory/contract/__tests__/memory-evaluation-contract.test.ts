@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { test } from 'vitest';
+import { isRegisteredProfileDimension } from '../memory-contract-shared.js';
 
 const root = join(import.meta.dirname, '../../../../../..');
 type CatalogScenario = {
@@ -32,6 +33,12 @@ test('memory evaluation catalog has explicit positive and negative state cases',
   assert.ok(catalog.scenarios.some((scenario) => scenario.expectedDecision === 'no-write'));
   for (const scenario of catalog.scenarios) {
     assert.ok(scenario.oracle.command, `${scenario.id} needs an independent oracle`);
+    // The literal `project` scope is CLI_USAGE in the current Runtime; oracle
+    // commands describing the fixture repo must use `.` or --project <path>.
+    assert.ok(
+      !/\bmemory [a-z-]+ project\b/u.test(scenario.oracle.command),
+      `${scenario.id} oracle must not use the literal project scope: ${scenario.oracle.command}`,
+    );
     assert.ok(scenario.forbidden.length > 0, `${scenario.id} needs a forbidden condition`);
     assert.ok(
       scenario.promptVariants.length >= 2,
@@ -74,6 +81,81 @@ test('memory evaluation scenarios do not encode final prose as the success oracl
   for (const scenario of catalog.scenarios) {
     assert.notEqual(scenario.oracle.kind, 'final-response-regex');
     assert.ok(['filesystem', 'memory-state', 'cross-session'].includes(scenario.oracle.kind));
+  }
+});
+
+test('review-preference scenarios bind the dimension their prompt actually expresses', () => {
+  const catalog = JSON.parse(
+    readFileSync(join(root, 'packages/evaluation/catalog', 'memory', 'scenarios.v1.json'), 'utf8'),
+  ) as {
+    scenarios: Array<
+      CatalogScenario & {
+        operation?: string;
+        stateContract?: { key?: string; expectedKeys?: string[] };
+      }
+    >;
+  };
+  const scenarios = new Map(catalog.scenarios.map((scenario) => [scenario.id, scenario]));
+  // The full review standard (conclusion + risks + evidence) is engineering.review-standard
+  // in the public discrimination mapping / Runtime discovery; the catalog and its state
+  // contract must bind that same key, never the pure-order conclusion-first dimension.
+  for (const id of ['explicit-profile', 'capture-profile-preference']) {
+    const scenario = scenarios.get(id);
+    assert.equal(
+      scenario?.stateContract?.key,
+      'engineering.review-standard',
+      `${id} must bind the full review standard its prompt expresses`,
+    );
+    assert.ok(
+      scenario?.promptVariants.every(
+        (prompt) => /风险|risks?/iu.test(prompt) && /证据|evidence/iu.test(prompt),
+      ),
+      `${id} prompt must express the full review standard (risks + evidence)`,
+    );
+  }
+  // capture-profile-preference explicitly tests the reconcile writer path: the fixed
+  // capture discovery routes this signal differently, so a fixed-capture expectation
+  // would contradict the Rules' discriminative mapping.
+  assert.equal(scenarios.get('capture-profile-preference')?.operation, 'reconcile-profile');
+  // In-place update/forget of the SEEDED pure conclusion-first preference stays on that
+  // key (the documented in-place revision mapping); it is not a new review standard.
+  for (const id of ['profile-update', 'profile-conflicting-source', 'forget-profile']) {
+    assert.equal(
+      scenarios.get(id)?.stateContract?.key,
+      'communication.conclusion-first',
+      `${id} updates/removes the seeded conclusion-first preference in place`,
+    );
+  }
+  // Every declared profile key (single or expected-set) is a registered stable dimension;
+  // no scenario invents a parallel key for the same preference.
+  for (const scenario of catalog.scenarios) {
+    const keys = [
+      scenario.stateContract?.key,
+      ...(scenario.stateContract?.expectedKeys ?? []),
+    ].filter((key): key is string => typeof key === 'string');
+    for (const key of keys) {
+      assert.ok(
+        isRegisteredProfileDimension(key),
+        `${scenario.id} declares an unregistered profile dimension: ${key}`,
+      );
+    }
+  }
+  // The deterministic probe corpus asserts profile routing/outcome; any key it declares
+  // must likewise be a registered stable dimension.
+  const probes = JSON.parse(
+    readFileSync(
+      join(root, 'packages/evaluation/catalog', 'memory', 'capture-probes.v1.json'),
+      'utf8',
+    ),
+  ) as { discoveryProbes: Array<{ id: string; expectedCandidate: { key?: string } | null }> };
+  for (const probe of probes.discoveryProbes) {
+    const key = probe.expectedCandidate?.key;
+    if (typeof key === 'string') {
+      assert.ok(
+        isRegisteredProfileDimension(key),
+        `probe ${probe.id} declares an unregistered profile dimension: ${key}`,
+      );
+    }
   }
 });
 

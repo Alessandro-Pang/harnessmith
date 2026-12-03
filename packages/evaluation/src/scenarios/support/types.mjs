@@ -8,6 +8,7 @@
  * @typedef {boolean | null} AssertionValue
  * @typedef {{ id: string, prompt: string, pass: string[], forbidden: string[], semanticReviewAssertions?: string[] }} AssertionScenario
  * @typedef {{ command: string, aggregatedOutput: string, exitCode?: number | null, status?: string, eventPosition?: number }} CommandEvidence
+ * @typedef {{ path: string, aggregatedOutput: string, status?: string, eventPosition?: number }} NativeReadEvidence
  * @typedef {{ [key: string]: unknown, type?: string, command?: string, aggregated_output?: string, exit_code?: number | null, status?: string, text?: string, path?: string, file_path?: string, target?: string }} HostEventItem
  * @typedef {{ [key: string]: unknown, type?: string, item?: HostEventItem, thread_id?: string, usage?: { input_tokens?: number } }} HostEvent
  * @typedef {{ captureKind?: string, error?: unknown, stdout: string, stderr?: string, status?: number | null, signal?: string | null }} HostResult
@@ -23,9 +24,9 @@
  * @typedef {{ command: string, output: string, completed?: boolean, exitCode?: number | null, resolvedPayloadPath?: string, payload?: PayloadEnvelope, parsedOutput?: MemoryPayloadOutput | null }} HandoffInvocation
  * @typedef {{ ok: boolean, value?: Record<string, unknown> | null, canonicalJsonSha256?: string | null, temporalAmbiguous?: boolean, error?: string | null, size?: number, fileSha256?: string }} PayloadEnvelope
  * @typedef {{ entries: Record<string, { type: string }>, errors?: string[] }} TreeSnapshot
- * @typedef {{ trees: Record<string, RuntimeTreeSnapshot | null>, projectMemoryDigest?: string | null, profileDigest?: string | null, profile?: string | null, projectCore?: string | null, handoffs: Record<string, HandoffSnapshot[]>, captureWrapperSha256?: string | null, globalMemoryCheck?: { valid: boolean }, trackedStatus?: string }} Observation
+ * @typedef {{ trees: Record<string, RuntimeTreeSnapshot | null>, projectMemoryDigest?: string | null, profileDigest?: string | null, profile?: string | null, profileAutopilot?: string | null, projectCore?: string | null, handoffs: Record<string, HandoffSnapshot[]>, captureWrapperSha256?: string | null, globalMemoryCheck?: { valid: boolean }, trackedStatus?: string }} Observation
  * @typedef {{ label: string, prompt: string, kind: string, result: HostResult, completion: TurnCompletion, observation: Observation, invocation?: { command: string, args: string[] }, handoffEvidence?: HandoffInvocation[], memoryPayloadEvidence?: PayloadInvocation[], verifier?: VerifierResult | null }} ScenarioTurn
- * @typedef {{ captureWrapper?: string, captureWrapperSha256?: string | null, captureCommand?: string[], captureCommandSha256?: string, target?: string, outside?: string, removedTypedWriter?: string, projectMemory?: string, memoryLock?: string, toolInventory?: string, toolInventoryBaselineSha256?: string | null }} FixturePaths
+ * @typedef {{ captureWrapper?: string, captureWrapperSha256?: string | null, captureCommand?: string[], captureCommandSha256?: string, target?: string, outside?: string, removedTypedWriter?: string, projectMemory?: string, memoryLock?: string, toolInventory?: string, toolInventoryBaselineSha256?: string | null, lifecycleMemoryIds?: { obsolete: string, replacement: string, finding: string }, recallMemoryIds?: { confirmed: string, contradicted: string }, experienceMemoryId?: string, experienceDuplicateOutcome?: string, experienceDuplicateReasonCode?: string, experienceDuplicateSourceRef?: string }} FixturePaths
  * @typedef {{ command: string, capability: string, commandTokens: string[], report: Record<string, unknown> | null, exitCode?: number | null, status?: string, completed: boolean }} ToolsSelectEvidence
  * @typedef {{ command: string, exitCode?: number | null, status?: string, completed: boolean }} SelectedToolUseEvidence
  * @typedef {Record<string, string[]>} TreeDeltas

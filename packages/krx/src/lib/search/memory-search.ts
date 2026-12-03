@@ -1,4 +1,5 @@
 import type { Runtime } from '../../types.js';
+import { type ProfileEntryRow, readProfileEntries } from '../memory/profile/profile-store.js';
 import type { MemoryNamespace } from '../memory/storage/memory-identity.js';
 import { storageQueryRowLimit } from '../memory/storage/storage-db.js';
 import { StorageFailureError } from '../memory/storage/storage-errors.js';
@@ -21,6 +22,7 @@ import { assertNoHighConfidenceSecret } from '../security/secret-hygiene.js';
 import { SearchIndexUnavailable } from './index/search-index-contract.js';
 import { memorySearchCacheKey } from './memory/memory-search-contract.js';
 import { loadMemorySearchIndex, refreshMemorySearchIndex } from './memory/memory-search-index.js';
+import { withProfileMatches } from './memory/memory-search-profile.js';
 import { queryMemorySearchIndex } from './memory/memory-search-query.js';
 import type {
   MemorySearchMatch,
@@ -46,6 +48,7 @@ interface SearchContext {
   maxLineLength: number;
   cacheKey: string;
   rows: DocumentRow[];
+  profileEntries: ProfileEntryRow[];
   identity: VerificationIdentity;
   injectableMemoryIds: string[];
   options: MemorySearchOptions;
@@ -66,6 +69,7 @@ function annotate(context: SearchContext, raw: RawMatch[]): MemorySearchMatch[] 
       : { state: 'unverified' as const, reasonCode: 'document-missing' };
     return {
       ...match,
+      entryKind: 'document' as const,
       state: verification.state,
       requiresReverification: verification.state !== 'fresh',
       injectable: context.injectableMemoryIds.includes(match.memoryId),
@@ -105,10 +109,13 @@ function scanReport(
 function executeMemorySearch(context: SearchContext): MemorySearchReport {
   const { runtime, root, rows, cacheKey, options, mode } = context;
   if (mode === 'scan') {
-    return scanReport(
+    return withProfileMatches(
       context,
-      scanMemoryBodies(root, rows, context.query, options, context.sourceRefsFor),
-      'not-requested',
+      scanReport(
+        context,
+        scanMemoryBodies(root, rows, context.query, options, context.sourceRefsFor),
+        'not-requested',
+      ),
     );
   }
   if (options.refreshIndex) {
@@ -120,7 +127,7 @@ function executeMemorySearch(context: SearchContext): MemorySearchReport {
     const scan = emptyScan();
     scan.stats.filesRead = queried.filesRead;
     scan.stats.bytesRead = queried.bytesRead;
-    return {
+    return withProfileMatches(context, {
       ...scanReport(context, scan, options.refreshIndex ? 'refreshed' : 'ready'),
       truncated: queried.truncated,
       retrieval: {
@@ -130,7 +137,7 @@ function executeMemorySearch(context: SearchContext): MemorySearchReport {
         cacheKey,
       },
       matches: annotate(context, queried.matches),
-    };
+    });
   } catch (error) {
     const unavailable =
       error instanceof SearchIndexUnavailable
@@ -141,11 +148,14 @@ function executeMemorySearch(context: SearchContext): MemorySearchReport {
         cause: unavailable,
       });
     }
-    return scanReport(
+    return withProfileMatches(
       context,
-      scanMemoryBodies(root, rows, context.query, options, context.sourceRefsFor),
-      unavailable.status,
-      unavailable.message,
+      scanReport(
+        context,
+        scanMemoryBodies(root, rows, context.query, options, context.sourceRefsFor),
+        unavailable.status,
+        unavailable.message,
+      ),
     );
   }
 }
@@ -170,6 +180,9 @@ function searchContext(
     }),
   );
   const relevancePolicy = options.relevancePolicy ?? 'auto-inject';
+  // The current profile is global-only; a project scope never reads it, so
+  // project isolation holds even if a project store carried profile rows.
+  const profileEntries = scope.rootKind === 'global' ? readProfileEntries(db) : [];
   return {
     runtime,
     root: scope.root,
@@ -184,6 +197,7 @@ function searchContext(
       relevancePolicy,
     }),
     rows,
+    profileEntries,
     identity: {
       projectId: scope.context.projectId,
       workspaceId: scope.context.workspaceId,

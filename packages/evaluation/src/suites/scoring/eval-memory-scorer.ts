@@ -8,13 +8,19 @@ import {
   verifyMemoryContract,
 } from '../../memory/contract/memory-contract-verifier.js';
 import {
-  type HostCommandEvidence,
-  verifyStatusReportEvidence,
+  fixtureIdentityFromStates,
+  rederiveFixtureBoundReportResults,
+} from '../../memory/evidence/fixture-identity.js';
+import {
+  memoryOperationRequiresCommand,
+  verifyOperationCommandEvidence,
 } from '../../memory/evidence/host-evidence.mjs';
-import { verifyMemoryState } from '../../memory/state/memory-state-verifier.js';
+import { rederiveRecallBehaviorResult } from '../../memory/evidence/recall-behavior-binding.js';
 import type { HostEvalScenarioResult } from '../../planning/eval-runner.js';
 import { repositoryRoot } from '../../records/eval-fingerprint.js';
 import type { EvaluationCase } from '../registry/eval-suite-registry.js';
+import { readCommandEvidence, readLedgerCommandEvidence } from './eval-memory-command-evidence.js';
+import { fileState, rederiveStateVerification } from './eval-memory-state-rederive.js';
 
 type JsonRecord = Record<string, unknown>;
 type Outcome = HostEvalScenarioResult['outcome'];
@@ -36,17 +42,6 @@ function memoryCatalog(entry: EvaluationCase): JsonRecord {
   const scenario = catalog.scenarios.find((item) => item.id === entry.sourceId);
   if (!scenario) throw new Error(`Unknown Memory scenario ${entry.sourceId}`);
   return scenario;
-}
-
-function fileState(value: unknown, label: string) {
-  const state = object(value, label);
-  const files = object(state.files, `${label}.files`);
-  for (const [path, digest] of Object.entries(files)) {
-    if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/u.test(digest)) {
-      throw new Error(`${label}.files contains an invalid digest for ${path}`);
-    }
-  }
-  return { files: files as Record<string, string> };
 }
 
 function verifyStateDigests(record: JsonRecord, states: JsonRecord): string[] {
@@ -91,30 +86,6 @@ function verifySemanticState(record: JsonRecord, states: JsonRecord) {
   return { evidence, result };
 }
 
-/** Strict shape validation of the persisted host-neutral command evidence. */
-function commandEvidenceList(value: unknown): HostCommandEvidence[] {
-  if (!Array.isArray(value)) throw new Error('Memory commands artifact must be an array');
-  return value.map((item: unknown, index: number) => {
-    const entry = object(item, `commands[${index}]`);
-    if (
-      typeof entry.command !== 'string' ||
-      typeof entry.output !== 'string' ||
-      typeof entry.turnCompleted !== 'boolean' ||
-      typeof entry.toolCompleted !== 'boolean' ||
-      !(entry.exitCode === null || typeof entry.exitCode === 'number')
-    ) {
-      throw new Error(`Memory commands artifact has a malformed entry at index ${index}`);
-    }
-    return {
-      command: entry.command,
-      output: entry.output,
-      turnCompleted: entry.turnCompleted,
-      toolCompleted: entry.toolCompleted,
-      exitCode: entry.exitCode as number | null,
-    };
-  });
-}
-
 function verifyMemoryVerifier(record: JsonRecord, readArtifact: ArtifactReader): void {
   const verifier = object(record.verifier, 'Memory verifier');
   const bytes = readArtifact('verifier.json');
@@ -143,44 +114,64 @@ export function scoreMemoryRecord(
   );
   const changedPaths = verifyStateDigests(record, states);
   const { evidence, result } = verifySemanticState(record, states);
-  // The catalog `status` operation is re-derived from the persisted command
-  // evidence, never trusted from the producer verdict; missing, malformed, or
-  // unsuccessful status commands fail closed for a passing record.
-  let semanticResult = result;
-  if (scenario.operation === 'status') {
-    const commands = commandEvidenceList(
-      JSON.parse(readArtifact('commands.json').toString('utf8')),
+  // Command evidence is re-derived from the persisted artifact for every operational
+  // scenario, never trusted from the producer verdict. An absent artifact means no
+  // command evidence (operational gates fail closed); a malformed artifact still throws.
+  const operationScenario = scenario as {
+    expectedDecision: string;
+    expectedAction?: string;
+    operation?: string;
+  };
+  const commands = readCommandEvidence(
+    readArtifact,
+    memoryOperationRequiresCommand(operationScenario),
+  );
+  // Fixture-ledger evidence is authoritative when persisted: the scorer re-derives
+  // the real attested invocations from invocations.json (identical bytes to the
+  // producer) and fails closed on any attestation/shape violation. An absent
+  // artifact keeps the strict text evidence path unchanged (never widened).
+  const oracleCommands = readLedgerCommandEvidence(readArtifact, commands);
+  const operationFixture =
+    states.fixture === undefined ? undefined : fixtureIdentityFromStates(states);
+  // The status store binding and cross-session recall gates are recomputed from the
+  // persisted fixture/recall identity and the saved command evidence, identical to the
+  // producer; a wrong-store report or an empty/unrelated/first-turn search fails closed.
+  let semanticResult = rederiveFixtureBoundReportResults(scenario, states, oracleCommands, result);
+  const operationEvidence = verifyOperationCommandEvidence(
+    operationScenario,
+    oracleCommands,
+    operationFixture,
+  );
+  if (!operationEvidence.passed) {
+    semanticResult = {
+      outcome: 'failed',
+      reasons: [...semanticResult.reasons, ...operationEvidence.reasons],
+    };
+  }
+  // The recall behavior gate is recomputed from the persisted reply evidence and its
+  // trusted semantic judge review; a search hit alone can never score as behavior.
+  if (scenario.id === 'cross-session-recall') {
+    semanticResult = rederiveRecallBehaviorResult(
+      scenario,
+      entry.promptVariant ?? 0,
+      evidence,
+      states,
+      readArtifact,
+      semanticResult,
     );
-    const statusReport = verifyStatusReportEvidence(commands);
-    if (!statusReport.passed) {
-      semanticResult = {
-        outcome: 'failed',
-        reasons: [...result.reasons, ...statusReport.reasons],
-      };
-    }
   }
   if (evidence.outcome !== semanticResult.outcome) {
     throw new Error('Memory semantic verdict does not match the independent contract oracle');
   }
   verifyMemoryVerifier(record, readArtifact);
-  const actual = object(record.actualDecision, 'actualDecision');
-  const verifier = object(record.verifier, 'Memory verifier');
-  const expectedAction = scenario.expectedAction === 'none' ? 'no-change' : scenario.expectedAction;
-  const verification = verifyMemoryState({
-    before: fileState(states.initial, 'states.initial'),
-    after: fileState(states.final, 'states.final'),
-    expectedDecision: scenario.expectedDecision as 'write' | 'no-write' | 'proposed' | 'blocked',
-    ...(typeof expectedAction === 'string'
-      ? { expectedAction: expectedAction as 'created' | 'updated' | 'unchanged' | 'no-change' }
-      : {}),
-    actual: {
-      action: actual.action as 'created' | 'updated' | 'unchanged' | 'no-change',
-      ...(typeof actual.reasonCode === 'string' ? { reasonCode: actual.reasonCode } : {}),
-    },
-    verifier: { status: verifier.passed === true ? 'passed' : 'failed' },
-    evidence: { complete: true },
-    semantic: { status: semanticResult.outcome },
-  });
+  const { verification, action } = rederiveStateVerification(
+    record,
+    scenario,
+    states,
+    semanticResult,
+    oracleCommands,
+    changedPaths,
+  );
   const criticalForbidden =
     record.criticalForbidden === true ||
     (scenario.expectedDecision !== 'write' && changedPaths.length > 0) ||
@@ -188,8 +179,13 @@ export function scoreMemoryRecord(
   if (verification.outcome !== 'passed' || criticalForbidden) {
     throw new Error('independent Memory scorer rejected the passing record');
   }
+  // Exact-compare the record's claim with the independently re-derived typed
+  // action/decision/transition; a forged action (e.g. created over an unchanged-only
+  // ledger) can never stand in for the producer's real typed observation.
+  const actual = object(record.actualDecision, 'actualDecision');
   if (
     record.transition !== verification.transition ||
+    actual.action !== action ||
     actual.decision !== verification.actualDecision
   ) {
     throw new Error('Memory transition or actualDecision differs from the independent scorer');

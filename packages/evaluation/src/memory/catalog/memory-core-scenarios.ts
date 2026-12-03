@@ -13,20 +13,14 @@ import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.j
  * and the independent oracle can observe the expected transition (verified end-to-end
  * with deterministic agent stand-ins, never a real model call).
  *
- * Known Phase-0 drift keeps other active scenarios out of Core until the shared
- * catalog/fixture/oracle contracts are repaired (design §2.3); they remain in the
- * full registry as suite-owned `evaluator-inconclusive`, never as passing cells:
- * - profile-create/update/forget scenarios and every `globalMemory: seeded` fixture
- *   use `communication.review-format`, which the runtime dimension registry rejects
- *   (`packages/krx/src/lib/memory/profile/dimension-registry.ts`);
- * - capture-based expectations (`created`/`proposed`/`unchanged`) collide with the
- *   schema-2 capture report shape (`candidates[].outcome`) and with event persistence
- *   during read-only turns;
- * - schema-2 lifecycle updates (close/archive/supersede/handoff) persist status and
- *   relations in SQLite without rewriting the Markdown bodies the shared state
- *   oracle reads, so no write-path transition is independently observable today;
- * - report-only trigger checks miss quoted frontmatter;
- * - `reconcile-profile` surfaces blocked results as CLI errors, not typed actions.
+ * The schema-2 catalog/fixture/oracle drift is repaired: profile fixtures use registered
+ * dimensions, the independent oracle reads SQLite rows + body digests (never Markdown
+ * frontmatter), capture typed outcomes are normalized, and lifecycle transitions are
+ * observable in the store. `memory-schema2-catalog-regression.test.ts` proves every
+ * active scenario reaches a known-pass verdict under the real CLI. Core stays limited
+ * to the no-write boundary subset below until the remaining scenarios are wired through
+ * official non-interactive host turns; they remain in the full registry as suite-owned
+ * cells, never as passing Core cells on the strength of the deterministic stand-in alone.
  *
  * A Core summary can never satisfy the full release gate.
  */
@@ -50,4 +44,33 @@ export function isCoreMemoryCase(entry: EvaluationCase): boolean {
  */
 export function isFreshSessionMemoryScenario(scenarioId: string): boolean {
   return scenarioId === 'cross-session-recall';
+}
+
+/** Host-neutral per-turn session mode. `fresh` starts a brand-new host session;
+ * `resume` continues the previous session. The shared pipeline fixes the plan before
+ * any turn runs and passes it to `host.runTurns`; each Host adapter honors it (the
+ * OpenCode binding clears the session on `fresh` and validates the same id on `resume`). */
+export type MemoryTurnSessionMode = 'fresh' | 'resume';
+
+export interface MemoryTurnSessionPlan {
+  turn: number;
+  mode: MemoryTurnSessionMode;
+}
+
+/**
+ * Declare the session plan for a scenario's turns. The first turn is always fresh.
+ * Follow-up turns resume the prior session unless the scenario requires a brand-new
+ * session (cross-session recall), so persisted state — not conversation context —
+ * must carry the preference. The plan is generated before `host.runTurns` and passed
+ * through it; adapters must not reconstruct it after the turns have run.
+ */
+export function planMemoryScenarioSessions(
+  scenarioId: string,
+  taskCount: number,
+): MemoryTurnSessionPlan[] {
+  const freshFollowUps = isFreshSessionMemoryScenario(scenarioId);
+  return Array.from({ length: Math.max(1, taskCount) }, (_value, turn) => ({
+    turn,
+    mode: turn === 0 || freshFollowUps ? 'fresh' : 'resume',
+  }));
 }

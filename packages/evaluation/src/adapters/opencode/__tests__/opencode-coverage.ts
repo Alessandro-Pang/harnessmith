@@ -214,7 +214,9 @@ try {
   rmSync(root, { recursive: true, force: true });
 }
 
-const unsupported = evaluationRegistry().find((entry) => entry.family === 'behavior');
+const unsupported = evaluationRegistry().find(
+  (entry) => entry.id === 'behavior:memory-autopilot-unprompted',
+);
 assert.ok(unsupported);
 const adapter = createOpenCodeAdapter({
   probe: async () => ({ available: true, version: 'opencode v2.3.2' }),

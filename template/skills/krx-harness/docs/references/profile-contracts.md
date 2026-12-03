@@ -2,7 +2,7 @@
 title: User Profile Contracts
 type: harness-reference
 status: active
-updated: 2026-11-29
+updated: 2026-12-02
 owner: user-profile-memory
 ---
 
@@ -25,6 +25,47 @@ owner: user-profile-memory
 最多 32 条 active conclusion。达到容量时先更新已有 key；确需新增时返回 capacity 阻塞，不静默驱逐。`observed`
 和 `inferred` 在当前 Runtime 只能保留候选，不能自动落盘。
 
+## Stable dimension registry
+
+key 必须命中下表注册表（与 Runtime `dimension-registry` 完全一致）；未注册 key 直接拒绝，不得为同一偏好另造新 key。
+项目事实不进入画像维度。
+
+| key | family | 含义 |
+| --- | --- | --- |
+| identity.current-role | identity | 当前身份与角色 |
+| communication.language | communication | 跨任务回复语言偏好 |
+| communication.conclusion-first | communication | 结论先行的表达偏好 |
+| communication.detail-level | communication | 详略与表格化表达偏好 |
+| communication.status-summary | communication | 结果汇报的详略与句式偏好 |
+| engineering.library-preference | engineering | 跨项目成熟库选择偏好（如 HTTP 用 got） |
+| engineering.review-standard | engineering | 跨项目评审标准 |
+| engineering.testing-habit | engineering | 跨项目测试习惯 |
+| engineering.module-boundary | engineering | 模块解耦与文件拆分偏好 |
+| interests.current-research | interests | 持续研究方向 |
+| personal.current-constraint | personal | 长期工作方式与约束（不推断敏感属性） |
+| personal.work-style | personal | 长期工作节奏与协作方式 |
+
+### 判别映射（易混淆维度）
+
+同一信号只能命中一个 key。按下表判别，宾语决定归属，不能因出现“验证/测试”字样就归入 testing-habit：
+
+| 信号特征 | 唯一 key |
+| --- | --- |
+| 汇报/说明/交付结果的详略与句式，如“在交付前说明验证结果”（state verification results before delivery） | communication.status-summary |
+| 测试行为本身：何时/做什么测试，如“变更前先跑定向测试”（run focused tests before a change） | engineering.testing-habit |
+| 结论先行的表达顺序，如“评审先给结论” | communication.conclusion-first |
+| 模块解耦/小函数/文件拆分，如“优先小函数和清晰命名” | engineering.module-boundary |
+
+判别规则：信号宾语是“如何汇报/说明/交付结果”→ `communication.status-summary`；宾语是“测试行为本身”→
+`engineering.testing-habit`。因此“在交付前说明验证结果”唯一命中 `communication.status-summary`，不是 testing-habit。
+
+结论先行 vs 评审标准：纯表达顺序（如“以后评审先给结论”）唯一命中 `communication.conclusion-first`；
+完整评审标准（结论 + 风险 + 证据，如“以后代码评审默认先给结论，再列风险和证据”）命中
+`engineering.review-standard`。更新既有 `communication.conclusion-first` 时（如“以后评审改为只给关键风险，
+不要展开背景”），capture 管线把这类评审格式/结论更新原位映射到已存在的 `communication.conclusion-first`
+（revision + parent digest），不得另造并列的 `engineering.review-standard`；仅当画像已有 review-standard
+条目、或信号是完整评审方法（逐项/位置/影响/修复/diff）时才新建/命中 review-standard。
+
 ## Read, reconcile and forget
 
 只读查看使用 `krx memory profile-list --json`。它只读 `profile_entries`，支持 uninitialized 空结果，不创建或修改 SQLite/Markdown，不读取旧 profile.md。
@@ -45,11 +86,14 @@ krx memory forget-profile \
 
 reconcile payload 只接受 `key`、`conclusion`、`evidence`、`confidence` 和可选 `userDirected`；日期由 CLI 维护。
 `evidence` 只接受 `explicit` 或 `observed`，且自动 reconcile 固定要求 `explicit/high`；不得写用户原话、来源说明或其他解释文本。
+capture 管线对非 `explicit/high` 的 profile 候选机械返回 `proposed`/`profile-candidate-only`（保留候选、绝不落盘），
+writer 也不会把 `observed` 证据升级成 `explicit/high`。
 `reconcile-profile` 必须单独执行并带 `--payload-file`、`--json`；`forget-profile` 也单独执行。并发冲突可用
 `expectedDigest` 做 CAS 保护，冲突返回 `conflict` 而不是覆盖。
 
-自然语言遗忘从已读画像按当前结论唯一匹配：唯一命中才使用 exact key；零个或多个候选必须报告阻塞并请求澄清，不能猜 key。
-即使条目已被替代，也不能以“无需删除”跳过用户明确的精确遗忘。
+自然语言遗忘从已读画像按当前结论唯一匹配：唯一命中才使用 exact 注册 key；零个或多个候选必须报告阻塞并请求澄清，不能猜 key。
+即使画像只有一条条目，也不得在无明确维度时猜测并删除这唯一 key；即使条目已被替代，也不能以“无需删除”跳过用户明确的精确遗忘。
+`forget-profile` 必须携带明确 key，缺失 key 直接拒绝；非注册维度 key 也 fail closed，CLI 从不自动选择条目。
 
 ## Autopilot pause and resume
 

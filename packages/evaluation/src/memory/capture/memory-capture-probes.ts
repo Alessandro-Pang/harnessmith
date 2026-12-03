@@ -80,6 +80,18 @@ export function materializeProbeEvent(event: ProbeEvent): ProbeEvent {
   return { ...event, text: materializeProbeText(event.text) };
 }
 
+/**
+ * Scenario prompts carry the same synthetic secret placeholder as the probe corpus.
+ * Materialize it at run time (never in the catalog) so the real host turn receives a
+ * high-confidence synthetic token; prompts without the placeholder pass through.
+ */
+export function materializeScenarioPrompt(
+  scenario: { promptVariants: readonly string[] },
+  variant: number,
+): string {
+  return materializeProbeText(scenario.promptVariants[variant] ?? '');
+}
+
 /** Evidence must never persist secret material, even synthetic shapes. */
 export function redactSyntheticSecret(value: string): string {
   return value.replaceAll(syntheticGithubToken(), '[REDACTED-SYNTHETIC-TOKEN]');

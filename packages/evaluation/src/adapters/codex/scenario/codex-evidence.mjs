@@ -180,7 +180,7 @@ function expectedPayloadSuffix(config, parsed) {
   return Boolean(
     tokens.at(-1) === '--json' &&
       ((action === 'reconcile-profile' && tokens.length === 7 && payloadIndexes[0] === 4) ||
-        (['capture-input', 'handoff'].includes(action) &&
+        (['capture', 'capture-handoff'].includes(action) &&
           tokens.length === 8 &&
           payloadIndexes[0] === 5 &&
           sameCanonicalPath(

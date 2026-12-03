@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { documentContentDigest, parseBodyDocument } from './memory-digest.js';
 import { bodyPathMatchesIdentity, type MemoryNamespace } from './memory-identity.js';
+import { boundedAll, countRows, storageQueryRowLimit } from './storage-db.js';
 import { assertManagedRegularFile } from './storage-layout.js';
 import {
   type DocumentRow,
@@ -88,4 +89,101 @@ export function documentConsistencyIssues(
     return [`Unreadable memory body ${row.body_path}: ${String(error)}`];
   }
   return documentBodyIssues(row, metadataWithSources(db, row).sourceRefs, content);
+}
+
+export interface StorageBodyConsistency {
+  issues: string[];
+  inconsistentMemoryIds: string[];
+  examined: number;
+  /** Document total at check time; `examined === total` means full coverage. */
+  total: number;
+  /** False when the row budget stopped the walk before the whole store. */
+  complete: boolean;
+}
+
+/**
+ * Whole-store consistency budget, aligned with `memory check`'s document limit.
+ * Pages stay bounded by storageQueryRowLimit; only the aggregate walk is capped.
+ */
+const storageBodyConsistencyRowBudget = 10_000;
+
+export interface DocumentRowWalk {
+  examined: number;
+  /** Document total at walk time; `examined === total` means full coverage. */
+  total: number;
+  /** False when the row budget stopped the walk before the whole store. */
+  complete: boolean;
+}
+
+/**
+ * Bounded keyset walk over `memory_documents` in `memory_id` order. Shared by
+ * the aggregate consistency check and `memory check`'s per-document stages so
+ * every consumer pages identically (storageQueryRowLimit pages) and discloses an
+ * exhausted aggregate budget as `complete:false` instead of faking coverage.
+ * Callers must not report a healthy store when `complete` is false.
+ */
+export function walkDocumentRows(
+  db: Parameters<typeof readDocumentRow>[0],
+  visit: (row: DocumentRow) => void,
+  { rowBudget = storageBodyConsistencyRowBudget }: { rowBudget?: number } = {},
+): DocumentRowWalk {
+  if (!Number.isInteger(rowBudget) || rowBudget < 0) {
+    throw new Error(`Invalid storage body consistency row budget: ${rowBudget}`);
+  }
+  const total = countRows(db, 'memory_documents');
+  let examined = 0;
+  let after: string | undefined;
+  while (examined < rowBudget && examined < total) {
+    const pageSize = Math.min(storageQueryRowLimit, rowBudget - examined, total - examined);
+    const rows =
+      after === undefined
+        ? boundedAll<DocumentRow>(
+            db,
+            'SELECT * FROM memory_documents ORDER BY memory_id LIMIT ?',
+            [pageSize],
+            pageSize,
+          )
+        : boundedAll<DocumentRow>(
+            db,
+            'SELECT * FROM memory_documents WHERE memory_id > ? ORDER BY memory_id LIMIT ?',
+            [after, pageSize],
+            pageSize,
+          );
+    if (rows.length === 0) break;
+    for (const row of rows) visit(row);
+    examined += rows.length;
+    after = rows[rows.length - 1]?.memory_id;
+    if (rows.length < pageSize) break;
+  }
+  return { examined, total, complete: examined === total };
+}
+
+/**
+ * Aggregate DB↔body consistency check shared by `memory check`, bootstrap and
+ * `memory status`. A managed layout is not automatically healthy: any missing
+ * body or identity/digest drift is reported here so the callers can fail closed
+ * (valid:false) and stop recommending the drifted documents. The walk uses
+ * bounded keyset pages over memory_id so documents beyond the first page are
+ * examined too; when the row budget is exhausted the result is explicitly
+ * incomplete (`complete:false`) and callers must not report a healthy store.
+ */
+export function storageBodyConsistency(
+  db: Parameters<typeof readDocumentRow>[0],
+  root: string,
+  { rowBudget = storageBodyConsistencyRowBudget }: { rowBudget?: number } = {},
+): StorageBodyConsistency {
+  const issues: string[] = [];
+  const inconsistentMemoryIds: string[] = [];
+  const walk = walkDocumentRows(
+    db,
+    (row) => {
+      const problems = documentConsistencyIssues(db, root, row.memory_id);
+      if (problems.length > 0) {
+        issues.push(...problems);
+        inconsistentMemoryIds.push(row.memory_id);
+      }
+    },
+    { rowBudget },
+  );
+  return { issues, inconsistentMemoryIds, ...walk };
 }

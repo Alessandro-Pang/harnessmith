@@ -20,6 +20,9 @@ export function requireToolCapability(
   capability: string,
 ): ToolCapability {
   const match = catalog.capabilities[capability];
-  if (!match) throw new Error(`Unknown tool capability: ${capability}`);
+  if (!match) {
+    const legal = Object.keys(catalog.capabilities).sort().join(', ');
+    throw new Error(`Unknown tool capability: ${capability}. Valid capabilities: ${legal}`);
+  }
   return match;
 }

@@ -2,7 +2,7 @@
 title: Project Memory Contracts
 type: harness-reference
 status: active
-updated: 2026-11-29
+updated: 2026-12-02
 owner: project-agent-docs
 ---
 
@@ -51,6 +51,10 @@ owner: project-agent-docs
 `constraint|acceptance|source|risk-decision|explicit-retain`，`retention: workstream` 必须绑定稳定 workstream。
 当前用户消息的 source 固定为 `chat`。字段命名、文件消费和重试方式由 [CLI contracts](cli-contracts.md) 约束。
 
+`memory capture` 的 discovery 把项目范围内的长期约束（`project-long-term-constraint`）固定映射为 typed `input`
+（`purpose: constraint`、`retention: durable`），writer 落为 status `active`（或 `blocked`）记录，而不是 proposal、
+handoff 或全局画像；handoff 由独立的 `memory capture-handoff` 承载恢复快照，不能替代约束 input。
+
 自动产生的自由文本必须由非 shell 文件能力写入 task-scoped 绝对 JSON，再通过 `--payload-file` 传递；禁止 shell
 插值、重定向或命令替换。不确定的文本、secret、Token、Cookie、验证码、私钥和未脱敏生产数据拒绝写入。
 
@@ -58,6 +62,11 @@ owner: project-agent-docs
 
 经验与高价值分析经 `memory capture` 管线或显式 `memory shared-write`（global shared）写入。新记录必须有非空
 结论、理由、应用、证据和来源引用；证据与来源必须是有界单行，不能把完整日志或源码复制进正文。
+
+存在结构化报告（评审、调研、排障或验证输出）时，capture payload 必须逐字段携带报告的 conclusion、rationale、
+application、evidence、sourceRefs 原文（verbatim field carry-over）：结论/理由/应用按报告原文承载，
+evidence/sourceRefs 逐项保留有界单行；不得概括、改写、合并或省略字段。内容绑定按报告原文核验，
+空壳或摘要化记录会被 content oracle 判失败。
 
 来源引用必须保持可追溯边界：项目文件使用相对路径，跨对象来源使用带非空载荷的 typed pointer（例如
 `task:<id>`、`memory:<memoryId>`、`verifier:<command>`）。绝对路径、主机路径遍历和空指针会被 writer 拒绝；
@@ -76,17 +85,25 @@ durable finding 不能保存 `current-state` 或 `recovery-state`。`durable` fi
 `memory evaluate-capture --payload-file <path> --json` 是只读统一资格入口。它先检查 negative eligibility，
 再检查价值、来源、typed writer、授权、root 状态和语义重复；不会初始化 Memory，也不代替具体写命令。
 
-payload 是 Agent 对单个候选的扁平自评，不是 `discover-candidates` 的输出；全部 key 必填，缺一或多一都拒绝。
-自评语义覆盖：资格判断是否真实执行、候选类型与生命周期、对应 typed writer、任务只读性、价值、来源可核验性、
-授权、root 初始化状态，以及 secret、敏感数据脱敏、一次性授权、可廉价恢复、权威事实重复等负面事实与语义重复
-匹配。精确 key 名、枚举值和完整示例由 `memory evaluate-capture --help` 与源码
+三条命令共享同一个版本化 CaptureEnvelope（`{ version: 1, candidate }`）：`discover-candidates` 输出
+`{ version: 1, candidates, envelopes }`，envelope 携带连续的 `sourceDigest`（即 candidateDigest）；
+`evaluate-capture` 接受 `{ envelope, context? }`，从候选机械派生扁平资格自评，context 只是 advisory 提示
+（`taskReadOnly`/`authorized`/`rootInitialized`/`existingMatch`），结果附带 `candidateDigest`；`capture` 接受
+`{ envelopes: [...] }`，让同一身份从发现贯穿到写入。envelope 是传输契约，不是授权来源：授权、root 状态、
+secret 与重复仍由 capture 管线机械重算，自报 context 不能扩权。
+
+旧扁平形式保持兼容：`evaluate-capture` 的扁平自评全部 key 必填，缺一或多一都拒绝；`capture` 的
+`{ events: [...] }` 仍走 discovery。自评语义覆盖：资格判断是否真实执行、候选类型与生命周期、对应 typed writer、
+任务只读性、价值、来源可核验性、授权、root 初始化状态，以及 secret、敏感数据脱敏、一次性授权、可廉价恢复、
+权威事实重复等负面事实与语义重复匹配。精确 key 名、枚举值和完整示例由 `memory evaluate-capture --help`、
+`memory capture --help` 与源码
 `packages/krx/src/lib/memory/input/memory-capture-eligibility.ts`（判定语义）、
+`packages/krx/src/lib/memory/input/memory-capture-envelope.ts`（envelope 派生）、
 `packages/krx/src/program/memory/memory-capture-eligibility.ts`（payload schema）拥有，本文件不穷举。
 
-`discover-candidates` 的候选只给出 `kind`、`retention`、`purpose` 等线索；Agent 需把 `kind` 映射为 `candidateKind`、
-选定 `typedWriter`，并自行补齐来源、价值、授权与 root 状态。`memory capture` 把 discovery → eligibility →
-writer/proposal → check → event 固定为一条管线；自动路径只产生 proposal/unverified，自报 origin/authorized/source
-不能扩权。
+`memory capture` 把 discovery → eligibility → writer/proposal → check → event 固定为一条管线；自动路径只产生
+proposal/unverified，自报 origin/authorized/source 不能扩权。任一候选 failed（secret/storage/authorization 等）
+时命令以非零退出；proposed/skipped/no-candidate 保持显式 0。
 
 资格结果使用 `unchanged`、`proposed`、`blocked`、`not-evaluated`；实际 writer 返回 `created`、`updated`、
 `unchanged`。每个结果带稳定 `reasonCode`：没有运行资格判断必须是 `not-evaluated`，缺少 writer 或未初始化的
@@ -117,6 +134,14 @@ promotion 仍只生成正式 proposal，close/supersede/archive 走各自 typed 
 <project> --json` 只读汇总 Task、phase/workstream、Memory、session 与 owner，报告 orphan task reference 和
 cross-workstream binding，不创建新的权威状态层。
 
+## Recall 读取顺序与修复
+
+恢复 prior memory 的有界读取顺序：单独有界读取 project-agent-docs 标准输出可见性章节（quiet）→ `memory list <scope> --json` 元数据 →
+`bootstrap --project <path> --detail full --json` 派生 Core 与推荐 → `task status --project <path>` active task 状态 →
+`memory maintain <scope> --json` 维护报告 → 只读命中文档正文 → 当前事实源。quiet 读取先于首条 agent 消息；不递归读取无关正文。
+召回结论核验后，陈旧/被反驳记录走 typed lifecycle：有替代记录时 `memory supersede <scope> <oldId> --by <newId>`，否则按生命周期 `memory close`/`memory archive`；
+修复后运行 `memory check <scope> --indexed --json` 验证索引一致与派生 Core 可达。常规成功维护保持静默，不在 commentary/final 披露。
+
 ## Maintenance 与存储恢复
 
 Core 是只读派生投影，从不写盘；`memory check` 校验 SQLite integrity/foreign key、DB 行与正文 memoryId/contentDigest
@@ -128,9 +153,19 @@ Core 是只读派生投影，从不写盘；`memory check` 校验 SQLite integri
 条目、单文件、总字节和时间预算；截断时未命中只能是 `inconclusive`。
 
 `memory storage-init` 只对一个 root 做干净安装；legacy/occupied 布局直接拒绝。`memory recover --operation <id>`
-只恢复一条有完整记录的存储操作，复用 identity、SafePath、lock、atomic write 和 rollback。没有通用 repair/clean
+只恢复一条有完整记录的存储操作，复用 identity、SafePath、lock、atomic write 和 rollback。`memory status`、
+`storage-init`、`recover`、`capture` 都接受统一 `--global` / `--project <path>`（与位置 scope 互斥；省略位置
+参数不等于显式 `.`，只有省略形态可与 flag 组合，字面 `project` 不是可用 scope）；`shared-write` 只写 global
+shared 命名空间，只接受 `--global`。scope 语法由
+[CLI contracts](cli-contracts.md) 拥有。没有通用 repair/clean
 命令：unknown、ownerless、身份不完整或无法机械归类的目标保持 `inconclusive`。active lock 直接拒绝，stale
 lock 只能由同一 typed lock acquisition 回收。
+
+`memory status` 与 bootstrap 的 managed 状态不代表健康：DB↔正文一致性检查按 memory_id keyset 分页覆盖全量
+文档（总预算 10000 行，单页 256），报告 `examined/total/complete`。任何 missing body 或 identity/digest drift
+都 `valid:false`（bootstrap `invalid`）且漂移文档不再被推荐；预算耗尽时 status 以
+`body-consistency-incomplete` diagnostic 保持 `valid:false`，bootstrap 保持 `inconclusive` 且不推荐任何未检验
+文档，不得把未覆盖解释为健康。
 
 托管布局拒绝 symlink、特殊文件、路径碰撞和越界路径；目录 0700、文件 0600（可表达 POSIX mode 的平台）。
 `.agent-docs/host-evals/` 不参加 Memory 扫描，需单独运行 `pnpm run eval:validate`。

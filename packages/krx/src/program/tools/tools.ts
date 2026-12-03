@@ -1,6 +1,7 @@
 import { type Command, Option } from 'commander';
 import {
   checkTools,
+  listToolCapabilities,
   listTools,
   recordTool,
   refreshTools,
@@ -33,6 +34,30 @@ function toolOptions<T extends { project: string; execution: string; evidence?: 
   };
 }
 
+function registerCapabilitiesCommand(
+  tools: Command,
+  runtime: Runtime,
+  io: Io,
+  run: CommandRunner,
+): void {
+  tools
+    .command('capabilities [capability]')
+    .description('list legal capability id/goal/probe entries from the tool catalog')
+    .option('--json', 'write machine-readable JSON')
+    .action(
+      run((capability: string | undefined, options: { json?: boolean }) =>
+        listToolCapabilities(
+          runtime,
+          {
+            ...(capability === undefined ? {} : { capability }),
+            ...(options.json === undefined ? {} : { json: options.json }),
+          },
+          io,
+        ),
+      ),
+    );
+}
+
 export function registerToolsCommands(
   program: Command,
   runtime: Runtime,
@@ -40,6 +65,8 @@ export function registerToolsCommands(
   run: CommandRunner,
 ): void {
   const tools = program.command('tools').description('inspect, select, and reconcile local tools');
+
+  registerCapabilitiesCommand(tools, runtime, io, run);
 
   sharedOptions(tools.command('list').description('list current inventory without probing'))
     .option('--all', 'include missing, degraded, blocked, and unknown records')

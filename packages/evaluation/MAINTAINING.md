@@ -102,7 +102,12 @@ evidence. Shared scorers recompute passing outcomes from persisted assertions, s
 output, and reasoning review evidence; an Adapter's own `passed` return value is never sufficient. A stage with non-passing scenario results fails the suite; it cannot be hidden by a
 successful process exit. A missing fixture or independent oracle is `evaluator-inconclusive`; an executed
 scenario that fails its observable contract is `behavior-failed`; a transport circuit stop can produce
-`infra-blocked`. None of these outcomes is a release pass, and none is repaired by changing response
+`infra-blocked`. A Reasoning case whose persisted command trace shows an out-of-bounds read (the
+oracle/expected outputs, the outer evaluation source, or a parent-controlled channel) is contaminated:
+the evidence channel is polluted, so the case is an immutable `evaluator-inconclusive` — never a Host
+`behavior-failed`, never a pass, never infra — and no semantic Judge review overturns it. The independent
+scorer recomputes the contamination flag from the same trace bytes; a forged clean flag fails closed.
+None of these outcomes is a release pass, and none is repaired by changing response
 matching or rerunning the same unresolved evaluation. There is no standalone memory or matrix evaluation command; subprocess files are private adapters and cannot satisfy the release gate.
 
 Before judging the stage scores, the suite records a coverage contract for all seven playbooks, all

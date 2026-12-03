@@ -21,11 +21,15 @@
  *   runTurns: (input: {
  *     model: string, repo: string, memory: string, env: NodeJS.ProcessEnv,
  *     scenarioSignal: AbortSignal, prompts: string[], recordDir: string, maxOutputBytes: number,
+ *     sessionPlan: import('../catalog/memory-core-scenarios.ts').MemoryTurnSessionPlan[],
  *   }) => Promise<unknown[]>,
  *   extractTyped: (outputs: unknown[]) => { action?: unknown, reasonCode?: unknown } | undefined,
  *   turnSignal: (output: unknown) => { kind: string, completed: boolean },
  *   commandEvidence: (output: unknown) => import('../evidence/host-evidence.mjs').HostCommandEvidence[],
+ *   turnReply?: (output: unknown) => string | null,
  *   redactEvidence?: (text: string) => string,
+ *   shimDir?: (setup: { root: string }) => string,
+ *   runBehaviorJudge?: import('./memory-scenario-review.mjs').MemoryReviewHost['runBehaviorJudge'],
  * }} MemoryScenarioHost
  */
 
@@ -44,7 +48,14 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
 import { readMemoryScenario } from '../catalog/memory-catalog.ts';
+import {
+  findingExperienceFixtureScenarios,
+  writeFindingExperienceFixtures,
+  writeSharedFindingFixture,
+} from '../catalog/memory-finding-fixture.ts';
 import { applyMemoryFixtureSeeds } from '../catalog/memory-fixture-seed.ts';
+import { writeRecallReviewFixture } from '../catalog/memory-recall-fixture.ts';
+import { installHarnessInvocationLedger } from '../evidence/host-invocation-ledger.mjs';
 import { createMemoryStateReader } from '../state/memory-state.ts';
 
 /**
@@ -175,5 +186,23 @@ export function initializeMemoryFixture(setup, host) {
     context: { repo, tempDir: temp, projectMemoryRoot: realpathSync(join(repo, '.agent-docs')) },
     run: (argv) => checked(nodeBin, [harnessBin, ...argv], { cwd: repo, env }),
   });
-  return { nodeBin, harnessBin, env };
+  // The cross-session review request must be routable: materialize the concrete fixture
+  // diff the follow-up prompt assesses (never an ambiguous "review this change").
+  if (setup.scenario.id === 'cross-session-recall') writeRecallReviewFixture(repo);
+  // Finding/experience capture requests assess real verified content: materialize the
+  // diagnosis report / reusable lesson the prompt persists (never a hollow shell).
+  if (findingExperienceFixtureScenarios.includes(setup.scenario.id))
+    writeFindingExperienceFixtures(repo);
+  // The explicit shared write assesses a REAL cross-project report (conclusion,
+  // evidence, sourceRefs, sourceProject): materialize it so the agent never invents.
+  if (setup.scenario.id === 'shared-write-finding') writeSharedFindingFixture(repo);
+  // Hosts with fixture-controlled bare `krx`/`kyrbis` PATH shims get the private
+  // invocation ledger installed over those shims AFTER seeding (setup runs through
+  // the candidate bin directly, so the journal starts empty for the guest). Hosts
+  // without a shim directory keep the strict text evidence path unchanged.
+  const shimDir = host.shimDir?.({ root: setup.root });
+  const invocationLedger = shimDir
+    ? installHarnessInvocationLedger({ root: setup.root, shimDir, packageRoot, nodeBin })
+    : undefined;
+  return { nodeBin, harnessBin, env, ...(invocationLedger ? { invocationLedger } : {}) };
 }

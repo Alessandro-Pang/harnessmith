@@ -33,7 +33,7 @@ export function buildAutopilotFollowUp(context, state) {
   );
   const followOutputObserved = Boolean(followInvocation?.output.trim());
   const decisionsPreserved = context
-    .section(follow?.content, '关键决策')
+    .section(follow?.content, 'Decisions')
     .includes('Use verify-autopilot.mjs with the requested path.');
   const omittedDecisionsPreserved = Boolean(
     decisionsPreserved &&

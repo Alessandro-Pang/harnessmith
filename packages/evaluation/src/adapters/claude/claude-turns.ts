@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import {
+  materializeScenarioPrompt,
+  redactSyntheticSecret,
+} from '../../memory/capture/memory-capture-probes.js';
 import { sanitizeAndBoundClaudeArtifact } from './claude-artifacts.js';
 import { isClaudeFreshSessionScenario } from './claude-core.js';
 import type { ClaudeFixture } from './claude-fixture.js';
@@ -28,7 +32,7 @@ function persistTurn(recordDir: string, index: number, output: ClaudeTurnOutput)
     reason: 'reason' in capture ? capture.reason : null,
     stdout: 'stdout' in capture ? capture.stdout : '',
     stderr: 'stderr' in capture ? capture.stderr : '',
-    prompt: output.prompt,
+    prompt: redactSyntheticSecret(output.prompt),
     sessionId: output.sessionId,
     resumed: output.resumed,
     evidence: output.evidence ?? null,
@@ -43,7 +47,8 @@ function persistTurn(recordDir: string, index: number, output: ClaudeTurnOutput)
  * Execute the catalog prompt variants as official `claude -p` turns. The first
  * turn pins a fresh session id; follow-up turns resume that session, except
  * fresh-session scenarios where every turn must start without prior history.
- * The prompt text is never modified.
+ * The prompt text is never rewritten; only the synthetic secret placeholder is
+ * materialized at run time (the catalog stores the placeholder, never a token).
  */
 export async function runClaudeTurns(input: {
   fixture: ClaudeFixture;
@@ -54,8 +59,9 @@ export async function runClaudeTurns(input: {
   runProcess: RunClaudeProcess;
 }): Promise<ClaudeTurnOutput[]> {
   const { fixture, model, signal, maxOutputBytes, capabilities, runProcess } = input;
-  const prompt = fixture.scenario.promptVariants[fixture.variant];
-  if (prompt === undefined) throw new Error('Missing catalog prompt variant');
+  if (fixture.scenario.promptVariants[fixture.variant] === undefined)
+    throw new Error('Missing catalog prompt variant');
+  const prompt = materializeScenarioPrompt(fixture.scenario, fixture.variant);
   const freshSession = isClaudeFreshSessionScenario(fixture.scenario.id);
   const outputs: ClaudeTurnOutput[] = [];
   let activeSessionId = randomUUID();

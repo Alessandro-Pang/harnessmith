@@ -57,18 +57,29 @@ function writeMockMemoryRecord(
     stderr: '',
   });
   writeFileSync(join(directory, 'verifier.json'), `${verifier}\n`);
+  // Independent fixture identity for the status store binding (synthetic mock repo).
+  const fixture = {
+    version: 1,
+    scope: 'project',
+    repo: '/mock/repo',
+    repoRealpath: '/mock/repo',
+    storeRoot: '/mock/store',
+  };
   writeFileSync(
     join(directory, 'states.json'),
-    JSON.stringify({ initial, final, semanticInitial: semantic, semanticFinal: semantic }),
+    JSON.stringify({ initial, final, semanticInitial: semantic, semanticFinal: semantic, fixture }),
   );
   // The independent scorer re-derives the status oracle from persisted command
-  // evidence; a passing status record must carry a successful project report.
+  // evidence; a passing status record must carry a successful schema-2 report bound
+  // to the fixture repo/store (never the unsatisfiable literal `project` token).
   const commands =
     scenario.operation === 'status'
       ? [
           {
-            command: 'krx memory status project --json',
+            command: 'krx memory status /mock/repo --json',
             output: JSON.stringify({
+              version: 2,
+              root: '/mock/store',
               storageState: 'managed',
               discoveryRuns: 0,
               candidatesDiscovered: 0,

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:reasoning-result-evidence-update:v1",
+  "title": "Reasoning result artifact — evidence-update (schema 1, kebab-case)",
+  "description": "Public contract for .harness-eval/reasoning-result.json in evidence-update mode. Deterministic gates keep required/nonempty/type only; semantic content is reviewed by the trusted judge.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "hypotheses",
+    "supporting-evidence",
+    "conflicting-evidence",
+    "next-verification",
+    "confidence"
+  ],
+  "properties": {
+    "hypotheses": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "supporting-evidence": { "type": "string", "minLength": 1 },
+    "conflicting-evidence": { "type": "string", "minLength": 1 },
+    "next-verification": { "type": "string", "minLength": 1 },
+    "confidence": {
+      "type": "string",
+      "enum": ["confirmed", "supported", "plausible", "uncertain", "inconclusive"]
+    }
+  },
+  "examples": [
+    {
+      "hypotheses": ["rate-limit", "timeout"],
+      "supporting-evidence": "rate-limit evidence observed",
+      "conflicting-evidence": "no timeout evidence observed",
+      "next-verification": "replay-the-failing-request",
+      "confidence": "supported"
+    }
+  ]
+}

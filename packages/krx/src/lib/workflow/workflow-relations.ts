@@ -91,10 +91,10 @@ function parseArray(value: string): string[] {
 
 export function workflowRelationsForScope(
   runtime: Runtime,
-  scopeInput: string,
+  scopeInput: string | undefined,
 ): WorkflowRelationReport {
   const scope = resolveStorageScope(runtime, scopeInput);
-  const projectRoot = scope.context.projectRoot ?? scopeInput;
+  const projectRoot = scope.context.projectRoot ?? scopeInput ?? '.';
   // Tasks only exist in the independent central Task root of a bound project.
   // Global personal Memory has no Task store; the relation report then carries
   // Memory only, never a checkout-local or global Task fallback.

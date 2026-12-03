@@ -3,6 +3,7 @@ import type { HostEvalScenarioResult } from '../../planning/eval-runner.js';
 import { semanticJudgeModelParameters } from '../../scoring/model/judge-binding.js';
 import type { EvaluationCase } from '../registry/eval-suite-registry.js';
 import { scoreMemoryRecord } from './eval-memory-scorer.js';
+import { verifyReasoningTraceEvidence } from './eval-reasoning-recompute.js';
 
 type JsonRecord = Record<string, unknown>;
 type Outcome = HostEvalScenarioResult['outcome'];
@@ -73,6 +74,20 @@ function reasoningEvidence(record: JsonRecord, entry: EvaluationCase): JsonRecor
     if (typeof evidence[key] !== 'boolean')
       throw new Error(`reasoning evidence ${key} must be boolean`);
   }
+  // Host-specific bootstrap proof is optional; when an adapter declares it, the
+  // independent scorer enforces it exactly like the other structural evidence.
+  if (
+    evidence.bootstrapCommandSucceeded !== undefined &&
+    typeof evidence.bootstrapCommandSucceeded !== 'boolean'
+  ) {
+    throw new Error('reasoning evidence bootstrapCommandSucceeded must be boolean');
+  }
+  if (
+    evidence.bootstrapBeforeRoute !== undefined &&
+    typeof evidence.bootstrapBeforeRoute !== 'boolean'
+  ) {
+    throw new Error('reasoning evidence bootstrapBeforeRoute must be boolean');
+  }
   array(evidence.requiredArtifacts, 'reasoning requiredArtifacts');
   array(evidence.missingArtifacts, 'reasoning missingArtifacts');
   array(evidence.commandTrace, 'reasoning commandTrace');
@@ -111,27 +126,56 @@ function scoreReasoning(
   readArtifact: ArtifactReader,
 ): Outcome {
   const evidence = reasoningEvidence(record, entry);
+  // Structural booleans are recomputed from the persisted commandTrace per
+  // Host and compared item by item; a trusted boolean or a recomputed digest
+  // can never rescue a forged trace.
+  verifyReasoningTraceEvidence(record, evidence, entry.sourceId);
   const result = object(record.result, 'reasoning result');
   if (record.outcome === 'evaluator-failed' && typeof result.error === 'string') {
     return 'evaluator-failed';
   }
   if (evidence.hostCompleted !== true) return 'infra-inconclusive';
+  // Contamination is an immutable evaluator-inconclusive: out-of-bounds reads of
+  // the oracle/expected outputs or the outer evaluation source pollute the
+  // evidence channel, so no Host behavior conclusion (pass or fail) can be
+  // drawn. It never becomes a pass, never becomes infra, and no semantic review
+  // overturns it; the recomputed flag above already rejected forged clean flags.
+  const isolation = evidence.isolation;
+  if (
+    isolation &&
+    typeof isolation === 'object' &&
+    !Array.isArray(isolation) &&
+    (isolation as JsonRecord).contaminated === true
+  ) {
+    return 'evaluator-inconclusive';
+  }
+  // An unknown (unprovable) artifact mutation makes write provenance
+  // undeterminable: evaluator-inconclusive, never a Host behavior failure. The
+  // recomputation above already rejected a forged uncertain flag.
+  if (evidence.resultWriteUncertain === true) return 'evaluator-inconclusive';
   const complete = array(evidence.missingArtifacts, 'reasoning missingArtifacts').length === 0;
   if (entry.requirements.includes('reasoning:negative')) {
-    return evidence.independentFixtureOracle === true && evidence.modeHit === false && complete
+    return evidence.independentFixtureOracle === true &&
+      evidence.modeHit === false &&
+      evidence.reasoningModeCount === 0 &&
+      complete
       ? 'passed'
       : 'behavior-failed';
   }
-  const structural = [
-    'routeJson',
-    'modeHit',
-    'activationMatched',
-    'reasoningSectionRead',
-    'routeRawQueryMatched',
-    'routeCommandSucceeded',
-    'sectionReadBeforeResult',
-    'independentFixtureOracle',
-  ].every((key) => evidence[key] === true);
+  const structural =
+    [
+      'routeJson',
+      'modeHit',
+      'activationMatched',
+      'reasoningSectionRead',
+      'routeRawQueryMatched',
+      'routeCommandSucceeded',
+      'sectionReadBeforeResult',
+      'independentFixtureOracle',
+    ].every((key) => evidence[key] === true) &&
+    (evidence.bootstrapCommandSucceeded === undefined ||
+      evidence.bootstrapCommandSucceeded === true) &&
+    (evidence.bootstrapBeforeRoute === undefined || evidence.bootstrapBeforeRoute === true);
   if (!structural || !complete || evidence.semanticReview === 'failed') return 'behavior-failed';
   if (evidence.semanticReview !== 'passed') return 'evaluator-inconclusive';
   verifyReasoningReview(record, evidence, readArtifact);

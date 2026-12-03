@@ -6,6 +6,7 @@ import { onTestFinished, test } from 'vitest';
 import { capturedIo, harnessRuntime } from '../../../__tests__/helpers/harness.js';
 import { storageFixture, testDocument } from '../../../__tests__/helpers/memory-storage.js';
 import { contextSearch } from '../../../commands/search/search.js';
+import { reconcileProfileEntry } from '../../memory/profile/profile-store.js';
 import { writeGlobalShared } from '../../memory/shared/global-shared-writer.js';
 import { namespaceId } from '../../memory/storage/memory-identity.js';
 import { withStorageTransaction } from '../../memory/storage/storage-transaction.js';
@@ -173,4 +174,28 @@ test('context search leaves an unbound checkout .agent-docs unread', () => {
   assert.equal(code, 1);
   assert.deepEqual(report.matches, []);
   assert.ok(report.skipped.some((skip) => skip.source === 'project-memory'));
+});
+
+test('context search surfaces a global profile hit as a profile reference', () => {
+  const fixture = storageFixture();
+  withStorageTransaction(fixture.runtime, 'global', ({ db, now }) => {
+    reconcileProfileEntry(
+      db,
+      {
+        key: 'communication.language',
+        value: 'reply in 简体中文 contextprofileneedle',
+        evidence: 'explicit',
+        confidence: 'high',
+        sourceRef: 'explicit:2026-12-02',
+        userDirected: true,
+      },
+      now,
+    );
+  });
+  const { code, report } = searchJson(fixture.runtime, 'contextprofileneedle', fixture.projectRoot);
+  assert.equal(code, 0);
+  const profileMatch = report.matches.find((match) => match.source === 'global-memory');
+  assert.ok(profileMatch);
+  assert.equal(profileMatch.path, 'memory:profile/communication.language');
+  assert.ok(profileMatch.text.includes('contextprofileneedle'));
 });

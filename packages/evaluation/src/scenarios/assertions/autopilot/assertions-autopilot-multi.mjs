@@ -12,6 +12,7 @@ export function evaluateAutopilotMultiTask(context, setAssertions) {
   setAssertions(
     [
       multiTaskCheckpointReplacementIsProven({
+        afterFirst: evidence.afterA,
         afterSecond: evidence.afterB,
         afterThird: evidence.afterC,
         allVerifiersPassed: context.verifiersPassed('initial', 'item-b', 'item-c'),

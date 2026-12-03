@@ -2,7 +2,10 @@ export type HostEvalAttemptResult =
   | { outcome: 'passed' | 'behavior-failed'; termination: 'completed' }
   | { outcome: 'infra-inconclusive'; termination: 'transport-failure' }
   | { outcome: 'evaluator-failed'; termination: 'evaluator-failure' }
-  | { outcome: 'evaluator-inconclusive'; termination: 'semantic-review-required' };
+  | {
+      outcome: 'evaluator-inconclusive';
+      termination: 'semantic-review-required' | 'evidence-inconclusive';
+    };
 
 export type HostEvalAttempt = {
   scenarioId: string;

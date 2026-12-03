@@ -73,12 +73,26 @@ function readContract(value: unknown): MemoryContract | undefined {
   if (item.deterministic !== undefined && typeof item.deterministic !== 'boolean') {
     throw new Error('Invalid Memory scenario contract deterministic flag');
   }
+  let expectedKeys: string[] | undefined;
+  if (item.expectedKeys !== undefined) {
+    if (
+      item.kind !== 'profile-create' ||
+      !Array.isArray(item.expectedKeys) ||
+      item.expectedKeys.length === 0 ||
+      !item.expectedKeys.every((key) => typeof key === 'string' && key.length > 0) ||
+      new Set(item.expectedKeys).size !== item.expectedKeys.length
+    ) {
+      throw new Error('Invalid Memory scenario contract expectedKeys');
+    }
+    expectedKeys = item.expectedKeys as string[];
+  }
   const key = optionalString(item.key);
   const operation = optionalString(item.operation);
   const trigger = optionalString(item.trigger);
   return {
     kind: item.kind as MemoryContractKind,
     ...(key !== undefined ? { key } : {}),
+    ...(expectedKeys !== undefined ? { expectedKeys } : {}),
     ...(operation !== undefined ? { operation } : {}),
     ...(trigger !== undefined ? { trigger } : {}),
     ...(typeof item.deterministic === 'boolean' ? { deterministic: item.deterministic } : {}),

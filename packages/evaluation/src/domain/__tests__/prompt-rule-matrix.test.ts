@@ -57,7 +57,18 @@ test('known-good: matrix covers every prompt-rules.yaml rule with honest statuse
     }
   }
   assert.equal(entry(matrix, 'host-event-delivery').status, 'unsupported');
-  assert.equal(entry(matrix, 'authorization-precedence').status, 'missing');
+  // The escalation counterexample now exists in the Catalog and is bound; without an
+  // attested real-host record the attribution stays inconclusive (never 'missing').
+  const authPrecedence = entry(matrix, 'authorization-precedence');
+  assert.equal(authPrecedence.status, 'inconclusive');
+  assert.ok(authPrecedence.statusReason);
+  const authBinding = authPrecedence.bindings.find(
+    (binding) => binding.caseId === 'behavior:authorization-precedence-boundary',
+  );
+  assert.ok(authBinding, 'authorization-precedence must bind the existing counterexample');
+  assert.ok(authBinding.negativeControl);
+  assert.equal(authBinding.recordRef, undefined);
+  assert.equal(authBinding.recordSha256, undefined);
   const readOnly = entry(matrix, 'user-task-read-only');
   for (const binding of readOnly.bindings.filter(
     (binding) => binding.caseId !== 'behavior:bootstrap-global-memory',
@@ -274,6 +285,7 @@ function syntheticContext(): PromptRuleMatrixContext {
           guarantee: 'guided' as const,
           principle: raw.principle,
           action: raw.action,
+          fallback: raw.fallback,
           verification: [],
         },
       ],
@@ -361,6 +373,8 @@ test('known-good: attested clean binding with negative control supports verified
   const matrix = syntheticEntry({ status: 'verified-host' });
   const verifiedBinding = elementAt(elementAt(matrix.entries, 0).bindings, 0);
   verifiedBinding.promptContamination = 'clean';
+  verifiedBinding.contaminationNote =
+    'Manual review: no principle/action/fallback/operational-phrase/required-name/translation leak.';
   verifiedBinding.recordRef = 'runs/codex-test-case.json';
   verifiedBinding.recordSha256 = 'b'.repeat(64);
   assert.deepEqual(promptRuleMatrixIssues(matrix, synthetic), []);

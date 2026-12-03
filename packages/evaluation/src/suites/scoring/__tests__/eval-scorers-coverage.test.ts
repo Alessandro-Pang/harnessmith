@@ -22,3 +22,31 @@ test('eval-scorers independent scoring/suite contracts stay fail-closed', () => 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /OK eval-scorers-coverage/u);
 });
+
+test('eval-reasoning-scorer independent trace recomputation stays fail-closed', () => {
+  const driver = join(
+    repositoryRoot,
+    'packages/evaluation/src/suites/scoring/__tests__/eval-reasoning-scorer-coverage-driver.ts',
+  );
+  const result = spawnSync(process.execPath, ['--import', 'tsx', driver], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    timeout: 180_000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /OK eval-reasoning-scorer-coverage/u);
+});
+
+test('eval-reasoning-no-mode scorer recomputes the fixture oracle from persisted bytes', () => {
+  const driver = join(
+    repositoryRoot,
+    'packages/evaluation/src/suites/scoring/__tests__/eval-reasoning-no-mode-coverage-driver.ts',
+  );
+  const result = spawnSync(process.execPath, ['--import', 'tsx', driver], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+    timeout: 180_000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /OK eval-reasoning-no-mode-coverage/u);
+});

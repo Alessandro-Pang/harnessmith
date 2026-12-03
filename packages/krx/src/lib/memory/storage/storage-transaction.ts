@@ -8,6 +8,7 @@ import {
   ensureCentralProjectRecord,
   initializeCentralStore,
 } from '../project/central-store.js';
+import { type MemoryScopeOptions, parseMemoryScope } from '../project/memory-scope.js';
 import { ensureProjectBinding } from '../project/project-binding.js';
 import {
   assertProjectMemoryContextWritable,
@@ -36,22 +37,31 @@ import {
 export interface StorageScope {
   root: string;
   rootKind: 'global' | 'project';
+  /** The named scope form that produced this resolution (shared is a global filter). */
+  scopeKind: 'global' | 'shared' | 'project';
   namespace: MemoryNamespace;
   projectId: string | null;
   context: ProjectMemoryContext;
 }
 
-export function resolveStorageScope(runtime: Runtime, scope: string): StorageScope {
-  const context = resolveProjectMemoryContext(runtime, scope);
-  if (context.rootKind === 'global-personal') {
+export function resolveStorageScope(
+  runtime: Runtime,
+  scope: string | undefined,
+  options: MemoryScopeOptions = {},
+): StorageScope {
+  const parsed = parseMemoryScope(scope, options, 'krx memory');
+  if (parsed.kind === 'global' || parsed.kind === 'shared') {
+    const context = resolveProjectMemoryContext(runtime, 'global');
     return {
       root: context.memoryRoot,
       rootKind: 'global',
-      namespace: 'global',
+      scopeKind: parsed.kind,
+      namespace: parsed.kind === 'shared' ? 'global:shared' : 'global',
       projectId: null,
       context,
     };
   }
+  const context = resolveProjectMemoryContext(runtime, parsed.path);
   if (context.resolution !== 'bound' || !context.projectId) {
     throw new StorageFailureError(
       'storage-inconsistent',
@@ -61,6 +71,7 @@ export function resolveStorageScope(runtime: Runtime, scope: string): StorageSco
   return {
     root: context.memoryRoot,
     rootKind: 'project',
+    scopeKind: 'project',
     namespace: projectNamespace(context.projectId),
     projectId: context.projectId,
     context,
@@ -105,12 +116,15 @@ export interface StorageTransaction {
 /** Write boundary: root lock + initialized managed layout + open schema 2 DB. */
 export function withStorageTransaction<T>(
   runtime: Runtime,
-  scopeInput: string,
+  scopeInput: string | undefined,
   operation: (transaction: StorageTransaction) => T,
-  { inheritedLockKeys = [] }: { inheritedLockKeys?: string[] } = {},
+  {
+    inheritedLockKeys = [],
+    scopeOptions = {},
+  }: { inheritedLockKeys?: string[]; scopeOptions?: MemoryScopeOptions } = {},
 ): T {
   assertRuntimeCanMutate(runtime);
-  const scope = resolveStorageScope(runtime, scopeInput);
+  const scope = resolveStorageScope(runtime, scopeInput, scopeOptions);
   if (scope.rootKind === 'project') {
     assertProjectMemoryContextWritable(scope.context);
   }
@@ -133,10 +147,11 @@ export function withStorageTransaction<T>(
 /** Read boundary: managed layout required; never initializes or repairs. */
 export function withStorageRead<T>(
   runtime: Runtime,
-  scopeInput: string,
+  scopeInput: string | undefined,
   operation: (db: SqliteConnection, scope: StorageScope) => T,
+  scopeOptions: MemoryScopeOptions = {},
 ): T {
-  const scope = resolveStorageScope(runtime, scopeInput);
+  const scope = resolveStorageScope(runtime, scopeInput, scopeOptions);
   const layout = detectStorageLayout(scope.root);
   if (layout !== 'managed') {
     throw new StorageFailureError(

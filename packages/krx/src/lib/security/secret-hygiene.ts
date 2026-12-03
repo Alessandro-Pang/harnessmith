@@ -12,13 +12,18 @@ export function assertNoHighConfidenceSecret(
   }
 }
 
-export function assertNoHighConfidenceSecretInValue(value: unknown, subject: string): void {
+/**
+ * Bounded deep scan for high-confidence secret material anywhere in a raw value
+ * (string fields, array items and object keys). Returns a boolean so callers can
+ * fail closed with a structured result instead of throwing. Never echoes content.
+ */
+export function containsHighConfidenceSecretInValue(value: unknown): boolean {
   const pending: unknown[] = [value];
   const visited = new WeakSet<object>();
   while (pending.length > 0) {
     const current = pending.pop();
     if (typeof current === 'string') {
-      assertNoHighConfidenceSecret([current], subject);
+      if (containsHighConfidenceSecret(current)) return true;
       continue;
     }
     if (current === null || typeof current !== 'object' || visited.has(current)) continue;
@@ -27,6 +32,13 @@ export function assertNoHighConfidenceSecretInValue(value: unknown, subject: str
     else {
       for (const [key, nested] of Object.entries(current)) pending.push(key, nested);
     }
+  }
+  return false;
+}
+
+export function assertNoHighConfidenceSecretInValue(value: unknown, subject: string): void {
+  if (containsHighConfidenceSecretInValue(value)) {
+    throw new Error(`${subject} contains high-confidence secret material`);
   }
 }
 

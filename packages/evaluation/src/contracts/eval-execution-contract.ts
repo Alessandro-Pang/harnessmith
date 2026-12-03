@@ -26,9 +26,11 @@ export function verifyExecutionClassification(path: string, record: RunRecord): 
     if (verdict.outcome !== 'infra-inconclusive') {
       throw new Error(`${label} ${execution.termination} must be infra-inconclusive`);
     }
-  } else if (execution.termination === 'semantic-review-required') {
+  } else if (
+    ['semantic-review-required', 'evidence-inconclusive'].includes(execution.termination)
+  ) {
     if (verdict.outcome !== 'evaluator-inconclusive') {
-      throw new Error(`${label} semantic-review-required must be evaluator-inconclusive`);
+      throw new Error(`${label} ${execution.termination} must be evaluator-inconclusive`);
     }
   } else if (execution.termination === 'evaluator-failure') {
     if (verdict.outcome !== 'evaluator-failed') {

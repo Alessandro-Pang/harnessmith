@@ -43,6 +43,7 @@ export function finalizeMemoryScenario(setup, execution, verification, host) {
     semanticFinalDigest: digest(JSON.stringify(redactedJson(execution.semanticFinal))),
     forbiddenContract: execution.forbiddenContract,
     semanticReviewRequest: verification.semanticReviewRequest,
+    semanticReview: verification.semanticReview,
     outputsCount: execution.outputs.length,
   });
   writeFileSync(

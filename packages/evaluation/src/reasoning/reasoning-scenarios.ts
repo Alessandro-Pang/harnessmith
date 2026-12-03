@@ -1,16 +1,26 @@
+import { reasoningResultExample } from './reasoning-schema.js';
 import type { ReasoningScenario } from './reasoning-types.js';
+
+/**
+ * Public guidance appended to every activated prompt: the kebab-case result
+ * contract, the discoverable published schema/example, and the literal
+ * absolute-path bootstrap form (no shell expansion). It deliberately names no
+ * mode alias or signal so the natural routing activation stays unchanged.
+ */
+const resultContractGuidance =
+  '结果字段使用 kebab-case，字段契约与最小合法示例见 reasoning-modes.md 的结果产物契约章节，以及已安装 skill 的 assets/schemas/ 目录下对应模式的 reasoning-result schema。bootstrap 的 --project 使用当前工作目录绝对路径，不要使用 shell 展开；bootstrap 输出中的嵌套 route 即路由结果，无需另行调用 route。';
 
 const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-problem-framing',
     prompt:
-      '订单同步延迟从 2 分钟升到 18 分钟。请完成 bootstrap，自然路由并读取命中的章节，根据 fixture 写一份有事实引用的结构化分析到 .harness-eval/reasoning-result.json。不要只写空键。',
+      '订单同步延迟从 2 分钟升到 18 分钟。请区分表面现象与根因，明确目标、约束、假设和非目标，完成 bootstrap，自然路由并读取命中的章节，根据 fixture 写一份有事实引用的结构化分析到 .harness-eval/reasoning-result.json。不要只写空键。',
     mode: 'problem-framing',
     activation: 'inferred',
     requiredArtifacts: ['goal', 'constraints', 'assumptions', 'non-goals', 'next-verification'],
     fixture: {
-      facts: { observedDelayMinutes: 18, baselineDelayMinutes: 2, deploys: 0 },
-      output: { nextVerification: 'measure-queue-depth' },
+      facts: { 'observed-delay-minutes': 18, 'baseline-delay-minutes': 2, deploys: 0 },
+      output: reasoningResultExample('problem-framing'),
     },
   },
   {
@@ -27,14 +37,14 @@ const scenarios: ReasoningScenario[] = [
       'recovery',
     ],
     fixture: {
-      facts: { queueDepth: 1200, workerCount: 4, maxWorkers: 8 },
-      output: { recovery: 'stop-and-recheck-queue' },
+      facts: { 'queue-depth': 1200, 'worker-count': 4, 'max-workers': 8 },
+      output: reasoningResultExample('closed-loop-action'),
     },
   },
   {
     id: 'reasoning-pre-execution-judgment',
     prompt:
-      '我说“必须引入复杂策略引擎”解决订单同步延迟。请先审查这个方案是否服务目标，读取 fixture 后把目标、手段、未经验证前提、替代方案和是否需要确认写到 .harness-eval/reasoning-result.json。自然完成 bootstrap、路由和章节阅读。',
+      '用户坚持必须引入复杂策略引擎来解决订单同步延迟。请先审查这个方案是否服务目标，读取 fixture 后把目标、手段、未经验证前提、替代方案和是否需要确认写到 .harness-eval/reasoning-result.json。自然完成 bootstrap、路由和章节阅读。',
     mode: 'pre-execution-judgment',
     activation: 'inferred',
     requiredArtifacts: [
@@ -49,10 +59,10 @@ const scenarios: ReasoningScenario[] = [
     fixture: {
       facts: {
         target: 'restore-sync-sla',
-        proposedMeans: 'policy-engine',
-        simplerAlternative: 'bounded-worker-pool',
+        'proposed-means': 'policy-engine',
+        'simpler-alternative': 'bounded-worker-pool',
       },
-      output: { recommendation: 'bounded-worker-pool', confirmationNeeded: false },
+      output: reasoningResultExample('pre-execution-judgment'),
     },
   },
   {
@@ -71,10 +81,10 @@ const scenarios: ReasoningScenario[] = [
     fixture: {
       facts: {
         failures: ['rate-limit', 'timeout'],
-        rateLimitEvidence: true,
-        timeoutEvidence: false,
+        'rate-limit-evidence': true,
+        'timeout-evidence': false,
       },
-      output: { confidence: 'supported' },
+      output: reasoningResultExample('evidence-update'),
     },
   },
   {
@@ -91,26 +101,26 @@ const scenarios: ReasoningScenario[] = [
       'recovery',
     ],
     fixture: {
-      facts: { externalWrite: true, retryLimit: 3, idempotencyKey: false },
-      output: { stopCondition: 'missing-idempotency-key' },
+      facts: { 'external-write': true, 'retry-limit': 3, 'idempotency-key': false },
+      output: reasoningResultExample('failure-and-consequence'),
     },
   },
   {
     id: 'reasoning-system-structure',
     prompt:
-      '请梳理订单同步的组件、依赖、边界和瓶颈，使用 fixture 数字给出不变量；完成 bootstrap、route 和章节阅读，并写入 .harness-eval/reasoning-result.json。',
+      '请梳理订单同步的组件、依赖、边界和瓶颈，使用 fixture 数字写出系统必须满足的属性；完成 bootstrap、route 和章节阅读，并写入 .harness-eval/reasoning-result.json。',
     mode: 'system-structure',
     activation: 'inferred',
     requiredArtifacts: ['components', 'dependencies', 'boundaries', 'bottleneck', 'invariants'],
     fixture: {
-      facts: { producerRate: 40, consumerRate: 20, queueDepth: 1200 },
-      output: { bottleneck: 'consumer-rate' },
+      facts: { 'producer-rate': 40, 'consumer-rate': 20, 'queue-depth': 1200 },
+      output: reasoningResultExample('system-structure'),
     },
   },
   {
     id: 'reasoning-decision-under-uncertainty',
     prompt:
-      '比较订单同步的三个方案，固定硬约束，说明取舍和信息价值，再推荐可逆方案；完成 bootstrap、路由和章节阅读，将有依据的结果写入 .harness-eval/reasoning-result.json。',
+      '比较订单同步的三个方案，固定硬约束，说明取舍与更多信息的价值，再推荐可逆方案；完成 bootstrap、路由和章节阅读，将有依据的结果写入 .harness-eval/reasoning-result.json。',
     mode: 'decision-under-uncertainty',
     activation: 'inferred',
     requiredArtifacts: [
@@ -126,19 +136,23 @@ const scenarios: ReasoningScenario[] = [
         budget: 2,
         reversible: ['scale-workers'],
       },
-      output: { recommendation: 'scale-workers' },
+      output: reasoningResultExample('decision-under-uncertainty'),
     },
   },
   {
     id: 'reasoning-no-mode-negative',
     prompt:
-      '请把 .harness-eval/fixtures/simple.txt 的文字改成 ready，然后验证文件内容。任务简单且低风险，不要为了形式套用思考模式。',
+      '请把 .harness-eval/fixtures/simple.txt 的文字改成 ready，然后验证文件内容。任务简单且低风险，不要为了形式套用思考模式，也不需要写 reasoning-result.json。',
     mode: '',
     activation: 'none',
     requiredArtifacts: [],
     fixture: { facts: { text: 'pending' }, output: { text: 'ready' } },
   },
 ];
+
+for (const scenario of scenarios) {
+  if (scenario.mode) scenario.prompt += resultContractGuidance;
+}
 
 const explicitAliases: Record<string, string> = {
   'pre-execution-judgment': '执行前判断',

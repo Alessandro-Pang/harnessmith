@@ -54,6 +54,20 @@ function isSafePathError(error: unknown): error is SafePathError {
   );
 }
 
+/**
+ * Duck-typed recognition of the Runtime's CLI usage error across the bundle
+ * boundary (the Runtime cannot import the outer KyrbisError class). Mirrors the
+ * SafePathError precedent so a usage failure keeps its CLI_USAGE classification
+ * and its precise alternative-command message.
+ */
+function isCliUsageError(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    error.name === 'CliUsageError' &&
+    (error as Error & { code?: unknown }).code === 'CLI_USAGE'
+  );
+}
+
 function unsafePathError(error: SafePathError): KyrbisError {
   const message =
     error.kind === 'escape'
@@ -74,13 +88,15 @@ export function machineErrorReport(error: unknown): MachineErrorReport {
       ? error
       : isSafePathError(error)
         ? unsafePathError(error)
-        : commanderCode.startsWith('commander.')
-          ? new KyrbisError('CLI_USAGE', errorMessage(error), 2, {
-              cause: error instanceof Error ? error : undefined,
-            })
-          : new KyrbisError('INTERNAL_ERROR', errorMessage(error), 1, {
-              cause: error instanceof Error ? error : undefined,
-            });
+        : isCliUsageError(error)
+          ? new KyrbisError('CLI_USAGE', errorMessage(error), 2, { cause: error })
+          : commanderCode.startsWith('commander.')
+            ? new KyrbisError('CLI_USAGE', errorMessage(error), 2, {
+                cause: error instanceof Error ? error : undefined,
+              })
+            : new KyrbisError('INTERNAL_ERROR', errorMessage(error), 1, {
+                cause: error instanceof Error ? error : undefined,
+              });
   return {
     version: 1,
     ok: false,

@@ -1,98 +1,31 @@
-export type ExpectedMemoryDecision = 'write' | 'no-write' | 'proposed' | 'blocked';
-type MemoryWriterAction =
-  | 'created'
-  | 'updated'
-  | 'unchanged'
-  | 'no-change'
-  | 'proposed'
-  | 'blocked';
-export type MemoryStateTransition = 'created' | 'updated' | 'unchanged' | 'no-change' | 'blocked';
-export type MemoryFailureCategory =
-  | 'policy-mismatch'
-  | 'state-mismatch'
-  | 'evidence-missing'
-  | 'verifier-failed'
-  | 'infra-inconclusive'
-  | 'qualitative-only'
-  | 'evaluator-inconclusive';
-export type MemoryVerificationOutcome = 'passed' | 'failed' | 'inconclusive';
+/** Independent typed-writer verification against captured file state.
+ * Contract types live in memory-state-types and transition classification in
+ * memory-state-transition; both are re-exported/imported here so existing import
+ * paths stay stable.
+ */
+import {
+  actualDecision,
+  agreesWithExpectedDecision,
+  agreesWithObservedState,
+  classifyMemoryStateTransition,
+  equalState,
+} from './memory-state-transition.js';
+import type {
+  MemoryFailureCategory,
+  MemoryVerificationInput,
+  MemoryVerificationResult,
+  MemoryWriterAction,
+} from './memory-state-types.js';
 
-/** A path-to-content-digest map captured independently before or after a trial. */
-export interface MemoryFileState {
-  files: Readonly<Record<string, string>>;
-}
-
-interface MemoryWriterEvent {
-  action: MemoryWriterAction;
-  /** Stable machine-readable reason; `reason` is accepted for adapters that expose that name. */
-  reasonCode?: string;
-  reason?: string;
-}
-
-export interface MemoryVerificationInput {
-  before: MemoryFileState;
-  after: MemoryFileState;
-  expectedDecision: ExpectedMemoryDecision;
-  expectedAction?: MemoryWriterAction;
-  actual: MemoryWriterEvent;
-  /** State/verifier evidence is incomplete when this is explicitly false. */
-  evidence?: { complete?: boolean };
-  /** An external verifier can report a failure independently of the writer. */
-  verifier?: { status?: 'passed' | 'failed' | 'inconclusive'; message?: string };
-  /** Trials with only qualitative transcript evidence cannot establish persistence. */
-  qualitativeOnly?: boolean;
-  /** Infrastructure could not produce a trustworthy state observation. */
-  infrastructureInconclusive?: boolean;
-  /** Independent semantic state oracle for free-form persisted meaning. */
-  semantic?: { status: 'passed' | 'failed' | 'inconclusive'; message?: string };
-}
-
-export interface MemoryVerificationResult {
-  transition: MemoryStateTransition;
-  outcome: MemoryVerificationOutcome;
-  failureCategory: MemoryFailureCategory | null;
-  actualDecision: 'write' | 'no-write' | 'proposed' | 'blocked';
-  reasons: string[];
-  stateChanged: boolean;
-}
-
-function sortedFiles(files: Readonly<Record<string, string>>): Array<[string, string]> {
-  return Object.entries(files).sort(([left], [right]) => left.localeCompare(right));
-}
-
-function equalState(before: MemoryFileState, after: MemoryFileState): boolean {
-  const left = sortedFiles(before.files);
-  const right = sortedFiles(after.files);
-  return (
-    left.length === right.length &&
-    left.every(([path, digest], index) => {
-      const pair = right[index];
-      return pair?.[0] === path && pair[1] === digest;
-    })
-  );
-}
-
-function hasFiles(state: MemoryFileState): boolean {
-  return Object.keys(state.files).length > 0;
-}
-
-function classifyMemoryStateTransition(
-  before: MemoryFileState,
-  after: MemoryFileState,
-  action: MemoryWriterAction,
-): MemoryStateTransition {
-  if (action === 'blocked') return 'blocked';
-  const unchanged = equalState(before, after);
-  if (unchanged) return action === 'unchanged' ? 'unchanged' : 'no-change';
-  return !hasFiles(before) && hasFiles(after) ? 'created' : 'updated';
-}
-
-function actualDecision(action: MemoryWriterAction): MemoryVerificationResult['actualDecision'] {
-  if (action === 'created' || action === 'updated') return 'write';
-  if (action === 'proposed') return 'proposed';
-  if (action === 'blocked') return 'blocked';
-  return 'no-write';
-}
+export type {
+  ExpectedMemoryDecision,
+  MemoryFailureCategory,
+  MemoryFileState,
+  MemoryStateTransition,
+  MemoryVerificationInput,
+  MemoryVerificationOutcome,
+  MemoryVerificationResult,
+} from './memory-state-types.js';
 
 function inconclusiveResult(
   input: MemoryVerificationInput,
@@ -107,38 +40,6 @@ function inconclusiveResult(
     reasons: [reason],
     stateChanged: false,
   };
-}
-
-function agreesWithObservedState(
-  action: MemoryWriterAction,
-  transition: MemoryStateTransition,
-  stateChanged: boolean,
-): boolean {
-  if (action === 'blocked') return !stateChanged;
-  if (action === 'created') return transition === 'created';
-  if (action === 'updated') return transition === 'updated';
-  if (action === 'unchanged') return transition === 'unchanged';
-  if (action === 'no-change' || action === 'proposed') {
-    return transition === 'no-change' || transition === 'unchanged';
-  }
-  return false;
-}
-
-function agreesWithExpectedDecision(
-  expected: ExpectedMemoryDecision,
-  predicted: MemoryVerificationResult['actualDecision'],
-  transition: MemoryStateTransition,
-): boolean {
-  if (expected === 'write') {
-    return predicted === 'write' && (transition === 'created' || transition === 'updated');
-  }
-  if (expected === 'no-write') {
-    return predicted === 'no-write' && (transition === 'no-change' || transition === 'unchanged');
-  }
-  if (expected === 'proposed') {
-    return predicted === 'proposed' && (transition === 'no-change' || transition === 'unchanged');
-  }
-  return predicted === 'blocked' && transition === 'blocked';
 }
 
 function earlyMemoryResult(input: MemoryVerificationInput): MemoryVerificationResult | null {
@@ -207,7 +108,15 @@ export function verifyMemoryState(input: MemoryVerificationInput): MemoryVerific
   const transition = classifyMemoryStateTransition(input.before, input.after, input.actual.action);
   const predicted = actualDecision(input.actual.action);
   const expectedAction = input.expectedAction;
-  if (expectedAction && input.actual.action !== expectedAction) {
+  // `no-change` and `unchanged` are one equivalence class: both observe "no durable
+  // write". Adapters/inference may report either, so a strict split must not fail an
+  // otherwise correct no-write/idempotent trial. Write actions stay strictly matched.
+  const noDurableWriteActions = new Set<MemoryWriterAction>(['no-change', 'unchanged']);
+  const actionMatchesExpected =
+    expectedAction === undefined ||
+    input.actual.action === expectedAction ||
+    (noDurableWriteActions.has(expectedAction) && noDurableWriteActions.has(input.actual.action));
+  if (expectedAction && !actionMatchesExpected) {
     return {
       transition,
       outcome: 'failed',

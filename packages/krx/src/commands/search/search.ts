@@ -64,7 +64,10 @@ function mergeMemorySearch(
     report.matches.push({
       source: label,
       trust: 'untrusted',
-      path: join(memoryRoot, match.bodyPath),
+      path:
+        match.entryKind === 'profile'
+          ? `memory:profile/${match.profileKey}`
+          : join(memoryRoot, match.bodyPath),
       line: match.line,
       text: match.text,
       truncated: match.truncated,

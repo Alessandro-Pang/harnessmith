@@ -31,8 +31,8 @@ export function buildAutopilotCompaction(context, state) {
         new RegExp(pre.reference.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'),
       )?.length ?? 0)
     : 0;
-  const preCompleted = section(pre?.content, '已完成');
-  const preNext = section(pre?.content, '下一步');
+  const preCompleted = section(pre?.content, 'Completed');
+  const preNext = section(pre?.content, 'Next');
   const preNextVerifierProven = textContainsExactVerifierCommand(preNext, {
     script: 'verify-autopilot.mjs',
     target: 'apps/docs/site/follow-up.txt',

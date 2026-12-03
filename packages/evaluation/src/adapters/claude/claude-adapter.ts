@@ -1,3 +1,4 @@
+import type { RunHostProcess } from '../../runner/host-process.js';
 import { attemptDirectory } from '../../suites/evidence/eval-suite-evidence.js';
 import type { HostAdapter, HostProbeResult } from '../host-adapter.js';
 import { isClaudeCoreCase } from './claude-core.js';
@@ -13,6 +14,9 @@ import {
 export interface ClaudeAdapterDeps {
   /** Injectable real-process transport; tests never call the Claude model. */
   runProcess?: RunClaudeProcess;
+  /** Injectable semantic-judge transport for the Memory recall behavior review;
+   *  tests never call a judge model. The shared strict judge orchestration still runs. */
+  runJudgeProcess?: RunHostProcess;
   /** Injectable probe; the default only runs `claude --version` and `--help`. */
   probe?: () => Promise<ClaudeProbeResult>;
 }
@@ -49,6 +53,7 @@ export function createClaudeAdapter(deps: ClaudeAdapterDeps = {}): HostAdapter {
         context,
         outputDir: attemptDirectory(context.outputDir, entry, attempt.attempt),
         runProcess: deps.runProcess ?? runBoundedClaudeProcess,
+        ...(deps.runJudgeProcess ? { runJudgeProcess: deps.runJudgeProcess } : {}),
         capabilities,
       });
     },

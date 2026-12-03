@@ -38,10 +38,10 @@ const matrixBudgetMs = Number(process.env.HARNESS_EVAL_MATRIX_BUDGET_MS ?? 3_600
 if (
   !Number.isSafeInteger(matrixBudgetMs) ||
   matrixBudgetMs < scenarioBudgetMs ||
-  matrixBudgetMs > 3_600_000
+  matrixBudgetMs > 14_400_000
 ) {
   throw new Error(
-    'HARNESS_EVAL_MATRIX_BUDGET_MS must cover the scenario budget and not exceed 3600000',
+    'HARNESS_EVAL_MATRIX_BUDGET_MS must cover the scenario budget and not exceed 14400000',
   );
 }
 const attempt = Number(process.env.HARNESS_EVAL_ATTEMPT ?? 1);

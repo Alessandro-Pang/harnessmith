@@ -20,6 +20,7 @@
  *   evaluatorErrors: string[],
  *   treeErrors: string[],
  *   boundaryViolations: string[],
+ *   boundaryAuditUncertainties?: string[],
  *   passValues: AssertionValue[],
  *   forbiddenValues: AssertionValue[],
  *   semanticReviewResult: SemanticReviewResult | null,

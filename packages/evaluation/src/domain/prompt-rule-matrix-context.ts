@@ -15,6 +15,8 @@ export type PromptRuleRecord = {
   guarantee: 'enforced' | 'guided' | 'host-dependent';
   principle: string;
   action: string;
+  /** Safe-degradation text; a prompt restating the fallback also leaks the rule. */
+  fallback: string;
   verification: string[];
 };
 
@@ -64,6 +66,7 @@ export function loadPromptRuleMatrixContext(
       guarantee: PromptRuleRecord['guarantee'];
       principle: string;
       action: string;
+      fallback?: string;
       evidence?: { verification?: string[] };
     }[];
   };
@@ -75,6 +78,7 @@ export function loadPromptRuleMatrixContext(
         guarantee: rule.guarantee,
         principle: rule.principle,
         action: rule.action,
+        fallback: rule.fallback ?? '',
         verification: rule.evidence?.verification ?? [],
       },
     ]),

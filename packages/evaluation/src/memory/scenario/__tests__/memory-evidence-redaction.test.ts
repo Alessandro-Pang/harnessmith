@@ -152,7 +152,12 @@ test('default hosts persist commands.json and verifier.json unchanged', () => {
 
 test('the status oracle verifies the exact redacted evidence it persists', () => {
   const recordDir = temporaryDirectory();
+  // The producer resolves the fixture store root independently from the checkout
+  // projection; the fabricated report must describe exactly that bound store.
+  const storeRoot = join(recordDir, '.agent-docs');
   const report = JSON.stringify({
+    version: 2,
+    root: storeRoot,
     storageState: 'managed',
     discoveryRuns: 0,
     candidatesDiscovered: 0,
@@ -174,7 +179,7 @@ test('the status oracle verifies the exact redacted evidence it persists', () =>
       redactEvidence: redact,
       commandEvidence: [
         {
-          command: 'krx memory status project --json',
+          command: `krx memory status ${recordDir} --json`,
           output: report,
           turnCompleted: true,
           toolCompleted: true,
@@ -198,10 +203,21 @@ test('semanticReviewRequest redacts user input and before/after state values', (
         id: 'project-constraint',
         expectedDecision: 'write',
         expectedAction: 'created',
+        operation: 'capture-input',
         stateContract: { kind: 'project-input-create' },
       },
       prompt: `please remember ${SECRET}`,
       redactEvidence: redact,
+      commandEvidence: [
+        {
+          command: 'krx memory capture . --payload-file /tmp/p.json --json',
+          output:
+            '{"version":2,"candidates":[{"outcome":"written","reasonCode":"input-captured"}],"eventsPersisted":true}',
+          turnCompleted: true,
+          toolCompleted: true,
+          exitCode: 0,
+        },
+      ],
       execution: {
         ...verificationInput(recordDir).execution,
         semanticFinal: { global: {}, project: { 'inputs/x.md': `constraint ${SECRET}` } },

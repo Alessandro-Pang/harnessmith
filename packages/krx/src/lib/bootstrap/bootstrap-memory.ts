@@ -15,7 +15,13 @@ import { resolveProjectMemoryContext } from '../memory/project/project-memory-co
 import { readCoreEntries, renderCoreText } from '../memory/storage/core-projection.js';
 import type { SqliteConnection } from '../memory/storage/driver/contracts.js';
 import { isMemoryNamespace, type MemoryNamespace } from '../memory/storage/memory-identity.js';
-import { boundedAll, openStorageDb, storageQueryRowLimit } from '../memory/storage/storage-db.js';
+import { storageBodyConsistency } from '../memory/storage/storage-body.js';
+import {
+  boundedAll,
+  countRows,
+  openStorageDb,
+  storageQueryRowLimit,
+} from '../memory/storage/storage-db.js';
 import { detectStorageLayout } from '../memory/storage/storage-layout.js';
 import { queryDocumentRows } from '../memory/storage/storage-query.js';
 import type { DocumentRow } from '../memory/storage/storage-rows.js';
@@ -110,6 +116,29 @@ function authorizedNamespaces(db: SqliteConnection): MemoryNamespace[] {
     .filter((value): value is MemoryNamespace => isMemoryNamespace(value));
 }
 
+function metadataCandidates(
+  db: SqliteConnection,
+  reasons: string[],
+): { total: number; rows: DocumentRow[] } {
+  const total = countRows(db, 'memory_documents');
+  const rows = queryDocumentRows(db, {
+    namespaces: authorizedNamespaces(db),
+    disclosures: ['project', 'shared'],
+    limit: bootstrapMemoryCandidateRowLimit,
+  });
+  if (total > bootstrapMemoryCandidateRowLimit) {
+    reasons.push(
+      `Memory metadata budget-exhausted: ${total} documents, ${bootstrapMemoryCandidateRowLimit} row budget`,
+    );
+  }
+  if (total > bootstrapMetadataLimit) {
+    reasons.push(
+      `Memory metadata truncated: ${total} discovered, ${bootstrapMetadataLimit} returned`,
+    );
+  }
+  return { total, rows };
+}
+
 function readManagedMemory(root: string, reasons: string[]): BootstrapMemoryRead {
   let db: SqliteConnection;
   try {
@@ -137,39 +166,40 @@ function readManagedMemory(root: string, reasons: string[]): BootstrapMemoryRead
       reasons.push('Memory invalid: SQLite integrity_check failed');
       return emptyRead('invalid');
     }
-    const total = (
-      db.prepare('SELECT COUNT(*) AS total FROM memory_documents').get() as { total: number }
-    ).total;
-    const rows = queryDocumentRows(db, {
-      namespaces: authorizedNamespaces(db),
-      disclosures: ['project', 'shared'],
-      limit: bootstrapMemoryCandidateRowLimit,
-    });
-    if (total > bootstrapMemoryCandidateRowLimit) {
-      reasons.push(
-        `Memory metadata budget-exhausted: ${total} documents, ${bootstrapMemoryCandidateRowLimit} row budget`,
-      );
-    }
-    if (total > bootstrapMetadataLimit) {
-      reasons.push(
-        `Memory metadata truncated: ${total} discovered, ${bootstrapMetadataLimit} returned`,
-      );
-    }
+    const { total, rows } = metadataCandidates(db, reasons);
     const core = coreProjection(db);
-    const metadata = rows.slice(0, bootstrapMetadataLimit).map(metadataFromRow);
+    // A managed layout is not automatically healthy: the whole-store DB↔body
+    // consistency check is shared with `memory check`/`memory status`. Drift
+    // fails closed; an exhausted budget stays inconclusive and recommends
+    // nothing, because updated_at-ranked candidates are not guaranteed examined.
+    const consistency = storageBodyConsistency(db, root);
+    const inconsistent = new Set(consistency.inconsistentMemoryIds);
+    const metadata = consistency.complete
+      ? rows
+          .filter((row) => !inconsistent.has(row.memory_id))
+          .slice(0, bootstrapMetadataLimit)
+          .map(metadataFromRow)
+      : [];
+    const read = { metadata, core, maintenance: null, discoveredMetadata: total };
+    if (consistency.issues.length > 0) {
+      reasons.push(
+        `Memory invalid: ${consistency.inconsistentMemoryIds.length} document(s) failed DB/body consistency; drifted documents are not recommended`,
+      );
+      return { state: 'invalid', ...read };
+    }
+    if (!consistency.complete) {
+      reasons.push(
+        `Memory inconclusive: DB/body consistency budget exhausted: ${consistency.examined}/${consistency.total} examined; unexamined documents are not recommended`,
+      );
+      return { state: 'inconclusive', ...read };
+    }
     if (core.budget.status === 'hard-limit') {
       reasons.push(
         `${memoryHardBudgetPrefix} (${core.budget.lines} lines, ${core.budget.bytes} bytes)`,
       );
-      return {
-        state: 'inconclusive',
-        metadata,
-        core,
-        maintenance: null,
-        discoveredMetadata: total,
-      };
+      return { state: 'inconclusive', ...read };
     }
-    return { state: 'valid', metadata, core, maintenance: null, discoveredMetadata: total };
+    return { state: 'valid', ...read };
   } finally {
     db.close();
   }

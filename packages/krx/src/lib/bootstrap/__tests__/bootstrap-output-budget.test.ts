@@ -203,6 +203,7 @@ test('fitOutputBudget final guard keeps only the entry skeleton when reductions 
     omittedRequiredTopics: [],
     omittedTopics: ['extra'],
     ask: null,
+    continuation: null,
   };
   fitOutputBudget(withRoute, 2048, 20, briefReductions);
   assert.deepEqual(withRoute.route?.reasoningModes, []);
@@ -288,6 +289,7 @@ test('final serialization stays within the real hard budget even with very long 
       omittedRequiredTopics: [],
       omittedTopics: [],
       ask: null,
+      continuation: null,
     };
     const degraded = fitOutputBudget(report_, maxBytes, maxLines, reductions);
     finalizeBootstrapReport(report_, {

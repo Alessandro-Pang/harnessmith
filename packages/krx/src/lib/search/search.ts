@@ -74,22 +74,6 @@ export interface SearchReport {
   retrieval?: SearchRetrieval;
 }
 
-export function searchableFiles(
-  roots: string[],
-  options: { excludeDirectories?: string[] } & Partial<SearchScanLimits> = {},
-): string[] {
-  const excludeDirectories = options.excludeDirectories;
-  const discovery = discoverSearchableFiles(
-    roots.map((root) => ({
-      root,
-      label: 'context',
-      ...(excludeDirectories === undefined ? {} : { excludeDirectories }),
-    })),
-    options,
-  );
-  return discovery.candidates.map(({ path }) => path).sort();
-}
-
 export function positiveInteger(value: number | undefined, fallback: number, name: string): number {
   return resolveIntegerBudget(value, fallback, { subject: name });
 }

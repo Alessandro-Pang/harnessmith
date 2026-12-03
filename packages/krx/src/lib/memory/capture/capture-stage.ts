@@ -1,26 +1,53 @@
-import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
 import type { Runtime } from '../../../types.js';
 import type { MemoryCandidate } from '../input/memory-candidate-discovery.js';
 import type { CaptureEligibilityInput } from '../input/memory-capture-eligibility.js';
-import { readProfileEntry } from '../profile/profile-store.js';
-import { bodySemanticDigest, conclusionSemanticDigest } from '../storage/memory-digest.js';
+import { deriveEligibilityInput } from '../input/memory-capture-envelope.js';
+import { readProfileEntries, readProfileEntry } from '../profile/profile-store.js';
+import type { MemoryScopeOptions } from '../project/memory-scope.js';
+import {
+  bodySemanticDigest,
+  conclusionSemanticDigest,
+  parseBodyDocument,
+} from '../storage/memory-digest.js';
+import { readStorageBody } from '../storage/storage-body.js';
 import { detectStorageLayout } from '../storage/storage-layout.js';
 import { queryDocumentRows } from '../storage/storage-query.js';
+import { readDocumentSources } from '../storage/storage-rows.js';
 import { resolveStorageScope, withStorageTransaction } from '../storage/storage-transaction.js';
+import { parseCandidateBody } from './capture-body.js';
 import type { CapturePipelineInput } from './capture-pipeline.js';
 
 /** Scope resolution, duplicate lookup and eligibility input for one candidate. */
 export type CandidateScope = ReturnType<typeof resolveStorageScope> | undefined;
 
+/** Bounded storage-state label for the capture result; never throws. */
+export function storageStateFor(
+  runtime: Runtime,
+  scopeInput: string | undefined,
+  scopeOptions: MemoryScopeOptions = {},
+): string {
+  try {
+    const scope = resolveStorageScope(runtime, scopeInput, scopeOptions);
+    const layout = detectStorageLayout(scope.root);
+    if (layout === 'managed') return 'managed';
+    if (layout === 'legacy') return 'unsupported-schema';
+    if (layout === 'occupied') return 'layout-occupied';
+    return 'uninitialized';
+  } catch {
+    return 'uninitialized';
+  }
+}
+
 /** Global profile roots clean-install on first write; project roots must exist. */
 export function candidateTarget(
   runtime: Runtime,
-  scopeInput: string,
+  scopeInput: string | undefined,
   candidate: MemoryCandidate,
+  scopeOptions: MemoryScopeOptions = {},
 ): { scope: CandidateScope; rootInitialized: boolean } {
   let scope: CandidateScope;
   try {
-    scope = resolveStorageScope(runtime, scopeInput);
+    scope = resolveStorageScope(runtime, scopeInput, scopeOptions);
   } catch {
     scope = undefined;
   }
@@ -33,30 +60,118 @@ export function candidateTarget(
   return { scope, rootInitialized };
 }
 
+/** Conclusion-first / review-format update signals (object is the conclusion or its detail). */
+const reviewFormatUpdateSignal =
+  /(?:先给结论|先说结论|结论先行|只给关键风险|不要展开背景|关键风险|conclusion first|key risks|omit background|lead with the conclusion|focus on key risks)/iu;
+/** A full review methodology (diff/逐项/位置/影响/修复) is a genuinely new review standard. */
+const fullReviewMethodologySignal =
+  /(?:逐项|位置|影响|修复|基于当前\s*diff|checklist|location|impact|remediation|\bdiff\b)/iu;
+
+/**
+ * Stable-key resolution for profile candidates (owner discrimination mapping).
+ * When a discovered `engineering.review-standard` candidate is actually an update
+ * to an existing `communication.conclusion-first` entry (a conclusion/review-format
+ * signal, not a full review methodology), target the existing key so the store
+ * reconciles it in place (revision + parent digest) instead of inventing a second
+ * parallel dimension. Never remaps when a review-standard entry already exists or
+ * when no conclusion-first entry is present. Read-only and conservative: any
+ * storage uncertainty keeps the original key.
+ */
+export function resolveProfileTargetKey(
+  runtime: Runtime,
+  candidate: MemoryCandidate,
+): MemoryCandidate {
+  if (candidate.kind !== 'profile' || candidate.key !== 'engineering.review-standard') {
+    return candidate;
+  }
+  if (
+    !reviewFormatUpdateSignal.test(candidate.text) ||
+    fullReviewMethodologySignal.test(candidate.text)
+  ) {
+    return candidate;
+  }
+  try {
+    if (detectStorageLayout(runtime.memoryHome) !== 'managed') return candidate;
+    const entries = withStorageTransaction(runtime, 'global', ({ db }) => readProfileEntries(db));
+    const hasConclusionFirst = entries.some(
+      (entry) => entry.key === 'communication.conclusion-first',
+    );
+    const hasReviewStandard = entries.some((entry) => entry.key === 'engineering.review-standard');
+    if (hasConclusionFirst && !hasReviewStandard) {
+      return { ...candidate, key: 'communication.conclusion-first' };
+    }
+  } catch {
+    // Conservative: keep the discovered key when the profile cannot be read.
+  }
+  return candidate;
+}
+
+/** Duplicate lookup result; source-update carries the merge target identity. */
+export interface CandidateMatch {
+  kind: 'none' | 'same' | 'source-update';
+  memoryId?: string;
+  revision?: number;
+  /** Match-time semantic identity; the merge CAS guards against drift. */
+  semanticDigest?: string;
+}
+
+/**
+ * Semantic duplicates stay `same`; a finding/experience whose conclusion matches
+ * but whose evidence or source refs add new information is a `source-update`
+ * merge target, never `no-new-information`. Ambiguous multi-match identities
+ * stay conservative `same` (no arbitrary merge).
+ */
 export function existingMatchFor(
   runtime: Runtime,
-  scopeInput: string,
+  scopeInput: string | undefined,
   candidate: MemoryCandidate,
   scope: CandidateScope,
   rootInitialized: boolean,
   semanticDigest: string,
-): 'none' | 'same' | 'source-update' {
+  scopeOptions: MemoryScopeOptions = {},
+): CandidateMatch {
   if (candidate.kind === 'profile' && detectStorageLayout(runtime.memoryHome) === 'managed') {
     return withStorageTransaction(runtime, 'global', ({ db }) => {
       const entry = readProfileEntry(db, candidate.key ?? '');
-      return entry && entry.value === candidate.text ? 'same' : 'none';
+      return entry && entry.value === candidate.text ? { kind: 'same' } : { kind: 'none' };
     });
   }
   if (rootInitialized && scope && candidate.namespace !== 'global') {
-    return withStorageTransaction(runtime, scopeInput, ({ db }) => {
-      const rows = queryDocumentRows(db, {
-        namespaces: [scope.namespace],
-        limit: 256,
-      }).filter((row) => row.semantic_digest === semanticDigest);
-      return rows.length > 0 ? 'same' : 'none';
-    });
+    return withStorageTransaction(
+      runtime,
+      scopeInput,
+      ({ db, root }) => {
+        const rows = queryDocumentRows(db, {
+          namespaces: [scope.namespace],
+          disclosures: ['project', 'shared'],
+          semanticDigest,
+          limit: 2,
+        });
+        const row = rows[0];
+        if (!row) return { kind: 'none' };
+        if (rows.length > 1 || !candidate.details) return { kind: 'same' };
+        if (candidate.kind !== 'finding' && candidate.kind !== 'experience') {
+          return { kind: 'same' };
+        }
+        const priorRefs = readDocumentSources(db, row.memory_id);
+        const priorBody = parseBodyDocument(readStorageBody(root, row.body_path)).body;
+        const priorEvidence = parseCandidateBody(priorBody).evidence;
+        const hasNewRefs = candidate.details.sourceRefs.some((ref) => !priorRefs.includes(ref));
+        const hasNewEvidence = candidate.details.evidence.some(
+          (item) => !priorEvidence.includes(item),
+        );
+        if (!hasNewRefs && !hasNewEvidence) return { kind: 'same' };
+        return {
+          kind: 'source-update',
+          memoryId: row.memory_id,
+          revision: row.revision,
+          semanticDigest: row.semantic_digest,
+        };
+      },
+      { scopeOptions },
+    );
   }
-  return 'none';
+  return { kind: 'none' };
 }
 
 export function eligibilityInputFor(
@@ -66,46 +181,13 @@ export function eligibilityInputFor(
   rootInitialized: boolean,
   existingMatch: 'none' | 'same' | 'source-update',
 ): CaptureEligibilityInput {
-  return {
-    evaluation: 'complete',
-    candidateKind:
-      candidate.kind === 'profile'
-        ? 'profile'
-        : candidate.kind === 'input'
-          ? 'input'
-          : candidate.kind === 'finding'
-            ? 'finding'
-            : 'experience',
-    retention: candidate.retention,
+  // Mechanical authorization; the self-reported `authorized` is ignored.
+  return deriveEligibilityInput(candidate, {
     taskReadOnly: input.taskReadOnly ?? false,
-    highValue:
-      candidate.confidence === 'high' ||
-      candidate.kind === 'finding' ||
-      candidate.kind === 'experience',
-    rootInitialized,
-    typedWriter:
-      candidate.kind === 'profile'
-        ? 'reconcile-profile'
-        : candidate.kind === 'input'
-          ? 'capture-input'
-          : candidate.kind === 'finding'
-            ? 'capture-finding'
-            : 'capture-experience',
-    // Mechanical authorization; the self-reported `authorized` is ignored.
     authorized,
-    source:
-      candidate.evidence === 'explicit' ||
-      candidate.kind === 'finding' ||
-      candidate.kind === 'experience'
-        ? 'verified'
-        : 'missing',
-    containsSecret: containsHighConfidenceSecret(candidate.text),
-    sensitiveData: 'none',
-    cheaplyRecoverable: false,
-    oneShotAuthorization: false,
-    authoritativeDuplicate: false,
+    rootInitialized,
     existingMatch,
-  };
+  });
 }
 
 const eligibilityReasonMap: Record<string, string> = {

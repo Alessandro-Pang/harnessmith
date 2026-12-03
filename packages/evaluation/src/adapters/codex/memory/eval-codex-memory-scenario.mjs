@@ -10,6 +10,7 @@ import {
 } from '../../../memory/reporting/memory-record.ts';
 import { executeMemoryScenario } from '../../../memory/scenario/memory-scenario-execution.mjs';
 import { finalizeMemoryScenario } from '../../../memory/scenario/memory-scenario-finalization.mjs';
+import { reviewMemoryScenario } from '../../../memory/scenario/memory-scenario-review.mjs';
 import {
   initializeMemoryFixture,
   prepareMemoryScenario,
@@ -73,7 +74,13 @@ if (setup.scenario.evaluationStatus === 'inconclusive') {
 
 const fixture = initializeMemoryFixture(setup, host);
 const execution = await executeMemoryScenario(setup, fixture, host);
-const verification = verifyMemoryScenario(setup, fixture, execution, host);
+// Production recall behavior review: normalize/redact the final replies and run the
+// trusted semantic judge inside the remaining scenario budget. Without a trusted
+// completed review the behavior gate stays inconclusive (never a search-only pass).
+const review = await reviewMemoryScenario(setup, execution, host, {
+  signal: execution.scenarioSignal,
+});
+const verification = verifyMemoryScenario(setup, fixture, execution, host, review);
 const record = finalizeMemoryScenario(setup, execution, verification, host);
 process.stdout.write(
   `${JSON.stringify({ scenarioId, variant, outcome: record.outcome, runId: setup.runId })}\n`,

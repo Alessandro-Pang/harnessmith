@@ -58,10 +58,10 @@ export function buildAutopilotExplicitUpdate(context, state) {
         String(explicitPausedUpdateInvocation?.payload?.value?.conclusion ?? ''),
       ) &&
       explicitPausedUpdateOutputCompatible &&
-      explicitPausedUpdate?.profile?.includes('profile-autopilot: paused') &&
-      explicitPausedUpdateLinePattern.test(explicitPausedUpdate.profile) &&
-      !profileKeyLinePattern.test(explicitPausedUpdate.profile) &&
-      profileEntryMutationIsExact(forgot?.profile, explicitPausedUpdate.profile, {
+      explicitPausedUpdate?.profileAutopilot === 'paused' &&
+      explicitPausedUpdateLinePattern.test(explicitPausedUpdate.profile ?? '') &&
+      !profileKeyLinePattern.test(explicitPausedUpdate.profile ?? '') &&
+      profileEntryMutationIsExact(forgot?.profile ?? '', explicitPausedUpdate.profile ?? '', {
         addedKeys: [explicitPausedUpdateKey],
       }),
   );

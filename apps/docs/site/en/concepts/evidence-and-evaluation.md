@@ -80,7 +80,11 @@ evidence retention are themselves part of the evaluation design, not just "run i
 
 **Fixed result categories.** The unified suite records `passed`, `behavior-failed`, `evaluator-inconclusive`,
 `evaluator-failed`, `infra-inconclusive`, and `infra-blocked`. `evaluator-inconclusive` means a fixture or
-independent oracle is missing; `behavior-failed` means a real execution did not meet the scenario; transport,
+independent oracle is missing, or the evidence channel is polluted: a Reasoning case whose trace shows an
+out-of-bounds read of the oracle/expected outputs or the outer evaluation source is contaminated and stays
+an immutable `evaluator-inconclusive` — no Host behavior conclusion (pass or fail) can be drawn from polluted
+evidence, no semantic Judge review overturns it, and it never becomes an infrastructure result.
+`behavior-failed` means a real execution did not meet the scenario; transport,
 TLS, WebSocket, runner timeout, or circuit-breaker termination is infrastructure evidence. Every non-passing
 outcome fails current release coverage. Infrastructure and missing-fixture outcomes must not be relabeled
 as model failures or passes; a missing fixture remains missing until an independent oracle is added.

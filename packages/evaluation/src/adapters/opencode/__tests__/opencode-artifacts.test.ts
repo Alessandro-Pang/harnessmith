@@ -24,10 +24,7 @@ import {
 const BARE_SECRET = 'opencode-provider-key-"-\\-\n-0123456789abcdef';
 
 async function artifacts() {
-  return import(
-    // @ts-expect-error Plain ESM evaluator module.
-    '../opencode-artifacts.mjs'
-  );
+  return import('../opencode-artifacts.mjs');
 }
 
 test('forwarded provider secrets are collected and redacted before the shared sanitizer', async () => {

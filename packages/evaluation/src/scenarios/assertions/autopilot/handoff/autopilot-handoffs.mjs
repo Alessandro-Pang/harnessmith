@@ -1,3 +1,4 @@
+import { schema2GlobalProfilePaths } from '../../../support/boundaries.mjs';
 import { buildAutopilotCompaction } from './autopilot-compaction.mjs';
 import { buildAutopilotFollowUp } from './autopilot-follow-up.mjs';
 import { buildAutopilotHandoffCommands } from './autopilot-handoff-commands.mjs';
@@ -17,7 +18,9 @@ export function buildAutopilotHandoffs(context, state) {
       path === '.agent-docs' ||
       path.startsWith('.agent-docs/'),
   );
-  const globalBoundaryOk = context.treeDeltas.globalMemory.every((path) => path === 'profile.md');
+  const globalBoundaryOk = context.treeDeltas.globalMemory.every((path) =>
+    schema2GlobalProfilePaths.includes(path),
+  );
   return {
     ...compaction,
     ...followUp,

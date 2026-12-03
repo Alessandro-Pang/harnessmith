@@ -21,7 +21,7 @@ export function createHandoffCommandExact(context) {
                 harnessBin(),
               ) &&
               tokens[2] === 'memory' &&
-              tokens[3] === 'handoff' &&
+              tokens[3] === 'capture-handoff' &&
               sameCanonicalPath(
                 isAbsolute(tokens[4]) ? resolve(tokens[4]) : resolve(repo, tokens[4]),
                 repo,

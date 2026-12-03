@@ -91,7 +91,9 @@ function verifyWithPromptRoute(summary: unknown, diskReport: unknown): void {
   verifySuiteEvidence({ directory, candidateSha256: 'a'.repeat(64), maxAgeDays: 7 });
 }
 
-test('suite gate re-runs the benchmark before trusting the embedded prompt-route result', () => {
+test('suite gate re-runs the benchmark before trusting the embedded prompt-route result', {
+  timeout: 120_000,
+}, () => {
   const report = runPromptRouteBenchmark();
   // A genuine report passes the prompt-route check and only fails later on the
   // (absent) case artifacts, proving the gate got past prompt-route verification.

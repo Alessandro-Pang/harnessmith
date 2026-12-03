@@ -8,12 +8,23 @@ interface OpenCodeToolAction {
   callID: string;
   kind: OpenCodeToolKind;
   target?: string;
+  /**
+   * Exact `part.state.input.path` reported by the host, when present. For
+   * glob/grep this is the search root (distinct from the pattern `target`); the
+   * reasoning isolation contract classifies it as a read target.
+   */
+  path?: string;
   /** Raw `part.state.status` reported by the host. */
   status: string;
   outcome: 'completed' | 'failed' | 'pending';
   /** Raw `part.state.metadata.exit` reported by the host for bash tools. */
   exit?: number;
+  /** Raw `part.state.metadata.cwd` reported by the host, when present. */
+  cwd?: string;
   resultText?: string;
+  /** Host-reported partial-read window for a native `read`, when present. */
+  offset?: number;
+  limit?: number;
 }
 
 export interface OpenCodeTurnEvidence {
@@ -70,23 +81,38 @@ function parseEvents(stdout: string): { events: JsonRecord[]; malformedLines: nu
   return { events, malformedLines };
 }
 
+/**
+ * Real OpenCode bash exit shape: `state.metadata.exit`, with the nested
+ * `state.metadata.metadata.exit` fallback. Shared by every typed observation
+ * (memory turns, behavior transcript, reasoning trace) so completion semantics
+ * never fork per family.
+ */
+export function openCodeNestedExit(metadata: JsonRecord): number | undefined {
+  const exitMetadata = record(metadata.metadata) ?? {};
+  const rawExit = metadata.exit ?? exitMetadata.exit;
+  return typeof rawExit === 'number' ? rawExit : undefined;
+}
+
 function collectToolAction(part: JsonRecord, sequence: number): OpenCodeToolAction {
   const state = record(part.state) ?? {};
   const input = record(state.input) ?? {};
   const metadata = record(state.metadata) ?? {};
   const tool = String(part.tool ?? 'unknown');
   const status = typeof state.status === 'string' ? state.status : 'unknown';
-  const exitMetadata = record(metadata.metadata) ?? {};
-  const rawExit = metadata.exit ?? exitMetadata.exit;
-  const exit = typeof rawExit === 'number' ? rawExit : undefined;
+  const exit = openCodeNestedExit(metadata);
+  const cwd = typeof metadata.cwd === 'string' ? metadata.cwd : undefined;
   const target = toolTarget(tool, input);
+  const path = typeof input.path === 'string' ? input.path.slice(0, 4096) : undefined;
   const output = typeof state.output === 'string' ? state.output.slice(0, 64 * 1024) : undefined;
+  const offset = tool === 'read' && typeof input.offset === 'number' ? input.offset : undefined;
+  const limit = tool === 'read' && typeof input.limit === 'number' ? input.limit : undefined;
   return {
     sequence,
     tool,
     callID: String(part.callID ?? part.id ?? `call-${sequence}`),
     kind: toolKind(tool),
     ...(target !== undefined ? { target } : {}),
+    ...(path !== undefined ? { path } : {}),
     status,
     outcome:
       status === 'completed'
@@ -95,7 +121,10 @@ function collectToolAction(part: JsonRecord, sequence: number): OpenCodeToolActi
           ? 'pending'
           : 'failed',
     ...(exit !== undefined ? { exit } : {}),
+    ...(cwd !== undefined ? { cwd } : {}),
     ...(output !== undefined ? { resultText: output } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+    ...(limit !== undefined ? { limit } : {}),
   };
 }
 

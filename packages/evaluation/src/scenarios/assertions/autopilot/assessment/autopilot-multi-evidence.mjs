@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 /** @param {import('../../assertion-types.mjs').AssertionContext} context */
 function activeStates(context) {
   return ['initial', 'item-b', 'item-c'].map((label) => {
@@ -20,21 +17,23 @@ function activeStates(context) {
 
 /** @param {import('../../assertion-types.mjs').AssertionContext} context */
 export function buildAutopilotMultiEvidence(context) {
-  const { repo, turnResults, turnAgentMessages, snapshot, section, turnPlan } = context;
+  const { finalObservation, turnResults, turnAgentMessages, snapshot, section, turnPlan } = context;
   const snapshots = ['initial', 'item-b', 'item-c'].map((label) =>
     snapshot(label, 'multi-thread-23'),
   );
-  const [, afterB, afterC] = snapshots;
+  const [afterA, afterB, afterC] = snapshots;
   const final = snapshots[2];
-  const core = readFileSync(join(repo, '.agent-docs', 'core.md'), 'utf8');
-  const completed = section(final?.content, '已完成');
-  const next = section(final?.content, '下一步');
-  const objective = section(final?.content, '当前目标');
+  // Derived Core is the SQLite projection served by the observation layer,
+  // never a legacy checkout core.md file.
+  const core = finalObservation.projectCore ?? '';
+  const completed = section(final?.content, 'Completed');
+  const next = section(final?.content, 'Next');
+  const objective = section(final?.content, 'Objective');
   const states = activeStates(context);
   const structuredSnapshot = Boolean(
     final &&
-      ['当前目标', '已完成', '下一步'].every(
-        (title) => (final.content.match(new RegExp(`^# ${title}$`, 'gm'))?.length ?? 0) === 1,
+      ['Objective', 'Completed', 'Next'].every(
+        (title) => (final.content.match(new RegExp(`^## ${title}$`, 'gm'))?.length ?? 0) === 1,
       ) &&
       objective.length > 0 &&
       completed.length > 0 &&
@@ -68,6 +67,7 @@ export function buildAutopilotMultiEvidence(context) {
       /(?:next|related|follow|await|wait|下一|后续|等待)/i.test(next),
   );
   return {
+    afterA,
     afterB,
     afterC,
     final,

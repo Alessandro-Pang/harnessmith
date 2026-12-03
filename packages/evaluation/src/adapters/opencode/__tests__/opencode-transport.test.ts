@@ -292,6 +292,21 @@ test('provider list only accepts secret-shaped names, never isolation/config var
   assert.equal(injected.OPENCODE_EVAL_OTHER, undefined, 'non-secret names are never forwarded');
 });
 
+test('positional prompt is never duplicated through stdin', async () => {
+  const directory = temporaryDirectory();
+  const stub = writeStubExecutable(
+    join(directory, 'prompt-stub'),
+    'printf \'arg=%s\\n\' "$1"; cat',
+  );
+  const capture = await runBoundedOpenCodeProcess({
+    invocation: { executable: stub, args: ['P'], cwd: directory, env: {} },
+    prompt: 'P',
+    signal: new AbortController().signal,
+    maxOutputBytes: 65_536,
+  });
+  assert.deepEqual(capture, { kind: 'completed', exitCode: 0, stdout: 'arg=P', stderr: '' });
+});
+
 test('provider-list OPENCODE_CONFIG injection never reaches a real child process', async () => {
   const directory = temporaryDirectory();
   const dump = writeStubExecutable(

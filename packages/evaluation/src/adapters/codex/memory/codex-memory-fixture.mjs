@@ -8,7 +8,12 @@ import { existsSync, mkdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { createMemoryProcessRuntime } from '../../../memory/memory-process.ts';
 import { createEvalEnvironment } from '../../../runner/environment.ts';
-import { codexCommandEvidence, lastTypedMemoryOutput } from './codex-memory-evidence.mjs';
+import { runSemanticReview } from '../scenario/judge.ts';
+import {
+  codexCommandEvidence,
+  codexMemoryTurnReply,
+  lastTypedMemoryOutput,
+} from './codex-memory-evidence.mjs';
 import { codexMemoryTurnSignal, runMemoryHostTurns } from './codex-memory-host.mjs';
 
 /**
@@ -51,6 +56,8 @@ function codexHostIdentity(model) {
  *   extractTyped: typeof lastTypedMemoryOutput,
  *   turnSignal: typeof codexMemoryTurnSignal,
  *   commandEvidence: typeof codexCommandEvidence,
+ *   turnReply: typeof codexMemoryTurnReply,
+ *   runBehaviorJudge: typeof runSemanticReview,
  * }}
  */
 export const codexMemoryHost = {
@@ -65,4 +72,8 @@ export const codexMemoryHost = {
   extractTyped: lastTypedMemoryOutput,
   turnSignal: codexMemoryTurnSignal,
   commandEvidence: codexCommandEvidence,
+  turnReply: codexMemoryTurnReply,
+  // Production recall behavior judge: the same bounded, read-only Codex semantic
+  // review transport the Behavior/Reasoning families use (never a test injection).
+  runBehaviorJudge: runSemanticReview,
 };

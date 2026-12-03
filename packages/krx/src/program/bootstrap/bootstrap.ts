@@ -34,6 +34,12 @@ export function registerBootstrapCommand(
         ...documentationIntents,
       ]),
     )
+    .addOption(
+      new Option(
+        '--continue-from <intent>',
+        'inherit the prior-turn intent for an explicit same-thread continuation ("do the same for <object>")',
+      ).choices([...documentationIntents]),
+    )
     .option('--json', 'write a machine-readable startup summary')
     .action(
       run((query: string[], options: BootstrapCommandOptions) =>

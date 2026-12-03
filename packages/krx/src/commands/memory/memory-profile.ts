@@ -216,6 +216,9 @@ export function removeProfileEntry(
       'Profile key must be 1-100 characters using lowercase ASCII letters, digits, dots, or hyphens',
     );
   }
+  // Forget requires an explicit registered dimension; a free-form or guessed key
+  // fails closed instead of silently no-op'ing. The CLI never auto-selects an entry.
+  registeredDimension(options.key);
   const result = withStorageTransaction(runtime, 'global', ({ root, db, now }) => {
     const removed = forgetProfileEntry(db, options.key, now);
     if (!removed) return profileResult('unchanged', storageDbPath(root));

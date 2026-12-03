@@ -117,7 +117,7 @@ export function initializeScenario(context, services) {
       context: readFileSync(join(context.repo, 'EVAL_CONTEXT.md'), 'utf8'),
       turns: scenarioTurnPlan(context.scenarioId, context.scenario.prompt),
       verifierDigests: Object.fromEntries(services.verifierDigests),
-      profileDigest: services.fileDigest(join(context.memory, 'profile.md')),
+      profileDigest: services.observeState().profileDigest,
       trackedStatus: services.status(),
       memory: context.memory,
       personal: context.personal,
@@ -143,11 +143,6 @@ export function initializeScenario(context, services) {
     );
   }
   const turnPlan = scenarioTurnPlan(context.scenarioId, context.scenario.prompt);
-  if (turnPlan.length > 1 && context.host !== 'codex') {
-    throw new Error(
-      `multi-turn scenario ${context.scenarioId} currently requires the Codex CLI adapter`,
-    );
-  }
   return {
     fixtureTrackedPaths,
     before: services.status(),

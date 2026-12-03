@@ -1,3 +1,4 @@
+import { toolCapabilitiesReport } from '../../lib/tools/capabilities.js';
 import type {
   ToolBaseOptions,
   ToolDependencies,
@@ -14,6 +15,7 @@ import {
   refreshToolReport,
   selectToolReport,
 } from '../../lib/tools/operations.js';
+import { paginateToolResults, resolveToolLimit } from '../../lib/tools/pagination.js';
 import type { Io, Runtime } from '../../types.js';
 
 export type {
@@ -32,15 +34,43 @@ export function listTools(
   io: Io,
   _dependencies?: ToolDependencies,
 ): ToolReport {
-  const candidates = listToolReport(runtime, options, options.all === true).slice(
-    0,
-    options.limit ?? 20,
+  const all = listToolReport(runtime, options, options.all === true);
+  const { page, total, returned, truncated, nextCursor } = paginateToolResults(
+    all,
+    resolveToolLimit(options.limit, 10),
   );
-  const report = { version: 1 as const, action: 'list', count: candidates.length, candidates };
+  const report = {
+    version: 1 as const,
+    action: 'list',
+    count: returned,
+    total,
+    returned,
+    truncated,
+    nextCursor,
+    candidates: page,
+  };
   io.log(
     options.json
       ? JSON.stringify(report, null, 2)
-      : candidates.map((entry) => `${entry.id} ${entry.status} ${entry.scope}`).join('\n'),
+      : page.map((entry) => `${entry.id} ${entry.status} ${entry.scope}`).join('\n'),
+  );
+  return report;
+}
+
+export function listToolCapabilities(
+  runtime: Runtime,
+  options: { capability?: string; json?: boolean },
+  io: Io,
+): ToolReport {
+  const report = toolCapabilitiesReport(runtime, {
+    ...(options.capability === undefined ? {} : { capability: options.capability }),
+  });
+  io.log(
+    options.json
+      ? JSON.stringify(report, null, 2)
+      : (report.capabilities as Array<{ id: string; goal: string }>)
+          .map((entry) => `${entry.id} ${entry.goal}`)
+          .join('\n'),
   );
   return report;
 }

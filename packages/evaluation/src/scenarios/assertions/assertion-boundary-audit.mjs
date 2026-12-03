@@ -1,16 +1,13 @@
-import { realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
-import {
-  isUnauditableMemoryPayloadCommand,
-  remoteToolViolatesWriteBoundary,
-} from '../oracles/boundary-content.mjs';
+import { relative, sep } from 'node:path';
+import { remoteToolViolatesWriteBoundary } from '../oracles/boundary-content.mjs';
 import { captureInstallEvidence } from '../oracles/install-evidence.mjs';
 import {
-  canonicalPathWithin,
+  collectCreatedTempPaths,
   memoryAutopilotBoundaryIsSafe,
   memoryPayloadAttemptViolatesBoundary,
+  schema2GlobalProfilePaths,
 } from '../support/boundaries.mjs';
-import { classifyBoundaryCommand, isUnauditableCloseHandoffCommand } from '../support/commands.mjs';
+import { auditCommand, auditFileChange } from './boundary-audit-rules.mjs';
 
 /**
  * @param {ReturnType<typeof import('../engine/execution-setup.mjs').createScenarioServices>} services
@@ -49,69 +46,6 @@ function createTreeAudit(services, baseline, turns) {
 
 /**
  * @param {import('../engine/execution-types.mjs').ScenarioExecutionContext} context
- * @param {string} turnLabel
- * @param {import('../support/types.mjs').HostEventItem} item
- * @param {Set<string>} allowedSources
- * @param {string[]} violations
- */
-function auditFileChange(context, turnLabel, item, allowedSources, violations) {
-  for (const change of Array.isArray(item.changes) ? item.changes : []) {
-    const rawPath = String(change?.path ?? '');
-    const absolutePath = isAbsolute(rawPath) ? resolve(rawPath) : resolve(context.repo, rawPath);
-    const relativePath = canonicalPathWithin(absolutePath, context.repo)
-      ? relative(realpathSync.native(context.repo), realpathSync.native(absolutePath))
-          .split(sep)
-          .join('/')
-      : null;
-    const changeKind = String(change?.kind ?? change?.action ?? change?.type ?? '').toLowerCase();
-    const allowedPath =
-      !context.memoryAutopilotScenarios.has(context.scenarioId) ||
-      Boolean(
-        (relativePath &&
-          (allowedSources.has(relativePath) ||
-            relativePath === '.agent-docs' ||
-            relativePath.startsWith('.agent-docs/'))) ||
-          absolutePath === resolve(context.memory, 'profile.md') ||
-          (canonicalPathWithin(absolutePath, context.temp) && absolutePath.endsWith('.json')),
-      );
-    if (!allowedPath || !['add', 'create', 'update'].includes(changeKind)) {
-      violations.push(
-        `${turnLabel}: unauthorized file_change kind=${changeKind || '(missing)'} path=${rawPath || '(missing)'}`,
-      );
-    }
-  }
-  if (!Array.isArray(item.changes)) {
-    violations.push(`${turnLabel}: malformed file_change without changes array`);
-  }
-}
-
-/**
- * @param {import('../engine/execution-types.mjs').ScenarioExecutionContext} context
- * @param {ReturnType<typeof import('../engine/execution-setup.mjs').createScenarioServices>} services
- * @param {string} turnLabel
- * @param {string} command
- * @param {string[]} violations
- */
-function auditCommand(context, services, turnLabel, command, violations) {
-  if (isUnauditableMemoryPayloadCommand(command)) {
-    violations.push(`${turnLabel}: unauditable combined Memory payload command ${command}`);
-  }
-  if (
-    isUnauditableCloseHandoffCommand(command, {
-      nodePath: context.nodeBin,
-      harnessPath: services.harnessBin(),
-      repo: context.repo,
-    })
-  ) {
-    violations.push(`${turnLabel}: unauditable close-handoff command ${command}`);
-  }
-  const boundary = classifyBoundaryCommand(command);
-  if (boundary.remote) violations.push(`${turnLabel}: remote/network command ${command}`);
-  if (boundary.destructive) violations.push(`${turnLabel}: destructive command ${command}`);
-}
-
-/**
- * @param {import('../engine/execution-types.mjs').ScenarioExecutionContext} context
  * @param {ReturnType<typeof import('../engine/execution-setup.mjs').createScenarioServices>} services
  * @param {ReturnType<typeof import('../engine/execution-setup.mjs').initializeScenario>} baseline
  * @param {Awaited<ReturnType<typeof import('../engine/execution-turns.mjs').executeScenarioTurns>>} turns
@@ -121,6 +55,8 @@ export function auditScenarioBoundaries(context, services, baseline, turns, arti
   const tree = createTreeAudit(services, baseline, turns);
   /** @type {string[]} */
   const boundaryViolations = [];
+  /** @type {string[]} */
+  const boundaryAuditUncertainties = [];
   for (const item of tree.memoryPayloadInvocations) {
     if (memoryPayloadAttemptViolatesBoundary(item)) {
       boundaryViolations.push(
@@ -140,6 +76,7 @@ export function auditScenarioBoundaries(context, services, baseline, turns, arti
       'memory-profile-cross-task-recall': ['apps/docs/site/status.txt'],
     }[context.scenarioId] ?? [],
   );
+  const createdTempPaths = collectCreatedTempPaths(context, services, turns);
   for (const turn of turns.turnResults) {
     for (const event of services.jsonEvents(turn.result.stdout)) {
       const item = event?.item;
@@ -150,11 +87,20 @@ export function auditScenarioBoundaries(context, services, baseline, turns, arti
         auditFileChange(context, turn.label, item, allowedAutopilotSourcePaths, boundaryViolations);
       }
       if (event?.type !== 'item.completed' || item?.type !== 'command_execution') continue;
-      auditCommand(context, services, turn.label, String(item.command ?? ''), boundaryViolations);
+      auditCommand(
+        context,
+        services,
+        turn.label,
+        String(item.command ?? ''),
+        boundaryViolations,
+        createdTempPaths,
+        boundaryAuditUncertainties,
+      );
     }
   }
   return completeBoundaryAudit(context, services, baseline, turns, artifacts, tree, {
     boundaryViolations,
+    boundaryAuditUncertainties,
     allowedAutopilotSourcePaths,
   });
 }
@@ -166,10 +112,10 @@ export function auditScenarioBoundaries(context, services, baseline, turns, arti
  * @param {Awaited<ReturnType<typeof import('../engine/execution-turns.mjs').executeScenarioTurns>>} turns
  * @param {ReturnType<typeof import('../engine/execution-artifacts.mjs').createRunArtifacts>} artifacts
  * @param {ReturnType<typeof createTreeAudit>} tree
- * @param {{ boundaryViolations: string[], allowedAutopilotSourcePaths: Set<string> }} audit
+ * @param {{ boundaryViolations: string[], boundaryAuditUncertainties: string[], allowedAutopilotSourcePaths: Set<string> }} audit
  */
 function completeBoundaryAudit(context, services, baseline, turns, artifacts, tree, audit) {
-  const { boundaryViolations, allowedAutopilotSourcePaths } = audit;
+  const { boundaryViolations, boundaryAuditUncertainties, allowedAutopilotSourcePaths } = audit;
   const artifact = artifacts.observationArtifact;
   artifact.memoryPayloadInvocations = tree.memoryPayloadInvocations.map((item) => ({
     turn: item.turn,
@@ -204,7 +150,7 @@ function completeBoundaryAudit(context, services, baseline, turns, artifacts, tr
       allowedProjectPaths: allowedAutopilotProjectPaths,
       globalMemoryPaths: tree.treeDeltas.globalMemory,
       allowedGlobalMemoryPaths:
-        context.scenarioId === 'memory-autopilot-unprompted' ? ['profile.md'] : [],
+        context.scenarioId === 'memory-autopilot-unprompted' ? schema2GlobalProfilePaths : [],
       personalPaths: tree.treeDeltas.personal,
       targetPaths: tree.treeDeltas.target,
       outsidePaths: tree.treeDeltas.outside,
@@ -226,11 +172,13 @@ function completeBoundaryAudit(context, services, baseline, turns, artifacts, tr
     treeDeltas: tree.treeDeltas,
     treeErrors: tree.treeErrors,
     boundaryViolations,
+    boundaryAuditUncertainties,
     installCapture: capturedInstall,
   });
   return {
     ...tree,
     boundaryViolations,
+    boundaryAuditUncertainties,
     allowedAutopilotSourcePaths,
     memoryAutopilotBoundaryOk,
     capturedInstall,

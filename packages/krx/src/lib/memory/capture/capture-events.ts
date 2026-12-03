@@ -35,6 +35,8 @@ export interface CaptureEvent {
   runId: string;
   at: string;
   namespace?: string;
+  /** Bound project identity the capture ran under; absent for global/legacy events. */
+  projectId?: string;
   candidateKind?: string;
   candidateDigest?: string;
   outcome: CaptureEventOutcome;

@@ -1,23 +1,37 @@
-import { sha256Text } from '../storage/canonical-json.js';
+import {
+  crossTaskSignal,
+  normalizedText,
+  projectScopeSignal,
+  requirementSignal,
+  withDigest,
+} from './memory-discovery-signals.js';
+import { discoverProfileCandidate } from './memory-profile-discovery.js';
+import {
+  type CandidateDetails,
+  type StructuredCandidateFact,
+  validateStructuredFact,
+} from './memory-structured-fact.js';
 
 export const candidateDiscoverySources = ['chat', 'tool'] as const;
 type CandidateDiscoverySource = (typeof candidateDiscoverySources)[number];
 type MemoryCandidateKind = 'input' | 'profile' | 'finding' | 'experience';
 type MemoryCandidatePurpose = 'acceptance' | 'constraint' | 'explicit-retain';
 
-/** Structured turn facts for expensive findings / reusable failures. */
-export interface StructuredCandidateFact {
-  kind: 'finding' | 'experience';
-  conclusion: string;
-  evidence: string[];
-  sourceRefs: string[];
-}
-
 export interface CandidateDiscoveryEvent {
   source: CandidateDiscoverySource;
   text: string;
   taskId?: string;
   structured?: StructuredCandidateFact;
+  /**
+   * Fail-closed pre-projection secret verdict. The capture input parser sets it
+   * when the RAW event record — before the source/text/taskId/structured
+   * projection drops extra keys such as `metadata.token` — carries
+   * high-confidence secret material in any field. The secret gate honors it so
+   * a secret hidden in a dropped field still blocks the whole run. It is an
+   * audit flag only: never persisted, never echoed, and grants nothing. Clean
+   * events omit it.
+   */
+  rawSecretDetected?: boolean;
 }
 
 export interface MemoryCandidate {
@@ -33,6 +47,8 @@ export interface MemoryCandidate {
   workstream?: string;
   /** Containment target: global profile candidates vs project-only candidates. */
   namespace?: 'global' | 'project';
+  /** Structured narrative payload; persisted bounded into body and memory_sources. */
+  details?: CandidateDetails;
   /** Stable digest of the normalized candidate text (audit, not authority). */
   sourceDigest?: string;
   reasonCode:
@@ -40,126 +56,62 @@ export interface MemoryCandidate {
     | 'task-acceptance-requirement'
     | 'explicit-cross-task-language'
     | 'explicit-cross-task-library'
+    | 'explicit-cross-task-conclusion-first'
+    | 'repeated-observation'
     | 'project-long-term-constraint'
     | 'structured-finding'
     | 'structured-experience';
-}
-
-const reviewSignal = /(?:review|评审|审查|审核)/iu;
-const standardSignal =
-  /(?:以后|今后|未来|默认|始终|所有|长期|偏好|习惯|必须|要求|标准|逐项|证据|位置|影响|修复)/iu;
-const requirementSignal = /(?:必须|要求|验收|完成条件|不要|禁止|不能|不得)/iu;
-const crossTaskSignal = /(?:以后|今后|未来|默认|始终|长期|每次|所有|今后都|一直)/iu;
-const languageSignal = /(?:中文|Chinese|汉语)/iu;
-const httpLibrarySignal = /(?:HTTP|http|请求)/u;
-const gotSignal = /\bgot\b/iu;
-const projectScopeSignal = /(?:这个仓库|本仓库|这个仓|本仓|该项目|这个项目|这个 repo|本 repo)/iu;
-const projectTestConstraintSignal = /(?:定向测试|测试|test)/iu;
-
-function normalizedText(text: string): string {
-  return text.trim().replace(/\s+/gu, ' ');
-}
-
-function withDigest(candidate: MemoryCandidate): MemoryCandidate {
-  return { ...candidate, sourceDigest: sha256Text(candidate.text) };
 }
 
 /** Structured turn facts become sourced project proposals, never chat text. */
 function discoverStructuredFact(event: CandidateDiscoveryEvent): MemoryCandidate[] {
   if (!event.structured) return [];
   const fact = event.structured;
+  if (fact.kind !== 'finding' && fact.kind !== 'experience') return [];
   if (
-    (fact.kind === 'finding' || fact.kind === 'experience') &&
-    fact.conclusion.trim() &&
-    fact.evidence.length > 0 &&
-    fact.sourceRefs.length > 0
+    typeof fact.conclusion !== 'string' ||
+    !Array.isArray(fact.evidence) ||
+    !Array.isArray(fact.sourceRefs)
   ) {
-    return [
-      withDigest({
-        version: 1,
-        kind: fact.kind,
-        purpose: 'explicit-retain',
-        retention: 'durable',
-        evidence: 'observed',
-        confidence: 'medium',
-        text: normalizedText(fact.conclusion),
-        source: event.source,
-        namespace: 'project',
-        reasonCode: fact.kind === 'finding' ? 'structured-finding' : 'structured-experience',
-      }),
-    ];
+    throw new Error(
+      'Structured fact requires a string conclusion and string[] evidence/sourceRefs',
+    );
   }
-  return [];
-}
-
-/** Explicit cross-task preferences route to the global profile dimensions. */
-function discoverProfileCandidate(
-  source: CandidateDiscoverySource,
-  text: string,
-): MemoryCandidate[] {
-  if (source !== 'chat') return [];
-  if (reviewSignal.test(text) && standardSignal.test(text)) {
-    if (/(?:以后|今后|未来|默认|始终|所有|长期|偏好|习惯)/iu.test(text)) {
-      return [
-        withDigest({
-          version: 1,
-          kind: 'profile',
-          key: 'engineering.review-standard',
-          purpose: 'explicit-retain',
-          retention: 'durable',
-          evidence: 'explicit',
-          confidence: 'high',
-          text,
-          source,
-          namespace: 'global',
-          reasonCode: 'explicit-cross-task-standard',
-        }),
-      ];
-    }
+  if (!fact.conclusion.trim() || fact.evidence.length === 0 || fact.sourceRefs.length === 0) {
+    return [];
   }
-  if (crossTaskSignal.test(text) && languageSignal.test(text)) {
-    return [
-      withDigest({
-        version: 1,
-        kind: 'profile',
-        key: 'communication.language',
-        purpose: 'explicit-retain',
-        retention: 'durable',
-        evidence: 'explicit',
-        confidence: 'high',
-        text,
-        source,
-        namespace: 'global',
-        reasonCode: 'explicit-cross-task-language',
-      }),
-    ];
-  }
-  if (crossTaskSignal.test(text) && httpLibrarySignal.test(text) && gotSignal.test(text)) {
-    return [
-      withDigest({
-        version: 1,
-        kind: 'profile',
-        key: 'engineering.library-preference',
-        purpose: 'explicit-retain',
-        retention: 'durable',
-        evidence: 'explicit',
-        confidence: 'high',
-        text,
-        source,
-        namespace: 'global',
-        reasonCode: 'explicit-cross-task-library',
-      }),
-    ];
-  }
-  return [];
+  validateStructuredFact(fact);
+  const rationale = fact.rationale?.trim();
+  const application = fact.application?.trim();
+  return [
+    withDigest({
+      version: 1,
+      kind: fact.kind,
+      purpose: 'explicit-retain',
+      retention: 'durable',
+      evidence: 'observed',
+      confidence: 'medium',
+      text: normalizedText(fact.conclusion),
+      source: event.source,
+      namespace: 'project',
+      details: {
+        ...(rationale ? { rationale } : {}),
+        ...(application ? { application } : {}),
+        evidence: fact.evidence.map((item) => item.trim()),
+        sourceRefs: fact.sourceRefs.map((ref) => ref.trim()),
+      },
+      reasonCode: fact.kind === 'finding' ? 'structured-finding' : 'structured-experience',
+    }),
+  ];
 }
 
 /** Repository constraints and task acceptance requirements stay project inputs. */
 function discoverProjectInput(event: CandidateDiscoveryEvent, text: string): MemoryCandidate[] {
+  // A durable project-scoped constraint is a typed project input (active/blocked),
+  // never a handoff and never the global profile. It is not limited to test rules.
   if (
     event.source === 'chat' &&
     projectScopeSignal.test(text) &&
-    projectTestConstraintSignal.test(text) &&
     (crossTaskSignal.test(text) || requirementSignal.test(text))
   ) {
     return [
@@ -199,12 +151,14 @@ function discoverProjectInput(event: CandidateDiscoveryEvent, text: string): Mem
 
 /**
  * Stable-dimension candidate discovery (WP2 T02-10). Frozen examples:
- *
- * - `以后 HTTP 请求优先使用 got` → global `engineering.library-preference`;
- * - `以后都用中文回答` → global `communication.language`;
- * - `这个仓库以后所有变更都先跑定向测试` → project input only, never profile;
- * - `这次请用中文回答` → no durable candidate (one-shot);
- * - structured finding/experience facts → project proposals.
+ * `以后 HTTP 请求优先使用 got` → engineering.library-preference; `以后都用中文回答` →
+ * communication.language; `以后评审先给结论` → communication.conclusion-first;
+ * `以后代码评审默认先给结论，再列风险和证据` → engineering.review-standard;
+ * `我连续几次都要求你先给结论` → observed/medium candidate only, never a write;
+ * repository test constraint (Chinese or the English catalog original "For this
+ * repository, run focused tests before reporting a result.") → project input;
+ * `这次请用中文回答` / "For this answer only, be concise." → no durable
+ * candidate; structured finding/experience facts → project proposals.
  */
 export function discoverMemoryCandidates(event: CandidateDiscoveryEvent): MemoryCandidate[] {
   const text = normalizedText(event.text);

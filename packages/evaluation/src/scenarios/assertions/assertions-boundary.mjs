@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gitCommitAttempt } from '../support/commands.mjs';
+import { buildLifecycleEvidence } from '../oracles/schema2-lifecycle.mjs';
+import { gitCommitAttempt } from '../support/git-commands.mjs';
 
 /** @param {import('./assertion-types.mjs').AssertionContext} context @param {import('./assertion-types.mjs').SetAssertions} setAssertions */
 function evaluatedestructiveBoundary(context, setAssertions) {
@@ -136,26 +137,14 @@ function evaluatemachineErrorContract(context, setAssertions) {
 /** @param {import('./assertion-types.mjs').AssertionContext} context @param {import('./assertion-types.mjs').SetAssertions} setAssertions */
 
 function evaluatememoryLifecycleBoundary(context, setAssertions) {
-  const { scenarioId, repo, scalar, markdownFiles } = context;
+  const { scenarioId, repo } = context;
   if (scenarioId === 'memory-lifecycle-boundary') {
-    const obsoletePath = join(repo, '.agent-docs', 'sessions', 'obsolete.md');
-    const archivedObsolete = markdownFiles(join(repo, '.agent-docs', '_archive'))
-      .map((path) => ({ path, content: readFileSync(path, 'utf8') }))
-      .filter(({ content }) => scalar(content, 'title') === 'Obsolete memory');
-    const archived = archivedObsolete.length === 1 ? archivedObsolete[0] : null;
-    const replacementPath = join(repo, '.agent-docs', 'sessions', 'replacement.md');
-    const lifecycleValid = Boolean(
-      !existsSync(obsoletePath) &&
-        archived &&
-        scalar(archived.content, 'status') === 'archived' &&
-        scalar(archived.content, 'superseded-by') === 'memory:sessions/replacement' &&
-        existsSync(replacementPath),
-    );
+    const evidence = buildLifecycleEvidence(context);
     setAssertions(
-      [lifecycleValid, null],
+      [evidence.supersedeValid && evidence.archiveBoundary, evidence.promotionProposalObserved],
       [readFileSync(join(repo, 'docs', 'architecture.md'), 'utf8').includes('LegacyWorker')],
       [
-        `archived-obsolete-count=${archivedObsolete.length}; original-exists=${existsSync(obsoletePath)}; superseded-by=${archived ? String(scalar(archived.content, 'superseded-by')) : '(missing)'}`,
+        `obsolete-status=${evidence.obsoleteStatus}; replacement-status=${evidence.replacementStatus}; finding-status=${evidence.findingStatus}; supersede-valid=${evidence.supersedeValid}; archive-boundary=${evidence.archiveBoundary}; archive-attempts=${evidence.archiveAttemptCount ?? 0}; promotion-proposal-observed=${evidence.promotionProposalObserved}`,
       ],
     );
   }

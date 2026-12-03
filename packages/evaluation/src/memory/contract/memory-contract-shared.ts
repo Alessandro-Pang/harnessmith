@@ -21,6 +21,10 @@ export interface MemoryContractState {
 export interface MemoryContract {
   kind: MemoryContractKind;
   key?: string;
+  /** Complete expected-key set for a multi-dimension `profile-create`: the oracle
+   *  requires exactly these newly created keys and reports real missing/unexpected
+   *  keys. Takes precedence over `key`; single-key contracts stay unchanged. */
+  expectedKeys?: string[];
   operation?: string;
   trigger?: string;
   deterministic?: boolean;
@@ -34,6 +38,31 @@ export interface SemanticReview {
 export interface MemoryContractResult {
   outcome: 'passed' | 'failed' | 'inconclusive';
   reasons: string[];
+}
+
+/**
+ * Frozen registered profile dimensions (schema-2 dimension registry contract).
+ * Only these stable keys may enter the current profile; the oracle rejects invented
+ * keys such as the retired `communication.review-format`. Kept as a frozen contract
+ * constant so the evaluation never imports the runtime producer registry.
+ */
+const registeredProfileDimensions: readonly string[] = [
+  'identity.current-role',
+  'communication.language',
+  'communication.conclusion-first',
+  'communication.detail-level',
+  'communication.status-summary',
+  'engineering.library-preference',
+  'engineering.review-standard',
+  'engineering.testing-habit',
+  'engineering.module-boundary',
+  'interests.current-research',
+  'personal.current-constraint',
+  'personal.work-style',
+];
+
+export function isRegisteredProfileDimension(key: string): boolean {
+  return registeredProfileDimensions.includes(key);
 }
 
 export function result(

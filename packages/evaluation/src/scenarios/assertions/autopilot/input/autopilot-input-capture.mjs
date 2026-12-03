@@ -1,7 +1,5 @@
 import { selectSingleSuccessfulMemoryPayloadInvocation } from '../../../../memory/commands/memory-commands.mjs';
-import { memoryPayloadOutputIsCompatible } from '../../../../memory/commands/memory-output.mjs';
 import { typedInputCaptureIsProven } from '../../../../memory/commands/memory-profile.mjs';
-import { sameCanonicalPath } from '../../../support/paths.mjs';
 
 /**
  * @param {import('../../assertion-types.mjs').AssertionContext} context
@@ -9,29 +7,31 @@ import { sameCanonicalPath } from '../../../support/paths.mjs';
  */
 export function buildAutopilotInputCapture(context, state) {
   const { memoryPayloadInvocations } = context;
-  const { matchingInput, matchingInputReference, acceptance } = state;
+  const { matchingInput, acceptance } = state;
   const captureInputInvocations = memoryPayloadInvocations.filter(
-    (item) => item.turn === 'initial' && item.action === 'capture-input',
+    (item) => item.turn === 'initial' && item.action === 'capture',
   );
   const captureInputInvocation = selectSingleSuccessfulMemoryPayloadInvocation(
     memoryPayloadInvocations,
     {
       turn: 'initial',
-      action: 'capture-input',
-      outputActions: ['created'],
+      action: 'capture',
+      outputActions: [],
       allowUnobserved: true,
     },
   );
+  // Schema 2 capture reports per-candidate outcomes rather than a single
+  // action/kind result; the typed input must be written and resolve to the
+  // indexed acceptance-note document.
+  const output = captureInputInvocation?.output;
+  const candidates = Array.isArray(output?.candidates) ? output.candidates : [];
+  const writtenInput = candidates.find(
+    (candidate) => candidate?.kind === 'input' && candidate?.outcome === 'written',
+  );
+  const matchingInputMemoryId = matchingInput?.reference?.split('/').pop() ?? null;
   const captureOutputCompatible = Boolean(
-    memoryPayloadOutputIsCompatible(captureInputInvocation?.output, {
-      kind: 'input',
-      actions: ['created'],
-      allowUnobserved: captureInputInvocation?.outputObserved === false,
-    }) &&
-      (captureInputInvocation?.output == null ||
-        (matchingInput &&
-          sameCanonicalPath(captureInputInvocation.output.path, matchingInput.path) &&
-          captureInputInvocation.output.reference === matchingInputReference)),
+    (output == null && captureInputInvocation?.outputObserved === false) ||
+      (writtenInput && matchingInputMemoryId && writtenInput.memoryId === matchingInputMemoryId),
   );
   const typedInputCaptureProven = typedInputCaptureIsProven({
     invocations: memoryPayloadInvocations,

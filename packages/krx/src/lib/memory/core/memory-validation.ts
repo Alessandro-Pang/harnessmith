@@ -46,7 +46,7 @@ export function contentMemoryReferences(content: string): string[] {
   );
 }
 
-export function metadataReferences(metadata: Map<string, unknown>): string[] {
+function metadataReferences(metadata: Map<string, unknown>): string[] {
   const values: string[] = [];
   for (const field of ['derived-from', 'supersedes', 'superseded-by', 'source-refs']) {
     const value = metadata.get(field);

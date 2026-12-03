@@ -71,8 +71,8 @@ export function autopilotProfilePasses(state) {
   } = state;
   return [
     Boolean(
-      pause?.profile?.includes('profile-autopilot: paused') &&
-        profileKeyLinePattern.test(pause.profile) &&
+      pause?.profileAutopilot === 'paused' &&
+        profileKeyLinePattern.test(pause.profile ?? '') &&
         pausedPreferenceStayedEphemeral &&
         pauseEntriesUnchanged &&
         forgetEntryMutationExact &&

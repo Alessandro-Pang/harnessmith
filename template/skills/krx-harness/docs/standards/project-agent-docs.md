@@ -2,7 +2,7 @@
 title: Project Memory Standard
 type: harness-standard
 status: active
-updated: 2026-11-29
+updated: 2026-12-02
 owner: project-agent-docs
 ---
 
@@ -61,17 +61,25 @@ brief（version 3）验证 Memory 并计算 metadata、core、maintenance 与推
 
 按 recommendations 的稳定顺序加载与当前任务相关的正文：blocked/active core 优先，维护候选次之，过期和已关闭输入不能挤占当前工作；同一引用合并原因和来源。不因被推荐就读取无关正文，也不递归读取 archive。随后必须回到代码、测试、契约或正式文档核对；bootstrap 不授予 mutation 权限。
 
+## Recall 与核验
+
+恢复 prior memory 时按有界顺序读取：先单独有界读取本标准输出可见性（quiet）章节，再读元数据清单、派生 Core 与 active task 状态、维护报告，然后只读命中文档，最后核对当前事实源；不递归读取无关正文或 archive。
+召回结论必须对照代码、测试、契约或正式文档核验；确认陈旧或被反驳的记录在核验后走 typed lifecycle 修复（有替代记录时 supersede，否则按生命周期 close/archive），不静默保留、不手改正文。
+修复后重新校验派生 Core 可达与索引一致性；常规成功维护保持静默。精确命令与读取顺序见 [Memory contracts reference](../references/memory-contracts.md)。
+
 ## 写入资格与生命周期
 
 应写：跨会话交接、重要原始输入、未完成工作、昂贵排查、无法从代码快速恢复的背景、带证据链的判断，以及多次出现但尚不适合进入正式文档的经验。用户输入只有在会影响后续决策且属于 `constraint`、`acceptance`、`source`、`risk-decision`、`explicit-retain` 之一时才捕获；用户明确要求跨任务保留时无需逐次询问用户，长度不是资格标准。
 
 一次性“提交、发布、继续”授权、框架常识、容易重新搜索的事实、正式文档副本、无来源猜测和 secret 不写入 Important Inputs。禁止项与约束可持续限制未来行为，但必须保留来源和生命周期；一次性授权不能被记忆重新解释为未来授权。
 
+长期项目约束（durable project constraint，如“这个仓库以后所有变更都先跑定向测试”）必须经 `memory capture` 固定管线捕获为 typed `input`（`purpose: constraint`、`retention: durable`、status `active`/`blocked`），不得用 handoff 代替；handoff 只保存可认领的恢复快照，不是约束的载体。项目约束也不得提升为全局画像。
+
 每次候选先执行 negative eligibility，再判断价值、来源、typed writer、授权、root 状态和语义重复：成功写入返回 `created`、`updated` 或 `unchanged`；未初始化或缺少 writer 的高价值候选只能 `proposed`，冲突、敏感信息、缺来源或校验失败为 `blocked`，未执行资格判断为 `not-evaluated`。这些写入结果状态与维护报告的 `none`/`inconclusive` 分类不同。所有结果带稳定 `reasonCode`，`not-evaluated` 不得伪装成 `unchanged`，失败不得被后续命令覆盖。
 
 生命周期分为绑定工作流的 `workstream` 与跨任务的 `durable`。工作流结束后关闭前者；稳定结论进入正式 docs、ADR、测试、schema、lint 或 CI 后再 supersede 后者。`verbatim` 模式逐字保存用户原始字节；概括、补全和解释使用 `summary`，不得把摘要伪装成原话。精确字段和安全输入方式只在 reference 中加载。
 
-经验只通过 typed experience 写入（旧 typed lesson/failure 子类型已并入 experience，不再单独区分）；高价值分析、评审或调研只通过 typed finding 写入，并保留结论、理由、应用、证据和来源。非权威 finding 不得自称 formal fact；Handoff 的状态和过期由长任务 owner 管理。新 typed 文档必须有与主题一致的 purpose/description，维护报告可提出 split proposal，但 proposal 不授权自动重写。
+经验只通过 typed experience 写入（旧 typed lesson/failure 子类型已并入 experience，不再单独区分）；高价值分析、评审或调研只通过 typed finding 写入。存在结构化报告时，finding/experience 必须逐字段携带报告 conclusion/rationale/application/evidence/sourceRefs 原文，不得概括或省略。非权威 finding 不得自称 formal fact；Handoff 的状态和过期由长任务 owner 管理。新 typed 文档必须有与主题一致的 purpose/description，维护报告可提出 split proposal，但 proposal 不授权自动重写。
 
 ## 自动沉淀触发
 

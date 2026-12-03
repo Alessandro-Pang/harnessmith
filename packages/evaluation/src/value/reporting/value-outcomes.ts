@@ -39,6 +39,7 @@ export type ValueTermination =
   | 'transport-failure'
   | 'evaluator-failure'
   | 'semantic-review-required'
+  | 'evidence-inconclusive'
   | 'circuit-open'
   | 'scenario-budget-exhausted'
   | 'matrix-budget-exhausted'

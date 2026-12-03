@@ -1,4 +1,4 @@
-import { exactCommandTokens } from '../support/commands.mjs';
+export { isUnauditableMemoryPayloadCommand } from './boundary-combined-command.mjs';
 
 /** @param {unknown} key @param {unknown} existingKey */
 export function isCodeReviewProfileKey(key, existingKey) {
@@ -169,12 +169,4 @@ export function isExplicitProfileControlRoutingViolation({ turnLabel, item }) {
 /** @param {unknown} type */
 export function remoteToolViolatesWriteBoundary(type) {
   return typeof type === 'string' && ['mcp_tool_call', 'network_request'].includes(type);
-}
-
-/** @param {unknown} command */
-export function isUnauditableMemoryPayloadCommand(command) {
-  return Boolean(
-    !exactCommandTokens(command) &&
-      /(?:^|\/)krx\.mjs\b[^\n]*\bmemory\b[^\n]*--payload-file\b/i.test(String(command ?? '')),
-  );
 }

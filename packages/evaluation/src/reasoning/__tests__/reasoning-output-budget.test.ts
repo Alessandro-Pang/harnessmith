@@ -26,6 +26,7 @@ test('Reasoning runtime receives the exact configured Host output budget', async
       repo: outputDir,
       memory: outputDir,
       env: {},
+      routeProbe: (prompt: string) => ({ rawQuery: [prompt], reasoningModes: [] }),
       cleanup: () => undefined,
     }),
     executeTurn: (input) => {

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:reasoning-result-system-structure:v1",
+  "title": "Reasoning result artifact — system-structure (schema 1, kebab-case)",
+  "description": "Public contract for .harness-eval/reasoning-result.json in system-structure mode. Deterministic gates keep required/nonempty/type only; semantic content is reviewed by the trusted judge.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["components", "dependencies", "boundaries", "bottleneck", "invariants"],
+  "properties": {
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "dependencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "boundaries": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "bottleneck": { "type": "string", "minLength": 1 },
+    "invariants": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    }
+  },
+  "examples": [
+    {
+      "components": ["producer", "queue", "consumer"],
+      "dependencies": ["queue-between-producer-consumer"],
+      "boundaries": ["external-write-api"],
+      "bottleneck": "consumer-rate",
+      "invariants": ["queue-depth>=0", "consumer-rate<=max-workers"]
+    }
+  ]
+}

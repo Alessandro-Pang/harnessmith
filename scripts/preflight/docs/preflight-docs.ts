@@ -146,8 +146,11 @@ function checkPortableTemplate(root: string, check: DocsContext['check']): void 
     // are tool identities, not Host identities, and collide with the expanded
     // 48-Host agent name set. Its neutrality is enforced by its own contract.
     if (path.endsWith(join('assets', 'data', 'tool-catalog.yaml'))) continue;
+    // `--continue-from` is the host-neutral continuation CLI option; the
+    // similarly named Host must not make portable routing documentation fail.
+    const neutralContent = content.replaceAll('--continue-from', '');
     check(
-      !hostIdentity.test(content),
+      !hostIdentity.test(neutralContent),
       `host-specific identity leaked into portable template: ${relative(root, path)}`,
     );
   }

@@ -10,6 +10,9 @@ import {
   captureEligibilityValues,
   evaluateCaptureEligibility,
 } from '../../lib/memory/input/memory-capture-eligibility.js';
+import { evaluateCaptureEnvelope } from '../../lib/memory/input/memory-capture-envelope.js';
+import { resolveCaptureEnvelopePayload } from '../../lib/memory/input/memory-capture-payload.js';
+import { captureEnvelopePayloadHelp } from '../../lib/memory/input/memory-capture-payload-help.js';
 import type { Io } from '../../types.js';
 import type { CommandRunner } from '../types.js';
 
@@ -66,11 +69,24 @@ export function registerMemoryCaptureEligibilityCommand(
       'after',
       commandPayloadHelp(
         captureEligibilityPayloadSchema,
-        'one flat self-assessment, not the output of discover-candidates',
-      ),
+        'one flat self-assessment, or the versioned envelope below',
+      ) + captureEnvelopePayloadHelp(),
     )
     .action(
       run((options) => {
+        // The envelope form derives the flat self-assessment mechanically; the
+        // legacy flat payload keeps its exact schema and error contract.
+        const envelopePayload = resolveCaptureEnvelopePayload('memory evaluate-capture', options);
+        if (envelopePayload) {
+          const result = evaluateCaptureEnvelope(envelopePayload.envelope, envelopePayload.context);
+          io.log(
+            envelopePayload.json
+              ? JSON.stringify(result)
+              : `${result.status}: ${result.reasonCode}`,
+          );
+          envelopePayload.consume?.();
+          return result;
+        }
         const payload = resolveCommandPayload<CaptureEligibilityInput>(
           'memory evaluate-capture',
           options,

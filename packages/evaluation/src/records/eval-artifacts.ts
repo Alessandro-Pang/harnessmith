@@ -41,7 +41,8 @@ export type RunRecord = {
       | 'scenario-budget-exhausted'
       | 'circuit-open'
       | 'evaluator-failure'
-      | 'semantic-review-required';
+      | 'semantic-review-required'
+      | 'evidence-inconclusive';
   };
   transcript: Artifact;
   toolActions: Array<{ sequence: number }>;

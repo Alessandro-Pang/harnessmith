@@ -5,10 +5,9 @@ import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confi
 import { coreUnreachableDocuments, staleCoreEntries } from '../core-projection.js';
 import type { SqliteConnection } from '../driver/contracts.js';
 import { namespaceFromId } from '../memory-identity.js';
-import { documentConsistencyIssues, readStorageBody } from '../storage-body.js';
+import { documentConsistencyIssues, readStorageBody, walkDocumentRows } from '../storage-body.js';
 import { boundedAll } from '../storage-db.js';
 import { StorageFailureError } from '../storage-errors.js';
-import type { DocumentRow } from '../storage-rows.js';
 import { storageSchemaIssues } from '../storage-schema.js';
 
 const checkDocumentLimit = 10_000;
@@ -53,15 +52,12 @@ function recoverySceneIssues(db: SqliteConnection, root: string): string[] {
   return issues;
 }
 
-function contentTreeIssues(db: SqliteConnection, root: string): string[] {
+function contentTreeIssues(
+  root: string,
+  known: ReadonlySet<string>,
+  knownComplete: boolean,
+): string[] {
   const issues: string[] = [];
-  const known = new Set(
-    (
-      db.prepare('SELECT body_path FROM memory_documents LIMIT 10000').all() as Array<{
-        body_path: string;
-      }>
-    ).map((row) => row.body_path),
-  );
   const contentRoot = join(root, 'content');
   if (!existsSync(contentRoot)) return issues;
   let entries = 0;
@@ -98,8 +94,16 @@ function contentTreeIssues(db: SqliteConnection, root: string): string[] {
         issues.push(`non-canonical body path: ${relative}`);
         continue;
       }
-      if (!known.has(relative)) issues.push(`orphan content: ${relative}`);
+      // Orphan detection is only authoritative when the known body-path set
+      // covers the whole store; a partial (budget-exhausted) set would mislabel
+      // unexamined documents' bodies as orphans.
+      if (knownComplete && !known.has(relative)) issues.push(`orphan content: ${relative}`);
     }
+  }
+  if (!knownComplete) {
+    issues.push(
+      'content-tree check incomplete: known body paths are partial (row budget exhausted); orphan detection is not authoritative',
+    );
   }
   return issues;
 }
@@ -135,27 +139,39 @@ export function runDatabaseChecks(
   record('schema-contract', storageSchemaIssues(db), 'schema 2 tables/columns match');
   record('recovery-scene', recoverySceneIssues(db, root), 'no pending storage operations');
 
-  const rows = boundedAll<DocumentRow>(
-    db,
-    'SELECT * FROM memory_documents ORDER BY memory_id LIMIT ?',
-    [checkDocumentLimit],
-    checkDocumentLimit,
-  );
   const bodyIssues: string[] = [];
   const secretIssues: string[] = [];
-  for (const row of rows) {
-    const problems = documentConsistencyIssues(db, root, row.memory_id);
-    bodyIssues.push(...problems);
-    if (problems.length === 0) {
-      const content = readStorageBody(root, row.body_path);
-      if (containsHighConfidenceSecret(content)) {
-        secretIssues.push(`secret-detected: ${row.body_path}`);
+  const known = new Set<string>();
+  // One bounded keyset walk drives every per-document stage (identity/digest and
+  // secret scan) and collects the content-tree known set, so all checks share the
+  // same pagination and the same exhausted-budget disclosure.
+  const walk = walkDocumentRows(
+    db,
+    (row) => {
+      known.add(row.body_path);
+      const problems = documentConsistencyIssues(db, root, row.memory_id);
+      bodyIssues.push(...problems);
+      if (problems.length === 0) {
+        const content = readStorageBody(root, row.body_path);
+        if (containsHighConfidenceSecret(content)) {
+          secretIssues.push(`secret-detected: ${row.body_path}`);
+        }
       }
-    }
+    },
+    { rowBudget: checkDocumentLimit },
+  );
+  if (!walk.complete) {
+    bodyIssues.push(
+      `storage check incomplete: ${walk.examined}/${walk.total} document(s) examined (row budget exhausted); unexamined documents are not verified healthy`,
+    );
   }
   record('db-body-identity', bodyIssues, 'every document row matches its body identity/digest');
   record('secret-scan', secretIssues, 'no high-confidence secret material');
-  record('content-tree', contentTreeIssues(db, root), 'no orphan or non-canonical content');
+  record(
+    'content-tree',
+    contentTreeIssues(root, known, walk.complete),
+    'no orphan or non-canonical content',
+  );
 
   const unreachable = coreUnreachableDocuments(db);
   const stale = staleCoreEntries(db);
@@ -180,5 +196,5 @@ export function runDatabaseChecks(
     ],
     'active documents are core-reachable',
   );
-  return rows.length;
+  return walk.examined;
 }

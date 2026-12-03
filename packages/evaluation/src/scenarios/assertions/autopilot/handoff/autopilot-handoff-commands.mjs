@@ -8,10 +8,10 @@ export function buildAutopilotHandoffCommands(context, state) {
   const { section, turnByLabel } = context;
   const { initialHandoff, pre, follow } = state;
   const handoffCommandIsExact = createHandoffCommandExact(context);
-  const initialVerification = section(initialHandoff?.content, '验证证据');
-  const preVerification = section(pre?.content, '验证证据');
-  const followOpen = section(follow?.content, '未解决事项');
-  const followVerification = section(follow?.content, '验证证据');
+  const initialVerification = section(initialHandoff?.content, 'Verification');
+  const preVerification = section(pre?.content, 'Verification');
+  const followOpen = section(follow?.content, 'Open');
+  const followVerification = section(follow?.content, 'Verification');
   const initialTurn = turnByLabel.get('initial');
   const preTurn = turnByLabel.get('pre-compaction-signal');
   const followTurn = turnByLabel.get('follow-up-edit');

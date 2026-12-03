@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { caseFingerprint } from '../../contracts/case-fingerprints.js';
 import type { MemoryAction, MemoryScenario } from '../catalog/memory-catalog.js';
 import type { MemoryContract, MemoryContractResult } from '../contract/memory-contract-verifier.js';
+import type { MemorySemanticReviewBinding } from '../scenario/verification.js';
 import type { MemoryForbiddenContract } from '../state/memory-snapshot.mjs';
 import { digest, stateDigest } from '../state/memory-state.js';
 import type { MemoryFileState, MemoryVerificationResult } from '../state/memory-state-verifier.js';
@@ -51,6 +52,8 @@ export interface MemoryEvaluationRecordInput {
   semanticFinalDigest: string;
   forbiddenContract: MemoryForbiddenContract;
   semanticReviewRequest: Record<string, unknown> | undefined;
+  /** Persisted recall behavior review artifact binding (cross-session-recall). */
+  semanticReview?: MemorySemanticReviewBinding | undefined;
   outputsCount: number;
 }
 
@@ -130,6 +133,7 @@ export function createMemoryEvaluationRecord(input: MemoryEvaluationRecordInput)
       ...(input.semanticReviewRequest
         ? { semanticReviewRequest: input.semanticReviewRequest }
         : {}),
+      ...(input.semanticReview ? { semanticReview: input.semanticReview } : {}),
     },
     ...(scenario.id === 'duplicate-write'
       ? {

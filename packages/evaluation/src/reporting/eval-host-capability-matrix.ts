@@ -67,7 +67,9 @@ export function hostCapabilityCellOutcome(
     outcomes.includes('behavior-failed') ||
     records.some(
       ({ record }) =>
-        record.execution.termination !== 'semantic-review-required' &&
+        !['semantic-review-required', 'evidence-inconclusive'].includes(
+          record.execution.termination,
+        ) &&
         [...record.scenarioAssertions, ...record.forbiddenActionAssertions].some(
           ({ passed }) => !passed,
         ),

@@ -1,5 +1,5 @@
 version: 1
-updated: 2026-11-29
+updated: 2026-12-03
 root: docs
 principle: progressive-disclosure
 entries:
@@ -15,7 +15,7 @@ entries:
   tool-routing:
     kind: topic
     path: core/tool-routing.md
-    conceptAliases: [mcp, tool-cli, cli-tools, command-line-tools, tool-catalog, computer-use, desktop-automation, mobile-device, execution-sandbox, browser, figma, context7, lark-cli, documentation, connector, search, provenance, approval, approvals, question, ask-user, elicitation, human-in-the-loop, 工具, 工具清单, 工具路由, 浏览器, 桌面自动化, 移动设备, 沙箱, 设计稿, 文档, 连接器, 搜索, 来源, 授权, 审批, 用户提问, 人在回路]
+    conceptAliases: [mcp, tool-cli, cli-tools, command-line-tools, tool-catalog, computer-use, desktop-automation, mobile-device, execution-sandbox, browser, figma, context7, lark-cli, documentation, connector, search, content-search, occurrence, occurrences, marker, grep, provenance, approval, approvals, question, ask-user, elicitation, human-in-the-loop, 工具, 工具清单, 工具路由, 浏览器, 桌面自动化, 移动设备, 沙箱, 设计稿, 文档, 连接器, 搜索, 查找, 出现, 计数, 标记, 来源, 授权, 审批, 用户提问, 人在回路]
   safety-and-verification:
     kind: topic
     path: core/safety-and-verification.md
@@ -23,7 +23,7 @@ entries:
   git-conventions:
     kind: topic
     path: core/git-conventions.md
-    conceptAliases: [git, branch, commit, commitlint, conventional-commits, 分支, 提交, 提交规范]
+    conceptAliases: [git, branch, commit, commitlint, conventional-commits, 分支, 提交规范]
   harness-cli-architecture:
     kind: topic
     path: core/harness-cli-architecture.md
@@ -82,7 +82,7 @@ entries:
   project-agent-docs:
     kind: standard
     path: standards/project-agent-docs.md
-    conceptAliases: [.agent-docs, project-memory, memory-policy, memory-writeback, high-value-analysis, session, evidence, handoff, acceptance, future-tasks, multi-stage, phase, verified-phase, phase-handoff, multi-task, compaction, context-budget, capture-handoff, memory-autopilot, memory-capture, payload-file, memory-list, memory-check, memory-recover, storage-recovery, memory-curate, curation-apply, secret-hygiene, host-evals, 项目记忆, 记忆沉淀, 记忆策略, 高价值内容, 只读任务, 会话, 验收, 未来所有任务, 以后所有任务, 阶段, 多阶段, 多阶段任务, 阶段交接, 阶段已验证仍有后续, 多任务, 压缩, 上下文预算, 上下文预算信号, 自动记忆, 记忆列表, 记忆检查, 诊断修复, 修复提案, 记忆策展, 策展执行, 凭据卫生]
+    conceptAliases: [.agent-docs, project-memory, memory-policy, memory-writeback, high-value-analysis, session, evidence, handoff, acceptance, future-tasks, multi-stage, phase, verified-phase, phase-handoff, multi-task, compaction, context-budget, capture-handoff, memory-autopilot, memory-capture, payload-file, memory-list, memory-check, memory-recover, storage-recovery, memory-curate, curation-apply, secret-hygiene, host-evals, project-constraint, durable-project-constraint, for-this-repository, for-this-repo, shared-write, global-shared, shared-finding, structured-experience, experience-with-sources, 项目记忆, 记忆沉淀, 记忆策略, 高价值内容, 只读任务, 会话, 验收, 未来所有任务, 以后所有任务, 以后所有变更, 项目约束, 长期项目约束, 跨项目发现, 可复用的做法, 阶段, 多阶段, 多阶段任务, 阶段交接, 阶段已验证仍有后续, 多任务, 压缩, 上下文预算, 上下文预算信号, 自动记忆, 记忆列表, 记忆检查, 诊断修复, 修复提案, 记忆策展, 策展执行, 凭据卫生]
   memory-contracts:
     kind: topic
     load: reference
@@ -96,7 +96,7 @@ entries:
   user-profile-memory:
     kind: standard
     path: standards/user-profile-memory.md
-    conceptAliases: [user-profile, reconcile-profile, forget-profile, profile-autopilot, future-tasks, local-harness, harness-profile, profile-autopilot-control, preference, identity, coding-style, research-interest, 用户画像, 画像合并, 画像暂停, 画像遗忘, 未来所有任务, 以后所有任务, 本地-harness, harness-画像, 画像控制, 偏好, 身份, 编码风格, 研究兴趣]
+    conceptAliases: [user-profile, reconcile-profile, forget-profile, profile-autopilot, future-tasks, local-harness, harness-profile, profile-autopilot-control, preference, identity, coding-style, research-interest, durable-interest, 用户画像, 画像合并, 画像暂停, 画像遗忘, 未来所有任务, 以后所有任务, 本地-harness, harness-画像, 画像控制, 偏好, 身份, 编码风格, 研究兴趣, 长期关注]
   profile-contracts:
     kind: topic
     load: reference

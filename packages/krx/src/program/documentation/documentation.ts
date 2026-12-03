@@ -26,9 +26,22 @@ export function registerDocumentationCommands(
           ...documentationIntents,
         ]),
       )
+      .addOption(
+        new Option(
+          '--continue-from <intent>',
+          'inherit the prior-turn intent for an explicit same-thread continuation ("do the same for <object>")',
+        ).choices([...documentationIntents]),
+      )
       .action(
-        run((query: string[], options: { json?: boolean; intent?: DocumentationIntent }) =>
-          route(runtime, query, options, io),
+        run(
+          (
+            query: string[],
+            options: {
+              json?: boolean;
+              intent?: DocumentationIntent;
+              continueFrom?: DocumentationIntent;
+            },
+          ) => route(runtime, query, options, io),
         ),
       );
   }

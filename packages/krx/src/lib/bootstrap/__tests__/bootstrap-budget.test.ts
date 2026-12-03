@@ -55,6 +55,7 @@ function oversizedBrief(): BootstrapBriefReport {
       omittedRequiredTopics: [],
       omittedTopics: [],
       ask: null,
+      continuation: null,
     },
     projectSummary: {
       root: '/project',

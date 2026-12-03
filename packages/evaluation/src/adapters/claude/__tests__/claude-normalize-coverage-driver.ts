@@ -216,11 +216,12 @@ assert.deepEqual(
   ]),
   { action: 'updated', reasonCode: 'legacy' },
 );
-assert.deepEqual(
+// Arbitrary Node script paths are not candidate identity; only fixture-PATH shims count.
+assert.equal(
   extractClaudeTypedWriterOutput([
     writerEvidence('node krx.mjs memory reconcile-profile --json', '{"action":"no-change"}'),
   ]),
-  { action: 'no-change', reasonCode: 'typed-output-missing' },
+  undefined,
 );
 // last typed writer wins across multiple turns
 assert.deepEqual(

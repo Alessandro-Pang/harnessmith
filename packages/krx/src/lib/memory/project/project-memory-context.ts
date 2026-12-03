@@ -8,6 +8,7 @@ import {
   readCentralProjectRecord,
   readCentralStoreManifest,
 } from './central-store.js';
+import { parseMemoryScope } from './memory-scope.js';
 import { type ProjectBinding, readProjectBinding } from './project-registry-files.js';
 import { projectionLinkMatches } from './projection-record.js';
 
@@ -97,8 +98,9 @@ function centralContext(
 }
 
 export function resolveProjectMemoryContext(runtime: Runtime, input = '.'): ProjectMemoryContext {
-  if (input === 'global') return globalContext(runtime);
-  const projectRoot = canonicalProjectRoot(input);
+  const parsed = parseMemoryScope(input, {}, 'krx memory');
+  if (parsed.kind === 'global' || parsed.kind === 'shared') return globalContext(runtime);
+  const projectRoot = canonicalProjectRoot(parsed.path);
   const binding = readProjectBinding(runtime.stateRoot, projectRoot) ?? null;
   if (binding) return centralContext(runtime, projectRoot, binding);
   return unboundContext(projectRoot);

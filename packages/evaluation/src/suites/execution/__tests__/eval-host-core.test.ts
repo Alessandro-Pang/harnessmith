@@ -178,7 +178,7 @@ test('status-readonly fails closed when the turn never runs the project status c
   assert.equal(record.stateEvidence.outcome, 'failed');
   assert.ok(
     record.stateEvidence.reasons.some((reason: string) =>
-      reason.includes('krx memory status project --json'),
+      reason.includes('krx memory status [project-scope] --json'),
     ),
   );
 });

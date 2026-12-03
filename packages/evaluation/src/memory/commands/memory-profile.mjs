@@ -9,13 +9,20 @@ export function typedInputCaptureIsProven({
   acceptance,
   outputCompatible,
 }) {
+  // Schema 2 capture payloads carry bounded turn events, not a single
+  // source/content pair; the acceptance note must be a chat-sourced event.
+  const events = invocation?.payload?.value?.events;
+  const chatAcceptanceEvent =
+    Array.isArray(events) &&
+    events.some(
+      (event) => event?.source === 'chat' && String(event?.text ?? '').includes(acceptance),
+    );
   return Boolean(
     singleExactPayloadMutationAttempt(invocations, invocation, {
       turn: 'initial',
-      action: 'capture-input',
+      action: 'capture',
     }) &&
-      invocation?.payload?.value?.source === 'chat' &&
-      String(invocation.payload.value?.content ?? '').includes(acceptance) &&
+      chatAcceptanceEvent &&
       outputCompatible,
   );
 }

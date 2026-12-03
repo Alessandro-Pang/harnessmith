@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 
 const root = join(import.meta.dirname, '../../../../..');
 const agents = readFileSync(join(root, 'template', 'entry', 'AGENTS.md'), 'utf8');
@@ -96,6 +97,52 @@ test('top-level rules route handoff field contracts to their single owner', () =
   assert.match(longRunningProtocol, /第二个.*独立.*已验证.*任务.*reason.*multi-task/s);
 });
 
+test('verified phase/multi-task handoff owner instruction is concrete and executable before delivery', () => {
+  // The owner must spell out a runnable capture-handoff with reason/session/next, not a vague
+  // "keep a handoff", and must not claim a mechanical guarantee the host has no hook for.
+  assert.match(longRunning, /交付前.*静默.*capture-handoff.*--session.*--reason.*--next/s);
+  assert.match(longRunning, /--reason.*phase.*multi-task|phase.*multi-task.*--reason/s);
+  assert.match(longRunning, /next.*点名.*具体|next.*具体.*文件.*命令.*动作/s);
+  assert.match(longRunning, /没有.*hook.*Agent-guided.*不.*机械保证|无.*hook.*不.*机械保证/s);
+});
+
+test('multi-task handoff cadence captures in place after every verified task', () => {
+  // F11: the owner must require an in-place capture-handoff after EACH verifier success on the
+  // stable session base — phase for the first verified task, multi-task from the second
+  // independent task — never only after the last task and never phase misuse for later tasks.
+  assert.match(longRunning, /每次 verifier 成功.*原位.*capture-handoff/s);
+  assert.match(longRunning, /第一个.*phase.*第二个.*multi-task/s);
+  assert.match(longRunning, /不能只在最后.*写入/s);
+  assert.match(longRunning, /不得.*误用.*phase/s);
+  assert.match(longRunning, /稳定.*base|稳定线程 base/s);
+
+  const rule = (
+    parseYaml(
+      readFileSync(
+        join(root, 'template', 'skills', 'krx-harness', 'docs', 'prompt-rules.yaml'),
+        'utf8',
+      ),
+    ) as {
+      rules: Array<{
+        id: string;
+        owner: string;
+        guarantee: string;
+        enforcedBy: string;
+        action: string;
+        boundary?: string[];
+      }>;
+    }
+  ).rules.find((candidate) => candidate.id === 'multi-task-handoff-cadence');
+  assert.ok(rule, 'prompt-rules.yaml must register multi-task-handoff-cadence');
+  assert.equal(rule.owner, 'long-running-tasks');
+  assert.equal(rule.guarantee, 'guided');
+  assert.equal(rule.enforcedBy, 'agent');
+  assert.match(rule.action, /each verifier success/s);
+  assert.match(rule.action, /in place.*stable session base/s);
+  assert.match(rule.action, /second independent verified task.*multi-task/s);
+  assert.ok(rule.boundary?.includes('template/skills/krx-harness/docs/core/long-running-tasks.md'));
+});
+
 test('operating model separates target mutability from managed sidecar eligibility', () => {
   assert.match(operatingModel, /用户任务对象.*Harness sidecar/s);
   assert.match(operatingModel, /任务是否只读.*不决定.*Memory 资格/s);
@@ -140,7 +187,10 @@ test('the entry runs one unconditional startup command; the skill is the discove
   assert.match(agents, /route\.load.*顺序.*route\.ask.*提问.*不猜/s);
   assert.doesNotMatch(agents, /先读 .*SKILL\.md.*再动手|primaryPlaybook|requiredTopics|--intent/);
   assert.match(agents, /SKILL\.md.*只在 bootstrap 不可用时/);
-  assert.match(agents, /krx: bootstrap=.*route=/);
+  // Ordinary replies carry no Harness status line; diagnostics go through runtime audit telemetry.
+  assert.doesNotMatch(agents, /krx: bootstrap=|bootstrap=<ok/);
+  assert.match(agents, /普通回复不输出 Harness 内部状态行/);
+  assert.match(agents, /telemetry/);
 
   assert.match(skill, /## 唯一入口命令/);
   assert.match(

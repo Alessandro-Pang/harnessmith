@@ -14,8 +14,12 @@ import { verifyJudgeReleaseEvidence } from '../scoring/model/judge-release-verif
 import type { JudgeOutcome } from '../scoring/model/semantic-judge.js';
 import { validateHostSuiteOptions } from '../suites/execution/eval-suite-options.js';
 import { executeReasoningScenario, type ReasoningHostRuntime } from './reasoning-run.js';
+import { getReasoningScenario } from './reasoning-scenarios.js';
 import type { ReasoningResult } from './reasoning-types.js';
-import { resolveReasoningSemanticVerdict } from './reasoning-verdict.js';
+import {
+  reasoningExecutionTermination,
+  resolveReasoningSemanticVerdict,
+} from './reasoning-verdict.js';
 
 type ReasoningJudgeRunner = (input: {
   criteria: SemanticReviewCriterion[];
@@ -158,7 +162,13 @@ export async function runReasoningProcess(input: ReasoningProcessInput): Promise
     },
     runtime,
   );
-  if (result.outcome === 'evaluator-inconclusive' && result.evidence.semanticReviewRequest) {
+  // Contaminated evidence never reaches the semantic judge: the polluted channel
+  // proves no Host behavior conclusion, and no review may overturn it.
+  if (
+    result.outcome === 'evaluator-inconclusive' &&
+    result.evidence.semanticReviewRequest &&
+    result.evidence.isolation?.contaminated !== true
+  ) {
     const remainingForJudge = Math.max(1, deadlineMs - Date.now());
     try {
       const review = await runJudge({
@@ -166,6 +176,10 @@ export async function runReasoningProcess(input: ReasoningProcessInput): Promise
         evidence: [
           { ref: 'trace', content: JSON.stringify(result.evidence.commandTrace) },
           { ref: 'structural', content: JSON.stringify(result.evidence) },
+          {
+            ref: 'fixture',
+            content: JSON.stringify(getReasoningScenario(scenarioId).fixture.facts),
+          },
         ],
         workspace: outputDir,
         model: options.model,
@@ -196,5 +210,7 @@ export async function runReasoningProcess(input: ReasoningProcessInput): Promise
     host,
     result,
   });
-  process.stdout.write(`${JSON.stringify({ scenarioId, outcome: result.outcome })}\n`);
+  process.stdout.write(
+    `${JSON.stringify({ scenarioId, outcome: result.outcome, termination: reasoningExecutionTermination(result) })}\n`,
+  );
 }

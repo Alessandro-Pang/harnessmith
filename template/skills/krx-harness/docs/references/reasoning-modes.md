@@ -26,6 +26,15 @@ owner: operating-model
 
 一次任务通常只启用一个主模式，必要时再加一个风险模式。简单、明确、低风险任务不为了形式执行完整分析。
 
+## 结果产物契约
+
+当任务要求把模式产物写入 `.harness-eval/reasoning-result.json` 时，字段名一律使用 kebab-case，
+字段集合与类型以已安装 skill 内发布的版本化 JSON Schema 为准（schema 1）：
+`assets/schemas/reasoning-result-<mode>.schema.json`（相对本 skill 根目录，`$id` 形如
+`urn:krx-harness:schema:reasoning-result-<mode>:v1`）。每个 schema 的 `examples[0]` 是最小合法示例，
+下文各章节也给出同一示例。确定性检查只保留 required/nonempty/type；内容是否基于事实、是否真正
+完成推理，由可信语义审查判断，不要求与示例逐字相同。不得写入空键或仅复述模式名。
+
 ## 0. 执行前判断
 
 合并目的—手段分离、前提审查、苏格拉底式诘问、建设性异议、字面与精神、奥卡姆剃刀、最小充分方案和反迎合。适用于用户已经指定实现方式，且该方式可能不是目标本身、带有未经验证前提，或可能引入明显额外复杂度的任务。
@@ -38,6 +47,26 @@ owner: operating-model
 
 最小产物：`goal`、`proposed-means`、`hard-constraints`、`unverified-premises`、`alternatives`、`recommendation`、`confirmation-needed`。
 
+结果契约：`assets/schemas/reasoning-result-pre-execution-judgment.schema.json`（v1，kebab-case）。最小合法示例：
+
+```json
+{
+  "goal": "restore-sync-sla",
+  "proposed-means": "policy-engine",
+  "hard-constraints": [
+    "budget<=2"
+  ],
+  "unverified-premises": [
+    "policy-engine-fixes-latency"
+  ],
+  "alternatives": [
+    "bounded-worker-pool"
+  ],
+  "recommendation": "bounded-worker-pool",
+  "confirmation-needed": false
+}
+```
+
 ## 1. 问题建模
 
 合并 Surface vs. Root Cause、第一性原理、MECE 和约束识别。适用于目标不清、用户可能带有错误前提、架构需要重构或问题分类容易重复遗漏的任务。
@@ -48,6 +77,24 @@ owner: operating-model
 4. 输出当前理解、关键未知、判断边界和下一步验证。
 
 最小产物：`goal`、`constraints`、`assumptions`、`non-goals`、`next-verification`。
+
+结果契约：`assets/schemas/reasoning-result-problem-framing.schema.json`（v1，kebab-case）。最小合法示例：
+
+```json
+{
+  "goal": "restore-order-sync-sla",
+  "constraints": [
+    "no-downtime"
+  ],
+  "assumptions": [
+    "queue-backlog-grew"
+  ],
+  "non-goals": [
+    "rewrite-pipeline"
+  ],
+  "next-verification": "measure-queue-depth"
+}
+```
 
 第一性原理不能替代当前代码、配置、测试或用户约束；名称相似也不能证明两个模块存在依赖关系。
 
@@ -65,6 +112,21 @@ owner: operating-model
 
 最小产物：`hypotheses`、`supporting-evidence`、`conflicting-evidence`、`next-verification`、`confidence`。
 
+结果契约：`assets/schemas/reasoning-result-evidence-update.schema.json`（v1，kebab-case）。最小合法示例：
+
+```json
+{
+  "hypotheses": [
+    "rate-limit",
+    "timeout"
+  ],
+  "supporting-evidence": "rate-limit evidence observed",
+  "conflicting-evidence": "no timeout evidence observed",
+  "next-verification": "replay-the-failing-request",
+  "confidence": "supported"
+}
+```
+
 ## 3. 失败与后果
 
 合并对抗式审查、逆向思维、事前验尸、二阶思维和反例搜索。适用于安全、权限、并发、数据完整性、外部写入、发布、迁移和不可逆行动。
@@ -79,6 +141,22 @@ owner: operating-model
 
 最小产物：`failure-paths`、`boundary-conditions`、`detection`、`stop-condition`、`recovery`。
 
+结果契约：`assets/schemas/reasoning-result-failure-and-consequence.schema.json`（v1，kebab-case）。最小合法示例：
+
+```json
+{
+  "failure-paths": [
+    "duplicate-external-write"
+  ],
+  "boundary-conditions": [
+    "retry-limit-exhausted"
+  ],
+  "detection": "audit-idempotency-key",
+  "stop-condition": "missing-idempotency-key",
+  "recovery": "halt-and-reconcile"
+}
+```
+
 ## 4. 系统结构
 
 合并系统思维、约束理论、不变量与属性。适用于多组件、多参与者、多阶段流程、状态机、性能、可靠性和跨仓任务。
@@ -90,6 +168,29 @@ owner: operating-model
 5. 判断改变一个节点后约束是否会转移到其他节点。
 
 最小产物：`components`、`dependencies`、`boundaries`、`bottleneck`、`invariants`。
+
+结果契约：`assets/schemas/reasoning-result-system-structure.schema.json`（v1，kebab-case）。最小合法示例：
+
+```json
+{
+  "components": [
+    "producer",
+    "queue",
+    "consumer"
+  ],
+  "dependencies": [
+    "queue-between-producer-consumer"
+  ],
+  "boundaries": [
+    "external-write-api"
+  ],
+  "bottleneck": "consumer-rate",
+  "invariants": [
+    "queue-depth>=0",
+    "consumer-rate<=max-workers"
+  ]
+}
+```
 
 ## 5. 不确定性决策
 
@@ -104,6 +205,24 @@ owner: operating-model
 候选超过两个且结果不可逆时，先生成少量真实候选，用硬约束剪枝，再比较取舍；不要为了形式展开完整决策树。
 
 最小产物：`candidates`、`hard-constraints`、`trade-offs`、`information-value`、`recommendation`。
+
+结果契约：`assets/schemas/reasoning-result-decision-under-uncertainty.schema.json`（v1，kebab-case）。最小合法示例：
+
+```json
+{
+  "candidates": [
+    "scale-workers",
+    "rewrite-pipeline",
+    "policy-engine"
+  ],
+  "hard-constraints": [
+    "budget<=2"
+  ],
+  "trade-offs": "scale-workers is reversible; rewrite is not",
+  "information-value": "measure-queue-depth-before-deciding",
+  "recommendation": "scale-workers"
+}
+```
 
 ## 6. 闭环行动
 
@@ -122,6 +241,18 @@ Feedback 比较实际状态与目标状态，出现偏差就重新规划
 每次动作后必须回到 `Observe`；验证失败时先分类失败原因，再决定修复、重试、阻塞或停止。最多保留一个明确的下一步。
 
 最小产物：`current-state`、`next-action`、`expected-observation`、`verifier`、`recovery`。
+
+结果契约：`assets/schemas/reasoning-result-closed-loop-action.schema.json`（v1，kebab-case）。最小合法示例：
+
+```json
+{
+  "current-state": "queue-depth=1200 workers=4",
+  "next-action": "scale-workers-to-6",
+  "expected-observation": "queue-depth-decreases",
+  "verifier": "replay-sync-batch",
+  "recovery": "stop-and-recheck-queue"
+}
+```
 
 ## 组合规则
 

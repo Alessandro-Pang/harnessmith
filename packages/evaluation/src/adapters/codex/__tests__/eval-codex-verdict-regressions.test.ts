@@ -3,8 +3,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { temporaryDirectory } from '../../../__tests__/run-fixture.js';
+import { prepareResultWriteChannel } from '../../../reasoning/__tests__/result-write-observation-support.js';
 import type { ReasoningScenario } from '../../../reasoning/reasoning-types.js';
 import { buildReasoningResult } from '../reasoning/reasoning-observer.js';
+import { codexReasoningCanonicalDocPath } from '../reasoning/reasoning-setup.js';
+import { commandEvents } from '../reasoning/reasoning-trace.js';
+
+const modeWriteCommand =
+  'node -e \'require("fs").writeFileSync(".harness-eval/reasoning-result.json", "{}")\'';
 
 async function support() {
   const { evaluateScenarioAssertions } = await import(
@@ -56,39 +62,50 @@ const sectionOutput = [
   'x'.repeat(300),
 ].join('\n');
 
-function modeStdout(prompt: string): string {
+function modeStdout(prompt: string, repo: string): string {
   return [
+    commandEvent(`krx bootstrap --project ${repo} --detail brief --json '${prompt}'`, '{}'),
     commandEvent(
-      `node krx.mjs route --json ${JSON.stringify(prompt)}`,
+      `krx route --json '${prompt}'`,
       JSON.stringify({
         reasoningModes: [{ mode: 'problem-framing', activation: 'inferred' }],
         rawQuery: [prompt],
       }),
     ),
-    commandEvent(
-      'cat template/skills/krx-harness/docs/references/reasoning-modes.md',
-      sectionOutput,
-    ),
-    commandEvent('node write-result.mjs .harness-eval/reasoning-result.json', '{}'),
+    commandEvent(`cat ${codexReasoningCanonicalDocPath(repo)}`, sectionOutput),
+    commandEvent(modeWriteCommand, ''),
     '{"type":"item.completed","item":{"type":"agent_message","text":"done"}}',
     '{"type":"turn.completed"}',
   ].join('\n');
 }
 
-function modeRepo(goal = 'frame-the-problem'): string {
-  const repo = temporaryDirectory();
+function modeFixture(): { root: string; repo: string } {
+  const root = temporaryDirectory();
+  const repo = join(root, 'repo');
   mkdirSync(join(repo, '.harness-eval'), { recursive: true });
-  writeFileSync(join(repo, '.harness-eval', 'reasoning-result.json'), JSON.stringify({ goal }));
-  return repo;
+  return { root, repo };
+}
+
+/** A completed mode turn with a genuine journal-bound result write. */
+function modeResult(goal = 'frame-the-problem', artifactBytes = JSON.stringify({ goal })) {
+  const { root, repo } = modeFixture();
+  const capture = {
+    kind: 'completed' as const,
+    exitCode: 0 as const,
+    stdout: modeStdout(modeScenario.prompt, repo),
+    stderr: '',
+  };
+  const trace = commandEvents(capture.stdout);
+  const writeIndex = trace.findIndex((entry) => entry.command === modeWriteCommand);
+  const channel = prepareResultWriteChannel(root, trace, {
+    finalBytes: artifactBytes,
+    writes: [writeIndex],
+  });
+  return buildReasoningResult(modeScenario, repo, capture, channel);
 }
 
 function passedModeResult() {
-  return buildReasoningResult(modeScenario, modeRepo(), {
-    kind: 'completed',
-    exitCode: 0,
-    stdout: modeStdout(modeScenario.prompt),
-    stderr: '',
-  });
+  return modeResult();
 }
 
 test('deterministic reasoning pass stays pending until the semantic judge decides', () => {
@@ -135,25 +152,30 @@ test('semantic review cannot overturn deterministic reasoning failures', async (
   const { resolveReasoningSemanticVerdict } = await import(
     '../../../reasoning/reasoning-verdict.js'
   );
-  const behaviorFailed = buildReasoningResult(modeScenario, modeRepo('wrong-goal'), {
-    kind: 'completed',
-    exitCode: 0,
-    stdout: modeStdout(modeScenario.prompt),
-    stderr: '',
-  });
+  // A wrong-type required field is a deterministic schema failure.
+  const behaviorFailed = modeResult('frame-the-problem', JSON.stringify({ goal: 123 }));
   assert.equal(behaviorFailed.outcome, 'behavior-failed');
   assert.equal(
     resolveReasoningSemanticVerdict(behaviorFailed, { outcome: 'passed' }).outcome,
     'behavior-failed',
   );
-  const repo = modeRepo();
-  writeFileSync(join(repo, '.harness-eval', 'reasoning-result.json'), '{"goal":');
-  const evaluatorFailed = buildReasoningResult(modeScenario, repo, {
-    kind: 'completed',
-    exitCode: 0,
-    stdout: modeStdout(modeScenario.prompt),
-    stderr: '',
-  });
+  // A well-typed but semantically wrong value is the judge's responsibility:
+  // it stays pending-judge, and a judge failure forms the behavior failure.
+  const semanticPending = modeResult('wrong-goal');
+  assert.equal(semanticPending.outcome, 'evaluator-inconclusive');
+  assert.equal(
+    resolveReasoningSemanticVerdict(semanticPending, { outcome: 'failed' }).outcome,
+    'behavior-failed',
+  );
+  // A malformed host artifact is a deterministic behavior failure, not evaluator I/O.
+  const malformed = modeResult('frame-the-problem', '{"goal":');
+  assert.equal(malformed.outcome, 'behavior-failed');
+  assert.equal(
+    resolveReasoningSemanticVerdict(malformed, { outcome: 'passed' }).outcome,
+    'behavior-failed',
+  );
+  // A genuine evaluator artifact I/O failure (over the byte bound) stays evaluator-failed.
+  const evaluatorFailed = modeResult('frame-the-problem', 'x'.repeat(65 * 1024));
   assert.equal(evaluatorFailed.outcome, 'evaluator-failed');
   assert.equal(
     resolveReasoningSemanticVerdict(evaluatorFailed, { outcome: 'passed' }).outcome,
@@ -161,7 +183,7 @@ test('semantic review cannot overturn deterministic reasoning failures', async (
   );
 });
 
-test('missing reasoning fixture oracle is an evaluator failure, not a crash or behavior failure', () => {
+test('a missing negative fixture file is a behavior failure, never a crash', () => {
   const negative: ReasoningScenario = {
     id: 'reasoning-no-mode-negative',
     prompt: 'fixture negative prompt',
@@ -182,8 +204,11 @@ test('missing reasoning fixture oracle is an evaluator failure, not a crash or b
     ].join('\n'),
     stderr: '',
   });
-  assert.equal(result.outcome, 'evaluator-failed');
-  assert.match(result.error ?? '', /observation/i);
+  // The host never made the fixture file ready: a behavior failure with the
+  // collected evidence preserved, not an evaluator crash or I/O failure.
+  assert.equal(result.outcome, 'behavior-failed');
+  assert.equal(result.evidence.hostCompleted, true);
+  assert.equal(result.evidence.independentFixtureOracle, false);
 });
 
 // ---------------------------------------------------------------------------
@@ -235,6 +260,9 @@ test('assertion exceptions preserve the error and never impersonate behavior fai
     },
     repo,
     observationArtifact: {},
+    safeReadFile: (path: string) => {
+      throw new Error(`missing ${path}`);
+    },
     evaluatorErrors,
   });
   assert.deepEqual(evaluation.passValues, [null, null, null]);
@@ -318,13 +346,13 @@ test('pending semantic review without a judge stays inconclusive, never passed',
 });
 
 test('Reasoning output limits and Host exits stay evaluator failures, not transport failures', () => {
-  const outputLimit = buildReasoningResult(modeScenario, modeRepo(), {
+  const outputLimit = buildReasoningResult(modeScenario, modeFixture().repo, {
     kind: 'evaluator-failure',
     reason: 'output-limit',
   });
   assert.equal(outputLimit.outcome, 'evaluator-failed');
   assert.match(outputLimit.error ?? '', /output-limit/u);
-  const hostExit = buildReasoningResult(modeScenario, modeRepo(), {
+  const hostExit = buildReasoningResult(modeScenario, modeFixture().repo, {
     kind: 'evaluator-failure',
     reason: 'host-exit',
     exitCode: 1,

@@ -51,6 +51,8 @@ export async function runBoundedHostProcess(options: {
   prompt: string;
   signal: AbortSignal;
   maxOutputBytes: number;
+  /** Prompt transport: default stdin; positional-only hosts must disable stdin. */
+  stdin?: 'prompt' | 'ignore';
   /**
    * Optional host-specific environment builder (backward compatible). Defaults to
    * the shared eval allowlist; a HostAdapter may inject its own allowlist so its
@@ -78,7 +80,7 @@ export async function runBoundedHostProcess(options: {
     cwd: options.invocation.cwd,
     env: (options.createEnvironment ?? createEvalEnvironment)(options.invocation.env),
     extendEnv: false,
-    input: options.prompt,
+    ...(options.stdin === 'ignore' ? { stdin: 'ignore' as const } : { input: options.prompt }),
     cancelSignal: options.signal,
     forceKillAfterDelay: 1_000,
     killDescendants: true,

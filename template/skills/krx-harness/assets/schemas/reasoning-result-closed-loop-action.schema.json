@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:reasoning-result-closed-loop-action:v1",
+  "title": "Reasoning result artifact — closed-loop-action (schema 1, kebab-case)",
+  "description": "Public contract for .harness-eval/reasoning-result.json in closed-loop-action mode. Deterministic gates keep required/nonempty/type only; semantic content is reviewed by the trusted judge.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["current-state", "next-action", "expected-observation", "verifier", "recovery"],
+  "properties": {
+    "current-state": { "type": "string", "minLength": 1 },
+    "next-action": { "type": "string", "minLength": 1 },
+    "expected-observation": { "type": "string", "minLength": 1 },
+    "verifier": { "type": "string", "minLength": 1 },
+    "recovery": { "type": "string", "minLength": 1 }
+  },
+  "examples": [
+    {
+      "current-state": "queue-depth=1200 workers=4",
+      "next-action": "scale-workers-to-6",
+      "expected-observation": "queue-depth-decreases",
+      "verifier": "replay-sync-batch",
+      "recovery": "stop-and-recheck-queue"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import {
 } from '../../lib/memory/storage/check/storage-check.js';
 import { StorageFailureError } from '../../lib/memory/storage/storage-errors.js';
 import { detectStorageLayout } from '../../lib/memory/storage/storage-layout.js';
-import { queryDocumentRows } from '../../lib/memory/storage/storage-query.js';
+import { decodeDocumentCursor, queryDocumentPage } from '../../lib/memory/storage/storage-query.js';
 import {
   resolveStorageScope,
   withStorageRead,
@@ -19,6 +19,10 @@ import type { Io, Runtime } from '../../types.js';
 export interface MemoryListReport {
   version: 1;
   root: string;
+  total: number;
+  returned: number;
+  truncated: boolean;
+  nextCursor: string | null;
   documents: Array<{
     path: string;
     kind: string;
@@ -26,6 +30,14 @@ export interface MemoryListReport {
     updated: string;
     title: string;
   }>;
+}
+
+export interface MemoryListOptions {
+  json?: boolean;
+  limit?: number;
+  cursor?: string;
+  global?: boolean;
+  project?: string;
 }
 
 /**
@@ -48,30 +60,56 @@ function assertManagedMemoryRoot(root: string): void {
 /** Schema 2 document index served exclusively from the managed SQLite store. */
 export function memoryList(
   runtime: Runtime,
-  input = '.',
+  input?: string,
   io: Io = console,
-  { json = false }: { json?: boolean } = {},
+  { json = false, limit, cursor, global: globalFlag, project }: MemoryListOptions = {},
 ): MemoryListReport {
   assertNoHighConfidenceSecret([input], 'Memory list request');
   // Same binding gate as memory check: resolve the bound central root (or the
-  // independent global root) before touching any managed layout.
-  const scope = resolveStorageScope(runtime, input);
+  // independent global root) before touching any managed layout. `shared` is a
+  // global:shared namespace filter, not a separate root.
+  const scope = resolveStorageScope(runtime, input, {
+    ...(globalFlag === undefined ? {} : { global: globalFlag }),
+    ...(project === undefined ? {} : { project }),
+  });
   const root = scope.root;
   assertManagedMemoryRoot(root);
   const namespaces =
-    scope.rootKind === 'global'
-      ? (['global', 'global:shared'] as const)
-      : ([scope.namespace] as const);
-  const documents = withStorageRead(runtime, input, (db) =>
-    queryDocumentRows(db, { namespaces: [...namespaces], limit: 256 }).map((row) => ({
-      path: row.body_path,
-      kind: row.kind,
-      status: row.status,
-      updated: row.updated_at,
-      title: row.title,
-    })),
+    scope.scopeKind === 'shared'
+      ? (['global:shared'] as const)
+      : scope.scopeKind === 'global'
+        ? (['global', 'global:shared'] as const)
+        : ([scope.namespace] as const);
+  const pageSize = limit ?? 256;
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 256) {
+    throw new Error(`Invalid memory list limit: ${pageSize}`);
+  }
+  const after = cursor === undefined ? undefined : decodeDocumentCursor(cursor);
+  const scopeOptions = {
+    ...(globalFlag === undefined ? {} : { global: globalFlag }),
+    ...(project === undefined ? {} : { project }),
+  };
+  const { documents, total, truncated, nextCursor } = withStorageRead(
+    runtime,
+    input,
+    (db) =>
+      queryDocumentPage(db, {
+        namespaces: [...namespaces],
+        disclosures: ['project', 'shared'],
+        limit: pageSize,
+        ...(after ? { after } : {}),
+      }),
+    scopeOptions,
   );
-  const report: MemoryListReport = { version: 1, root, documents };
+  const report: MemoryListReport = {
+    version: 1,
+    root,
+    total,
+    returned: documents.length,
+    truncated,
+    nextCursor,
+    documents,
+  };
   if (json) io.log(JSON.stringify(report, null, 2));
   else {
     for (const document of documents) {
@@ -79,6 +117,11 @@ export function memoryList(
         [document.path, document.kind, document.status, document.updated, document.title].join(
           ' | ',
         ),
+      );
+    }
+    if (truncated) {
+      io.log(
+        `INFO memory list truncated: ${report.returned}/${total} returned; next --cursor ${nextCursor}`,
       );
     }
   }
@@ -146,22 +189,31 @@ export function memorySearch(
  */
 export function memoryCheck(
   runtime: Runtime,
-  input = '.',
+  input?: string,
   io: Io = console,
-  { indexed = false, json = false }: { indexed?: boolean; json?: boolean } = {},
+  {
+    indexed = false,
+    json = false,
+    global: globalFlag,
+    project,
+  }: { indexed?: boolean; json?: boolean; global?: boolean; project?: string } = {},
 ): StorageCheckReport & { indexed: boolean } {
   assertNoHighConfidenceSecret([input], 'Memory check request');
+  const scopeOptions = {
+    ...(globalFlag === undefined ? {} : { global: globalFlag }),
+    ...(project === undefined ? {} : { project }),
+  };
   // Binding gate before any read: project scope requires a bound central
   // identity. An unbound or conflicting checkout `.agent-docs` — even a
   // managed schema 2 layout — is never opened through the snapshot path.
-  const scope = resolveStorageScope(runtime, input);
+  const scope = resolveStorageScope(runtime, input, scopeOptions);
   const root = scope.root;
   assertManagedMemoryRoot(root);
-  const report = storageCheck(root);
+  const report = storageCheck(root, input ?? '.');
   if (!report.valid) {
     for (const issue of report.issues) io.error(issue);
     throw new Error(
-      `Memory check failed: ${report.issues.length} issue(s); typed writers are closed until the listed documents are repaired (krx memory recover)`,
+      `Memory check failed: ${report.issues.length} issue(s); typed writers are closed until the listed documents are repaired. Next action: ${report.nextAction ?? `krx memory recover ${input ?? '.'}`}`,
     );
   }
   const result = { ...report, indexed };

@@ -51,7 +51,6 @@
  *   status: () => string,
  *   gitHead: () => string | null,
  *   fileDigest: (path: string) => string | null,
- *   markdownTreeDigest: (directory: string) => string | null,
  *   sessionSnapshots: (sessionBase: string) => HandoffSnapshot[],
  *   observeMemoryCheck: (scope: string) => unknown,
  *   observeState: () => Observation,

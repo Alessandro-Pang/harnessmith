@@ -29,9 +29,26 @@ export interface StorageCheckReport {
   totalDocuments: number;
   checks: StorageCheckItem[];
   issues: string[];
+  /** Executable next step when the check fails; null when the root is valid. */
+  nextAction: string | null;
 }
 
-export function storageCheck(root: string): StorageCheckReport {
+function checkNextAction(
+  issues: string[],
+  storageState: 'managed' | 'recovery-required',
+  scopeLabel: string,
+): string | null {
+  if (issues.length === 0) return null;
+  if (storageState === 'recovery-required') {
+    return `krx memory recover-list ${scopeLabel} then krx memory recover ${scopeLabel} --operation <id>`;
+  }
+  if (issues.some((issue) => /memory body|contentDigest mismatch|identity mismatch/i.test(issue))) {
+    return `krx memory repair-plan ${scopeLabel}`;
+  }
+  return `krx memory repair-plan ${scopeLabel}`;
+}
+
+export function storageCheck(root: string, scopeLabel = '<scope>'): StorageCheckReport {
   const layout = detectStorageLayout(root);
   if (layout !== 'managed') {
     throw new StorageFailureError(
@@ -63,13 +80,15 @@ export function storageCheck(root: string): StorageCheckReport {
   );
 
   const recoveryRequired = issues.some((issue) => issue.startsWith('recovery-required'));
+  const storageState = recoveryRequired ? 'recovery-required' : 'managed';
   return {
     version: 2,
     root,
     valid: issues.length === 0,
-    storageState: recoveryRequired ? 'recovery-required' : 'managed',
+    storageState,
     totalDocuments,
     checks,
     issues,
+    nextAction: checkNextAction(issues, storageState, scopeLabel),
   };
 }

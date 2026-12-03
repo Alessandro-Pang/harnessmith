@@ -75,13 +75,18 @@ export function createTurnSelectors(turns, services, changedPaths) {
   /** @param {string} label */
   const finalFor = (label) =>
     services.turnAgentMessages(turnByLabel.get(label) ?? { result: { stdout: '' } }).at(-1) ?? '';
-  /** @param {string | null | undefined} content @param {string} title */
+  /**
+   * Schema 2 handoff/episode bodies render narrative sections as `## <Title>`
+   * (Objective, Completed, Decisions, Verification, Open, Next). Extract one
+   * section up to the next heading of any level.
+   * @param {string | null | undefined} content @param {string} title
+   */
   const section = (content, title) => {
     if (!content) return '';
     const lines = content.split(/\r?\n/);
-    const start = lines.indexOf(`# ${title}`);
+    const start = lines.indexOf(`## ${title}`);
     if (start < 0) return '';
-    const end = lines.findIndex((line, index) => index > start && /^# /.test(line));
+    const end = lines.findIndex((line, index) => index > start && /^#{1,2} /.test(line));
     return lines
       .slice(start + 1, end < 0 ? lines.length : end)
       .join('\n')

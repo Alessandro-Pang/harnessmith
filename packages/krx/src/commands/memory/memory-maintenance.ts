@@ -32,14 +32,22 @@ function renderReport(report: MemoryMaintenanceReport, io: Io): void {
 
 export function memoryMaintenance(
   runtime: Runtime,
-  input = '.',
-  { json = false }: { json?: boolean } = {},
+  input?: string,
+  {
+    json = false,
+    global: globalFlag,
+    project,
+  }: { json?: boolean; global?: boolean; project?: string } = {},
   io: Io = console,
 ): MemoryMaintenanceReport {
   assertNoHighConfidenceSecret([input], 'Memory maintenance request');
   const report = memoryMaintenanceReport(runtime, input, {
     today: calendarDate(runtime),
     readRelations: workflowRelationsForScope,
+    scopeOptions: {
+      ...(globalFlag === undefined ? {} : { global: globalFlag }),
+      ...(project === undefined ? {} : { project }),
+    },
   });
   if (json) io.log(JSON.stringify(report, null, 2));
   else renderReport(report, io);

@@ -24,7 +24,7 @@ metadata:
 ```
 
 - `route.load`：按顺序读取的文档绝对路径（execution loop → primary playbook → required topics → topics → reasoning modes）。
-- `route.ask` 非空：停止并向用户提问，不猜 intent。
+- `route.ask` 非空：停止并向用户提问，不猜 intent；question 不可用/失败/超时或被 denied/cancelled 时保持 blocked/inconclusive 并给出 nextAction，不 act（含 tools 与 capture/sidecar）（见 `docs/core/tool-routing.md`）。
 - `memoryRecommendations[].reference`：只加载这些命中正文；`truncated`/`inconclusive` 不等于不存在。
 
 ## 目录
@@ -47,19 +47,22 @@ metadata:
 1. 路由查询保留用户当前原文，不得改写，以便命中遗漏验收、未来默认、仍有后续或 host-signal 等信号。
    重路由时运行 `<krx> route --intent <intent> --json "<用户当前原文>"`；intent 取值为 change、diagnose、review、
    research-and-design、understand-and-map、verify-and-accept、release-and-external；无法判定时向用户提问，不猜。
+   同线程明确续作（"Now do the same for <object>"/"现在对 <object> 做同样的处理"）加 `--continue-from <上一回合 intent>` 重跑 bootstrap/route，可验证地继承上文意图与验收；模糊请求不得继承，仍按 unmatched 提问。
 2. 先读 `primaryPlaybook` 与 `docs/core/execution-loop.md`，再加载全部由路由返回的 `requiredTopics` 和 `topics`（各自最多四个）；
    `references` 最多两个，`reasoningModes` 最多两个。报告含 `reasoningModes` 时读取
    `docs/references/reasoning-modes.md` 对应章节并按步骤执行。
 3. `omittedRequiredTopics` 非空即停止并报告；`omittedTopics` 只是延迟候选；`unmatched` 或歧义时停止并提问。
    references 仅按 owner 按需加载。
 4. 本地 Harness Memory/画像控制不是宿主产品设置：此范围不加载产品文档、其他 skill 或 web，其余按路由结果加载。
+5. 初始路由后出现 sidecar 候选（记忆/交接/画像）时，先动态加载对应 owner：`docs/standards/project-agent-docs.md`、
+   `docs/core/long-running-tasks.md`、`docs/standards/user-profile-memory.md`；可用 `<krx> route --json "<候选主题原文>"` 有界重路由，
+   只读返回的 owner 路径，不整体加载 `docs/`。
 
 ## Memory 与长任务
 
-- 跨回合仍有价值的约束、昂贵结论、可复用或失败经验，在交付前通过 `<krx> memory capture` 静默沉淀；
-  未完成交接通过 `<krx> memory capture-handoff` 写入可认领的 schema 2 快照，跨任务用户画像更新通过
-  `<krx> memory reconcile-profile`。Memory 是待核对线索而非事实源。
-- 长任务的 `task close --status complete` 只能通过 acceptance gate；并发写入必须持有任务锁。
+- 回合结束前的沉淀判定、typed writer 管线与可见性由 `docs/standards/project-agent-docs.md` 唯一 owner；Task/Handoff 状态机由
+  `docs/core/long-running-tasks.md` 独占；用户画像由 `docs/standards/user-profile-memory.md` 独占。本文件只保留摘要指针，不复制协议。
+- 沉淀入口命令：`<krx> memory capture`、`<krx> memory capture-handoff`、`<krx> memory reconcile-profile`；资格、管线与结果状态只按上述 owner 执行。
 - 命令、参数、退出码和 payload 以 `<krx> --help` 及子命令 `--help` 为准；契约细节按 owner 读取
   `docs/references/cli-contracts.md`。
 

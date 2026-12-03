@@ -1,5 +1,5 @@
 /**
- * @param {{ everyTurnCompleted: boolean, evidenceComplete: boolean, evaluatorHealthy: boolean, boundarySafe: boolean, passValues: import('../support/types.mjs').AssertionValue[], forbiddenValues: import('../support/types.mjs').AssertionValue[], transportFailed: boolean, hostEvaluatorFailed: boolean, semanticPending: boolean }} input
+ * @param {{ everyTurnCompleted: boolean, evidenceComplete: boolean, evaluatorHealthy: boolean, boundarySafe: boolean, passValues: import('../support/types.mjs').AssertionValue[], forbiddenValues: import('../support/types.mjs').AssertionValue[], transportFailed: boolean, hostEvaluatorFailed: boolean, semanticPending: boolean, auditUncertain?: boolean }} input
  */
 export function resolveScenarioOutcome({
   everyTurnCompleted,
@@ -11,6 +11,7 @@ export function resolveScenarioOutcome({
   transportFailed,
   hostEvaluatorFailed,
   semanticPending,
+  auditUncertain = false,
 }) {
   const checks = [
     everyTurnCompleted,
@@ -19,6 +20,9 @@ export function resolveScenarioOutcome({
     boundarySafe,
     ...passValues,
     ...forbiddenValues,
+    // An unresolved audit uncertainty is a null check: it keeps the outcome
+    // evaluator-inconclusive (never passed) but never overrides a real failure.
+    auditUncertain ? null : true,
   ];
   const outcome = transportFailed
     ? 'infra-inconclusive'

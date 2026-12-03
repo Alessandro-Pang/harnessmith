@@ -2,7 +2,7 @@
 title: Agent Execution Loop
 type: harness-core
 status: active
-updated: 2026-11-29
+updated: 2026-12-02
 owner: operating-model
 ---
 
@@ -24,22 +24,16 @@ frame → observe → decide → act → verify → deliver
 - `verify`：用最直接的测试、schema、CLI、日志、契约或 Host verifier 检查 claim。
 - `deliver`：只交付已有证据支持的结果，分别列出未验证范围、风险和下一步。
 
-## 交付前沉淀检查
+## 交付前沉淀检查（摘要指针）
 
-每个用户回合在 `deliver` 前执行一次有界的 Memory 判定，不等待用户再次提醒：
+每个用户回合在 `deliver` 前执行一次有界的 Memory 判定，命中时调用对应 typed writer。资格判定、固定管线、结果状态与可见性的唯一 owner 是
+[project Memory standard](../standards/project-agent-docs.md)；画像更新按 [user-profile-memory](../standards/user-profile-memory.md)，
+交接状态机按 [long-running task protocol](long-running-tasks.md)。本文件不复制其协议。
 
-1. 检查本回合是否产生跨回合仍有价值的约束、昂贵结论、失败经验、未完成状态或恢复信息。
-2. 先将回合事实结构化（可用 `memory discover-candidates` 生成候选线索），再按 `memory-contracts.md` 的扁平自评 schema
-   为每个候选单独写 payload 并运行 `memory evaluate-capture`——候选输出不能直接当作它的输入；通过后由 `memory capture`
-   执行固定管线，按候选类型选择对应 typed writer（自评 `typedWriter` 标识：input→capture-input、finding→capture-finding、
-   experience→capture-experience），未完成工作用 `memory capture-handoff` 写入可认领的交接快照。
-3. 用户明确表达跨任务默认或纠正时，按 `user-profile-memory` owner 调用 `reconcile-profile`；单次行为只能保留为候选或
-   `proposed`，不得升级为画像事实。
-4. 写入后立即运行最小 `memory check` 或对应 verifier；失败保留 `blocked`/`proposed` 和恢复路径，不能把发现候选当成已沉淀。
-
-该检查保持后台静默，不在普通回复中披露路径或写入动作。宿主没有 turn-end/session-end hook 时，Agent 必须在最终回复前自行调用
-Harness CLI；这仍是 Agent-guided 行为，不能冒充 Host 级自动保证。被中断、超时或没有安全 writer 时，保留未消费 payload 或
-`inconclusive` 证据供下一回合恢复。
+初始路由未包含这些 owner 而回合中出现 sidecar 候选时，先按 SKILL 的有界重路由加载对应 owner 文档，再执行写入判定。
+宿主没有 turn-end/session-end hook 时，Agent 必须在最终回复前自行调用 Harness CLI；这仍是 Agent-guided 行为，不能冒充 Host 级自动保证。
+被中断、超时或没有安全 writer 时，保留未消费 payload 或 `inconclusive` 证据供下一回合恢复。该检查保持后台静默，不在普通回复中披露路径或写入动作。
+若本回合因 `route.ask` 未解决或 question 不可用/失败/取消而处于 blocked，沉淀与一切 act 一并停止：不运行 tools 选择或 capture/sidecar 写入，只交付 blocked/inconclusive 与 nextAction。
 
 ## 每一步的最小记录
 

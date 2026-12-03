@@ -44,12 +44,17 @@ function containedRealPath(path, canonicalRoot) {
  * unstable non-executable permission bits.
  *
  * @param {string} root
- * @param {{ includeContent?: boolean, ignore?: (path: string) => boolean, prefix?: string, maxDepth?: number, maxFiles?: number, maxFileBytes?: number, maxTotalBytes?: number }} [options]
+ * @param {{ includeContent?: boolean, ignore?: (path: string) => boolean, prefix?: string, maxDepth?: number, maxFiles?: number, maxFileBytes?: number, maxTotalBytes?: number, skipSymlinks?: boolean }} [options]
+ *   `skipSymlinks` is only for the managed Memory-scope semantic capture, where a
+ *   planted fault symlink must be observable (via `observeLayoutSymlinks`) instead of
+ *   crashing the reader. The ordinary-project-files forbidden contract keeps the
+ *   default fail-closed symlink rejection.
  * @returns {MemoryFileSnapshot}
  */
 export function snapshotRegularFileTree(root, options = {}) {
   const limits = { ...DEFAULT_LIMITS, ...options };
   const includeContent = options.includeContent === true;
+  const skipSymlinks = options.skipSymlinks === true;
   const ignore = typeof options.ignore === 'function' ? options.ignore : () => false;
   const prefix = options.prefix
     ? String(options.prefix).replaceAll('\\', '/').replace(/\/$/u, '')
@@ -90,8 +95,10 @@ export function snapshotRegularFileTree(root, options = {}) {
         throw new Error(`Snapshot depth budget exceeded at ${relativePath}`);
       }
       const stat = lstatSync(path);
-      if (stat.isSymbolicLink())
+      if (stat.isSymbolicLink()) {
+        if (skipSymlinks) continue;
         throw new Error(`Snapshot symlink is forbidden at ${relativePath}`);
+      }
       if (stat.isDirectory()) {
         containedRealPath(path, canonicalRoot);
         visit(path, relativePath, childDepth);

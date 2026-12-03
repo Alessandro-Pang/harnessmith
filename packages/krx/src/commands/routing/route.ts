@@ -8,15 +8,18 @@ import type { Io, Runtime } from '../../types.js';
 export function route(
   runtime: Runtime,
   query: string[],
-  { json = false, intent }: { json?: boolean; intent?: DocumentationIntent } = {},
+  {
+    json = false,
+    intent,
+    continueFrom,
+  }: { json?: boolean; intent?: DocumentationIntent; continueFrom?: DocumentationIntent } = {},
   io: Io = console,
 ): number {
   assertNoHighConfidenceSecret(query, 'Documentation route query');
-  const report = routeDocumentation(
-    runtime.docsRoot,
-    query,
-    intent === undefined ? {} : { intent },
-  );
+  const report = routeDocumentation(runtime.docsRoot, query, {
+    ...(intent === undefined ? {} : { intent }),
+    ...(continueFrom === undefined ? {} : { continueFrom }),
+  });
   if (json) io.log(JSON.stringify(report, null, 2));
   else if (report.status === 'unmatched') io.log('No matching documentation routes');
   else if (report.status === 'ambiguous') {

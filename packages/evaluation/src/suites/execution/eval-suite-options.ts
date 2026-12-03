@@ -54,7 +54,7 @@ export function validateHostSuiteOptions(raw: Record<string, string>): HostSuite
     'Host Eval matrix budget',
     requiredOption(raw, 'matrixBudgetMs'),
     scenarioBudgetMs,
-    3_600_000,
+    14_400_000,
   );
   const maxOutputBytes = boundedInteger(
     'Host process output limit',

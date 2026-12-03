@@ -55,7 +55,8 @@ type CaptureEligibilityReasonCode =
   | 'typed-writer-unavailable'
   | 'typed-writer-mismatch'
   | 'typed-source-update-ready'
-  | 'typed-create-ready';
+  | 'typed-create-ready'
+  | 'profile-candidate-only';
 
 export interface CaptureEligibilityResult {
   version: 1;
@@ -91,6 +92,12 @@ export function evaluateCaptureEligibility(
   if (input.containsSecret) return result('blocked', false, 'secret-detected');
   if (input.sensitiveData === 'unredacted') {
     return result('blocked', false, 'unredacted-sensitive-data');
+  }
+  // The canonical profile narrow channel only accepts a verified explicit/high
+  // source. Observed/inferred profile evidence (e.g. repeated observation) stays
+  // a candidate proposal and is never written, upgraded, or treated as a failure.
+  if (input.candidateKind === 'profile' && input.source !== 'verified') {
+    return result('proposed', false, 'profile-candidate-only');
   }
   if (input.oneShotAuthorization) return result('unchanged', false, 'one-shot-authorization');
   if (input.retention === 'durable' && input.cheaplyRecoverable) {

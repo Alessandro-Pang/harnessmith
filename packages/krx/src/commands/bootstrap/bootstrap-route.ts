@@ -17,12 +17,14 @@ export interface BootstrapRouteSummary {
   status: DocumentationRouteReport['status'];
   intent: DocumentationRouteReport['intent'];
   primaryPlaybook: string | null;
-  /** Absolute document paths in reading order; empty unless `status` is `matched`. */
+  /** Absolute document paths in reading order; empty whenever `ask` is non-null. */
   load: string[];
   reasoningModes: ReasoningModeActivation[];
   omittedRequiredTopics: string[];
   omittedTopics: string[];
   ask: string | null;
+  /** Non-null only when an explicit same-thread continuation verifiably inherited a prior intent. */
+  continuation: DocumentationRouteReport['continuation'];
 }
 
 const executionLoop = ['core', 'execution-loop.md'];
@@ -57,21 +59,24 @@ export function bootstrapRoute(
   runtime: Runtime,
   query: string[],
   intent?: DocumentationIntent,
+  options: { continueFrom?: DocumentationIntent } = {},
 ): BootstrapRouteSummary {
   assertNoHighConfidenceSecret(query, 'Bootstrap route query');
-  const report = routeDocumentation(
-    runtime.docsRoot,
-    query,
-    intent === undefined ? {} : { intent },
-  );
+  const report = routeDocumentation(runtime.docsRoot, query, {
+    ...(intent === undefined ? {} : { intent }),
+    ...(options.continueFrom === undefined ? {} : { continueFrom: options.continueFrom }),
+  });
+  const ask = askFor(report);
   return {
     status: report.status,
     intent: report.intent,
     primaryPlaybook: report.primaryPlaybook?.path ?? null,
-    load: loadOrder(runtime.docsRoot, report),
+    // A non-empty ask is a stop branch: never ship a load list that could be read as an act path.
+    load: ask === null ? loadOrder(runtime.docsRoot, report) : [],
     reasoningModes: report.reasoningModes,
     omittedRequiredTopics: report.omittedRequiredTopics.map(({ name }) => name),
     omittedTopics: report.omittedTopics.map(({ name }) => name),
-    ask: askFor(report),
+    ask,
+    continuation: report.continuation,
   };
 }

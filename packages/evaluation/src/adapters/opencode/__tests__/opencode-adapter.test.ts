@@ -4,10 +4,6 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import { temporaryDirectory } from '../../../__tests__/run-fixture.js';
 import {
-  CORE_MEMORY_SCENARIOS,
-  isCoreMemoryCase,
-} from '../../../memory/catalog/memory-core-scenarios.js';
-import {
   evaluationContractDigest,
   evaluationRegistry,
   hostAdapterDigest,
@@ -23,29 +19,29 @@ import {
 } from '../../registry.js';
 import { createOpenCodeAdapter } from '../opencode-adapter.js';
 import { probeOpenCodeCli } from '../opencode-probe.js';
-import {
-  completedCapture,
-  OPENCODE_SESSION,
-  opencodeEntry,
-  opencodeJsonl,
-} from './opencode-test-helpers.js';
+import { isOpenCodeSupportedCase } from '../opencode-support.js';
+import { completedCapture, OPENCODE_SESSION, opencodeJsonl } from './opencode-test-helpers.js';
 
-test('registry resolves opencode and the shared Core subset is explicit and memory-only', () => {
+test('registry resolves the full OpenCode adapter across every registry family', () => {
   assert.ok(registeredHostAdapters().includes('opencode'));
   const adapter = resolveHostAdapter('opencode');
   assert.equal(adapter.id, 'opencode');
   assert.equal(adapter.reasoningEffort, 'medium');
-  assert.equal(hostAdapterCaseSupport('opencode').mode, 'core');
+  assert.equal(hostAdapterCaseSupport('opencode').mode, 'full');
   const entries = evaluationRegistry();
-  const core = entries.filter(isCoreMemoryCase);
-  assert.equal(core.length, CORE_MEMORY_SCENARIOS.length * 2);
-  assert.ok(core.every((entry) => entry.family === 'memory'));
-  assert.ok(
-    entries.filter((entry) => entry.family !== 'memory').every((entry) => !isCoreMemoryCase(entry)),
+  assert.ok(entries.length > 0);
+  // Forced-compaction instrumentation is unavailable on the OpenCode run
+  // contract; that one behavior case stays explicitly unsupported while every
+  // other registry case is bound.
+  const unsupported = entries.filter((entry) => !isOpenCodeSupportedCase(entry));
+  assert.deepEqual(
+    unsupported.map((entry) => entry.id),
+    ['behavior:memory-autopilot-unprompted'],
   );
-  assert.equal(isCoreMemoryCase(opencodeEntry('handoff')), false);
-  assert.equal(isCoreMemoryCase(opencodeEntry('one-shot-request')), true);
-  assert.equal(isCoreMemoryCase(opencodeEntry('status-readonly', 1)), true);
+  assert.ok(entries.filter(isOpenCodeSupportedCase).length > 0);
+  for (const family of ['behavior', 'memory', 'reasoning']) {
+    assert.ok(entries.some((entry) => entry.family === family && isOpenCodeSupportedCase(entry)));
+  }
 });
 
 test('unsupported cases stay evaluator-inconclusive without any host call', async () => {
@@ -58,12 +54,15 @@ test('unsupported cases stay evaluator-inconclusive without any host call', asyn
     },
   });
   assert.deepEqual(await adapter.probe(), { available: true, version: 'mock 2.3.2' });
-  const behavior = evaluationRegistry().find((entry) => entry.family === 'behavior');
-  assert.ok(behavior);
+  const existing = evaluationRegistry().find(
+    (entry) => entry.id === 'behavior:memory-autopilot-unprompted',
+  );
+  assert.ok(existing);
+  const blocked = { ...existing, family: 'future-family' } as never;
   const result = await adapter.execute(
-    behavior,
+    blocked,
     {
-      scenarioId: behavior.id,
+      scenarioId: existing.id,
       attempt: 1,
       maxAttempts: 2,
       deadlineMs: Date.now() + 1000,

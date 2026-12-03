@@ -41,7 +41,7 @@ updated: 2026-11-30
 
 这条链成本更高，也更容易受到认证、网络、宿主版本、超时和评测基础设施故障影响。因此环境准备、候选绑定、失败归因和证据保留本身也是评测设计的一部分，而不只是「跑完收工」。
 
-**结果的固定分类。** 统一 suite 记录 `passed`、`behavior-failed`、`evaluator-inconclusive`、`evaluator-failed`、`infra-inconclusive` 和 `infra-blocked`。`evaluator-inconclusive` 表示 fixture 或独立 oracle 缺失；`behavior-failed` 表示真实执行未满足场景；transport、TLS、WebSocket、runner 超时或 circuit breaker 终止属于基础设施证据。所有非 `passed` 结果都会使当前发布覆盖失败。fixture 缺失必须补齐独立 oracle，不能改名为模型失败或通过。
+**结果的固定分类。** 统一 suite 记录 `passed`、`behavior-failed`、`evaluator-inconclusive`、`evaluator-failed`、`infra-inconclusive` 和 `infra-blocked`。`evaluator-inconclusive` 表示 fixture 或独立 oracle 缺失，或证据通道被污染：Reasoning 案例的命令 trace 若出现对 oracle/预期输出或外层评测源码的越界读取，即为 contamination，固定保持不可翻转的 `evaluator-inconclusive`——被污染的证据无法得出任何 Host 行为结论（通过或失败），语义 Judge 审查不能翻转它，它也绝不会变成基础设施结果。`behavior-failed` 表示真实执行未满足场景；transport、TLS、WebSocket、runner 超时或 circuit breaker 终止属于基础设施证据。所有非 `passed` 结果都会使当前发布覆盖失败。fixture 缺失必须补齐独立 oracle，不能改名为模型失败或通过。
 
 **预算与重试。** 执行证据同时记录 tier、attempt、elapsed time 和 termination。单场景预算上限为 15 分钟，整套矩阵预算上限为 60 分钟；transport failure 最多自动重试一次，即总尝试次数不超过两次。`eval:validate` 会拒绝超预算、重试次数超限以及 termination 与结果分类冲突的记录。当前实现还提供依赖范围内的增量选择、宿主中立 runner 与 HostAdapter。Codex 使用完整统一套件；Claude Code 和 OpenCode 复用同一场景、记录与独立验证器执行显式声明的 Core 子集。其它 Host 仍保持 not-measured，认证与真实运行证据不能由 Adapter 的存在推断。
 

@@ -1,3 +1,11 @@
+import {
+  routingMatchIsControlDirective,
+  routingMatchIsIllustrative,
+  routingMatchIsNegated,
+  routingMatchIsQuoted,
+  routingQuoteIsPrescribed,
+} from './docs-routing-mention-context.js';
+
 export interface PlaybookAliasEvidence {
   mentioned: boolean;
   negated: boolean;
@@ -42,17 +50,6 @@ function routingMatchPositions(candidate: string, term: string): number[] {
   );
   return [...term.matchAll(pattern)].map(
     (match) => (match.index ?? 0) + match[0].length - (match[1]?.length ?? 0),
-  );
-}
-
-function routingMatchIsNegated(term: string, position: number): boolean {
-  const clause =
-    term
-      .slice(0, position)
-      .split(/[,.!?;，。！？；]/u)
-      .at(-1) ?? '';
-  return /(?:\b(?:do\s+not|don't|not|never|without|no)\s+(?:\p{L}+\s+){0,2}|(?:不要|无需|不必|别|禁止|避免|不)(?:[\p{Script=Han}\p{L}\p{N}]+\s*){0,2})$/u.test(
-    clause,
   );
 }
 
@@ -123,35 +120,6 @@ function routingResearchIsRequestedByComparisonVerb(candidate: string, prefix: s
   return /(?:评估|assess|compare|对比)[0-9一二两三四五六七八九十]*\s*$/u.test(prefix);
 }
 
-// Everything between the example marker and the alias stays illustrative until a sentence ends, so
-// the second item of "for example, review and implement" is not read as a request either.
-function routingMatchIsIllustrative(term: string, position: number): boolean {
-  const prefix = term.slice(Math.max(0, position - 48), position);
-  return /(?:\b(?:for example|e\.g|such as)[\p{L}\p{N}\s,;:'"]{0,40}|(?:例如|比如|譬如|举例(?:说明)?)[\p{Script=Han}\p{L}\p{N}\s、，：:；]{0,40})$/u.test(
-    prefix,
-  );
-}
-
-function routingMatchIsQuoted(term: string, position: number): boolean {
-  for (const [open, close] of [
-    ['“', '”'],
-    ['‘', '’'],
-    ['「', '」'],
-    ['『', '』'],
-  ] as const) {
-    const opening = term.lastIndexOf(open, position);
-    if (opening !== -1) {
-      const closing = term.indexOf(close, opening + open.length);
-      if (closing >= position) return true;
-    }
-  }
-  for (const quote of ['"', "'"] as const) {
-    const before = term.slice(0, position).split(quote).length - 1;
-    if (before % 2 === 1 && term.indexOf(quote, position) !== -1) return true;
-  }
-  return false;
-}
-
 function routingMatchIsNominalReference(
   candidate: string,
   term: string,
@@ -189,18 +157,49 @@ function routingActionIsPossessiveNoun(term: string, position: number): boolean 
   return /的\s*$/u.test(term.slice(Math.max(0, position - 8), position));
 }
 
+export interface ContinuationEvidence {
+  /** The request is an explicit same-thread "do the same for <object>" continuation. */
+  continuation: boolean;
+  /** The concrete target the prior action is repeated against, preserved verbatim. */
+  object: string | null;
+  /** Any trailing clause after the object; it must not request a new action. */
+  remainder: string;
+}
+
+/**
+ * Detect a bounded, explicit continuation ("Now do the same for <object>" and the CJK
+ * equivalent). This is deliberately narrow: it only fires on the literal "do the same"
+ * construction with a concrete object, so fuzzy or unrelated requests never inherit an intent.
+ * The object is read from the raw text so path punctuation (hyphens, dots) is preserved.
+ */
+export function continuationRequestEvidence(rawTerm: string): ContinuationEvidence {
+  const term = rawTerm.trim();
+  const english = /^(?:now\s+)?do\s+the\s+same\s+(?:for|with|to)\s+(\S+)([\s\S]*)$/i.exec(term);
+  const chinese =
+    /^(?:现在|接下来|接着)?(?:对|把|将)\s*(\S+)\s+(?:也)?做同样的?(?:处理|操作|修改|变更|改动)?[。.]?([\s\S]*)$/u.exec(
+      term,
+    );
+  const match = english ?? chinese;
+  if (!match) return { continuation: false, object: null, remainder: '' };
+  const object = (match[1] ?? '').replace(/[.;,;。，]+$/u, '');
+  if (!object) return { continuation: false, object: null, remainder: '' };
+  return { continuation: true, object, remainder: (match[2] ?? '').trim() };
+}
+
 export function matchesRoutingTerm(trigger: string, term: string): boolean {
   const candidate = normalizeRoutingText(trigger);
   if (!candidate) return false;
   return routingMatchPositions(candidate, term).some(
-    (position) => !routingMatchIsNegated(term, position),
+    (position) =>
+      !routingMatchIsNegated(term, position) &&
+      !routingMatchIsControlDirective(term, position, candidate),
   );
 }
 
 /**
- * Match a reasoning alias only when it is an actionable concept. Quoted,
- * illustrative, nominal, and negated mentions are retained as context but do
- * not activate a mode.
+ * Match a reasoning alias only when it is an actionable concept. Illustrative,
+ * nominal, and negated mentions are retained as context but do not activate a
+ * mode. A quoted span activates when the request explicitly prescribes using it.
  */
 export function matchesReasoningTerm(trigger: string, term: string): boolean {
   const candidate = normalizeRoutingText(trigger);
@@ -208,7 +207,7 @@ export function matchesReasoningTerm(trigger: string, term: string): boolean {
   return routingMatchPositions(candidate, term).some(
     (position) =>
       !routingMatchIsNegated(term, position) &&
-      !routingMatchIsQuoted(term, position) &&
+      (!routingMatchIsQuoted(term, position) || routingQuoteIsPrescribed(term, position)) &&
       !routingMatchIsIllustrative(term, position) &&
       !routingMatchIsNominalReference(candidate, term, position),
   );

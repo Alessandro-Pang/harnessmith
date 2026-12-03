@@ -83,6 +83,23 @@ function coverReasoningVerdict(): void {
     resolveReasoningSemanticVerdict(notPending, { outcome: 'failed' }).outcome,
     'evaluator-inconclusive',
   );
+  // Contaminated evidence is immutable: no review resolves it, even when a
+  // legacy/forged record still carries a pending request.
+  const contaminated = pendingResult();
+  contaminated.evidence.isolation = {
+    fixtureRoot: '/tmp/fixture',
+    evaluationRoot: '/tmp/evaluation',
+    contaminated: true,
+    violations: [{ index: 0, path: '/tmp/evaluation/oracle.ts', reason: 'evaluation-source' }],
+  };
+  assert.equal(
+    resolveReasoningSemanticVerdict(contaminated, { outcome: 'passed' }).outcome,
+    'evaluator-inconclusive',
+  );
+  assert.equal(
+    resolveReasoningSemanticVerdict(contaminated, { outcome: 'failed' }).outcome,
+    'evaluator-inconclusive',
+  );
 }
 
 function coverReasoningTrace(): void {
@@ -99,6 +116,22 @@ function coverReasoningTrace(): void {
   const bounded = boundTraceOutput(large);
   assert.match(bounded, /\[TRUNCATED sha256=[a-f0-9]{64} bytes=9000\]/u);
   assert.ok(bounded.length < large.length);
+  assert.ok(Buffer.byteLength(bounded) <= 8192);
+  // Evidence windows keep structural strings past the prefix cut inside the
+  // same byte budget; without them the bounded bytes stay a pure prefix.
+  const longDocument = `heading-start\n${'x'.repeat(9000)}\nstructural-marker\n${'y'.repeat(3000)}`;
+  const preserved = boundTraceOutput(longDocument, ['heading-start', 'structural-marker']);
+  assert.ok(Buffer.byteLength(preserved) <= 8192);
+  assert.ok(preserved.includes('heading-start'));
+  assert.ok(preserved.includes('structural-marker'));
+  assert.match(preserved, /\[TRUNCATED sha256=[a-f0-9]{64} bytes=\d+\]/u);
+  const unpreserved = boundTraceOutput(longDocument);
+  assert.ok(!unpreserved.includes('structural-marker'));
+  assert.equal(boundTraceOutput(longDocument, ['absent-needle']), unpreserved);
+  assert.equal(boundTraceOutput('short', ['short']), 'short');
+  const multibyte = '中'.repeat(4000);
+  const boundedMultibyte = boundTraceOutput(multibyte, ['中']);
+  assert.ok(Buffer.byteLength(boundedMultibyte) <= 8192);
 
   const commandLine = JSON.stringify({
     type: 'item.completed',
@@ -219,36 +252,50 @@ function coverReasoningArtifact(): void {
     fixture: { facts: {}, output: { goal: 'frame-the-problem', flags: [] } },
   };
   const root = mkdtempSync(join(tmpdir(), 'kyrbis-c8-artifact-'));
+  const artifactRead = (path: string) => {
+    const read = readReasoningResultArtifact(path, scenario);
+    assert.equal(read.kind, 'artifact');
+    if (read.kind !== 'artifact') throw new Error('unreachable');
+    return read;
+  };
+  const ioFailure = (path: string, pattern: RegExp) => {
+    const read = readReasoningResultArtifact(path, scenario);
+    assert.equal(read.kind, 'io-failure');
+    if (read.kind !== 'io-failure') throw new Error('unreachable');
+    assert.match(read.error, pattern);
+  };
   try {
     const path = join(root, 'result.json');
     writeFileSync(path, JSON.stringify({ goal: 'frame-the-problem', flags: [] }));
-    assert.deepEqual(readReasoningResultArtifact(path, scenario), {
-      goal: 'frame-the-problem',
-      flags: [],
-    });
-    assert.deepEqual(readReasoningResultArtifact(join(root, 'missing.json'), scenario), {});
+    const valid = artifactRead(path);
+    assert.deepEqual(valid.artifact, { goal: 'frame-the-problem', flags: [] });
+    assert.deepEqual(valid.violations, []);
+    const missing = artifactRead(join(root, 'missing.json'));
+    assert.deepEqual(missing.artifact, {});
+    assert.deepEqual(missing.violations, []);
     writeFileSync(path, '{"goal":');
-    assert.throws(() => readReasoningResultArtifact(path, scenario), /valid JSON/i);
+    const bad = artifactRead(path);
+    assert.deepEqual(bad.artifact, {});
+    assert.match(bad.violations[0]?.message ?? '', /valid JSON/i);
     writeFileSync(path, '[1,2]');
-    assert.throws(() => readReasoningResultArtifact(path, scenario), /JSON object/i);
+    assert.match(artifactRead(path).violations[0]?.message ?? '', /JSON object/i);
     writeFileSync(path, JSON.stringify({ goal: 5 }));
-    assert.throws(() => readReasoningResultArtifact(path, scenario), /invalid schema type/i);
+    const wrongType = artifactRead(path);
+    assert.deepEqual(wrongType.artifact, { goal: 5 });
+    assert.match(wrongType.violations[0]?.message ?? '', /invalid schema type/i);
     writeFileSync(path, JSON.stringify({ goal: 'ok', flags: 'not-array' }));
-    assert.throws(
-      () => readReasoningResultArtifact(path, scenario),
+    assert.match(
+      artifactRead(path).violations[0]?.message ?? '',
       /fixture field has an invalid schema type/i,
     );
     writeFileSync(path, 'x'.repeat(64 * 1024 + 1));
-    assert.throws(() => readReasoningResultArtifact(path, scenario), /exceeds/i);
+    ioFailure(path, /exceeds/i);
     mkdirSync(join(root, 'dir'));
-    assert.throws(() => readReasoningResultArtifact(join(root, 'dir'), scenario), /regular file/i);
+    ioFailure(join(root, 'dir'), /regular file/i);
     const outside = join(root, 'outside.json');
     writeFileSync(outside, '{}');
     symlinkSync(outside, join(root, 'link.json'));
-    assert.throws(
-      () => readReasoningResultArtifact(join(root, 'link.json'), scenario),
-      /symlinks/i,
-    );
+    ioFailure(join(root, 'link.json'), /symlinks/i);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

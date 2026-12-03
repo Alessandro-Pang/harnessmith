@@ -43,6 +43,8 @@ test('status reports window, outcomes, reasons, kind/status, profile and Core re
       schemaVersion: 2,
       eventId: newCaptureEventId(),
       runId,
+      projectId: fixture.projectId,
+      namespace: 'project',
       at: '2026-11-29T00:00:00.000Z',
       outcome: 'discovered',
       reasonCode: 'explicit-cross-task-language',
@@ -52,6 +54,8 @@ test('status reports window, outcomes, reasons, kind/status, profile and Core re
       schemaVersion: 2,
       eventId: newCaptureEventId(),
       runId,
+      projectId: fixture.projectId,
+      namespace: 'project',
       at: '2026-11-29T00:00:01.000Z',
       outcome: 'skipped',
       reasonCode: 'one-shot',
@@ -61,6 +65,8 @@ test('status reports window, outcomes, reasons, kind/status, profile and Core re
       schemaVersion: 2,
       eventId: newCaptureEventId(),
       runId,
+      projectId: fixture.projectId,
+      namespace: 'project',
       at: '2026-11-29T00:00:02.000Z',
       outcome: 'failed',
       reasonCode: 'secret-detected',
@@ -175,6 +181,8 @@ test('status distinguishes uninitialized, occupied, legacy, recovery-required an
       schemaVersion: 2,
       eventId: newCaptureEventId(),
       runId: newCaptureRunId(),
+      projectId: fixture.projectId,
+      namespace: 'project',
       at: '2026-11-29T00:00:00.000Z',
       outcome: 'failed',
       reasonCode: 'storage-inconsistent',
@@ -196,5 +204,6 @@ test('memory status CLI emits the bounded JSON report', () => {
   assert.deepEqual(report.profileCapacity, { used: 0, limit: 32 });
   const commandIo = capturedIo();
   const direct = memoryStatusCommand(runtime, 'global', commandIo, { json: true });
+  assert.ok(typeof direct !== 'number');
   assert.equal(direct.storageState, 'managed');
 });

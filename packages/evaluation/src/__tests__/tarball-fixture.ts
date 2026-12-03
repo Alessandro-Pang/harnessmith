@@ -15,13 +15,27 @@ function octal(header: Buffer, offset: number, length: number, value: number): v
   header.write(encoded, offset, length, 'ascii');
 }
 
+/** Split a long path into the ustar prefix/name fields (POSIX tar layout). */
+function ustarPath(path: string): { name: string; prefix: string } {
+  if (Buffer.byteLength(path) <= 100) return { name: path, prefix: '' };
+  for (let index = Math.min(155, path.length - 1); index > 0; index -= 1) {
+    if (path[index] !== '/') continue;
+    const prefix = path.slice(0, index);
+    const name = path.slice(index + 1);
+    if (Buffer.byteLength(name) <= 100 && Buffer.byteLength(prefix) <= 155) {
+      return { name, prefix };
+    }
+  }
+  throw new Error(`Fixture tar path is too long: ${path}`);
+}
+
 function tarHeader(path: string, size: number, type = '0', linkpath?: string): Buffer {
-  if (Buffer.byteLength(path) > 100) throw new Error(`Fixture tar path is too long: ${path}`);
+  const { name, prefix } = ustarPath(path);
   if (linkpath && Buffer.byteLength(linkpath) > 100) {
     throw new Error(`Fixture tar link path is too long: ${linkpath}`);
   }
   const header = Buffer.alloc(512);
-  header.write(path, 0, 100, 'utf8');
+  header.write(name, 0, 100, 'utf8');
   octal(header, 100, 8, 0o644);
   octal(header, 108, 8, 0);
   octal(header, 116, 8, 0);
@@ -32,6 +46,7 @@ function tarHeader(path: string, size: number, type = '0', linkpath?: string): B
   if (linkpath) header.write(linkpath, 157, 100, 'utf8');
   header.write('ustar\0', 257, 6, 'ascii');
   header.write('00', 263, 2, 'ascii');
+  if (prefix) header.write(prefix, 345, 155, 'utf8');
   const checksum = header.reduce((sum, byte) => sum + byte, 0);
   header.write(checksum.toString(8).padStart(6, '0'), 148, 6, 'ascii');
   header[154] = 0;

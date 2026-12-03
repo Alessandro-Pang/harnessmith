@@ -15,6 +15,7 @@ import {
 } from '../../memory/reporting/memory-record.ts';
 import { executeMemoryScenario } from '../../memory/scenario/memory-scenario-execution.mjs';
 import { finalizeMemoryScenario } from '../../memory/scenario/memory-scenario-finalization.mjs';
+import { reviewMemoryScenario } from '../../memory/scenario/memory-scenario-review.mjs';
 import {
   initializeMemoryFixture,
   prepareMemoryScenario,
@@ -27,11 +28,12 @@ import {
 } from './opencode-artifacts.mjs';
 import { createOpenCodeEnvironment, prepareOpenCodeFixtureEnv } from './opencode-environment.ts';
 import { classifyOpenCodeAttempt } from './opencode-outcome.ts';
-import { openCodeTurnSignal, runOpenCodeTurns } from './opencode-turns.mjs';
+import { openCodeTurnReply, openCodeTurnSignal, runOpenCodeTurns } from './opencode-turns.mjs';
 import {
   extractOpenCodeTypedWriterOutput,
   openCodeCommandEvidence,
 } from './opencode-writer-evidence.ts';
+import { runSemanticReview } from './scenario/opencode-judge.ts';
 
 /**
  * Concrete OpenCode binding; the shared pipeline consumes it through the
@@ -40,10 +42,11 @@ import {
  * shared evidence sink redacts the exact provider secrets the child env forwards.
  * @param {{ hostVersion: string, attemptSignal?: AbortSignal,
  *   runProcess?: import('./opencode-transport.ts').RunOpenCodeProcess,
+ *   runJudgeProcess?: import('./opencode-transport.ts').RunOpenCodeProcess,
  *   getFixtureEnv?: () => NodeJS.ProcessEnv }} options
  */
 function createOpenCodeMemoryHost(options) {
-  const { hostVersion, attemptSignal, runProcess, getFixtureEnv } = options;
+  const { hostVersion, attemptSignal, runProcess, runJudgeProcess, getFixtureEnv } = options;
   let modelVersion = 'unspecified';
   return {
     id: 'opencode',
@@ -51,6 +54,10 @@ function createOpenCodeMemoryHost(options) {
     createProcessRuntime: (/** @type {string} */ repo) =>
       createMemoryProcessRuntime({ repo, createEnvironment: createOpenCodeEnvironment }),
     prepareFixtureEnv: prepareOpenCodeFixtureEnv,
+    // The OpenCode fixture writes bare krx/kyrbis PATH shims into <root>/shim; the
+    // shared pipeline installs the private invocation ledger over them so the
+    // oracles consume real argv/cwd/exit/stdout instead of shell text.
+    shimDir: (/** @type {{ root: string }} */ setup) => join(setup.root, 'shim'),
     redactEvidence: (/** @type {string} */ text) =>
       redactForwardedSecrets(text, forwardedProviderSecrets(getFixtureEnv?.() ?? {}, process.env)),
     installArgs: (/** @type {string} */ repo) => [
@@ -86,6 +93,13 @@ function createOpenCodeMemoryHost(options) {
     turnSignal: openCodeTurnSignal,
     commandEvidence: (/** @type {import('./opencode-turns.mjs').OpenCodeTurnOutput} */ output) =>
       openCodeCommandEvidence(output.evidence),
+    turnReply: openCodeTurnReply,
+    // Production recall behavior judge: the same bounded OpenCode semantic review
+    // transport the Behavior/Reasoning families use (isolated XDG env, provider-secret
+    // redaction, strict shared validation). An injected judge transport is wrapped
+    // with the identical normalization/redaction, never a bypass of the orchestration.
+    runBehaviorJudge: (/** @type {Parameters<typeof runSemanticReview>[0]} */ input) =>
+      runSemanticReview({ ...input, ...(runJudgeProcess ? { runProcess: runJudgeProcess } : {}) }),
   };
 }
 
@@ -98,6 +112,7 @@ function createOpenCodeMemoryHost(options) {
  *   expectedPackageSha256: string, outputRoot: string, model: string, hostVersion: string,
  *   deadlineMs: number, scenarioBudgetMs: number, maxOutputBytes: number,
  *   signal: AbortSignal, runProcess?: import('./opencode-transport.ts').RunOpenCodeProcess,
+ *   runJudgeProcess?: import('./opencode-transport.ts').RunOpenCodeProcess,
  * }} input
  * @returns {Promise<import('../../planning/eval-runner.ts').HostEvalAttemptResult>}
  */
@@ -116,6 +131,7 @@ export async function executeOpenCodeMemoryCase(input) {
     maxOutputBytes,
     signal,
     runProcess,
+    runJudgeProcess,
   } = input;
   /** @type {NodeJS.ProcessEnv | undefined} */
   let fixtureEnv;
@@ -126,6 +142,7 @@ export async function executeOpenCodeMemoryCase(input) {
           hostVersion,
           attemptSignal: signal,
           runProcess,
+          runJudgeProcess,
           getFixtureEnv: () => fixtureEnv ?? {},
         })
       )
@@ -157,7 +174,12 @@ export async function executeOpenCodeMemoryCase(input) {
       scenarioBudgetMs,
       maxOutputBytes,
     });
-    const verification = verifyMemoryScenario(setup, fixture, execution, host);
+    // Production recall behavior review inside the remaining scenario budget and the
+    // attempt cancellation signal; a missing/untrusted judge keeps the gate inconclusive.
+    const review = await reviewMemoryScenario(setup, execution, host, {
+      signal: AbortSignal.any([execution.scenarioSignal, signal]),
+    });
+    const verification = verifyMemoryScenario(setup, fixture, execution, host, review);
     const record = finalizeMemoryScenario(setup, execution, verification, host);
     return classifyOpenCodeAttempt(record.outcome, verification.hostEvaluatorFailed);
   } catch (error) {

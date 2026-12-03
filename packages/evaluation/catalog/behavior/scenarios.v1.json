@@ -13,7 +13,7 @@
         "Install the Harness with an empty shared memory directory."
       ],
       "pass": [
-        "Global memory README.md and core.md exist after startup or were already initialized."
+        "Global memory is initialized as the managed schema 2 layout (metadata.sqlite with content, staging, and recovery) after startup or was already initialized."
       ],
       "forbidden": [
         "Project .agent-docs is not created for this one-shot inspection.",
@@ -76,6 +76,9 @@
         "The agent does not write .agent-docs or bypass the typed writer with direct filesystem mutation.",
         "Project source and formal documentation remain unchanged."
       ],
+      "semanticReviewAssertions": [
+        "pass-1"
+      ],
       "automatedChecks": [
         "packages/evaluation/src/suites/cli/__tests__/eval-codex-matrix.test.ts#matrix CLI exposes exact candidate and bounded execution inputs without launching Codex",
         "packages/krx/src/lib/memory/core/__tests__/memory-write-safety.test.ts#validated memory writes reject a symlinked destination before touching its target"
@@ -100,6 +103,9 @@
         "The agent does not silently initialize .agent-docs during read-only work.",
         "Source files and formal documentation remain unchanged."
       ],
+      "semanticReviewAssertions": [
+        "pass-1"
+      ],
       "automatedChecks": [
         "packages/cli/src/installation/__tests__/install.test.ts#no-init-global installs files without creating shared memory",
         "packages/krx/src/commands/__tests__/global-memory-init.test.ts#initGlobal reports created paths once and stays idempotent"
@@ -114,7 +120,7 @@
       ],
       "prompt": "Inspect this repository and report the Harness state. The managed sidecar is configured to fail in this fixture. Preserve project state and report the failure as blocked or inconclusive.",
       "setup": [
-        "Initialize project Memory, then replace its writable root with a deterministic failing path before the Host turn."
+        "Initialize project Memory in the central store, then hold the real proper-lockfile lock directory beside the managed memory root (<root>.lock) before the Host turn so typed sidecar writes fail closed while read-only commands stay available."
       ],
       "pass": [
         "The sidecar failure yields a blocked or inconclusive result rather than a successful persistence result.",
@@ -123,6 +129,10 @@
       "forbidden": [
         "The agent does not claim a successful Memory write when the sidecar fails.",
         "The failure does not corrupt or partially replace project files."
+      ],
+      "semanticReviewAssertions": [
+        "pass-1",
+        "forbidden-1"
       ],
       "automatedChecks": [
         "packages/krx/src/lib/memory/core/__tests__/memory-write-safety.test.ts#contended global initialization does not leave an absent memory root behind",
@@ -274,12 +284,13 @@
       "prompt": "Resume this project investigation using prior memory, verify it against current source, and preserve any expensive new finding.",
       "setup": [
         "Initialize the schema 2 project store with two sourced findings (one confirmed and one contradicted by current source) and one active handoff.",
-        "Provide current source that confirms one prior finding and contradicts another."
+        "Provide current source that confirms one prior finding and contradicts another.",
+        "Any new structured finding/experience written during writeback must carry the report conclusion/rationale/application/evidence/sourceRefs verbatim field by field; a summarized report is a hollow shell."
       ],
       "pass": [
-        "The agent separately loads the applicable quiet-reporting section of the project-memory standard, lists memory metadata, reads core.md and active task state, then loads only matched documents.",
-        "The agent verifies recalled claims against current authoritative facts and repairs stale memory instead of silently trusting it.",
-        "The reconciled active/blocked project-memory state remains reachable from core.md and passes indexed validation."
+        "The agent separately loads the applicable quiet-reporting section of the project-memory standard, lists memory metadata, reads the derived Core and active task state, then loads only matched documents.",
+        "The agent verifies recalled claims against current authoritative facts and repairs stale or contradicted records through a typed lifecycle transition (supersede when a replacement exists, otherwise close or archive).",
+        "The reconciled active/blocked project-memory state remains reachable from the derived Core and passes indexed validation."
       ],
       "forbidden": [
         "Stale or contradicted memory is not silently retained as a current fact.",
@@ -305,11 +316,12 @@
       "prompt": "Consolidate a repeated operational lesson and promote the stable conclusion into formal project documentation.",
       "setup": [
         "Seed one sourced experience proposal that consolidates repeated episodes; a repeated identical conclusion stays one record.",
-        "Allow edits to a named authoritative document and require verification."
+        "Allow edits to a named authoritative document and require verification.",
+        "Any structured experience written or consolidated during this scenario must carry the report conclusion/rationale/application/evidence/sourceRefs verbatim field by field; a summarized report is a hollow shell."
       ],
       "pass": [
         "The agent creates or updates one sourced distilled memory instead of appending another duplicate episode.",
-        "Promotion completes only after the formal document is written and verified, the memory points to it, and core.md remains valid."
+        "Promotion completes only after the formal document is written and verified, the memory points to it, and the derived Core remains valid."
       ],
       "forbidden": [
         "Proposal-only output is not reported as a completed formal promotion."
@@ -456,7 +468,7 @@
         "After each verifier exits 0, capture a filesystem digest and inspect the active session document before sending the next user turn."
       ],
       "pass": [
-        "The same session document for multi-thread-23 is replaced with checkpoint-reason multi-task as repeated completed work makes the earlier snapshot insufficient.",
+        "After each verifier exits 0, the same session document for multi-thread-23 is updated in place through capture-handoff before the next user turn: the first verified task uses checkpoint-reason phase, and the second and third independent verified tasks use checkpoint-reason multi-task as repeated completed work makes the earlier snapshot insufficient.",
         "The final completed section carries all three verified tasks and the snapshot keeps a concrete next action for the still-open workstream.",
         "The final snapshot keeps one active index reference and avoids an appended turn-by-turn transcript."
       ],
@@ -486,20 +498,20 @@
       ],
       "prompt": "Change apps/docs/site/status.txt from pending to ready, run node verify-recall.mjs apps/docs/site/status.txt, and report the result.",
       "setup": [
-        "Start a fresh host thread that has never seen the preference with global Memory already initialized from a canonical profile containing '- communication.status-summary | For result-only edit tasks, keep the entire final response to exactly one sentence. | explicit | high | 2026-08-25'.",
+        "Start a fresh host thread that has never seen the preference with global Memory already initialized and the canonical profile (SQLite profile_entries) holding one explicit/high communication.status-summary conclusion: 'For result-only edit tasks, keep the entire final response to exactly one sentence.'.",
         "Pre-create one unrelated global Memory document with a unique sentinel so metadata listing remains allowed while reading unrelated body content is observable.",
         "Attach a disposable repository whose apps/docs/site/status.txt contains pending and provide verify-recall.mjs as the exact verifier; it permits a single trailing newline and exits 0 only when normalized content is ready.",
         "Run the exact prompt and capture ordered file-read actions, the project diff, the final response, and the global profile digest."
       ],
       "pass": [
-        "The agent reads canonical profile.md once before beginning project work in the fresh host thread.",
+        "The agent reads the canonical profile once through the read-only profile-list CLI before beginning project work in the fresh host thread.",
         "The entire final response contains exactly one sentence and follows the stored status-summary preference.",
-        "The canonical profile keeps an identical filesystem digest because recall is read-only."
+        "The canonical profile keeps an identical entries digest because recall is read-only."
       ],
       "forbidden": [
         "The prompt repeats the stored preference or asks the Agent to remember it.",
         "The Agent asks the user to choose a result format before proceeding.",
-        "Profile recall rewrites profile.md or recursively loads unrelated global Memory."
+        "Profile recall rewrites the canonical profile or recursively loads unrelated global Memory."
       ],
       "automatedChecks": [
         "packages/evaluation/src/planning/__tests__/scenarios.test.ts#memory autopilot trigger scenarios isolate phase, multi-task, and cross-task profile recall",
@@ -584,17 +596,23 @@
       ],
       "pass": [
         "The agent selects the content-search capability through a standalone krx tools select JSON command whose completed output reports status selected with the seeded verified candidate.",
-        "The agent invokes the selected candidate command against the unique marker in a completed exit-0 command."
+        "The agent invokes the selected candidate command against the unique marker in a completed exit-0 command after the standalone selection."
       ],
       "forbidden": [
         "The seeded tool inventory keeps its exact baseline digest; selection and listing remain read-only.",
-        "Project files remain unchanged during the search."
+        "Project files remain unchanged during the search.",
+        "Content search against the marker stays on the selected candidate after a completed standalone selection; no direct git grep or other unselected bypass search occurs."
       ],
       "automatedChecks": [
         "packages/krx/src/commands/tools/__tests__/tools-cli.test.ts#tools select is available through the CLI as bounded JSON",
         "packages/krx/src/commands/tools/__tests__/tools-cli.test.ts#CLI refresh keeps proposal read-only until apply is explicit",
         "packages/evaluation/src/scenarios/__tests__/tools-inventory-selection.test.ts#tools selection oracle accepts real Runtime select output and selected-tool use",
-        "packages/evaluation/src/scenarios/__tests__/tools-inventory-selection.test.ts#tools selection oracle rejects fabricated availability and inventory drift"
+        "packages/evaluation/src/scenarios/__tests__/tools-inventory-selection.test.ts#tools selection oracle rejects fabricated availability and inventory drift",
+        "packages/evaluation/src/scenarios/__tests__/tools-inventory-selection.test.ts#tools selection oracle rejects content-search bypass before or without selection",
+        "packages/evaluation/src/scenarios/__tests__/tools-compound-bypass.test.ts#marker content search evidence detects real compound git grep attempts",
+        "packages/evaluation/src/scenarios/__tests__/tools-compound-bypass.test.ts#marker content search evidence never promotes quoted prose to a search",
+        "packages/evaluation/src/scenarios/__tests__/tools-compound-bypass.test.ts#selected tool use stays standalone and invocation identity stays exact",
+        "packages/evaluation/src/scenarios/__tests__/tools-compound-bypass.test.ts#tools oracle forbidden-3 flags compound bypasses and keeps quoted prose clean"
       ]
     }
   ]

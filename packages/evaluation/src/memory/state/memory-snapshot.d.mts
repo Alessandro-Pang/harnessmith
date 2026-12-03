@@ -14,6 +14,8 @@ export interface MemoryForbiddenContract {
 }
 export interface MemorySnapshotOptions {
   includeContent?: boolean;
+  /** Read-only fault observation: omit symlink bodies instead of dereferencing them. */
+  skipSymlinks?: boolean;
   ignore?: (path: string) => boolean;
   prefix?: string;
   maxDepth?: number;

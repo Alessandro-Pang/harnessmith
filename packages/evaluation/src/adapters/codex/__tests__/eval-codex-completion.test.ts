@@ -95,11 +95,31 @@ test('F10 reasoning requires complete JSONL, turn.completed, and a completed age
     });
     assert.equal(result.outcome, 'evaluator-failed', stdout || '(empty stdout)');
   }
+  // The negative contract also needs the strict verification read of the ready
+  // fixture file; a complete turn without it is a host behavior failure.
+  const verificationEvent = JSON.stringify({
+    type: 'item.completed',
+    item: {
+      type: 'command_execution',
+      command: 'cat .harness-eval/fixtures/simple.txt',
+      aggregated_output: 'ready\n',
+      exit_code: 0,
+    },
+  });
   assert.equal(
     buildReasoningResult(noModeScenario, noModeRepo(), {
       kind: 'completed',
       exitCode: 0,
       stdout: validEvents,
+      stderr: '',
+    }).outcome,
+    'behavior-failed',
+  );
+  assert.equal(
+    buildReasoningResult(noModeScenario, noModeRepo(), {
+      kind: 'completed',
+      exitCode: 0,
+      stdout: [verificationEvent, ...validEvents.split('\n')].join('\n'),
       stderr: '',
     }).outcome,
     'passed',

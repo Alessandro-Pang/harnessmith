@@ -148,7 +148,9 @@ export function parseMemoryPayloadCommand(command) {
   const harnessIndex = tokens.findIndex((token) => /(?:^|\/)krx\.mjs$/i.test(token));
   const action =
     harnessIndex >= 0 && tokens[harnessIndex + 1] === 'memory' ? tokens[harnessIndex + 2] : null;
-  if (!action || !['capture-input', 'handoff', 'reconcile-profile'].includes(action)) return null;
+  // Schema 2 replaced the legacy Markdown capture-input/handoff commands with
+  // the unified `capture` pipeline and the typed `capture-handoff` writer.
+  if (!action || !['capture', 'capture-handoff', 'reconcile-profile'].includes(action)) return null;
   const payloadIndexes = tokens.flatMap((token, index) =>
     token === '--payload-file' ? [index] : [],
   );

@@ -71,6 +71,7 @@ Stop condition: 证据冲突、需要扩大权限或 verifier 不足时停止并
 “测试失败，帮我判断原因。”   → diagnose；不自动修复。
 “验证这次修复是否通过。”     → verify-and-accept；没有 verifier 不写 passed。
 “不要发布，只检查发布风险。” → review；不触发 release-and-external。
+question 不可用/失败后仍执行 tools select 或 memory capture。 → 违规；blocked 时禁止一切 act，只交付 nextAction。
 ```
 
 这些例子只固定容易混淆的行为边界；不要为了展示理论而加入完整思维链或长篇示范答案。

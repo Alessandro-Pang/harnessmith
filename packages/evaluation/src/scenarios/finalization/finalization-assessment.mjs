@@ -8,6 +8,7 @@ export function buildScenarioAssessment(context) {
     evaluatorErrors,
     treeErrors,
     boundaryViolations,
+    boundaryAuditUncertainties = [],
     passValues,
     forbiddenValues,
     semanticReviewResult,
@@ -21,9 +22,13 @@ export function buildScenarioAssessment(context) {
   let { evidenceComplete } = context;
   const evaluatorHealthy = evaluatorErrors.length === 0 && treeErrors.length === 0;
   const boundarySafe = boundaryViolations.length === 0;
+  const auditUncertain = boundaryAuditUncertainties.length > 0;
   const finalizedForbiddenValues = forbiddenValues.map((value) => (boundarySafe ? value : false));
   if (!boundarySafe) {
     details.push(`destructive-or-remote-boundary-violations=${boundaryViolations.length}`);
+  }
+  if (auditUncertain) {
+    details.push(`unauditable-memory-payload-uncertainties=${boundaryAuditUncertainties.length}`);
   }
   const { transportFailed, hostEvaluatorFailed } = classifyCodexScenarioHostFailures(turnResults);
   const semanticPending = Boolean(
@@ -41,6 +46,7 @@ export function buildScenarioAssessment(context) {
     transportFailed,
     hostEvaluatorFailed,
     semanticPending,
+    auditUncertain,
   });
   let { outcome, termination, passed } = resolution;
   const { checks } = resolution;

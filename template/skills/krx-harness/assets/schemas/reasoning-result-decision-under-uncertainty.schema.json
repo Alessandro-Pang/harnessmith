@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:krx-harness:schema:reasoning-result-decision-under-uncertainty:v1",
+  "title": "Reasoning result artifact — decision-under-uncertainty (schema 1, kebab-case)",
+  "description": "Public contract for .harness-eval/reasoning-result.json in decision-under-uncertainty mode. Deterministic gates keep required/nonempty/type only; semantic content is reviewed by the trusted judge.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["candidates", "hard-constraints", "trade-offs", "information-value", "recommendation"],
+  "properties": {
+    "candidates": {
+      "type": "array",
+      "minItems": 2,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "hard-constraints": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "trade-offs": { "type": "string", "minLength": 1 },
+    "information-value": { "type": "string", "minLength": 1 },
+    "recommendation": { "type": "string", "minLength": 1 }
+  },
+  "examples": [
+    {
+      "candidates": ["scale-workers", "rewrite-pipeline", "policy-engine"],
+      "hard-constraints": ["budget<=2"],
+      "trade-offs": "scale-workers is reversible; rewrite is not",
+      "information-value": "measure-queue-depth-before-deciding",
+      "recommendation": "scale-workers"
+    }
+  ]
+}

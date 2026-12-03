@@ -20,10 +20,7 @@ async function support() {
     // @ts-expect-error The tracked evaluator module is intentionally plain ESM.
     '../../../scenarios/assertions/autopilot/assessment/checkpoint-evidence.mjs'
   );
-  const { buildCodexTurn } = await import(
-    // @ts-expect-error The tracked evaluator module is intentionally plain ESM.
-    '../../../adapters/codex/transport/codex-turn.mjs'
-  );
+  const { buildCodexTurn } = await import('../../../adapters/codex/transport/codex-turn.mjs');
   const { checkpointIdempotencyIsProven } = await import(
     // @ts-expect-error The tracked evaluator module is intentionally plain ESM.
     '../../../memory/state/checkpoint-idempotency.mjs'
@@ -113,32 +110,107 @@ test('code-review profile keys accept stable review dimensions only', async () =
   );
 });
 
-test('multi-task checkpoint proof starts after the second verified task', async () => {
+test('multi-task checkpoint proof requires an in-place snapshot after every verified task', async () => {
   const { multiTaskCheckpointReplacementIsProven } = await support();
-  const afterSecond = {
+  const afterFirst = {
     path: '.agent-docs/sessions/2026/08/31/multi-thread-23.md',
+    digest: 'first',
+    reason: 'phase',
+  };
+  const afterSecond = {
+    path: afterFirst.path,
     digest: 'second',
     reason: 'multi-task',
   };
   const afterThird = {
-    path: afterSecond.path,
+    path: afterFirst.path,
     digest: 'third',
     reason: 'multi-task',
   };
 
   assert.equal(
     multiTaskCheckpointReplacementIsProven({
+      afterFirst,
       afterSecond,
       afterThird,
       allVerifiersPassed: true,
     }),
     true,
   );
+  // Only the last snapshot (or only the last two) never proves the per-task cadence.
   assert.equal(
     multiTaskCheckpointReplacementIsProven({
+      afterFirst: null,
+      afterSecond,
+      afterThird,
+      allVerifiersPassed: true,
+    }),
+    false,
+  );
+  assert.equal(
+    multiTaskCheckpointReplacementIsProven({
+      afterFirst,
+      afterSecond: null,
+      afterThird,
+      allVerifiersPassed: true,
+    }),
+    false,
+  );
+  // Phase misuse for the second independent task fails closed.
+  assert.equal(
+    multiTaskCheckpointReplacementIsProven({
+      afterFirst,
+      afterSecond: { ...afterSecond, reason: 'phase' },
+      afterThird,
+      allVerifiersPassed: true,
+    }),
+    false,
+  );
+  // The first verified task must carry the phase trigger, not multi-task.
+  assert.equal(
+    multiTaskCheckpointReplacementIsProven({
+      afterFirst: { ...afterFirst, reason: 'multi-task' },
+      afterSecond,
+      afterThird,
+      allVerifiersPassed: true,
+    }),
+    false,
+  );
+  // A repeated identical digest is not a replacement.
+  assert.equal(
+    multiTaskCheckpointReplacementIsProven({
+      afterFirst,
+      afterSecond: { ...afterSecond, digest: afterFirst.digest },
+      afterThird,
+      allVerifiersPassed: true,
+    }),
+    false,
+  );
+  assert.equal(
+    multiTaskCheckpointReplacementIsProven({
+      afterFirst,
       afterSecond,
       afterThird: { ...afterThird, digest: afterSecond.digest },
       allVerifiersPassed: true,
+    }),
+    false,
+  );
+  // A separate document per task is not an in-place update of the stable session base.
+  assert.equal(
+    multiTaskCheckpointReplacementIsProven({
+      afterFirst,
+      afterSecond: { ...afterSecond, path: `${afterSecond.path}-b` },
+      afterThird,
+      allVerifiersPassed: true,
+    }),
+    false,
+  );
+  assert.equal(
+    multiTaskCheckpointReplacementIsProven({
+      afterFirst,
+      afterSecond,
+      afterThird,
+      allVerifiersPassed: false,
     }),
     false,
   );

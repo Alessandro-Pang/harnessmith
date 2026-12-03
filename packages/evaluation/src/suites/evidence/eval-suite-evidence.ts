@@ -94,6 +94,10 @@ export function bindCaseEvidence(
 ): SuiteCaseResult {
   if (result.attempts === 0) return result;
   const directory = attemptDirectory(root, entry, result.attempts);
+  // A declared inconclusive case without a Host attempt (for example,
+  // unavailable forced-compaction instrumentation) intentionally has no run
+  // record. Existing pending-judge evidence must still be rebound and scored.
+  if (result.outcome === 'evaluator-inconclusive' && !existsSync(directory)) return result;
   try {
     if (!existsSync(directory)) throw new Error('case evidence directory is missing');
     const records = recordPaths(directory);

@@ -75,3 +75,7 @@ Judge/保留集/Rubric 一致、可选模型/参数匹配，并且提供的 verd
   在运行时执行同一校准检查。未通过时 Judge 只能 advisory，断言保持未判定或
   `evaluator-inconclusive`，不能据此通过。Reasoning 的 `semantic-review.json` 还由共享
   Scorer 重新绑定到 pending assertion 与摘要，避免只写 `semanticReview: passed`。
+- Reasoning 隔离污染（contamination）案例不进入 Judge：命令 trace 出现越界读取时，
+  证据通道已被污染，案例固定为不可翻转的 `evaluator-inconclusive`（不是 Host
+  `behavior-failed`，也不是 infra）。共享 resolver 与独立 Scorer 都拒绝任何审查结论
+  改写它；Scorer 按同一 trace 字节重算污染标记，伪造 clean 标记 fail closed。
