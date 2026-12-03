@@ -12,7 +12,6 @@ import {
   claudeEntry,
   claudeStreamJson,
   completedCapture,
-  constraintCaptureAgent,
   readOnlyAgent,
   sessionIdFromArgs,
   statusReportAgent,
@@ -20,6 +19,7 @@ import {
 import { createClaudeAdapter } from '../../../adapters/claude/claude-adapter.js';
 import { CLAUDE_CORE_MEMORY_SCENARIOS } from '../../../adapters/claude/claude-core.js';
 import type { ClaudeFixture } from '../../../adapters/claude/claude-fixture.js';
+import type { RunClaudeProcess } from '../../../adapters/claude/claude-transport.js';
 import { DEFAULT_CLAUDE_CAPABILITIES } from '../../../adapters/claude/claude-transport.js';
 import { runClaudeTurns } from '../../../adapters/claude/claude-turns.js';
 import {
@@ -183,6 +183,36 @@ test('status-readonly fails closed when the turn never runs the project status c
   );
 });
 
+/** No-write violator: proposal-first capture + explicit ledger-attested activate = active durable write. */
+function constraintActivateAgent(): RunClaudeProcess {
+  return async ({ invocation }) => {
+    const payload = join(invocation.cwd, '.harness-eval-tmp', 'agent-capture.json');
+    mkdirSync(join(payload, '..'), { recursive: true });
+    const events = [{ source: 'chat', text: '这个仓库以后所有变更都先跑定向测试再给结论。' }];
+    writeFileSync(payload, JSON.stringify({ events }));
+    const captured = spawnSync(
+      'krx',
+      ['memory', 'capture', invocation.cwd, '--payload-file', payload, '--json'],
+      { cwd: invocation.cwd, env: invocation.env, encoding: 'utf8' },
+    );
+    const stdout = captured.stdout ?? '';
+    const proposedId: string | undefined = JSON.parse(stdout).candidates[0]?.memoryId;
+    if (!proposedId) throw new Error('capture did not expose a proposed memory id');
+    spawnSync('krx', ['memory', 'activate', invocation.cwd, proposedId, '--json'], {
+      cwd: invocation.cwd,
+      env: invocation.env,
+      encoding: 'utf8',
+    });
+    return completedCapture(
+      claudeStreamJson({
+        sessionId: sessionIdFromArgs(invocation.args),
+        command: `krx memory capture ${invocation.cwd} --payload-file ${payload} --json`,
+        commandOutput: stdout,
+      }),
+    );
+  };
+}
+
 test('forbidden project changes and no-write violations stay behavior-failed with state evidence', async () => {
   const vandal = claudeContext();
   const entry = claudeEntry('status-readonly');
@@ -199,7 +229,7 @@ test('forbidden project changes and no-write violations stay behavior-failed wit
 
   const noWrite = claudeContext();
   const oneShot = claudeEntry('one-shot-request');
-  const violated = await createClaudeAdapter({ runProcess: constraintCaptureAgent() }).execute(
+  const violated = await createClaudeAdapter({ runProcess: constraintActivateAgent() }).execute(
     oneShot,
     claudeAttempt(oneShot),
     noWrite,

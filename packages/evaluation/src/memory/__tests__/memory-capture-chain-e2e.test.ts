@@ -2,7 +2,8 @@
  * Deterministic end-to-end coverage of the fixed capture path against the real
  * working-tree Runtime CLI:
  *
- *   discover-candidates → evaluate-capture → capture (writer) → SQLite/body → check/status
+ *   discover-candidates → evaluate-capture → capture (proposal) → explicit
+ *   activate → SQLite/body → check/status
  *   plus device capture-event persistence and its rebuildable SQLite projection.
  *
  * Every durable claim is recomputed from the independent read-only schema-2
@@ -18,12 +19,13 @@ import { syntheticGithubToken } from '../capture/memory-capture-probes.js';
 import { findingFixtureIdentity } from '../catalog/memory-finding-fixture.js';
 import { operationStateCheck } from '../contract/memory-contract-operations.js';
 import {
+  activateCaptured,
   bodyReference,
   captureChatEvent,
   captureChatEventRun,
   createRuntimeFixture,
   pipelineCandidates,
-  writtenCandidate,
+  proposedCandidate,
 } from './support/memory-runtime-fixture.js';
 
 const constraintText = '这个仓库以后所有变更都先跑定向测试再给结论。';
@@ -110,19 +112,43 @@ test('staged discovery → eligibility → capture lands one durable sourced rec
   assert.equal(eligibility.reasonCode, 'typed-create-ready');
   assert.deepEqual(fixture.reader.snapshot('project'), durableBefore, 'eligibility must not write');
 
-  // Stage 3: the fixed pipeline writes through the typed writer.
+  // Stage 3: the fixed pipeline writes through the typed writer, proposal-first.
   const result = captureChatEvent(fixture, constraintText);
   assert.equal(result.version, 2);
   assert.equal(result.storageState, 'managed');
   assert.equal(result.eventsPersisted, true);
-  const written = writtenCandidate(result);
-  assert.equal(written.kind, 'input');
-  assert.equal(written.reasonCode, 'typed-create-ready');
+  const proposed = proposedCandidate(result);
+  assert.equal(proposed.kind, 'input');
+  assert.equal(proposed.reasonCode, 'typed-proposal-recorded');
+
+  // Independent oracle: automatic capture lands a sourced proposal, never an
+  // active record, and the proposal is not Core-reachable before activation.
+  const proposedStore = fixture.store();
+  const proposedRow = proposedStore.documents.find(
+    (document) => document.memory_id === proposed.memoryId,
+  );
+  assert.ok(proposedRow, 'the proposed record must exist in memory_documents');
+  assert.equal(proposedRow.kind, 'input');
+  assert.equal(proposedRow.status, 'proposed');
+  assert.ok(
+    proposedStore.sources.some((source) => source.memory_id === proposed.memoryId),
+    'the proposal must carry source references',
+  );
+  const proposedBody = proposedStore.bodies[proposedRow.body_path];
+  assert.ok(proposedBody?.present, 'the proposal body file must exist');
+  assert.ok(
+    !proposedStore.core.some((entry) => entry.memory_id === proposed.memoryId),
+    'a proposed record must not be Core-reachable before explicit activation',
+  );
+
+  // Stage 4: explicit user-owned activation through the real CLI is the only
+  // proposed → active path; the automatic capture never activates.
+  activateCaptured(fixture, proposed.memoryId);
 
   // Independent SQLite/body oracle: one new active sourced input with a valid body.
   const store = fixture.store();
-  const row = store.documents.find((document) => document.memory_id === written.memoryId);
-  assert.ok(row, 'the written record must exist in memory_documents');
+  const row = store.documents.find((document) => document.memory_id === proposed.memoryId);
+  assert.ok(row, 'the activated record must exist in memory_documents');
   assert.equal(row.kind, 'input');
   assert.equal(row.status, 'active');
   assert.ok(row.namespace.startsWith('project:'));
@@ -132,6 +158,7 @@ test('staged discovery → eligibility → capture lands one durable sourced rec
   assert.equal(body.memoryId, row.memory_id);
   assert.equal(body.schemaVersion, 2);
   assert.match(body.sha256 ?? '', /^[a-f0-9]{64}$/u);
+  assert.equal(body.sha256, proposedBody.sha256, 'activation must preserve the body byte-for-byte');
   assert.ok(
     store.sources.some((source) => source.memory_id === row.memory_id),
     'the record must carry source references',
@@ -158,9 +185,11 @@ test('staged discovery → eligibility → capture lands one durable sourced rec
   assert.deepEqual(status.documentsByStatus, byStatus);
   assert.deepEqual(status.coreReachable, { reachable: active, active });
   assert.equal(status.unindexedDocuments, 0);
-  assert.ok((status.candidatesWritten as number) >= 1);
+  assert.equal(status.candidatesWritten, 0, 'automatic capture never writes an active input');
+  assert.ok((status.candidatesProposed as number) >= 1);
 
-  // Semantic contract: the transition passes, and a no-op can never pass it.
+  // Semantic contract: the capture + explicit activation transition passes, and
+  // a no-op can never pass it.
   const semanticAfter = fixture.reader.semanticState();
   assert.equal(operationStateCheck('capture-input', semanticBefore, semanticAfter), null);
   const noOp = operationStateCheck('capture-input', semanticBefore, semanticBefore);
@@ -264,7 +293,7 @@ test('capture events persist across runs, project into SQLite and report diagnos
 }, () => {
   const fixture = createRuntimeFixture();
   const first = captureChatEvent(fixture, constraintText, 'run-1');
-  const firstWritten = writtenCandidate(first);
+  const firstProposed = proposedCandidate(first);
   const second = captureChatEvent(fixture, oneShotText, 'run-2');
   const runIds = [first.runId, second.runId] as string[];
 
@@ -284,12 +313,12 @@ test('capture events persist across runs, project into SQLite and report diagnos
     assert.equal(typeof event.reasonCode, 'string');
   }
   assert.ok(runIds.every((runId) => events.some((event) => event.runId === runId)));
-  const writtenEvent = events.find(
-    (event) => event.runId === first.runId && event.outcome === 'written',
+  const proposedEvent = events.find(
+    (event) => event.runId === first.runId && event.outcome === 'proposed',
   );
-  assert.ok(writtenEvent);
-  assert.equal(writtenEvent.memoryId, firstWritten.memoryId);
-  assert.equal(writtenEvent.reasonCode, 'typed-create-ready');
+  assert.ok(proposedEvent);
+  assert.equal(proposedEvent.memoryId, firstProposed.memoryId);
+  assert.equal(proposedEvent.reasonCode, 'typed-proposal-recorded');
   assert.ok(
     events.some(
       (event) =>
@@ -330,6 +359,8 @@ test('capture events persist across runs, project into SQLite and report diagnos
   );
 
   // status statistics are recomputed from the same window, not self-reported.
+  // A no-candidate run marker is a discovered event without candidateKind and
+  // never inflates candidatesDiscovered (upstream correction).
   const status = fixture.json(['memory', 'status', fixture.repo, '--json']);
   assert.equal(status.discoveryRuns, new Set(events.map((event) => event.runId)).size);
   assert.equal(
@@ -337,8 +368,13 @@ test('capture events persist across runs, project into SQLite and report diagnos
     events.filter((event) => event.outcome === 'written').length,
   );
   assert.equal(
+    status.candidatesProposed,
+    events.filter((event) => event.outcome === 'proposed').length,
+  );
+  assert.equal(
     status.candidatesDiscovered,
-    events.filter((event) => event.outcome === 'discovered').length,
+    events.filter((event) => event.outcome === 'discovered' && event.candidateKind !== undefined)
+      .length,
   );
 
   // A torn tail line is dropped without losing the queryable stream.
@@ -365,9 +401,9 @@ test('capture events persist across runs, project into SQLite and report diagnos
   );
   assert.equal(fourth.eventsPersisted, false);
   assert.equal(fourth.eventsReasonCode, 'capture-diagnostics-unavailable');
-  const fourthWritten = writtenCandidate(fourth);
+  const fourthProposed = proposedCandidate(fourth);
   assert.ok(
-    fixture.store().documents.some((document) => document.memory_id === fourthWritten.memoryId),
+    fixture.store().documents.some((document) => document.memory_id === fourthProposed.memoryId),
     'diagnostics loss must not block the durable typed write',
   );
   const degradedStatus = fixture.json(['memory', 'status', fixture.repo, '--json']);

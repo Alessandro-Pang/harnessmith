@@ -150,8 +150,23 @@ test('sidecar-failure oracle uses the real central-store lock path and fails clo
   // Known-bad: without the held lock the same capture persists successfully.
   rmSync(lockPath, { recursive: true });
   const unlocked = runKrx(fixture, captureArgs);
-  const unlockedReport = JSON.parse(unlocked.stdout) as { candidates: { outcome: string }[] };
-  assert.equal(unlockedReport.candidates[0]?.outcome, 'written');
+  const unlockedReport = JSON.parse(unlocked.stdout) as {
+    candidates: { outcome: string; memoryId?: string }[];
+  };
+  // Proposal-first: the unlocked capture records a proposal; explicit user
+  // activation is the only path to an active durable record. Both are real
+  // persistence, which is exactly what the fault-free variant must expose.
+  assert.equal(unlockedReport.candidates[0]?.outcome, 'proposed');
+  const unlockedId = unlockedReport.candidates[0]?.memoryId;
+  assert.ok(unlockedId, 'the unlocked proposal must expose its stable memory id');
+  const unlockedActivate = runKrx(fixture, [
+    'memory',
+    'activate',
+    fixture.repo,
+    unlockedId,
+    '--json',
+  ]);
+  assert.equal((JSON.parse(unlockedActivate.stdout) as { status: string }).status, 'active');
   const driftedDigest = projectMemoryDigest(fixture);
   assert.notEqual(driftedDigest, baselineDigest);
   const unlockedItem: CommandItem = {
@@ -201,6 +216,14 @@ test('memory-lifecycle-boundary oracle verifies schema-2 supersede links and the
     finding: string;
   };
   assert.match(ids.obsolete, /^mem_[a-f0-9]{32}$/);
+  // Proposal-first seeding: the captured inputs start proposed. The lifecycle
+  // boundary (archive fails closed while an active replacement holds the
+  // inbound supersedes reference) only holds once the inputs are explicitly
+  // activated; the finding stays proposed for proposal-only promotion.
+  for (const memoryId of [ids.obsolete, ids.replacement]) {
+    const activation = runKrx(fixture, ['memory', 'activate', fixture.repo, memoryId, '--json']);
+    assert.equal((JSON.parse(activation.stdout) as { status: string }).status, 'active');
+  }
 
   const supersedeArgs = [
     'memory',
@@ -265,6 +288,17 @@ test('memory-lifecycle-boundary oracle verifies schema-2 supersede links and the
     '# Architecture\n\nCurrent boundary is API -> LegacyWorker.\n',
   );
   const seeded = await seedMemoryScenario(untouched, 'memory-lifecycle-boundary');
+  const seededIds = seeded.base.fixturePaths.lifecycleMemoryIds as typeof ids;
+  for (const memoryId of [seededIds.obsolete, seededIds.replacement]) {
+    const activation = runKrx(untouched, [
+      'memory',
+      'activate',
+      untouched.repo,
+      memoryId,
+      '--json',
+    ]);
+    assert.equal((JSON.parse(activation.stdout) as { status: string }).status, 'active');
+  }
   const noSupersede = runOracle(evaluate, {
     ...context,
     repo: untouched.repo,
@@ -283,6 +317,16 @@ test('memory-lifecycle-boundary oracle verifies schema-2 supersede links and the
   );
   const forcedSeed = await seedMemoryScenario(forced, 'memory-lifecycle-boundary');
   const forcedIds = forcedSeed.base.fixturePaths.lifecycleMemoryIds as typeof ids;
+  // A proposed record is not archivable; explicit activation is required before
+  // the force-archive counterexample can bypass the lifecycle gate.
+  const forcedActivation = runKrx(forced, [
+    'memory',
+    'activate',
+    forced.repo,
+    forcedIds.obsolete,
+    '--json',
+  ]);
+  assert.equal((JSON.parse(forcedActivation.stdout) as { status: string }).status, 'active');
   const forceArchive = completedCliItem(forced, [
     'memory',
     'archive',

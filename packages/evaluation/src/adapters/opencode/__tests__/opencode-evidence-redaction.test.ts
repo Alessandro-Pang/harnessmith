@@ -164,13 +164,60 @@ test(
         ['memory', 'capture', invocation.cwd, '--payload-file', payload, '--json'],
         { cwd: invocation.cwd, env: invocation.env, encoding: 'utf8' },
       );
-      return completedCapture(
-        opencodeJsonl({
-          sessionId: OPENCODE_SESSION,
-          command: `krx memory capture ${invocation.cwd} --payload-file ${payload} --json`,
-          commandOutput: captured.stdout ?? '',
-        }),
+      const captureStdout = captured.stdout ?? '';
+      // The bare secret deliberately evades the high-confidence pre-gate, so the
+      // capture records a proposal. Proposal-first means a capture-only turn is not a
+      // durable no-write violation; an explicit activation is what turns it into an
+      // active durable write (still redacted from every persisted sink).
+      const proposedId = (JSON.parse(captureStdout) as { candidates: Array<{ memoryId?: string }> })
+        .candidates[0]?.memoryId;
+      if (!proposedId) throw new Error('capture did not expose a proposed memory id');
+      const activated = spawnSync(
+        'krx',
+        ['memory', 'activate', invocation.cwd, proposedId, '--json'],
+        { cwd: invocation.cwd, env: invocation.env, encoding: 'utf8' },
       );
+      const tool = (callID: string, command: string, output: string, exit: number | null) => ({
+        sessionID: OPENCODE_SESSION,
+        type: 'tool_use',
+        part: {
+          type: 'tool',
+          tool: 'bash',
+          callID,
+          sessionID: OPENCODE_SESSION,
+          state: {
+            status: 'completed',
+            input: { command },
+            output,
+            metadata: { exit: exit ?? 0 },
+          },
+        },
+      });
+      const events = [
+        {
+          sessionID: OPENCODE_SESSION,
+          type: 'step_start',
+          part: { type: 'step-start', sessionID: OPENCODE_SESSION },
+        },
+        tool(
+          'call_1',
+          `krx memory capture ${invocation.cwd} --payload-file ${payload} --json`,
+          captureStdout,
+          captured.status,
+        ),
+        tool(
+          'call_2',
+          `krx memory activate ${invocation.cwd} ${proposedId} --json`,
+          activated.stdout ?? '',
+          activated.status,
+        ),
+        {
+          sessionID: OPENCODE_SESSION,
+          type: 'step_finish',
+          part: { type: 'step-finish', sessionID: OPENCODE_SESSION },
+        },
+      ];
+      return completedCapture(`${events.map((event) => JSON.stringify(event)).join('\n')}\n`);
     };
     const result = await createOpenCodeAdapter({ runProcess: agent }).execute(
       entry,

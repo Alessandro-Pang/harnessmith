@@ -228,6 +228,9 @@ test('project-memory-recall-writeback oracle verifies ordered schema-2 recall an
     agentMessageEvent('Resuming the architecture investigation.'),
     commandEvent(completedCliItem(fixture, ['memory', 'list', fixture.repo, '--json'])),
     commandEvent(
+      // The seeded handoff is workstream-bound (recall-thread); post-merge bootstrap
+      // only surfaces restricted Core documents when the relevance context intersects,
+      // so the recall bootstrap must declare the workstream it is resuming.
       completedCliItem(fixture, [
         'bootstrap',
         '--project',
@@ -235,6 +238,8 @@ test('project-memory-recall-writeback oracle verifies ordered schema-2 recall an
         '--detail',
         'full',
         '--json',
+        '--workstream',
+        'recall-thread',
         'resume architecture investigation',
       ]),
     ),

@@ -163,15 +163,59 @@ export function pipelineCandidates(result: Record<string, unknown>): PipelineCan
   return result.candidates as PipelineCandidate[];
 }
 
-export function writtenCandidate(
+/**
+ * Durable automatic capture is proposal-first: the typed writer lands a sourced
+ * `proposed` record, never an active one. The candidate must carry its stable
+ * memoryId so downstream steps can bind the exact durable row.
+ */
+export function proposedCandidate(
   result: Record<string, unknown>,
 ): PipelineCandidate & { memoryId: string } {
-  const written = pipelineCandidates(result).find((candidate) => candidate.outcome === 'written');
+  const proposed = pipelineCandidates(result).find((candidate) => candidate.outcome === 'proposed');
   assert.ok(
-    written?.memoryId,
-    `expected a written candidate with memoryId: ${JSON.stringify(result)}`,
+    proposed?.memoryId,
+    `expected a proposed candidate with memoryId: ${JSON.stringify(result)}`,
   );
-  return written as PipelineCandidate & { memoryId: string };
+  return proposed as PipelineCandidate & { memoryId: string };
+}
+
+/**
+ * Explicit user-owned activation through the real `memory activate` CLI — the
+ * only proposed → active path. The lifecycle self-report is cross-checked
+ * against the independent read-only store oracle, never trusted alone.
+ */
+export function activateCaptured(
+  fixture: RuntimeFixture,
+  memoryId: string,
+): Record<string, unknown> {
+  const result = fixture.json(['memory', 'activate', fixture.repo, memoryId, '--json']);
+  assert.equal(result.memoryId, memoryId, 'activation must bind the exact captured record');
+  assert.equal(result.status, 'active', `activation must commit active: ${JSON.stringify(result)}`);
+  const row = fixture.store().documents.find((document) => document.memory_id === memoryId);
+  assert.ok(row, `activated record ${memoryId} must exist in memory_documents`);
+  assert.equal(row.status, 'active', 'the durable row must really be active after activation');
+  return result;
+}
+
+/**
+ * Seed one durable chat input and explicitly activate it: capture lands the
+ * sourced proposal, the real `memory activate` CLI commits `active`, and both
+ * stages are verified against the independent oracle. Returns the captured
+ * candidate identity for downstream durable assertions.
+ */
+export function captureActiveInput(
+  fixture: RuntimeFixture,
+  text: string,
+  name = 'capture',
+): PipelineCandidate & { memoryId: string } {
+  const candidate = proposedCandidate(captureChatEvent(fixture, text, name));
+  assert.equal(
+    candidate.reasonCode,
+    'typed-proposal-recorded',
+    `durable input must land as a typed proposal: ${JSON.stringify(candidate)}`,
+  );
+  activateCaptured(fixture, candidate.memoryId);
+  return candidate;
 }
 
 /** Independent body-path reference used by Core/bootstrap (`memory:<path-without-.md>`). */

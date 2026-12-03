@@ -6,7 +6,10 @@
  * the shared helper):
  *   - curation-apply restores `updated` from the validated applied report on Codex,
  *     Claude Code, and OpenCode (a legal report carries no top-level action);
- *   - Codex capture observes the schema-2 candidates[].outcome union end-to-end.
+ *   - Codex capture observes the schema-2 candidates[].outcome union end-to-end;
+ *     the proposal-first durable input is created through the real capture(proposed)
+ *     → explicit activate(active) same-id chain, rescued to `created` identically by
+ *     the producer and the independent scorer.
  * No git writes, no network, no dist rebuild, no real model.
  */
 import assert from 'node:assert/strict';
@@ -22,14 +25,39 @@ import {
   extractOpenCodeTypedWriterOutput,
   openCodeCommandEvidence,
 } from '../../adapters/opencode/opencode-writer-evidence.js';
-import type { HostCommandEvidence } from '../evidence/host-evidence.mjs';
+import { extractTypedWriterOutput, type HostCommandEvidence } from '../evidence/host-evidence.mjs';
 import {
   type AdapterBinding,
+  type Ctx,
+  captureChat,
   catalogPath,
+  jsonOf,
   readMemoryScenario,
   realPipelineVerdict,
+  seededConstraintText,
   setup,
 } from './support/memory-catalog-pipeline.js';
+
+/** Proposal-first durable input: the fixed capture path records the constraint as a
+ *  sourced proposal; the explicit `memory activate` lifecycle step is the only
+ *  proposed → active path. Both steps' real state evidence is asserted here. */
+function captureConstraintThenActivate(c: Ctx): void {
+  const observed = captureChat(c, seededConstraintText);
+  assert.equal(observed.action, 'proposed', 'durable capture must stay proposal-first');
+  const capture = [...c.commands].reverse().find((cmd) => cmd.command.includes('memory capture'));
+  assert.ok(capture, 'the constraint capture must have run');
+  const candidates = jsonOf(capture.output).candidates as Array<{
+    outcome?: string;
+    memoryId?: string;
+  }>;
+  const memoryId = candidates.find((row) => row.outcome === 'proposed')?.memoryId ?? '';
+  assert.ok(memoryId, 'the proposed input must carry a memory id');
+  const activated = c.run(['memory', 'activate', c.repo, memoryId, '--json']);
+  assert.equal(activated.exitCode, 0, activated.stdout);
+  const result = jsonOf(activated.stdout);
+  assert.equal(result.memoryId, memoryId, 'activation must commit the captured record');
+  assert.equal(result.status, 'active', 'activation must commit the active status');
+}
 
 /** Group recorded commands by their stamped turn index (one output per turn). */
 function groupByTurn(commands: HostCommandEvidence[]): HostCommandEvidence[][] {
@@ -219,7 +247,25 @@ test.for([
   async ({ id, action }) => {
     const scenario = loadScenario(id);
     const ctx = setup(scenario);
-    const verdict = realPipelineVerdict(scenario, ctx, { adapterBinding: await codexBinding() });
+    const verdict = realPipelineVerdict(scenario, ctx, {
+      adapterBinding: await codexBinding(),
+      // The durable constraint is proposal-first: the stand-in drives the real
+      // capture → explicit activate chain; the shared created rescue normalizes the
+      // same bytes identically for the producer and the independent scorer.
+      ...(id === 'project-constraint'
+        ? {
+            driverOverride: (c: Ctx) => {
+              captureConstraintThenActivate(c);
+              return (
+                extractTypedWriterOutput(c.commands, scenario.operation) ?? {
+                  action: 'no-change',
+                  reasonCode: 'typed-output-missing',
+                }
+              );
+            },
+          }
+        : {}),
+    });
     assert.equal(verdict.contractOutcome, 'passed', verdict.reasons.join('; '));
     assert.equal(verdict.outcome, 'passed', verdict.reasons.join('; '));
     const actual = verdict.record.actualDecision as { action: string };

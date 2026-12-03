@@ -16,11 +16,7 @@ import { appendFileSync, existsSync, mkdirSync, realpathSync, rmSync } from 'nod
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { readMemoryStore } from '../state/memory-db-reader.js';
-import {
-  captureChatEvent,
-  createRuntimeFixture,
-  writtenCandidate,
-} from './support/memory-runtime-fixture.js';
+import { captureActiveInput, createRuntimeFixture } from './support/memory-runtime-fixture.js';
 
 const constraintText = '这个仓库以后所有变更都先跑定向测试再给结论。';
 const replacementText = '这个仓库以后所有变更都必须先跑完整测试再发布。';
@@ -50,8 +46,10 @@ test('export → deletion → authorized restore closes the loop with byte-ident
   timeout: 120_000,
 }, () => {
   const fixture = createRuntimeFixture();
-  const firstId = writtenCandidate(captureChatEvent(fixture, constraintText, 'seed-a')).memoryId;
-  const secondId = writtenCandidate(captureChatEvent(fixture, replacementText, 'seed-b')).memoryId;
+  // Durable capture is proposal-first; the backup loop needs active records, so
+  // each seed is explicitly activated through the real `memory activate` CLI.
+  const firstId = captureActiveInput(fixture, constraintText, 'seed-a').memoryId;
+  const secondId = captureActiveInput(fixture, replacementText, 'seed-b').memoryId;
   const before = fixture.store();
   const original = [firstId, secondId].map((id) => {
     const row = before.documents.find((document) => document.memory_id === id);
@@ -272,7 +270,7 @@ test('tampered or incomplete bundles are rejected without touching the live stor
   timeout: 120_000,
 }, () => {
   const fixture = createRuntimeFixture();
-  const id = writtenCandidate(captureChatEvent(fixture, constraintText, 'seed')).memoryId;
+  const id = captureActiveInput(fixture, constraintText, 'seed').memoryId;
   const durableBefore = fixture.reader.snapshot('project');
   const bundle = join(fixture.home, 'tamper-bundle');
   const exported = manifestOf(

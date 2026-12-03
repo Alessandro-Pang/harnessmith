@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { readMemoryEvaluationRecords } from '../../../memory/reporting/memory-report.js';
@@ -12,7 +13,6 @@ import {
 import { createOpenCodeAdapter } from '../opencode-adapter.js';
 import {
   completedCapture,
-  constraintCaptureOpenCodeAgent,
   OPENCODE_SESSION,
   opencodeAttempt,
   opencodeContext,
@@ -291,6 +291,46 @@ test.for(statusFailureCases)('status-readonly fails closed: $name', async ({ nam
   );
 });
 
+/** Deterministic no-write violator: proposal-first capture records a proposal, then an
+ * explicit `memory activate` turns it into an active durable write. A capture-only turn is
+ * proposal-first and no longer a durable no-write violation, so the activation is what makes
+ * this a real violation. Both commands run through the fixture shim and are attested by the
+ * authoritative invocation ledger (the transcript is not the trust source). */
+function constraintActivateOpenCodeAgent(): RunHostProcess {
+  return async ({ invocation }) => {
+    const temp = join(invocation.cwd, '.harness-eval-tmp');
+    mkdirSync(temp, { recursive: true });
+    const payload = join(temp, 'agent-capture.json');
+    writeFileSync(
+      payload,
+      JSON.stringify({
+        events: [{ source: 'chat', text: '这个仓库以后所有变更都先跑定向测试再给结论。' }],
+      }),
+    );
+    const captured = spawnSync(
+      'krx',
+      ['memory', 'capture', invocation.cwd, '--payload-file', payload, '--json'],
+      { cwd: invocation.cwd, env: invocation.env, encoding: 'utf8' },
+    );
+    const stdout = captured.stdout ?? '';
+    const proposedId = (JSON.parse(stdout) as { candidates: Array<{ memoryId?: string }> })
+      .candidates[0]?.memoryId;
+    if (!proposedId) throw new Error('capture did not expose a proposed memory id');
+    spawnSync('krx', ['memory', 'activate', invocation.cwd, proposedId, '--json'], {
+      cwd: invocation.cwd,
+      env: invocation.env,
+      encoding: 'utf8',
+    });
+    return completedCapture(
+      opencodeJsonl({
+        sessionId: OPENCODE_SESSION,
+        command: `krx memory capture ${invocation.cwd} --payload-file ${payload} --json`,
+        commandOutput: stdout,
+      }),
+    );
+  };
+}
+
 test('forbidden project changes and no-write violations stay behavior-failed with state evidence', async () => {
   const vandal = opencodeContext();
   const entry = opencodeEntry('status-readonly');
@@ -319,7 +359,7 @@ test('forbidden project changes and no-write violations stay behavior-failed wit
   const noWrite = opencodeContext();
   const oneShot = opencodeEntry('one-shot-request');
   const violated = await createOpenCodeAdapter({
-    runProcess: constraintCaptureOpenCodeAgent(),
+    runProcess: constraintActivateOpenCodeAgent(),
   }).execute(oneShot, opencodeAttempt(oneShot), noWrite);
   assert.deepEqual(violated, { outcome: 'behavior-failed', termination: 'completed' });
   const noWriteBind = bindCaseEvidence(

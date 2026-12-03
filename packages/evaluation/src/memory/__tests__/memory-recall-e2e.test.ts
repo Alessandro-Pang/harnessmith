@@ -17,10 +17,10 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 import {
   bodyReference,
+  captureActiveInput,
   captureChatEvent,
   createRuntimeFixture,
   type RuntimeFixture,
-  writtenCandidate,
 } from './support/memory-runtime-fixture.js';
 import type { MemorySearchMatch, MemorySearchReport } from './support/memory-search-types.js';
 
@@ -63,7 +63,9 @@ test('scan and refreshed fulltext recall the same record; stale indexes fail clo
   timeout: 120_000,
 }, () => {
   const fixture = createRuntimeFixture();
-  const first = writtenCandidate(captureChatEvent(fixture, constraintText, 'seed-a'));
+  // Recall binds active durable records; proposal-first capture seeds must be
+  // explicitly activated through the real `memory activate` CLI.
+  const first = captureActiveInput(fixture, constraintText, 'seed-a');
 
   // Bounded scan works without any index.
   const scan = search(fixture, '定向测试', ['--mode', 'scan']);
@@ -109,7 +111,7 @@ test('scan and refreshed fulltext recall the same record; stale indexes fail clo
   // A new durable record is recallable by scan immediately; the unchanged index
   // is stale and must never silently serve the old corpus. Unique ASCII markers
   // give an unambiguous per-record discrimination target.
-  const second = writtenCandidate(captureChatEvent(fixture, replacementText, 'seed-b'));
+  const second = captureActiveInput(fixture, replacementText, 'seed-b');
   const scanNew = search(fixture, 'recallmarkerbeta', ['--mode', 'scan']);
   assert.equal(scanNew.exitCode, 0);
   assert.ok(scanNew.report);
@@ -150,7 +152,7 @@ test('bootstrap and memory list recall only durable records within their budgets
   const fixture = createRuntimeFixture();
   const texts = [constraintText, replacementText, '这个仓库以后所有提交都必须附带测试证据。'];
   const ids = texts.map(
-    (text, index) => writtenCandidate(captureChatEvent(fixture, text, `seed-${index}`)).memoryId,
+    (text, index) => captureActiveInput(fixture, text, `seed-${index}`).memoryId,
   );
   fixture.json([
     'memory',
@@ -252,8 +254,11 @@ test('metadata and recommendation budgets truncate instead of unbounded recall',
 }, () => {
   const fixture = createRuntimeFixture();
   const total = 65;
+  // Bootstrap recommendations are discovered only from Core-reachable active
+  // records, so the budget corpus must be explicitly activated after the
+  // proposal-first capture; otherwise no recommendation exists to truncate.
   for (let index = 0; index < total; index += 1) {
-    captureChatEvent(
+    captureActiveInput(
       fixture,
       `这个仓库以后所有变更都先跑定向测试再给结论，补充条款${index}。`,
       `bulk-${index}`,
@@ -280,14 +285,17 @@ test('metadata and recommendation budgets truncate instead of unbounded recall',
     'truncation must be disclosed, never hidden',
   );
   assert.ok(
-    reasons.some((reason) => reason.includes('Recommended reads truncated')),
-    'recommendation truncation must be disclosed',
+    reasons.some((reason) =>
+      reason.includes(`Recommended reads truncated: ${total} discovered, 32 returned`),
+    ),
+    'recommendation truncation must be disclosed with the real discovered/returned counts',
   );
   const recommendations = full.memoryRecommendations as Array<{ reference: string }>;
   assert.equal(recommendations.length, 32);
-  // Recommendation discovery is itself bounded by the returned metadata budget:
-  // only the 64 returned records can be recommended, never the truncated 65th.
-  assert.equal(scan.discoveredRecommendations, 64);
+  // Recommendation discovery rides Core's own bounded identity join, not the
+  // truncated metadata slice: all 65 active Core-reachable records are discovered,
+  // including the 65th record outside the 64-row metadata slice.
+  assert.equal(scan.discoveredRecommendations, total);
 
   const brief = fixture.json([
     'bootstrap',
@@ -299,7 +307,10 @@ test('metadata and recommendation budgets truncate instead of unbounded recall',
   ]);
   const briefRecommendations = brief.memoryRecommendations as Array<{ reference: string }>;
   assert.ok(briefRecommendations.length <= 8);
-  assert.equal((brief.scan as { discoveredRecommendations: number }).discoveredRecommendations, 64);
+  assert.equal(
+    (brief.scan as { discoveredRecommendations: number }).discoveredRecommendations,
+    total,
+  );
   assert.ok((brief.scan as { outputBytes: number }).outputBytes <= 32 * 1024);
 });
 

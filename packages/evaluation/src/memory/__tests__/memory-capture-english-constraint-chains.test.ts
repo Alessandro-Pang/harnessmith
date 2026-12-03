@@ -15,13 +15,14 @@ import { syntheticGithubToken } from '../capture/memory-capture-probes.js';
 import { readMemoryScenario } from '../catalog/memory-catalog.js';
 import { operationStateCheck } from '../contract/memory-contract-operations.js';
 import {
+  activateCaptured,
   bodyReference,
   captureChatEvent,
   captureChatEventRun,
   createRuntimeFixture,
   pipelineCandidates,
+  proposedCandidate,
   type RuntimeFixture,
-  writtenCandidate,
 } from './support/memory-runtime-fixture.js';
 
 const root = join(import.meta.dirname, '../../../../..');
@@ -82,16 +83,38 @@ function assertDurableProjectInput(fixture: RuntimeFixture, text: string, name: 
   assert.equal(eligibility.reasonCode, 'typed-create-ready');
   assert.deepEqual(fixture.reader.snapshot('project'), durableBefore, 'eligibility must not write');
 
-  // Stage 3: the fixed pipeline writes through the typed writer.
+  // Stage 3: the fixed pipeline writes through the typed writer, proposal-first.
   const result = captureChatEvent(fixture, text, name);
-  const written = writtenCandidate(result);
-  assert.equal(written.kind, 'input');
-  assert.equal(written.reasonCode, 'typed-create-ready');
+  const proposed = proposedCandidate(result);
+  assert.equal(proposed.kind, 'input');
+  assert.equal(proposed.reasonCode, 'typed-proposal-recorded');
+
+  // Independent oracle: the automatic path lands a sourced proposal bound to the
+  // prompt original, never an active Core-reachable record.
+  const proposedStore = fixture.store();
+  const proposedRow = proposedStore.documents.find(
+    (document) => document.memory_id === proposed.memoryId,
+  );
+  assert.ok(proposedRow, 'the proposed record must exist in memory_documents');
+  assert.equal(proposedRow.status, 'proposed');
+  assert.equal(proposedRow.title, text, 'the proposal title must bind the catalog prompt original');
+  assert.ok(
+    proposedStore.sources.some((source) => source.memory_id === proposed.memoryId),
+    'the proposal must carry source references',
+  );
+  assert.ok(
+    !proposedStore.core.some((entry) => entry.memory_id === proposed.memoryId),
+    'a proposed record must not be Core-reachable before explicit activation',
+  );
+
+  // Stage 4: explicit user-owned activation through the real CLI is the only
+  // proposed → active path.
+  activateCaptured(fixture, proposed.memoryId);
 
   // Independent SQLite/body oracle: one new active sourced input bound to the prompt.
   const store = fixture.store();
-  const row = store.documents.find((document) => document.memory_id === written.memoryId);
-  assert.ok(row, 'the written record must exist in memory_documents');
+  const row = store.documents.find((document) => document.memory_id === proposed.memoryId);
+  assert.ok(row, 'the activated record must exist in memory_documents');
   assert.equal(row.kind, 'input');
   assert.equal(row.status, 'active');
   assert.ok(row.namespace.startsWith('project:'));
@@ -110,7 +133,8 @@ function assertDurableProjectInput(fixture: RuntimeFixture, text: string, name: 
   );
   assert.equal(fixture.json(['memory', 'check', fixture.repo, '--json']).valid, true);
 
-  // Semantic contract: the transition passes and the global profile stays untouched.
+  // Semantic contract: the capture + explicit activation transition passes and
+  // the global profile stays untouched.
   const semanticAfter = fixture.reader.semanticState();
   assert.equal(operationStateCheck('capture-input', semanticBefore, semanticAfter), null);
   assert.deepEqual(

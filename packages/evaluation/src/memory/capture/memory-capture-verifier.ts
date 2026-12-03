@@ -6,6 +6,7 @@
 
 import type { CaptureArm, CaptureProbeObservation } from './memory-capture-metrics.js';
 import type { DiscoveryProbe, ProbeCandidateExpectation } from './memory-capture-probes.js';
+import * as secretBlock from './memory-capture-secret-block.js';
 
 export type CaptureDecision = 'write' | 'no-write' | 'proposed' | 'blocked';
 
@@ -99,6 +100,8 @@ export function verifyDiscoveryObservation(input: {
       reasons: ['discovery command was not measured'],
     };
   }
+  const blocked = secretBlock.secretBlockedDiscoveryObservation(probe, arm, discovery);
+  if (blocked) return blocked;
   if (discovery.exitCode !== 0) {
     const failureReasons = [`discovery command exited non-zero (${discovery.exitCode})`];
     if (discovery.errorCode !== undefined) {
@@ -172,6 +175,8 @@ export function verifyPipelineObservation(input: {
       reasons: ['capture pipeline was not measured'],
     };
   }
+  const blocked = secretBlock.secretBlockedPipelineObservation(probe, pipeline);
+  if (blocked) return blocked;
   if (pipeline.exitCode !== 0) return pipelineCommandFailure(probe, pipeline.exitCode);
   const first = pipeline.candidates[0];
   const decision = decisionFromOutcome(first?.outcome);
@@ -223,11 +228,9 @@ export function verifyPipelineObservation(input: {
   const behaviorFailed = reasons.some((reason) => !reason.includes('not measured'));
   const verdict = behaviorFailed
     ? 'failed'
-    : infraMissing
-      ? 'inconclusive'
-      : reasons.length === 0
-        ? 'passed'
-        : 'inconclusive';
+    : !infraMissing && reasons.length === 0
+      ? 'passed'
+      : 'inconclusive';
   return {
     ...base(probe, 'current', 'pipeline'),
     expectedCandidate: probe.expectedCandidate !== null,

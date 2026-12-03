@@ -6,6 +6,8 @@
  * OpenCode, and Codex share one fail-closed contract instead of per-host special
  * cases. This module keeps the operation-command oracle and the shared surface.
  */
+
+import { reconcileDurableInputActivation } from './host-activation-reconcile.mjs';
 import { captureOutcomeFailureReason } from './host-capture-evidence.mjs';
 import {
   commandIdentity,
@@ -234,6 +236,11 @@ export function verifyOperationCommandEvidence(scenario, commands, fixture) {
  * A `proposed` scenario keeps its recorded proposal through the digest-aware
  * proposal reconciliation instead: a same-candidateDigest idempotent re-run
  * (`skipped`/`no-new-information`) never erases the earlier successful proposal.
+ *
+ * Proposal-first durable inputs: a write/created capture scenario is rescued by
+ * its OWN capture(proposed) → explicit activate(active) same-id sequence when the
+ * independent transition confirms the durable write; an activate-only ledger or a
+ * later idempotent re-run never manufactures a created claim without that proof.
  * @param {{ expectedDecision: string, expectedAction?: string, operation?: string }} scenario
  * @param {readonly HostCommandEvidence[]} commands
  * @param {{ action?: unknown, reasonCode?: unknown } | undefined} typed
@@ -245,6 +252,8 @@ export function reconcileTypedWriterWithState(scenario, commands, typed, transit
     return reconcileProposedCapture(scenario, commands, typed, transition);
   }
   if (scenario.expectedDecision !== 'write') return typed;
+  const activated = reconcileDurableInputActivation(scenario, commands, transition);
+  if (activated) return activated;
   if (typed && (typed.action === 'created' || typed.action === 'updated')) return typed;
   if (transition !== 'created' && transition !== 'updated') return typed;
   const subcommands = operationSubcommands[scenario.operation ?? ''] ?? [];

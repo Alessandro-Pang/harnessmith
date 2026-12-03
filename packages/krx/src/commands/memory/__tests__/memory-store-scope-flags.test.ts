@@ -198,15 +198,31 @@ test('capture accepts --project and --global; failed candidates still exit non-z
     0,
   );
   const projectResult = JSON.parse(elementAt(projectIo.logs, 0)) as {
-    candidates: Array<{ outcome: string; reasonCode: string }>;
+    candidates: Array<{ outcome: string; reasonCode: string; memoryId?: string }>;
   };
-  assert.equal(projectResult.candidates[0]?.outcome, 'written');
+  // Proposal-first: the automatic durable capture lands as a proposal in the
+  // flagged project store; explicit activation is the separate typed step that
+  // turns it into an active record.
+  assert.equal(projectResult.candidates[0]?.outcome, 'proposed');
+  assert.equal(projectResult.candidates[0]?.reasonCode, 'typed-proposal-recorded');
   const count = withStorageTransaction(
     fixture.runtime,
     fixture.projectRoot,
     ({ db }) => (db.prepare('SELECT COUNT(*) AS n FROM memory_documents').get() as { n: number }).n,
   );
   assert.ok(count >= 1, 'the --project capture must land in the flagged project store');
+  const proposedId = projectResult.candidates[0]?.memoryId;
+  assert.ok(proposedId, 'the --project proposal must expose its stable memory id');
+  const activateIo = capturedIo();
+  assert.equal(
+    runCli(['memory', 'activate', fixture.projectRoot, proposedId, '--json'], {
+      runtime: fixture.runtime,
+      io: activateIo,
+    }),
+    0,
+  );
+  const activated = JSON.parse(elementAt(activateIo.logs, 0)) as { status: string };
+  assert.equal(activated.status, 'active');
 
   // A project-namespace candidate under --global is a namespace mismatch, not a
   // write: the flag really changes the resolved scope.

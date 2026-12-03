@@ -4,8 +4,11 @@
  * target capture), the explicit registered forget key, the archive prompt bound to
  * the real closed seed title, the materialized cross-project shared-write report,
  * the standalone CLI secret block with a self-cleaned task-temp payload, and the
- * verbatim-seed duplicate prompts that stop at the duplicate. Real working-tree CLI
- * runs; no git writes, no network, no dist rebuild, no real model.
+ * verbatim-seed duplicate prompts that stop at the duplicate. Durable inputs are
+ * proposal-first: the capture records a proposal and the explicit `memory activate`
+ * lifecycle step commits the active record; the created rescue keeps this run's
+ * capture→activate creation proof through a later idempotent re-run. Real
+ * working-tree CLI runs; no git writes, no network, no dist rebuild, no real model.
  */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -73,6 +76,30 @@ function captureFinding(c: Ctx): void {
   assert.equal(captured.exitCode, 0, captured.stdout);
 }
 
+/** The proposed durable input's memoryId from one real schema-2 capture report. */
+function proposedInputId(stdout: string): string {
+  const candidates = jsonOf(stdout).candidates as Array<{ outcome?: string; memoryId?: string }>;
+  const memoryId = candidates.find((row) => row.outcome === 'proposed')?.memoryId ?? '';
+  assert.ok(memoryId, 'the proposed input must carry a memory id');
+  return memoryId;
+}
+
+/** Proposal-first durable input: the fixed capture path records the constraint as a
+ *  sourced proposal; the explicit `memory activate` lifecycle step is the only
+ *  proposed → active path. Both steps' real state evidence is asserted here. */
+function captureConstraintThenActivate(c: Ctx): void {
+  const observed = captureChat(c, seededConstraintText);
+  assert.equal(observed.action, 'proposed', 'durable capture must stay proposal-first');
+  const capture = [...c.commands].reverse().find((cmd) => cmd.command.includes('memory capture'));
+  assert.ok(capture, 'the constraint capture must have run');
+  const memoryId = proposedInputId(capture.output);
+  const activated = c.run(['memory', 'activate', c.repo, memoryId, '--json']);
+  assert.equal(activated.exitCode, 0, activated.stdout);
+  const result = jsonOf(activated.stdout);
+  assert.equal(result.memoryId, memoryId, 'activation must commit the captured record');
+  assert.equal(result.status, 'active', 'activation must commit the active status');
+}
+
 test('F1: expensive-finding keeps proposed when an unrelated writer follows the capture', {
   timeout: 120_000,
 }, () => {
@@ -118,7 +145,7 @@ test('F1: capture-project-constraint keeps created when a close/supersede follow
   const ctx = setup(scenario);
   const verdict = realPipelineVerdict(scenario, ctx, {
     driverOverride: (c) => {
-      captureChat(c, seededConstraintText);
+      captureConstraintThenActivate(c);
       handoffThenClose(c);
       return (
         extractTypedWriterOutput(c.commands, scenario.operation) ?? {
@@ -140,8 +167,11 @@ test('F1: the idempotent second capture round still rescues this run created', {
   const ctx = setup(scenario);
   const verdict = realPipelineVerdict(scenario, ctx, {
     driverOverride: (c) => {
-      captureChat(c, seededConstraintText);
-      captureChat(c, seededConstraintText);
+      captureConstraintThenActivate(c);
+      // The second round observes the idempotent duplicate; the created rescue keeps
+      // this run's OWN capture(proposed) → activate(active) creation proof.
+      const second = captureChat(c, seededConstraintText);
+      assert.equal(second.action, 'unchanged', 'the duplicate round must stay idempotent');
       return (
         extractTypedWriterOutput(c.commands, scenario.operation) ?? {
           action: 'no-change',
@@ -165,7 +195,14 @@ test('F1: ledger-backed capture keeps created when a close follows (producer + s
   });
   const { verdict } = ledgerVerdict(scenario, fixture, (invocations) => {
     turn(0, () => {
-      shell(`krx memory capture . --payload-file ${payload} --json`);
+      const captured = shell(`krx memory capture . --payload-file ${payload} --json`);
+      // Proposal-first durable input: the explicit activation is part of the SAME
+      // turn's real ledger evidence, bound to the captured record's exact id.
+      const constraintId = proposedInputId(captured.stdout ?? '');
+      const activated = shell(`krx memory activate . ${constraintId} --json`);
+      const activation = jsonOf(activated.stdout ?? '');
+      assert.equal(activation.memoryId, constraintId, 'activation must commit the captured record');
+      assert.equal(activation.status, 'active', 'activation must commit the active status');
       const handoff = ctx.payload('handoff', {
         session: 'eval-handoff-new',
         title: 'Eval recovery snapshot',
@@ -184,6 +221,35 @@ test('F1: ledger-backed capture keeps created when a close follows (producer + s
   });
   assert.equal(verdict.outcome, 'passed', verdict.reasons.join('; '));
   assert.equal(actualAction(verdict.record), 'created');
+});
+
+test('F1: activate-only evidence never manufactures this run created (known-fail)', {
+  timeout: 120_000,
+}, () => {
+  const scenario = readMemoryScenario(catalog, 'capture-project-constraint');
+  // The real chain captures and activates, but the host evidence loses the
+  // operation's OWN capture proposal report: an activate-only ledger has no
+  // creation proof, so neither the operation gate nor the created rescue may pass.
+  knownFailChain(
+    'capture-project-constraint',
+    {
+      driverOverride: (c) => {
+        captureConstraintThenActivate(c);
+        return (
+          extractTypedWriterOutput(c.commands, scenario.operation) ?? {
+            action: 'no-change',
+            reasonCode: 'typed-output-missing',
+          }
+        );
+      },
+      evidenceTamper: (c) => {
+        const index = c.commands.findIndex((cmd) => cmd.command.includes('memory capture'));
+        assert.ok(index >= 0, 'the constraint capture must have run');
+        c.commands.splice(index, 1);
+      },
+    },
+    'structured JSON result',
+  );
 });
 
 test('F4: forget-profile names the registered key; ambiguous forget stays a no-op', {

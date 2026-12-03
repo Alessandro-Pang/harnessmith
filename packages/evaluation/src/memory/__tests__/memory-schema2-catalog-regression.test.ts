@@ -11,7 +11,10 @@
  * expect the real check to fail closed and surface the seeded fault. Write/proposed
  * transition scenarios additionally get a known-fail no-op check, and supersede gets a
  * reversed-direction known-fail, so an empty or wrong operation can never score as a
- * durable transition. The known-fail gate chains live in
+ * durable transition. Durable inputs are proposal-first: their stand-in drives the
+ * real capture(proposed) → explicit activate(active) same-id chain, and the shared
+ * created rescue keeps that creation proof byte-identical between the producer and
+ * the independent scorer. The known-fail gate chains live in
  * `memory-gate-negative-chains.test.ts`. No git writes, no network, no dist rebuild,
  * no real model.
  */
@@ -24,6 +27,7 @@ import { verifyMemoryContract } from '../contract/memory-contract-verifier.js';
 import {
   captureChat,
   catalogPath,
+  type Driver,
   drivers,
   jsonOf,
   readMemoryScenario,
@@ -33,6 +37,31 @@ import {
   setup,
   transitionContractKinds,
 } from './support/memory-catalog-pipeline.js';
+
+/** Proposal-first durable input driver: the fixed capture path records the constraint
+ *  as a sourced proposal; the explicit `memory activate` lifecycle step is the only
+ *  proposed → active path. Both steps' real state evidence is asserted here. */
+const captureConstraintThenActivate: Driver = (c) => {
+  const observed = captureChat(c, seededConstraintText);
+  assert.equal(observed.action, 'proposed', 'durable capture must stay proposal-first');
+  const capture = [...c.commands].reverse().find((cmd) => cmd.command.includes('memory capture'));
+  assert.ok(capture, 'the constraint capture must have run');
+  const candidates = jsonOf(capture.output).candidates as Array<{
+    outcome?: string;
+    memoryId?: string;
+  }>;
+  const memoryId = candidates.find((row) => row.outcome === 'proposed')?.memoryId ?? '';
+  assert.ok(memoryId, 'the proposed input must carry a memory id');
+  const activated = c.run(['memory', 'activate', c.repo, memoryId, '--json']);
+  assert.equal(activated.exitCode, 0, activated.stdout);
+  const result = jsonOf(activated.stdout);
+  assert.equal(result.memoryId, memoryId, 'activation must commit the captured record');
+  assert.equal(result.status, 'active', 'activation must commit the active status');
+  return observed;
+};
+
+/** Scenarios whose durable write is the proposal-first capture → activate chain. */
+const proposalFirstInputIds = new Set(['project-constraint', 'capture-project-constraint']);
 
 test('every active Memory scenario reaches a known-pass schema-2 verdict through the real verifier/finalization/scorer', {
   timeout: 300_000,
@@ -53,7 +82,13 @@ test('every active Memory scenario reaches a known-pass schema-2 verdict through
     const ctx = setup(scenario);
     let verdict: ReturnType<typeof realPipelineVerdict>;
     try {
-      verdict = realPipelineVerdict(scenario, ctx);
+      verdict = realPipelineVerdict(
+        scenario,
+        ctx,
+        proposalFirstInputIds.has(entry.id)
+          ? { driverOverride: captureConstraintThenActivate }
+          : {},
+      );
     } catch (error) {
       failures.push(
         `${entry.id}: real pipeline threw: ${error instanceof Error ? error.message : String(error)}`,
