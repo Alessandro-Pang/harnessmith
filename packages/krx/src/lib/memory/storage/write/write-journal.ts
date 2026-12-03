@@ -23,6 +23,9 @@ const storageWritePhases = [
 type StorageWritePhase = (typeof storageWritePhases)[number];
 
 const faultPoints = [
+  'before-journal',
+  'after-journal',
+  'after-staging',
   'after-prepared',
   'before-rename',
   'after-rename',

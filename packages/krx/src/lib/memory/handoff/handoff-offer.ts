@@ -9,6 +9,7 @@ import type { MemoryNamespace } from '../storage/memory-identity.js';
 import { boundedAll } from '../storage/storage-db.js';
 import { StorageFailureError } from '../storage/storage-errors.js';
 import { type DocumentRow, readDocumentSources } from '../storage/storage-rows.js';
+import { handoffCandidateWindowLimit, likeContains } from './handoff-candidates.js';
 import {
   assertGeneration,
   HandoffClaimError,
@@ -65,6 +66,43 @@ function activeHandoffDocuments(db: SqliteConnection, namespace: MemoryNamespace
   );
 }
 
+/**
+ * Identity-first candidate query: the workstream (and optionally the derived
+ * session id) is filtered in SQL before any window, so a target older than the
+ * 256 most recently updated handoffs is still reachable.
+ */
+function targetedHandoffDocuments(
+  db: SqliteConnection,
+  namespace: MemoryNamespace,
+  sessionBase: string,
+  sessionId?: string,
+): DocumentRow[] {
+  const conditions = [
+    'namespace = ?',
+    "type = 'handoff'",
+    "status IN ('active', 'blocked')",
+    "relevance_workstreams LIKE ? ESCAPE '\\'",
+  ];
+  const params: string[] = [namespace, likeContains(sessionBase)];
+  if (sessionId !== undefined) {
+    conditions.push("relevance_sessions LIKE ? ESCAPE '\\'");
+    params.push(likeContains(sessionId));
+  }
+  const rows = boundedAll<DocumentRow>(
+    db,
+    `SELECT * FROM memory_documents WHERE ${conditions.join(' AND ')}
+     ORDER BY updated_at DESC, memory_id LIMIT ${handoffCandidateWindowLimit}`,
+    params,
+  );
+  if (rows.length >= handoffCandidateWindowLimit) {
+    throw new StorageFailureError(
+      'storage-inconsistent',
+      `Handoff resolution truncated: targeted candidates reached the ${handoffCandidateWindowLimit} row budget; completeness cannot be proven`,
+    );
+  }
+  return rows;
+}
+
 /** Resolve the unique active handoff document bound to one workstream generation. */
 export function resolveClaimableHandoff(
   db: SqliteConnection,
@@ -75,7 +113,7 @@ export function resolveClaimableHandoff(
   assertHandoffSessionId(sessionBase);
   assertGeneration(generation);
   const sessionId = generatedHandoffSessionId(sessionBase, generation);
-  const matches = activeHandoffDocuments(db, namespace).filter((row) => {
+  const matches = targetedHandoffDocuments(db, namespace, sessionBase, sessionId).filter((row) => {
     const sessions = parseJsonArray(row.relevance_sessions);
     const workstreams = parseJsonArray(row.relevance_workstreams);
     return sessions.includes(sessionId) && workstreams.includes(sessionBase);
@@ -132,8 +170,29 @@ export function offerHandoffs(
   { session }: { session?: string } = {},
 ): HandoffOfferReport {
   if (session !== undefined) assertHandoffSessionId(session);
+  let rows: DocumentRow[];
+  if (session !== undefined) {
+    // Scoped offers resolve by workstream identity, never by the global window.
+    rows = targetedHandoffDocuments(db, namespace, session);
+  } else {
+    const total = (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS total FROM memory_documents
+           WHERE namespace = ? AND type = 'handoff' AND status IN ('active', 'blocked')`,
+        )
+        .get(namespace) as { total: number }
+    ).total;
+    if (total > handoffCandidateWindowLimit) {
+      throw new StorageFailureError(
+        'storage-inconsistent',
+        `Handoff offer truncated: ${total} active handoffs exceed the ${handoffCandidateWindowLimit} offer window; query a specific workstream`,
+      );
+    }
+    rows = activeHandoffDocuments(db, namespace);
+  }
   const offers: HandoffOfferEntry[] = [];
-  for (const row of activeHandoffDocuments(db, namespace)) {
+  for (const row of rows) {
     const identity = documentIdentity(row);
     if (!identity) continue;
     if (session !== undefined && identity.sessionBase !== session) continue;

@@ -13,6 +13,7 @@ import { resolveProjectRoot } from '../../workspace/project-snapshot.js';
 import { inspectProjectBackup } from '../bundle/backup-contract.js';
 import { applyRecordRestoreWithinLock, recordRestoreResult } from './restore-apply-records.js';
 import { applyWorkStateRestore } from './restore-apply-work-state.js';
+import { readCompletedRestore } from './restore-journal.js';
 import {
   type BackupRestoreProposal,
   planGlobalBackupRestoreDetailed,
@@ -44,6 +45,29 @@ export interface BackupRestoreResult {
   taskIds: string[];
   appliedKeys: string[];
   status: 'complete';
+}
+
+/** Proposal/conflict gate shared by the project and global restore paths. */
+function assertRestoreAuthorized(
+  stateRoot: string,
+  proposal: BackupRestoreProposal,
+  proposalId: string,
+): void {
+  if (proposal.proposalId !== proposalId) {
+    // Drifted replan: only a matching durable journal may resume, and only
+    // after the same read-only conflict check.
+    const journal = readCompletedRestore(stateRoot, proposal, proposalId);
+    if (!journal || (journal.phase !== 'complete' && journal.phase !== 'records-committed')) {
+      throw new Error('Restore proposal is stale, changed, or no longer applicable');
+    }
+  }
+  if (proposal.conflicts.length > 0) {
+    throw new Error(
+      `Restore has conflicts: ${proposal.conflicts
+        .map((conflict) => `${conflict.path} (${conflict.reasonCode})`)
+        .join(', ')}`,
+    );
+  }
 }
 
 /**
@@ -90,6 +114,11 @@ export function applyProjectBackupRestore({
   }
   const project = inspected.manifest.project;
   if (!project) throw new Error('Project record bundle is missing its project identity');
+  // Read-only authorization gate: plan/proposal/conflict must pass before any
+  // binding, central store or storage layout is initialized. A rejected
+  // proposal leaves zero side effects on the target device.
+  const prePlan = planProjectBackupRestoreDetailed({ runtime, bundleRoot, projectRoot });
+  assertRestoreAuthorized(runtime.stateRoot, prePlan.proposal, proposalId);
   const binding = ensureProjectBinding({
     stateRoot: runtime.stateRoot,
     projectRoot: targetRoot,
@@ -132,7 +161,10 @@ export function applyGlobalBackupRestore({
   proposalId: string;
 }): BackupRestoreResult {
   assertRuntimeCanMutate(runtime);
-  initializeStorageRoot(runtime.memoryHome);
+  // Read-only authorization gate before the owning transaction initializes
+  // the managed layout; a rejected proposal creates nothing.
+  const prePlan = planGlobalBackupRestoreDetailed({ runtime, bundleRoot });
+  assertRestoreAuthorized(runtime.stateRoot, prePlan.proposal, proposalId);
   const outcome = withStorageTransaction(runtime, 'global', ({ root, db, now }) =>
     applyRecordRestoreWithinLock(runtime, bundleRoot, undefined, proposalId, root, db, now),
   );

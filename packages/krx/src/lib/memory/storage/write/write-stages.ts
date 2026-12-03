@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
-import { rebuildCoreProjection } from '../core-projection.js';
+import { committedCoreReachabilityIssues, rebuildCoreProjection } from '../core-projection.js';
 import type { SqliteConnection } from '../driver/contracts.js';
 import { type MemoryDocumentMetadata, renderBodyDocument } from '../memory-digest.js';
 import { documentConsistencyIssues, readStorageBody } from '../storage-body.js';
@@ -15,6 +15,7 @@ import {
   storageFileMode,
 } from '../storage-layout.js';
 import {
+  addDocumentLinks,
   type MemoryLinkInput,
   replaceDocumentLinks,
   replaceDocumentSources,
@@ -51,6 +52,7 @@ export interface WriteContext {
   metadata: MemoryDocumentMetadata;
   body: string;
   links: readonly MemoryLinkInput[];
+  relatedLinks: ReadonlyArray<{ memoryId: string; links: readonly MemoryLinkInput[] }>;
   operation: StorageOperationRow;
   action: 'created' | 'updated';
   revision: number;
@@ -80,23 +82,17 @@ function degrade(context: WriteContext, ok: boolean): void {
   if (!ok) context.durability = 'degraded';
 }
 
-/** Stage the rendered body, capture the pre-image and journal the operation. */
+/** Register the operation, then stage the rendered body and capture the pre-image. */
 export function stageOperation(context: WriteContext): void {
   const { root, db, metadata, operation } = context;
   const stagingAbs = join(root, operation.staging_path);
   const preimageAbs = operation.preimage_path ? join(root, operation.preimage_path) : null;
   const bodyAbs = join(root, metadata.bodyPath);
   const rendered = renderBodyDocument(metadata.memoryId, context.body);
-  atomicWrite(stagingAbs, rendered, storageFileMode);
-  fsyncFile(stagingAbs);
-  degrade(context, fsyncDirectory(dirname(stagingAbs)));
-  if (operation.preimage_existed === 1 && preimageAbs) {
-    assertManagedRegularFile(root, bodyAbs, 'Memory write pre-image target');
-    const preimage = readStorageBody(root, metadata.bodyPath);
-    atomicWrite(preimageAbs, preimage, storageFileMode);
-    fsyncFile(preimageAbs);
-    degrade(context, fsyncDirectory(dirname(preimageAbs)));
-  }
+  // Journal first: every persisted staging/pre-image file must belong to a
+  // registered operation, so a crash at any later point stays recoverable
+  // through the recorded operation instead of leaving unregistered residue.
+  context.inject('before-journal');
   withImmediateTransaction(db, () => {
     db.prepare(
       `INSERT INTO storage_operations (
@@ -119,6 +115,18 @@ export function stageOperation(context: WriteContext): void {
       operation.updated_at,
     );
   });
+  context.inject('after-journal');
+  atomicWrite(stagingAbs, rendered, storageFileMode);
+  fsyncFile(stagingAbs);
+  degrade(context, fsyncDirectory(dirname(stagingAbs)));
+  context.inject('after-staging');
+  if (operation.preimage_existed === 1 && preimageAbs) {
+    assertManagedRegularFile(root, bodyAbs, 'Memory write pre-image target');
+    const preimage = readStorageBody(root, metadata.bodyPath);
+    atomicWrite(preimageAbs, preimage, storageFileMode);
+    fsyncFile(preimageAbs);
+    degrade(context, fsyncDirectory(dirname(preimageAbs)));
+  }
   context.inject('after-prepared');
 }
 
@@ -143,12 +151,15 @@ export function replaceBody(context: WriteContext): void {
 
 /** The metadata commit is the rollback boundary; after it only roll-forward. */
 export function commitMetadata(context: WriteContext): void {
-  const { db, metadata, links, operation, now } = context;
+  const { db, metadata, links, relatedLinks, operation, now } = context;
   context.inject('before-metadata-commit');
   withImmediateTransaction(db, () => {
     upsertDocumentRow(db, metadata);
     replaceDocumentSources(db, metadata.memoryId, metadata.sourceRefs, metadata.sourceProject);
     replaceDocumentLinks(db, metadata.memoryId, links);
+    for (const related of relatedLinks) {
+      addDocumentLinks(db, related.memoryId, related.links);
+    }
     rebuildCoreProjection(db, now);
     setPhase(db, operation.operation_id, 'metadata-committed', now);
   });
@@ -160,6 +171,7 @@ export function checkCommitted(context: WriteContext): StorageWriteOutcome | und
   let checkIssues: string[];
   try {
     checkIssues = documentConsistencyIssues(db, root, metadata.memoryId);
+    checkIssues.push(...committedCoreReachabilityIssues(db, metadata.memoryId, metadata.status));
     context.inject('check');
   } catch (error) {
     if (error instanceof SimulatedCrashError) throw error;

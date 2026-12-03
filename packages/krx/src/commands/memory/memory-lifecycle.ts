@@ -1,4 +1,5 @@
 import {
+  activateDocument,
   archiveDocument,
   closeDocument,
   type DocumentLifecycleResult,
@@ -41,4 +42,15 @@ export function closeMemory(
   { json = false }: { json?: boolean } = {},
 ): DocumentLifecycleResult {
   return closeDocument(runtime, scope, memoryId, io, { json });
+}
+
+/** Explicit user activation; the automatic capture path never calls this. */
+export function activateMemory(
+  runtime: Runtime,
+  scope: string,
+  memoryId: string,
+  io: Io = console,
+  { json = false }: { json?: boolean } = {},
+): DocumentLifecycleResult {
+  return activateDocument(runtime, scope, memoryId, io, { json });
 }

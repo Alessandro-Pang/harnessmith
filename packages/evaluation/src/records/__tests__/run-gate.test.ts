@@ -409,8 +409,11 @@ test('evaluation and release docs distinguish contracts from real fresh host evi
   assert.match(releasing, /HARNESS_RELEASE_ARTIFACT/);
   assert.match(releasing, /maintainer-attested structure/i);
   assert.match(releasing, /current required host is Codex/i);
-  assert.match(releasing, /Only the current schema 5 state and attestation are accepted/i);
+  assert.match(releasing, /Only the current schema 6 state and attestation are accepted/i);
   assert.match(releasing, /exact candidate tarball/i);
+  assert.match(releasing, /--value-report/);
+  assert.match(releasing, /frozen.*measured four-arm value/i);
+  assert.match(releasing, /`--accept-eval-risk` is \*\*disabled\*\*/i);
   assert.match(architecture, /executable release gate/i);
   assert.match(architecture, /不会启动第三方宿主.*不负责登录或认证/s);
 });

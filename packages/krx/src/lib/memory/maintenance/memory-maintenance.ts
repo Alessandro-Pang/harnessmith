@@ -1,15 +1,23 @@
 import type { Runtime } from '../../../types.js';
 import type { WorkflowRelationReport } from '../../contract/workflow-relations.js';
 import type { MemoryScopeOptions } from '../project/memory-scope.js';
-import { coreUnreachableDocuments, staleCoreEntries } from '../storage/core-projection.js';
+import {
+  coreUnreachableDocuments,
+  coreUnreachableTotal,
+  staleCoreEntries,
+  staleCoreTotal,
+} from '../storage/core-projection.js';
 import {
   type StorageRepairPlan,
   storageRepairPlan,
 } from '../storage/recovery/storage-repair-plan.js';
-import { boundedAll, storageQueryRowLimit } from '../storage/storage-db.js';
-import type { DocumentRow } from '../storage/storage-rows.js';
 import { resolveStorageScope, withStorageRead } from '../storage/storage-transaction.js';
-import { duplicateTitles, scanLifecycle, supersessionCycles } from './memory-maintenance-scan.js';
+import {
+  duplicateTitles,
+  scanAllDocuments,
+  scanLifecycle,
+  supersessionCycles,
+} from './memory-maintenance-scan.js';
 import {
   type SourceMaintenanceReport,
   sourceMaintenanceReport,
@@ -38,7 +46,7 @@ export interface MemoryMaintenanceReport {
   root: string;
   namespace: string;
   totalDocuments: number;
-  scan: { status: 'complete'; documentsExamined: number };
+  scan: { status: 'complete' | 'truncated'; documentsExamined: number };
   execution: { status: 'succeeded'; reasonCode: 'report-generated' };
   mutation: { status: 'unchanged'; reasonCode: 'report-only' };
   summary: { result: 'none' | 'candidates'; totalCandidates: number };
@@ -151,14 +159,13 @@ export function memoryMaintenanceReport(
     runtime,
     scopeInput,
     (db) => {
-      const rows = boundedAll<DocumentRow>(
-        db,
-        'SELECT * FROM memory_documents ORDER BY memory_id LIMIT ?',
-        [storageQueryRowLimit],
-        storageQueryRowLimit,
-      );
+      const { rows, total } = scanAllDocuments(db);
       const unindexed = coreUnreachableDocuments(db);
       const staleCore = staleCoreEntries(db);
+      // Exact drift totals keep scan.status honest even when a drift list hits
+      // its bounded page budget; a truncated drift scan is never "complete".
+      const unreachableTotal = coreUnreachableTotal(db);
+      const staleTotal = staleCoreTotal(db);
       const { expiredWorking, closed, activeInputCount } = scanLifecycle(rows, today);
       const cycles = supersessionCycles(db);
       const source = sourceMaintenanceReport({
@@ -175,8 +182,16 @@ export function memoryMaintenanceReport(
         mode: 'report-only',
         root: scope.root,
         namespace: scope.namespace,
-        totalDocuments: rows.length,
-        scan: { status: 'complete', documentsExamined: rows.length },
+        totalDocuments: total,
+        scan: {
+          status:
+            rows.length < total ||
+            unindexed.length < unreachableTotal ||
+            staleCore.length < staleTotal
+              ? 'truncated'
+              : 'complete',
+          documentsExamined: rows.length,
+        },
         execution: { status: 'succeeded', reasonCode: 'report-generated' },
         mutation: { status: 'unchanged', reasonCode: 'report-only' },
         summary: {

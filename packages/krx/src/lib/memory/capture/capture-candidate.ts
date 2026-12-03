@@ -2,8 +2,9 @@ import type { Runtime } from '../../../types.js';
 import type { MemoryCandidate } from '../input/memory-candidate-discovery.js';
 import { evaluateCaptureEligibility } from '../input/memory-capture-eligibility.js';
 import type { MemoryScopeOptions } from '../project/memory-scope.js';
+import { SimulatedCrashError } from '../storage/write/write-journal.js';
 import type { CaptureEventOutcome } from './capture-events.js';
-import type { CapturePipelineInput } from './capture-pipeline.js';
+import type { CapturePipelineFault, CapturePipelineInput } from './capture-pipeline.js';
 import {
   candidateSemanticDigest,
   candidateTarget,
@@ -27,7 +28,9 @@ export interface CaptureCandidateResult {
  * One candidate through the fixed capture path: scope/target resolution,
  * duplicate lookup, mechanical eligibility, then the typed writer/proposal.
  * Self-reported input fields stay audit-only; failures map to stable reason
- * codes instead of throwing out of the pipeline.
+ * codes instead of throwing out of the pipeline. Simulated crashes propagate
+ * so crash-gap tests can prove the discovery audit trail survives a mid-write
+ * failure.
  */
 export function captureOneCandidate(
   runtime: Runtime,
@@ -37,6 +40,7 @@ export function captureOneCandidate(
   authorized: boolean,
   now: string,
   scopeOptions: MemoryScopeOptions,
+  fault?: CapturePipelineFault,
 ): CaptureCandidateResult {
   // Resolve the stable profile key first so an existing conclusion-first updates in place.
   candidate = resolveProfileTargetKey(runtime, candidate);
@@ -103,6 +107,7 @@ export function captureOneCandidate(
       now,
       match,
       scopeOptions,
+      fault,
     );
     if (written.action === 'unchanged') {
       return { ...base, outcome: 'unchanged', reasonCode: 'no-new-information' };
@@ -122,14 +127,20 @@ export function captureOneCandidate(
       memoryId: written.memoryId,
     };
   } catch (error) {
-    const code = (error as { code?: string }).code;
-    if (typeof code === 'string') return fail(code);
-    if (/paused/i.test(String(error))) return fail('profile-paused');
-    if (/capacity/i.test(String(error))) return fail('capacity-blocked');
-    if (/conflict/i.test(String(error))) return fail('conflict');
-    if (/identity invalid|write commands are disabled/i.test(String(error))) {
-      return fail('authorization-missing');
-    }
-    return fail('storage-inconsistent');
+    if (error instanceof SimulatedCrashError) throw error;
+    return fail(captureFailureReason(error));
   }
+}
+
+/** Map writer/storage failures to stable reason codes instead of throwing. */
+function captureFailureReason(error: unknown): string {
+  const code = (error as { code?: string }).code;
+  if (typeof code === 'string') return code;
+  if (/paused/i.test(String(error))) return 'profile-paused';
+  if (/capacity/i.test(String(error))) return 'capacity-blocked';
+  if (/conflict/i.test(String(error))) return 'conflict';
+  if (/identity invalid|write commands are disabled/i.test(String(error))) {
+    return 'authorization-missing';
+  }
+  return 'storage-inconsistent';
 }

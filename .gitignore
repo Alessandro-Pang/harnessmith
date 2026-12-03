@@ -3,7 +3,7 @@ node_modules/
 /template/skills/krx-harness/dist/
 *.tgz
 .DS_Store
-coverage/
+/coverage/
 # Evaluation coverage catalogs are source fixtures, not generated coverage reports.
 !packages/evaluation/catalog/coverage/
 !packages/evaluation/catalog/coverage/**

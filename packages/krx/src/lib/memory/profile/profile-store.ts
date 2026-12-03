@@ -197,10 +197,55 @@ export function reconcileProfileEntry(
   return { action: existing ? 'updated' : 'created', entry };
 }
 
-export function forgetProfileEntry(db: SqliteConnection, key: string, now: string): boolean {
+/**
+ * Authorized non-body tombstone data for a profile deletion. The backup
+ * forget flow supplies it so sync/restore can never resurrect the key; the
+ * value itself is never stored.
+ */
+export interface ProfileTombstoneAuthorization {
+  controlId: string;
+  proposalId: string;
+  controlDigest: string;
+  contentDigest: string;
+  parentContentDigest: string | null;
+  deletedAt: string;
+}
+
+export function forgetProfileEntry(
+  db: SqliteConnection,
+  key: string,
+  now: string,
+  tombstone?: ProfileTombstoneAuthorization,
+): boolean {
   const existing = readProfileEntry(db, key);
   if (!existing) return false;
   withImmediateTransaction(db, () => {
+    if (tombstone) {
+      db.prepare(
+        `INSERT INTO deletion_controls (
+          control_id, namespace, memory_id, typed_identity, parent_content_digest,
+          content_digest, deleted_at, proposal_id, control_digest
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(namespace, memory_id) DO UPDATE SET
+          control_id = excluded.control_id,
+          typed_identity = excluded.typed_identity,
+          parent_content_digest = excluded.parent_content_digest,
+          content_digest = excluded.content_digest,
+          deleted_at = excluded.deleted_at,
+          proposal_id = excluded.proposal_id,
+          control_digest = excluded.control_digest`,
+      ).run(
+        tombstone.controlId,
+        'global',
+        key,
+        '{"kind":"profile"}',
+        tombstone.parentContentDigest,
+        tombstone.contentDigest,
+        tombstone.deletedAt,
+        tombstone.proposalId,
+        tombstone.controlDigest,
+      );
+    }
     db.prepare('DELETE FROM profile_entries WHERE key = ?').run(key);
     rebuildCoreProjection(db, now);
   });

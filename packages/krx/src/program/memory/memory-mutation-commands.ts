@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import {
+  activateMemory,
   archiveMemory,
   closeMemory,
   supersedeMemory,
@@ -117,6 +118,15 @@ export function registerMemoryMutationCommands(
     .action(
       run((scope: string, memoryId: string, options: { json?: boolean }) =>
         closeMemory(runtime, scope, memoryId, io, { json: Boolean(options.json) }),
+      ),
+    );
+  memory
+    .command('activate <scope> <memoryId>')
+    .description('explicitly activate a proposed memory (user-owned durable activation)')
+    .option('--json', 'write the lifecycle result as JSON')
+    .action(
+      run((scope: string, memoryId: string, options: { json?: boolean }) =>
+        activateMemory(runtime, scope, memoryId, io, { json: Boolean(options.json) }),
       ),
     );
   memory

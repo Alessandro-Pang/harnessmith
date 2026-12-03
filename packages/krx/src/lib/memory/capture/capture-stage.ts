@@ -10,9 +10,10 @@ import {
   parseBodyDocument,
 } from '../storage/memory-digest.js';
 import { readStorageBody } from '../storage/storage-body.js';
+import { StorageFailureError } from '../storage/storage-errors.js';
 import { detectStorageLayout } from '../storage/storage-layout.js';
-import { queryDocumentRows } from '../storage/storage-query.js';
-import { readDocumentSources } from '../storage/storage-rows.js';
+import { querySemanticDuplicateIds } from '../storage/storage-query.js';
+import { readDocumentRow, readDocumentSources } from '../storage/storage-rows.js';
 import { resolveStorageScope, withStorageTransaction } from '../storage/storage-transaction.js';
 import { parseCandidateBody } from './capture-body.js';
 import type { CapturePipelineInput } from './capture-pipeline.js';
@@ -119,7 +120,8 @@ export interface CandidateMatch {
  * Semantic duplicates stay `same`; a finding/experience whose conclusion matches
  * but whose evidence or source refs add new information is a `source-update`
  * merge target, never `no-new-information`. Ambiguous multi-match identities
- * stay conservative `same` (no arbitrary merge).
+ * fail closed as storage-inconsistent instead of guessing a merge target; an
+ * unreadable prior record stays conservative `same` (no arbitrary merge).
  */
 export function existingMatchFor(
   runtime: Runtime,
@@ -141,32 +143,44 @@ export function existingMatchFor(
       runtime,
       scopeInput,
       ({ db, root }) => {
-        const rows = queryDocumentRows(db, {
-          namespaces: [scope.namespace],
-          disclosures: ['project', 'shared'],
-          semanticDigest,
-          limit: 2,
-        });
-        const row = rows[0];
-        if (!row) return { kind: 'none' };
-        if (rows.length > 1 || !candidate.details) return { kind: 'same' };
+        // The digest predicate runs in SQL under the legal-disclosure contract
+        // so a match beyond any ranking window is still found; LIMIT 2 keeps
+        // the read bounded while proving ambiguity.
+        const matches = querySemanticDuplicateIds(db, scope.namespace, semanticDigest);
+        if (matches.length > 1) {
+          throw new StorageFailureError(
+            'storage-inconsistent',
+            `Ambiguous semantic duplicate: ${matches.length} documents share one digest`,
+          );
+        }
+        const memoryId = matches[0];
+        if (memoryId === undefined) return { kind: 'none' };
+        const details = candidate.details;
+        if (!details) return { kind: 'same' };
         if (candidate.kind !== 'finding' && candidate.kind !== 'experience') {
           return { kind: 'same' };
         }
-        const priorRefs = readDocumentSources(db, row.memory_id);
-        const priorBody = parseBodyDocument(readStorageBody(root, row.body_path)).body;
-        const priorEvidence = parseCandidateBody(priorBody).evidence;
-        const hasNewRefs = candidate.details.sourceRefs.some((ref) => !priorRefs.includes(ref));
-        const hasNewEvidence = candidate.details.evidence.some(
-          (item) => !priorEvidence.includes(item),
-        );
-        if (!hasNewRefs && !hasNewEvidence) return { kind: 'same' };
-        return {
-          kind: 'source-update',
-          memoryId: row.memory_id,
-          revision: row.revision,
-          semanticDigest: row.semantic_digest,
-        };
+        // A source-update merge needs the prior record's real evidence/refs.
+        // When the prior record cannot be fully read, stay conservative `same`:
+        // never merge against an unreadable baseline.
+        try {
+          const row = readDocumentRow(db, memoryId);
+          if (!row) return { kind: 'same' };
+          const priorRefs = readDocumentSources(db, row.memory_id);
+          const priorBody = parseBodyDocument(readStorageBody(root, row.body_path)).body;
+          const priorEvidence = parseCandidateBody(priorBody).evidence;
+          const hasNewRefs = details.sourceRefs.some((ref) => !priorRefs.includes(ref));
+          const hasNewEvidence = details.evidence.some((item) => !priorEvidence.includes(item));
+          if (!hasNewRefs && !hasNewEvidence) return { kind: 'same' };
+          return {
+            kind: 'source-update',
+            memoryId: row.memory_id,
+            revision: row.revision,
+            semanticDigest: row.semantic_digest,
+          };
+        } catch {
+          return { kind: 'same' };
+        }
       },
       { scopeOptions },
     );

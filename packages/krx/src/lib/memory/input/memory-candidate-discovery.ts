@@ -1,10 +1,13 @@
 import {
   crossTaskSignal,
   normalizedText,
-  projectScopeSignal,
   requirementSignal,
   withDigest,
 } from './memory-discovery-signals.js';
+import {
+  discoverProfileDimensionCandidates,
+  registeredProfileCandidates,
+} from './memory-profile-dimensions.js';
 import { discoverProfileCandidate } from './memory-profile-discovery.js';
 import {
   type CandidateDetails,
@@ -49,6 +52,10 @@ export interface MemoryCandidate {
   namespace?: 'global' | 'project';
   /** Structured narrative payload; persisted bounded into body and memory_sources. */
   details?: CandidateDetails;
+  /** Structured fact evidence; retained verbatim into the record body. */
+  structuredEvidence?: string[];
+  /** Structured fact real sources; retained into the record sourceRefs. */
+  structuredSourceRefs?: string[];
   /** Stable digest of the normalized candidate text (audit, not authority). */
   sourceDigest?: string;
   reasonCode:
@@ -62,6 +69,14 @@ export interface MemoryCandidate {
     | 'structured-finding'
     | 'structured-experience';
 }
+
+/**
+ * Project scope gate: Chinese demonstratives (这个/本/该/此/当前) across repository
+ * nouns plus the English this/current forms. The broader upstream pattern keeps
+ * every scoped phrasing project-contained before any global profile rule runs.
+ */
+const projectScopeSignal =
+  /(?:(?:这个|本|该|此|当前)\s*(?:仓库|仓|项目|代码库|repo|repository)|(?:this|current)\s+(?:repo|repository|project|codebase))/iu;
 
 /** Structured turn facts become sourced project proposals, never chat text. */
 function discoverStructuredFact(event: CandidateDiscoveryEvent): MemoryCandidate[] {
@@ -100,6 +115,8 @@ function discoverStructuredFact(event: CandidateDiscoveryEvent): MemoryCandidate
         evidence: fact.evidence.map((item) => item.trim()),
         sourceRefs: fact.sourceRefs.map((ref) => ref.trim()),
       },
+      structuredEvidence: [...fact.evidence],
+      structuredSourceRefs: [...fact.sourceRefs],
       reasonCode: fact.kind === 'finding' ? 'structured-finding' : 'structured-experience',
     }),
   ];
@@ -159,15 +176,24 @@ function discoverProjectInput(event: CandidateDiscoveryEvent, text: string): Mem
  * repository, run focused tests before reporting a result.") → project input;
  * `这次请用中文回答` / "For this answer only, be concise." → no durable
  * candidate; structured finding/experience facts → project proposals.
+ *
+ * Project containment gates profile discovery: a project-scoped preference can
+ * never be promoted into the global profile by matching a global rule first.
  */
 export function discoverMemoryCandidates(event: CandidateDiscoveryEvent): MemoryCandidate[] {
   const text = normalizedText(event.text);
   if (!text && !event.structured) return [];
   const structured = discoverStructuredFact(event);
   if (structured.length > 0) return structured;
-  const profile = discoverProfileCandidate(event.source, text);
-  if (profile.length > 0) return profile;
+  if (!projectScopeSignal.test(text)) {
+    // Owner discrimination (conclusion-first vs review standard, repeated
+    // observation) wins first; the remaining registered dimension families
+    // follow. The registry gate keeps invented keys out of the profile.
+    const owned = discoverProfileCandidate(event.source, text);
+    const profile = registeredProfileCandidates(
+      owned.length > 0 ? owned : discoverProfileDimensionCandidates(event.source, text),
+    );
+    if (profile.length > 0) return profile;
+  }
   return discoverProjectInput(event, text);
 }
-
-/** One-shot requests never produce durable candidates (negative contract). */

@@ -51,11 +51,11 @@ function coverValueSeedProfile(): void {
   const fixture = {
     id: 'profile-fixture',
     kind: 'seeded-profile',
-    description: "entry communication.ordering: 'risk-first'",
+    description: "entry engineering.review-standard: 'risk-first'",
   } as unknown as ValueFixture;
   const steps = harnessSeedSteps(fixture, '/repo');
   assert.ok(steps);
-  assert.equal(steps?.[0]?.payload?.key, 'communication.ordering');
+  assert.equal(steps?.[0]?.payload?.key, 'engineering.review-standard');
   assert.equal(steps?.[0]?.payload?.conclusion, 'risk-first');
   const invalid = { ...fixture, description: 'no entry here' } as unknown as ValueFixture;
   assert.equal(harnessSeedSteps(invalid, '/repo'), null);

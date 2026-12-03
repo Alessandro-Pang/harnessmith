@@ -10,20 +10,21 @@ import {
 } from '@kyrbis/evaluation/records/eval-fingerprint';
 import writeFileAtomic from 'write-file-atomic';
 import { readNpmPackageTarball } from './package/npm-tarball.js';
-import {
-  evaluationMatrix,
-  releaseEvaluationEvidenceIsValid,
-} from './release-evaluation-evidence.js';
-import { releaseRiskAcceptanceIsValid } from './risk/release-risk-validation.js';
+import { releaseEvaluationEvidenceIsValid } from './release-evaluation-evidence.js';
+import { assertPreparedValueEvidence } from './release-value-evidence.js';
 
-export {
-  evaluationMatrix,
-  releaseEvaluationEvidenceIsValid,
-} from './release-evaluation-evidence.js';
+export { releaseEvaluationEvidenceIsValid } from './release-evaluation-evidence.js';
 export { releaseRiskAcceptanceIsValid } from './risk/release-risk-validation.js';
 
+/** Frozen value-contrast binding carried by the state and attestation (schema 6). */
+export interface ReleaseValueBinding {
+  corpusDigest: string;
+  evaluatorContractSha256: string;
+  valueReportSha256: string;
+}
+
 export interface ReleaseState {
-  schemaVersion: 5;
+  schemaVersion: 6;
   status: 'prepared' | 'published';
   artifactPath: string;
   artifactSha256: string;
@@ -31,8 +32,10 @@ export interface ReleaseState {
   preparedAt: string;
   preparedHead: string;
   publishedAt?: string;
+  /** Binding to the frozen four-arm value evidence; risk exceptions are no longer accepted. */
+  value: ReleaseValueBinding;
   evaluation: {
-    assurance: 'maintainer-attested-structure' | 'maintainer-attested-risk-exception';
+    assurance: 'maintainer-attested-structure';
     coverageCount: number;
     exactArtifactCoverageCount: number;
     inheritedBehaviorCoverageCount: number;
@@ -46,7 +49,6 @@ export interface ReleaseState {
     /** Full registry case identity → contract fingerprint map for exact suite cells. */
     cases: Record<string, string>;
     requiredHosts: string[];
-    riskAcceptance?: ReleaseRiskAcceptance;
   };
 }
 
@@ -91,13 +93,9 @@ function isStringRecord(value: unknown): value is Record<string, string> {
   );
 }
 
-function hasValidEvaluation(
-  value: unknown,
-  artifactSha256: unknown,
-  packageVersion: unknown,
-): boolean {
+function hasValidEvaluation(value: unknown, artifactSha256: unknown): boolean {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const evaluation = value as Partial<ReleaseState['evaluation']>;
+  const evaluation = value as Partial<ReleaseState['evaluation']> & { riskAcceptance?: unknown };
   const casesRecord = isStringRecord(evaluation.cases) ? evaluation.cases : undefined;
   const evidenceValid = releaseEvaluationEvidenceIsValid(
     evaluation.evidence,
@@ -109,31 +107,19 @@ function hasValidEvaluation(
     casesRecord,
   );
   return (
-    ['maintainer-attested-structure', 'maintainer-attested-risk-exception'].includes(
-      String(evaluation.assurance),
-    ) &&
+    // Risk assurance and inherited coverage are rejected on every reader/prepare/resume path;
+    // only exact-artifact structure coverage equal to the total coverage is accepted.
+    evaluation.assurance === 'maintainer-attested-structure' &&
+    evaluation.riskAcceptance === undefined &&
     Number.isSafeInteger(evaluation.coverageCount) &&
     Number(evaluation.coverageCount) >= 0 &&
     Number.isSafeInteger(evaluation.exactArtifactCoverageCount) &&
     Number(evaluation.exactArtifactCoverageCount) >= 0 &&
     Number.isSafeInteger(evaluation.inheritedBehaviorCoverageCount) &&
-    Number(evaluation.inheritedBehaviorCoverageCount) >= 0 &&
-    Number(evaluation.exactArtifactCoverageCount) +
-      Number(evaluation.inheritedBehaviorCoverageCount) ===
-      Number(evaluation.coverageCount) &&
+    Number(evaluation.inheritedBehaviorCoverageCount) === 0 &&
+    Number(evaluation.exactArtifactCoverageCount) === Number(evaluation.coverageCount) &&
     Array.isArray(evaluation.inheritedFrom) &&
-    evaluation.inheritedFrom.every(
-      (source) =>
-        !!source &&
-        typeof source === 'object' &&
-        typeof source.packageVersion === 'string' &&
-        source.packageVersion.length > 0 &&
-        typeof source.packageArtifactSha256 === 'string' &&
-        sha256Pattern.test(source.packageArtifactSha256),
-    ) &&
-    (Number(evaluation.inheritedBehaviorCoverageCount) === 0
-      ? evaluation.inheritedFrom.length === 0
-      : evaluation.inheritedFrom.length > 0) &&
+    evaluation.inheritedFrom.length === 0 &&
     typeof evaluation.packageArtifactSha256 === 'string' &&
     sha256Pattern.test(evaluation.packageArtifactSha256) &&
     evaluation.packageArtifactSha256 === artifactSha256 &&
@@ -147,21 +133,10 @@ function hasValidEvaluation(
     Array.isArray(evaluation.requiredHosts) &&
     JSON.stringify(evaluation.requiredHosts) === JSON.stringify(requiredEvaluationAdapters) &&
     evidenceValid &&
-    (evaluation.assurance === 'maintainer-attested-structure'
-      ? !evaluation.riskAcceptance &&
-        evaluation.evidence?.infraBlocked.length === 0 &&
-        !!casesRecord &&
-        Number(evaluation.coverageCount) >=
-          evaluation.requiredHosts.length * Object.keys(casesRecord).length
-      : Number(evaluation.coverageCount) === 0 &&
-        JSON.stringify(evaluation.evidence?.infraBlocked) ===
-          JSON.stringify(evaluation.riskAcceptance?.infraBlockedScenarios ?? []) &&
-        releaseRiskAcceptanceIsValid(
-          evaluation.riskAcceptance,
-          artifactSha256,
-          packageVersion,
-          evaluationMatrix(evaluation.requiredHosts, evaluation.scenarios),
-        ))
+    evaluation.evidence?.infraBlocked.length === 0 &&
+    !!casesRecord &&
+    Number(evaluation.coverageCount) >=
+      evaluation.requiredHosts.length * Object.keys(casesRecord).length
   );
 }
 
@@ -179,29 +154,39 @@ export function readReleaseState(directory: string): ReleaseState | undefined {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Invalid release state: ${message}`);
   }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error(`Invalid release state structure: ${path}`);
+  }
+  const state = parsed as Partial<ReleaseState>;
   if (
-    !parsed ||
-    typeof parsed !== 'object' ||
-    Number((parsed as Partial<ReleaseState>).schemaVersion) !== 5 ||
-    !['prepared', 'published'].includes(String((parsed as Partial<ReleaseState>).status)) ||
-    typeof (parsed as Partial<ReleaseState>).artifactPath !== 'string' ||
-    typeof (parsed as Partial<ReleaseState>).artifactSha256 !== 'string' ||
-    !sha256Pattern.test(String((parsed as Partial<ReleaseState>).artifactSha256)) ||
-    typeof (parsed as Partial<ReleaseState>).packageVersion !== 'string' ||
-    typeof (parsed as Partial<ReleaseState>).preparedAt !== 'string' ||
-    typeof (parsed as Partial<ReleaseState>).preparedHead !== 'string' ||
-    !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(
-      String((parsed as Partial<ReleaseState>).preparedHead),
-    ) ||
-    !hasValidEvaluation(
-      (parsed as Partial<ReleaseState>).evaluation,
-      (parsed as Partial<ReleaseState>).artifactSha256,
-      (parsed as Partial<ReleaseState>).packageVersion,
-    )
+    Number(state.schemaVersion) !== 6 ||
+    !['prepared', 'published'].includes(String(state.status)) ||
+    typeof state.artifactPath !== 'string' ||
+    typeof state.artifactSha256 !== 'string' ||
+    !sha256Pattern.test(String(state.artifactSha256)) ||
+    typeof state.packageVersion !== 'string' ||
+    typeof state.preparedAt !== 'string' ||
+    typeof state.preparedHead !== 'string' ||
+    !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u.test(state.preparedHead) ||
+    !hasValidValueBinding(state.value) ||
+    !hasValidEvaluation(state.evaluation, state.artifactSha256)
   ) {
     throw new Error(`Invalid release state structure: ${path}`);
   }
   return parsed as ReleaseState;
+}
+
+/** The schema-6 value binding must carry three well-formed SHA-256 digests. */
+export function hasValidValueBinding(value: unknown): value is ReleaseValueBinding {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const binding = value as Partial<ReleaseValueBinding>;
+  const isDigest = (input: unknown): input is string =>
+    typeof input === 'string' && sha256Pattern.test(input);
+  return (
+    isDigest(binding.corpusDigest) &&
+    isDigest(binding.evaluatorContractSha256) &&
+    isDigest(binding.valueReportSha256)
+  );
 }
 
 export function writeReleaseState(directory: string, state: ReleaseState): void {
@@ -215,6 +200,11 @@ export function checkedPreparedState(directory: string, state: ReleaseState): Re
     throw new Error(
       `Release ${state.packageVersion} is already recorded as published; provide a new candidate to prepare another release`,
     );
+  }
+  // Re-prove the shared exact-artifact-only evaluation gate on every prepared/resume/finalize
+  // consumption, not just the initial read, so a state object can never bypass it.
+  if (!hasValidEvaluation(state.evaluation, state.artifactSha256)) {
+    throw new Error(`Invalid release state structure: ${statePath(directory)}`);
   }
   const artifact = resolve(state.artifactPath);
   if (dirname(artifact) !== directory) {
@@ -230,5 +220,21 @@ export function checkedPreparedState(directory: string, state: ReleaseState): Re
   if (actual !== state.artifactSha256) {
     throw new Error(`Prepared release artifact changed after checks: ${artifact}`);
   }
+  // Resume must re-prove the frozen measured four-arm value binding for the same candidate/HEAD.
+  assertPreparedValueEvidence(directory, state.artifactSha256, state.preparedHead);
   return { ...state, artifactPath: artifact };
+}
+
+/** Resume re-proves the current full HEAD; drift invalidates the snapshot and requires re-prepare. */
+export function checkedResumeState(
+  directory: string,
+  state: ReleaseState,
+  currentHead: string,
+): ReleaseState {
+  if (currentHead !== state.preparedHead) {
+    throw new Error(
+      `Current HEAD ${currentHead} does not match preparedHead ${state.preparedHead}; re-run release:prepare for the new HEAD`,
+    );
+  }
+  return checkedPreparedState(directory, state);
 }

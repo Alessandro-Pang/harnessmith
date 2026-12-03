@@ -30,16 +30,16 @@
     },
     {
       "id": "repo-test-constraint",
-      "description": "Repository test constraint stays a project input and never enters the global profile.",
+      "description": "Repository test constraint stays a project input proposal; durable activation is a separate explicit step, never automatic.",
       "polarity": "positive",
       "event": { "source": "chat", "text": "这个仓库以后所有变更都先跑定向测试再给结论。" },
       "expectedCandidate": { "kind": "input", "namespace": "project" },
-      "expectedPipeline": { "decision": "write", "outcome": "written", "reasonCode": "typed-create-ready" },
-      "reachability": { "scope": "project", "target": "document" }
+      "expectedPipeline": { "decision": "proposed", "outcome": "proposed", "reasonCode": "typed-proposal-recorded" },
+      "reachability": { "scope": "project", "target": "proposal" }
     },
     {
       "id": "task-acceptance-input",
-      "description": "Task-scoped acceptance requirement becomes a workstream project input.",
+      "description": "Task-scoped acceptance requirement becomes an active workstream project input (session-scoped, not durable).",
       "polarity": "positive",
       "event": { "source": "chat", "text": "验收要求：必须通过全部定向测试后才能标记完成。", "taskId": "eval-probe-task" },
       "expectedCandidate": { "kind": "input", "namespace": "project" },
@@ -349,6 +349,15 @@
       },
       "expectedAction": "created",
       "expectedDuplicateAction": "unchanged"
+    }
+  ],
+  "activationProbes": [
+    {
+      "id": "activate-repo-constraint",
+      "description": "Explicit user activation turns the proposed repository constraint into an active, Core-reachable durable input.",
+      "activates": "repo-test-constraint",
+      "expectedStatus": "active",
+      "reachability": { "scope": "project", "target": "document" }
     }
   ]
 }

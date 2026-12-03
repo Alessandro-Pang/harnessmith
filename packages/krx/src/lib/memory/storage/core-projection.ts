@@ -1,6 +1,7 @@
 import type { SqliteConnection } from './driver/contracts.js';
 import { documentReference } from './memory-identity.js';
-import { boundedAll } from './storage-db.js';
+import { boundedAll, countRows } from './storage-db.js';
+import { StorageFailureError } from './storage-errors.js';
 import type { DocumentRow } from './storage-rows.js';
 
 /**
@@ -45,6 +46,41 @@ function documentSection(row: DocumentRow): CoreSection {
   return 'Active Work';
 }
 
+/** Hard Core projection budget, aligned with the `memory check` document cap. */
+const coreProjectionDocumentLimit = 10_000;
+const coreProjectionPageSize = 1024;
+
+/**
+ * Full bounded keyset pagination: every active/blocked document enters Core,
+ * or the rebuild fails closed before the metadata commit. A silent LIMIT would
+ * leave documents unreachable while claiming a complete projection.
+ */
+function allCoreDocuments(db: SqliteConnection): DocumentRow[] {
+  const total = countRows(db, 'memory_documents', "status IN ('active', 'blocked')");
+  if (total > coreProjectionDocumentLimit) {
+    throw new StorageFailureError(
+      'storage-inconsistent',
+      `Core projection exceeds its ${coreProjectionDocumentLimit} document budget: ${total}`,
+    );
+  }
+  const rows: DocumentRow[] = [];
+  let last: DocumentRow | undefined;
+  for (;;) {
+    const page = boundedAll<DocumentRow>(
+      db,
+      `SELECT * FROM memory_documents
+       WHERE status IN ('active', 'blocked')
+         ${last === undefined ? '' : 'AND (namespace, memory_id) > (?, ?)'}
+       ORDER BY namespace, memory_id LIMIT ${coreProjectionPageSize}`,
+      last === undefined ? [] : [last.namespace, last.memory_id],
+      coreProjectionPageSize,
+    );
+    rows.push(...page);
+    if (page.length < coreProjectionPageSize) return rows;
+    last = page[page.length - 1];
+  }
+}
+
 export function rebuildCoreProjection(db: SqliteConnection, now: string): void {
   db.exec('DELETE FROM core_entries');
   const insert = db.prepare(
@@ -68,14 +104,7 @@ export function rebuildCoreProjection(db: SqliteConnection, now: string): void {
       now,
     );
   }
-  const rows = boundedAll<DocumentRow>(
-    db,
-    `SELECT * FROM memory_documents
-     WHERE status IN ('active', 'blocked')
-     ORDER BY namespace, memory_id LIMIT 4096`,
-    [],
-    4096,
-  );
+  const rows = allCoreDocuments(db);
   const grouped = new Map<CoreSection, DocumentRow[]>();
   for (const row of rows) {
     const section: CoreSection =
@@ -117,6 +146,23 @@ export function readCoreEntries(db: SqliteConnection, limit = 256): CoreEntryRow
   );
 }
 
+/**
+ * Post-commit Core reachability gate shared by the write check and recovery:
+ * an active/blocked document must stay routable through the derived Core
+ * before an operation may be marked committed or its pre-image removed.
+ */
+export function committedCoreReachabilityIssues(
+  db: SqliteConnection,
+  memoryId: string,
+  status: string,
+): string[] {
+  if (status !== 'active' && status !== 'blocked') return [];
+  const reachable = db
+    .prepare('SELECT reference FROM core_entries WHERE memory_id = ? LIMIT 1')
+    .get(memoryId);
+  return reachable ? [] : [`Committed document is not core-reachable: ${memoryId}`];
+}
+
 /** Deterministic read-only Core text for budget reporting; never written to disk. */
 export function renderCoreText(entries: readonly CoreEntryRow[]): string {
   const lines: string[] = [];
@@ -132,31 +178,63 @@ export function renderCoreText(entries: readonly CoreEntryRow[]): string {
 }
 
 /** Active documents missing from the derived Core (reachability contract). */
+const coreUnreachableWhere = `status = 'active'
+  AND memory_id NOT IN (SELECT memory_id FROM core_entries WHERE memory_id IS NOT NULL)`;
+const staleCoreWhere = `entry_kind = 'document'
+  AND memory_id NOT IN (
+    SELECT memory_id FROM memory_documents WHERE status IN ('active', 'blocked')
+  )`;
+
+/** Hard Core drift budget, aligned with the check/maintenance document cap. */
+const coreDriftScanLimit = 10_000;
+const coreDriftPageSize = 1024;
+
+/**
+ * Unique-key keyset pagination over a drift predicate. A single LIMIT page
+ * would silently drop drift beyond the first page while claiming a complete
+ * reachability report.
+ */
+function coreDriftIds<Key extends 'memory_id' | 'reference'>(
+  db: SqliteConnection,
+  table: 'memory_documents' | 'core_entries',
+  column: Key,
+  where: string,
+): string[] {
+  const ids: string[] = [];
+  let last: string | undefined;
+  while (ids.length < coreDriftScanLimit) {
+    const pageSize = Math.min(coreDriftPageSize, coreDriftScanLimit - ids.length);
+    const page = boundedAll<Record<Key, string>>(
+      db,
+      `SELECT ${column} FROM ${table} WHERE ${where}
+       ${last === undefined ? '' : `AND ${column} > ?`}
+       ORDER BY ${column} LIMIT ?`,
+      last === undefined ? [pageSize] : [last, pageSize],
+      pageSize,
+    );
+    const lastRow = page[page.length - 1];
+    if (lastRow === undefined) break;
+    for (const row of page) ids.push(row[column]);
+    last = lastRow[column];
+  }
+  return ids;
+}
+
 export function coreUnreachableDocuments(db: SqliteConnection): string[] {
-  return (
-    db
-      .prepare(
-        `SELECT memory_id FROM memory_documents
-         WHERE status = 'active'
-           AND memory_id NOT IN (SELECT memory_id FROM core_entries WHERE memory_id IS NOT NULL)
-         ORDER BY memory_id LIMIT 256`,
-      )
-      .all() as Array<{ memory_id: string }>
-  ).map((row) => row.memory_id);
+  return coreDriftIds(db, 'memory_documents', 'memory_id', coreUnreachableWhere);
+}
+
+/** Exact unreachable total; callers compare it against the bounded id list. */
+export function coreUnreachableTotal(db: SqliteConnection): number {
+  return countRows(db, 'memory_documents', coreUnreachableWhere);
 }
 
 /** Core document entries whose document is no longer active/blocked. */
 export function staleCoreEntries(db: SqliteConnection): string[] {
-  return (
-    db
-      .prepare(
-        `SELECT reference FROM core_entries
-         WHERE entry_kind = 'document'
-           AND memory_id NOT IN (
-             SELECT memory_id FROM memory_documents WHERE status IN ('active', 'blocked')
-           )
-         ORDER BY reference LIMIT 256`,
-      )
-      .all() as Array<{ reference: string }>
-  ).map((row) => row.reference);
+  return coreDriftIds(db, 'core_entries', 'reference', staleCoreWhere);
+}
+
+/** Exact stale-entry total; callers compare it against the bounded list. */
+export function staleCoreTotal(db: SqliteConnection): number {
+  return countRows(db, 'core_entries', staleCoreWhere);
 }

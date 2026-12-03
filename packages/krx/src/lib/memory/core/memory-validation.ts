@@ -2,9 +2,8 @@ import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confi
 import type { Io } from '../../../types.js';
 import { type FrontmatterResult, parseFrontmatterDocument } from '../../contract/frontmatter.js';
 import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
-import { canonicalTaskLedgerId } from '../../contract/task-ledger.js';
 import { secretTextFiles } from '../../security/secret-hygiene.js';
-import { reportMemoryDiagnostic } from './memory-diagnostic.js';
+import { redactingIo, reportMemoryDiagnostic } from './memory-diagnostic.js';
 import {
   isExcludedMemoryArtifact,
   type ManagedMemoryEntry,
@@ -14,7 +13,7 @@ import {
   maximumMemoryDocumentBytes,
   readMemoryDocument,
 } from './memory-path.js';
-import { sanitizeDiagnosticText, validatePortableMemoryPaths } from './memory-root-path-rules.js';
+import { validatePortableMemoryPaths } from './memory-root-path-rules.js';
 import { validateMemoryDocumentRules } from './rules/memory-document-rules.js';
 import {
   type HandoffGenerationState,
@@ -22,23 +21,7 @@ import {
   validateHandoffGenerations,
 } from './rules/memory-handoff-generation-rules.js';
 import { validateMemoryReferences } from './rules/memory-reference-validation.js';
-
-const redactedSecretDiagnostic =
-  'Memory validation diagnostic redacted because it contains high-confidence secret material';
-
-function redactingIo(io: Io): Io {
-  const safeMessage = (message: unknown) => {
-    const text = String(message);
-    return containsHighConfidenceSecret(text)
-      ? redactedSecretDiagnostic
-      : sanitizeDiagnosticText(text);
-  };
-  return {
-    log: (message: unknown = '') => io.log(safeMessage(message)),
-    error: (message: unknown = '', ...optional: unknown[]) =>
-      io.error(safeMessage(message), ...optional),
-  };
-}
+import type { TaskValidationHooks } from './task-validation-hooks.js';
 
 export function contentMemoryReferences(content: string): string[] {
   return [...content.matchAll(/memory:([A-Za-z0-9_./-]+)/g)].flatMap((match) =>
@@ -46,7 +29,7 @@ export function contentMemoryReferences(content: string): string[] {
   );
 }
 
-function metadataReferences(metadata: Map<string, unknown>): string[] {
+export function metadataReferences(metadata: Map<string, unknown>): string[] {
   const values: string[] = [];
   for (const field of ['derived-from', 'supersedes', 'superseded-by', 'source-refs']) {
     const value = metadata.get(field);
@@ -58,14 +41,13 @@ function metadataReferences(metadata: Map<string, unknown>): string[] {
 
 function isOpaqueMemoryContent(
   metadata: Map<string, unknown>,
-  location?: { root: string; path: string },
+  taskLedgerId: string | undefined,
 ): boolean {
   return (
     metadata.get('memory-kind') === 'input' ||
     metadata.get('type') === 'user-profile' ||
     (metadata.get('type') === 'session-handoff' && metadata.get('snapshot-mode') === 'replace') ||
-    (location !== undefined &&
-      canonicalTaskLedgerId(location.root, location.path, metadata) !== undefined)
+    taskLedgerId !== undefined
   );
 }
 
@@ -76,6 +58,7 @@ function validateParsedMemoryDocument(
   frontmatter: FrontmatterResult,
   io: Io,
   rootKind: MemoryRootKind,
+  taskHooks: TaskValidationHooks | undefined,
 ): number {
   let failures = validateMemoryDocumentRules(
     root,
@@ -85,6 +68,7 @@ function validateParsedMemoryDocument(
     frontmatter.metadata,
     io,
     rootKind,
+    taskHooks,
   );
   if (containsHighConfidenceSecret(content)) {
     io.error(`Memory contains high-confidence secret material: ${path}`);
@@ -130,6 +114,7 @@ function validateRootDocument(
   io: Io,
   state: RootValidationState,
   rootKind: MemoryRootKind,
+  taskHooks: TaskValidationHooks | undefined,
 ): number {
   let frontmatter: FrontmatterResult;
   try {
@@ -138,7 +123,20 @@ function validateRootDocument(
     io.error(`Invalid memory frontmatter: ${path}: ${String(error)}`);
     return 1;
   }
-  let failures = validateParsedMemoryDocument(root, path, content, frontmatter, io, rootKind);
+  let failures = validateParsedMemoryDocument(
+    root,
+    path,
+    content,
+    frontmatter,
+    io,
+    rootKind,
+    taskHooks,
+  );
+  // The cross-document identity machinery (sessions, handoff generations,
+  // input digests, Markdown references) belongs to the Task work-state
+  // protocol. Schema 2 Memory roots keep metadata in SQLite and never read
+  // the legacy frontmatter protocol here.
+  if (rootKind !== 'task') return failures;
   const sessionId = frontmatter.metadata.get('session-id');
   if (typeof sessionId === 'string' && sessionId) {
     const identity = sessionId.normalize('NFC').toLowerCase();
@@ -163,7 +161,8 @@ function validateRootDocument(
       } else state.inputIdentities.set(digest, path);
     }
   }
-  if (!isOpaqueMemoryContent(frontmatter.metadata, { root, path })) {
+  const taskLedgerId = taskHooks?.canonicalLedgerId(root, path, frontmatter.metadata);
+  if (!isOpaqueMemoryContent(frontmatter.metadata, taskLedgerId)) {
     for (const reference of contentMemoryReferences(content)) state.references.add(reference);
   }
   for (const reference of metadataReferences(frontmatter.metadata)) {
@@ -179,13 +178,23 @@ export function validateMemoryRoot(
     quietSuccess = false,
     contentOverrides = new Map(),
     rootKind = 'auto',
+    taskHooks,
   }: {
     quietSuccess?: boolean;
     contentOverrides?: Map<string, string>;
     rootKind?: MemoryRootKind;
+    taskHooks?: TaskValidationHooks | undefined;
   } = {},
 ): void {
   const safeIo = redactingIo(io);
+  // The Task work-state protocol belongs to the Task owner. Without its hooks
+  // the engine cannot validate a task root and must never report success.
+  if (rootKind === 'task' && !taskHooks) {
+    safeIo.error(`Task work-state validation requires Task owner validation hooks: ${root}`);
+    throw new Error(
+      'Memory check failed: 1 issue(s); typed writers are closed until the listed documents are repaired (krx memory check)',
+    );
+  }
   const { entries, files } = discoveredMemoryFiles(root, safeIo);
   let failures = validatePortableMemoryPaths(root, entries, safeIo);
   const state: RootValidationState = {
@@ -202,7 +211,7 @@ export function validateMemoryRoot(
       continue;
     }
     const content = override ?? readMemoryDocument(path);
-    failures += validateRootDocument(root, path, content, safeIo, state, rootKind);
+    failures += validateRootDocument(root, path, content, safeIo, state, rootKind, taskHooks);
   }
   failures += validateHandoffGenerations(state.handoffGenerations, safeIo);
   let secretFiles: string[];

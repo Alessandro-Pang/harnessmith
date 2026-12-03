@@ -42,6 +42,14 @@ export async function runValueTurns(input: {
     return;
   }
   let threadId: string | null = null;
+  // Accumulate token telemetry across every turn. A total is only reported when all turns
+  // measured it; one missing turn keeps the whole run not-measured instead of silently
+  // presenting the last turn's tokens as the full cost (costContract.estimationForbidden).
+  let inputTotal = 0;
+  let outputTotal = 0;
+  let inputComplete = true;
+  let outputComplete = true;
+  let measuredTurns = 0;
   for (const turn of turns) {
     const invocation = buildCodexInvocation({ workspace: workspace.repo, model: input.model });
     if (!turn.newSession && threadId) {
@@ -71,8 +79,13 @@ export async function runValueTurns(input: {
     state.hostCalls += 1;
     state.toolCommands.push(...summary.toolCommands);
     state.finalResponse = summary.finalResponse || state.finalResponse;
-    if (summary.inputTokens !== 'not-measured') state.inputTokens = summary.inputTokens;
-    if (summary.outputTokens !== 'not-measured') state.outputTokens = summary.outputTokens;
+    measuredTurns += 1;
+    if (typeof summary.inputTokens === 'number') inputTotal += summary.inputTokens;
+    else inputComplete = false;
+    if (typeof summary.outputTokens === 'number') outputTotal += summary.outputTokens;
+    else outputComplete = false;
+    state.inputTokens = measuredTurns > 0 && inputComplete ? inputTotal : 'not-measured';
+    state.outputTokens = measuredTurns > 0 && outputComplete ? outputTotal : 'not-measured';
     threadId = summary.threadId ?? threadId;
     const completion = evaluateCodexTurnCompletion({
       status: capture.exitCode,

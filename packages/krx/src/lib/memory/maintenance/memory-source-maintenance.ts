@@ -1,6 +1,6 @@
 import type { SqliteConnection } from '../storage/driver/contracts.js';
 import type { MemoryNamespace } from '../storage/memory-identity.js';
-import { boundedAll, storageQueryRowLimit } from '../storage/storage-db.js';
+import { boundedAll, countRows, storageQueryRowLimit } from '../storage/storage-db.js';
 import type { DocumentRow } from '../storage/storage-rows.js';
 import {
   resolveSourceAnchorBudget,
@@ -188,6 +188,7 @@ export function sourceMaintenanceReport(input: SourceMaintenanceInput): SourceMa
     throw new Error(`Invalid source maintenance limit: ${limit}`);
   }
   const budget = resolveSourceAnchorBudget(input.budget);
+  const totalDocuments = countRows(input.db, 'memory_documents');
   const rows = boundedAll<DocumentRow>(
     input.db,
     'SELECT * FROM memory_documents ORDER BY memory_id LIMIT ?',
@@ -221,9 +222,9 @@ export function sourceMaintenanceReport(input: SourceMaintenanceInput): SourceMa
     version: 1,
     mode: 'report-only',
     root: input.root,
-    totalDocuments: rows.length,
+    totalDocuments,
     assessed,
-    truncated,
+    truncated: truncated || assessed < totalDocuments,
     bytesRead,
     mutation: { status: 'unchanged', reasonCode: 'report-only' },
     candidates,

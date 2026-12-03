@@ -6,6 +6,13 @@ import type { CommandRunner } from '../types.js';
 
 interface BootstrapCommandOptions extends BootstrapOptions {
   project?: string;
+  path?: string[];
+  workstream?: string[];
+  session?: string[];
+}
+
+function collectOption(value: string, previous: string[]): string[] {
+  return [...previous, value];
 }
 
 /**
@@ -40,10 +47,31 @@ export function registerBootstrapCommand(
         'inherit the prior-turn intent for an explicit same-thread continuation ("do the same for <object>")',
       ).choices([...documentationIntents]),
     )
+    .option('--path <path>', 'explicit relevance context path (repeatable)', collectOption, [])
+    .option(
+      '--workstream <id>',
+      'explicit relevance context workstream (repeatable)',
+      collectOption,
+      [],
+    )
+    .option('--session <id>', 'explicit relevance context session (repeatable)', collectOption, [])
     .option('--json', 'write a machine-readable startup summary')
     .action(
-      run((query: string[], options: BootstrapCommandOptions) =>
-        bootstrapProject(runtime, options.project as string, { ...options, query }, io),
-      ),
+      run((query: string[], options: BootstrapCommandOptions) => {
+        const { path = [], workstream = [], session = [], ...rest } = options;
+        const hasContext = path.length > 0 || workstream.length > 0 || session.length > 0;
+        return bootstrapProject(
+          runtime,
+          options.project as string,
+          {
+            ...rest,
+            query,
+            ...(hasContext
+              ? { relevance: { paths: path, workstreams: workstream, sessions: session } }
+              : {}),
+          },
+          io,
+        );
+      }),
     );
 }

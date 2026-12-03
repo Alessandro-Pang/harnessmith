@@ -1,14 +1,4 @@
-import {
-  chmodSync,
-  closeSync,
-  constants,
-  existsSync,
-  fsyncSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-} from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { assertSafePath } from '@kyrbis/shared/filesystem/path';
@@ -17,7 +7,21 @@ import { modeMatches } from '../../filesystem/portable-mode.js';
 import { memorySchemaVersion } from './memory-identity.js';
 import { createStorageDb, openStorageDb, storageDbPath } from './storage-db.js';
 import { StorageFailureError } from './storage-errors.js';
+import {
+  fsyncDirectory,
+  fsyncFile,
+  storageDirectoryMode,
+  storageFileMode,
+} from './storage-files.js';
 import { storageSchemaIssues } from './storage-schema.js';
+
+export {
+  assertManagedRegularFile,
+  fsyncDirectory,
+  fsyncFile,
+  storageDirectoryMode,
+  storageFileMode,
+} from './storage-files.js';
 
 /**
  * Managed schema 2 layout (design §3.3.1):
@@ -43,9 +47,6 @@ const managedRootEntries = new Set([
   'staging',
   'recovery',
 ]);
-
-export const storageDirectoryMode = 0o700;
-export const storageFileMode = 0o600;
 
 export function detectStorageLayout(root: string): StorageLayoutState {
   let entry: import('node:fs').Stats;
@@ -73,49 +74,6 @@ export function detectStorageLayout(root: string): StorageLayoutState {
     return 'legacy';
   }
   return 'occupied';
-}
-
-export function assertManagedRegularFile(root: string, path: string, subject: string): void {
-  assertSafePath(root, path);
-  const entry = lstatSync(path);
-  if (entry.isSymbolicLink() || !entry.isFile() || entry.nlink !== 1) {
-    throw new StorageFailureError(
-      'storage-inconsistent',
-      `${subject} must be a regular non-linked file: ${path}`,
-    );
-  }
-  if (process.platform !== 'win32' && !modeMatches(entry.mode, storageFileMode)) {
-    throw new StorageFailureError('storage-inconsistent', `${subject} must use mode 0600: ${path}`);
-  }
-}
-
-/** fsync a regular file through a read-only descriptor. */
-export function fsyncFile(path: string): void {
-  const descriptor = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
-  try {
-    fsyncSync(descriptor);
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
-/**
- * fsync a directory entry. Platforms without directory fsync semantics report
- * degraded durability instead of claiming an equal power-loss guarantee.
- */
-export function fsyncDirectory(path: string): boolean {
-  if (process.platform === 'win32') return false;
-  try {
-    const descriptor = openSync(path, constants.O_RDONLY);
-    try {
-      fsyncSync(descriptor);
-    } finally {
-      closeSync(descriptor);
-    }
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function ensureManagedDirectory(root: string, name: string): void {

@@ -17,6 +17,7 @@ export function fetchRemoteState(
   checkout: string,
   deadline: number,
   hooksPath: string,
+  hooks: { beforeClone?: (commit: string | undefined) => void } = {},
 ) {
   const remoteCommit = backupGit(
     ['ls-remote', '--refs', state.remoteUrl, ref],
@@ -26,6 +27,8 @@ export function fetchRemoteState(
   )
     .split(/\s+/)
     .at(0);
+  // Test seam: the remote ref may advance between ls-remote and the clone.
+  hooks.beforeClone?.(remoteCommit);
   backupGit(
     ['clone', '--quiet', '--no-checkout', state.remoteUrl, checkout],
     deadline,
@@ -47,7 +50,29 @@ export function fetchRemoteState(
     runtime.env,
     hooksPath,
   );
-  return { remoteCommit, current: remoteManifest(checkout) };
+  // Re-resolve the actual checked-out HEAD: the ref may have advanced between
+  // ls-remote and clone, and the published commit must describe the bundle
+  // that was really fetched, never the stale pre-clone resolution.
+  const head = backupGit(['-C', checkout, 'rev-parse', 'HEAD'], deadline, runtime.env, hooksPath);
+  if (!/^[a-f0-9]{40,64}$/.test(head)) {
+    throw new Error('Git backup checkout HEAD is unresolvable; fetch confirmation failed');
+  }
+  if (head !== remoteCommit) {
+    const remoteNow = backupGit(
+      ['ls-remote', '--refs', state.remoteUrl, ref],
+      deadline,
+      runtime.env,
+      hooksPath,
+    )
+      .split(/\s+/)
+      .at(0);
+    if (remoteNow !== head) {
+      throw new Error(
+        `Git backup device ref changed during fetch: checked out ${head}, remote now ${String(remoteNow)}`,
+      );
+    }
+  }
+  return { remoteCommit: head, current: remoteManifest(checkout) };
 }
 
 /**

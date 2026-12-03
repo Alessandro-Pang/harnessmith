@@ -20,7 +20,10 @@
     "./suites/eval-host-suite": "./src/suites/cli/eval-host-suite.ts",
     "./suites/eval-suite-registry": "./src/suites/registry/eval-suite-registry.ts",
     "./adapters/host-adapter": "./src/adapters/host-adapter.ts",
-    "./adapters/registry": "./src/adapters/registry.ts"
+    "./adapters/registry": "./src/adapters/registry.ts",
+    "./value/value-contract": "./src/value/contract/value-contract.ts",
+    "./value/value-report": "./src/value/reporting/value-report.ts",
+    "./value/value-release-evidence": "./src/value/reporting/value-release-evidence.ts"
   },
   "dependencies": {
     "@kyrbis/cli": "workspace:*",

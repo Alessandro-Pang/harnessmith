@@ -1,15 +1,14 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Runtime } from '../../../types.js';
-import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { readProfileEntry } from '../../memory/profile/profile-store.js';
-import { backupRegistryRoot } from '../../memory/project/project-registry-files.js';
 import type { SqliteConnection } from '../../memory/storage/driver/contracts.js';
 import type { MemoryNamespace } from '../../memory/storage/memory-identity.js';
 import { readDocumentRow } from '../../memory/storage/storage-rows.js';
 import { pendingStorageOperations } from '../../memory/storage/write/write-validated.js';
-import { profileIdentityKey, recordIdentityKey, syncStateRoot } from '../sync/sync-contract.js';
+import { profileIdentityKey, recordIdentityKey } from '../sync/sync-contract.js';
 import type { ForgetPlan, ForgetTarget, ForgetTargetRequest } from './forget-plan.js';
+
+export { enumerateLocalCopies } from './forget-plan-copies.js';
 
 export type ForgetArtifacts = ForgetPlan['artifacts'];
 
@@ -72,7 +71,7 @@ export function enumerateTargets(
       bodyPath: row.body_path,
       found: true,
     });
-    enumerateRecordArtifacts(db, memoryRoot, memoryId, row.body_path, artifacts);
+    enumerateRecordArtifacts(db, memoryRoot, memoryId, row.body_path, artifacts, conflicts);
   }
   for (const key of request.profileKeys ?? []) {
     if (scope !== 'global') {
@@ -106,6 +105,7 @@ function enumerateRecordArtifacts(
   memoryId: string,
   bodyPath: string,
   artifacts: ForgetArtifacts,
+  conflicts: Array<{ path: string; reasonCode: string }>,
 ): void {
   artifacts.dbRows.push(`memory_documents:${memoryId}`);
   artifacts.bodies.push(bodyPath);
@@ -140,66 +140,13 @@ function enumerateRecordArtifacts(
   for (const dir of ['staging', 'recovery'] as const) {
     const path = join(memoryRoot, dir);
     if (!existsSync(path)) continue;
-    for (const name of readdirSync(path).slice(0, 512)) {
+    const names = readdirSync(path);
+    // A truncated directory scan cannot prove zero residue: block, never skip.
+    if (names.length > 512) {
+      conflicts.push({ path: dir, reasonCode: 'recovery-required' });
+    }
+    for (const name of names.slice(0, 512)) {
       artifacts[dir].push(`${dir}/${name}`);
-    }
-  }
-}
-
-function boundedJsonFiles(directory: string, limit = 512): string[] {
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory)
-    .filter((name) => name.endsWith('.json'))
-    .slice(0, limit)
-    .map((name) => join(directory, name));
-}
-
-/** Enumerate local bundle/journal copies that carry a target identity. */
-export function enumerateLocalCopies(
-  runtime: Runtime,
-  targetKeys: ReadonlySet<string>,
-  artifacts: ForgetArtifacts,
-): void {
-  const stagingRoot = join(syncStateRoot(runtime.stateRoot), 'staging');
-  if (existsSync(stagingRoot)) {
-    for (const dir of readdirSync(stagingRoot).slice(0, 512)) {
-      const proposalPath = join(stagingRoot, dir, 'proposal.json');
-      if (!existsSync(proposalPath)) continue;
-      try {
-        const proposal = JSON.parse(
-          readBoundedRegularFile(proposalPath, {
-            maxBytes: 1024 * 1024,
-            subject: 'Forget staging scan',
-          }).content,
-        ) as { records?: Array<{ key?: string }> };
-        if ((proposal.records ?? []).some((record) => record.key && targetKeys.has(record.key))) {
-          artifacts.bundles.push(`sync-staging:${dir}`);
-        }
-      } catch {
-        artifacts.bundles.push(`sync-staging:${dir} (unreadable)`);
-      }
-    }
-  }
-  for (const journalPath of boundedJsonFiles(
-    join(backupRegistryRoot(runtime.stateRoot), 'restores'),
-  )) {
-    try {
-      const journal = JSON.parse(
-        readBoundedRegularFile(journalPath, { maxBytes: 64 * 1024, subject: 'Forget journal scan' })
-          .content,
-      ) as { appliedKeys?: string[] };
-      if ((journal.appliedKeys ?? []).some((key) => targetKeys.has(key))) {
-        artifacts.restoreJournals.push(journalPath);
-      }
-    } catch {
-      artifacts.restoreJournals.push(`${journalPath} (unreadable)`);
-    }
-  }
-  const fetchRoot = join(backupRegistryRoot(runtime.stateRoot), 'fetches');
-  if (existsSync(fetchRoot)) {
-    for (const entry of readdirSync(fetchRoot).slice(0, 512)) {
-      if (entry.startsWith('.')) continue;
-      artifacts.bundles.push(`git-fetch-cache:${entry}`);
     }
   }
 }
@@ -208,4 +155,5 @@ export const unerasableCopies = [
   'Git 远端历史与 devices/<deviceId>/main 分支：forget 不执行远端写入，历史提交中的副本无法由本命令清除。',
   '旧 checkout Memory 与旧 journal：不在当前中央 store 范围内，forget 不读取、不迁移、不删除。',
   '已导出的外部 bundle 与不可变备份副本：需要持有者自行删除，本命令只能披露。',
+  '低熵正文的 digest 字典匹配风险：经授权 tombstone 仍保留 contentDigest，短正文或可枚举内容（低熵）可被候选正文逐条哈希后与 digest 字典匹配还原；digest 本身不可逆，但无法防住穷举，敏感短内容应视为可能泄露。',
 ];

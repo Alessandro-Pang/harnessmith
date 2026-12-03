@@ -141,7 +141,7 @@ test('secret-bearing envelope fails closed before any durable write', () => {
   assert.ok(!JSON.stringify(window.entries).includes('PRIVATE KEY'));
 });
 
-test('clean English repository constraint still discovers and writes (no secret false positive)', () => {
+test('clean English repository constraint still discovers a proposal (no secret false positive)', () => {
   const fixture = storageFixture();
   const result = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
     events: [
@@ -149,7 +149,7 @@ test('clean English repository constraint still discovers and writes (no secret 
     ],
   });
   assert.equal(result.candidates[0]?.kind, 'input');
-  assert.equal(result.candidates[0]?.outcome, 'written');
+  assert.equal(result.candidates[0]?.outcome, 'proposed');
   assert.deepEqual(durableCounts(fixture), { documents: 1, profile: 0 });
 });
 
@@ -204,7 +204,7 @@ test('secret in a dropped extra field with no discoverable candidate still fails
   assert.deepEqual(durableCounts(fixture), { documents: 0, profile: 0 });
 });
 
-test('clean extra event field keeps the normal write (no secret false positive)', () => {
+test('clean extra event field keeps the normal proposal (no secret false positive)', () => {
   const fixture = storageFixture();
   const event = parseCandidateEventRecord({
     source: 'chat',
@@ -213,6 +213,6 @@ test('clean extra event field keeps the normal write (no secret false positive)'
   });
   const result = runCapturePipeline(fixture.runtime, fixture.projectRoot, { events: [event] });
   assert.equal(result.candidates[0]?.kind, 'input');
-  assert.equal(result.candidates[0]?.outcome, 'written');
+  assert.equal(result.candidates[0]?.outcome, 'proposed');
   assert.deepEqual(durableCounts(fixture), { documents: 1, profile: 0 });
 });

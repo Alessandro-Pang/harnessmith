@@ -1,6 +1,16 @@
 import type { MemoryRootKind } from '../../contract/memory-root-kind.js';
 import { type MemoryDiagnosticCode, memoryDiagnosticCode } from './memory-diagnostic.js';
 import { validateMemoryRoot } from './memory-validation.js';
+import type { TaskValidationHooks } from './task-validation-hooks.js';
+
+export interface MemoryPreflightOptions {
+  contentOverrides?: Map<string, string>;
+  allowNonCanonicalReferences?: boolean;
+  allowInputIdentityDiagnostics?: boolean;
+  allowHandoffIdentityDiagnostics?: boolean;
+  /** Required for `task` roots; supplied by the Task owner, never by Memory. */
+  taskHooks?: TaskValidationHooks;
+}
 
 export function validateMemoryPreflight(
   root: string,
@@ -10,12 +20,8 @@ export function validateMemoryPreflight(
     allowNonCanonicalReferences = false,
     allowInputIdentityDiagnostics = false,
     allowHandoffIdentityDiagnostics = false,
-  }: {
-    contentOverrides?: Map<string, string>;
-    allowNonCanonicalReferences?: boolean;
-    allowInputIdentityDiagnostics?: boolean;
-    allowHandoffIdentityDiagnostics?: boolean;
-  } = {},
+    taskHooks,
+  }: MemoryPreflightOptions = {},
 ): void {
   const diagnostics: Array<{ message: string; code?: MemoryDiagnosticCode }> = [];
   try {
@@ -31,7 +37,7 @@ export function validateMemoryPreflight(
           });
         },
       },
-      { quietSuccess: true, contentOverrides, rootKind },
+      { quietSuccess: true, contentOverrides, rootKind, taskHooks },
     );
   } catch (error) {
     const exclusivelyMatches = (...codes: MemoryDiagnosticCode[]) =>

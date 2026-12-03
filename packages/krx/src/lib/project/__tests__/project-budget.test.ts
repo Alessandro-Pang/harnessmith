@@ -109,7 +109,7 @@ test('project snapshot applies one finite deadline to Git probes and fails close
 
 test('workspace digest opens changed files without following a symlink', () => {
   const source = readFileSync(
-    join(process.cwd(), 'packages/krx/src/lib/workspace/project-workspace-digest.ts'),
+    join(process.cwd(), 'packages/krx/src/lib/workspace/project-workspace-hash.ts'),
     'utf8',
   );
   assert.match(source, /openSync\(path, constants\.O_RDONLY \| \(constants\.O_NOFOLLOW \|\| 0\)\)/);

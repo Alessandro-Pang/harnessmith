@@ -104,6 +104,7 @@ function oversizedBrief(): BootstrapBriefReport {
       taskLedgerByteLimit: bootstrapTaskLedgerByteLimit,
       statusRawBytes: 0,
       statusRawByteLimit,
+      statusRawTruncated: false,
       workspaceChangedFiles: 0,
       workspaceFileLimit: workspaceDigestFileLimit,
       workspaceBytesHashed: 0,

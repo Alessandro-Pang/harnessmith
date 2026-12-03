@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -14,8 +15,10 @@ import { onTestFinished, test } from 'vitest';
 import {
   bindSyncTarget,
   bundleFromStorage,
+  recordPairResources,
   seedStorageFinding,
   syncFixture,
+  writeSyncBundle,
 } from '../../../__tests__/helpers/backup-sync.js';
 import { centralProjectFixture } from '../../../__tests__/helpers/central-project-memory.js';
 import {
@@ -47,6 +50,7 @@ import { readRestoreLocalState } from '../restore/restore-local-state.js';
 import { planProjectBackupRestoreDetailed } from '../restore/restore-plan.js';
 import { applyProjectBackupSync, planProjectBackupSync } from '../sync/index.js';
 import { syncStateRoot } from '../sync/sync-paths.js';
+import { armSyncTestFault, clearSyncTestFaults } from '../sync/sync-test-faults.js';
 
 function tempRoot(): string {
   const root = mkdtempSync(join(tmpdir(), 'krx-forget-restore-'));
@@ -62,9 +66,10 @@ function failAt(point: string): FaultInjector {
   };
 }
 
-test('forget apply names conflicts and replays a pending journal only after targets are gone', () => {
+test('forget apply names conflicts and replays a real pending crash journal', () => {
   const { runtime, sourceRoot } = syncFixture();
   const seeded = seedStorageFinding(runtime, sourceRoot);
+  const second = seedStorageFinding(runtime, sourceRoot, { title: 'Second forget target' });
 
   // Conflicting plan: the target does not exist.
   const missing = planForget(runtime, sourceRoot, {
@@ -81,49 +86,58 @@ test('forget apply names conflicts and replays a pending journal only after targ
     /Forget has conflicts: .*target-not-found/,
   );
 
-  // Successful apply leaves a committed journal.
-  const plan = planForget(runtime, sourceRoot, { memoryIds: [seeded.memoryId] });
-  const applied = applyForget({
-    runtime,
-    projectRoot: sourceRoot,
-    request: { memoryIds: [seeded.memoryId] },
-    proposalId: plan.proposalId,
-  });
-  assert.equal(applied.status, 'complete');
-
-  // Simulate a crash before the journal commit: replay finalises the pending journal.
+  // A real crash after the first target leaves genuine pending bytes: full
+  // authorized targets plus per-target progress, never a hand-patched journal.
+  const request = { memoryIds: [seeded.memoryId, second.memoryId] };
+  const plan = planForget(runtime, sourceRoot, request);
+  armSyncTestFault('forget-target-committed', { times: 1 });
+  try {
+    assert.throws(
+      () => applyForget({ runtime, projectRoot: sourceRoot, request, proposalId: plan.proposalId }),
+      /Injected sync fault/,
+    );
+  } finally {
+    clearSyncTestFaults();
+  }
   const journalPath = join(
     backupRegistryRoot(runtime.stateRoot),
     'forget',
     `${plan.proposalId.slice('sha256:'.length)}.json`,
   );
-  writeFileSync(
-    journalPath,
-    canonicalJsonFile({
-      schemaVersion: 2,
-      proposalId: plan.proposalId,
-      status: 'pending',
-      forgottenKeys: applied.forgottenKeys,
-      updatedAt: new Date().toISOString(),
-    }),
-  );
+  const pending = JSON.parse(readFileSync(journalPath, 'utf8')) as {
+    status: string;
+    forgottenKeys: string[];
+    targets: unknown[];
+  };
+  assert.equal(pending.status, 'pending');
+  assert.equal(pending.forgottenKeys.length, 1);
+  assert.equal(pending.targets.length, 2);
+
+  // Replay finishes the remaining authorized cleanup and commits.
   const replay = applyForget({
     runtime,
     projectRoot: sourceRoot,
-    request: { memoryIds: [seeded.memoryId] },
+    request,
     proposalId: plan.proposalId,
   });
   assert.equal(replay.status, 'complete');
-  assert.deepEqual(replay.forgottenKeys, applied.forgottenKeys);
+  assert.equal(replay.forgottenKeys.length, 2);
 
-  // The local state read now exposes the tombstone identity.
+  // The local state read now exposes both tombstone identities.
   withStorageTransaction(runtime, sourceRoot, ({ db, scope }) => {
-    const local = readRestoreLocalState(db, 'project', scope.projectId);
+    const local = readRestoreLocalState(db, 'project', scope.projectId, {
+      records: [
+        { namespace: seeded.namespace, memoryId: seeded.memoryId },
+        { namespace: second.namespace, memoryId: second.memoryId },
+      ],
+      profileKeys: [],
+    });
     assert.ok(local.controls.has(`record:${seeded.namespace}:${seeded.memoryId}`));
+    assert.ok(local.controls.has(`record:${second.namespace}:${second.memoryId}`));
   });
 });
 
-test('forget replay refuses to finalise while targets are still present', () => {
+test('a hand-patched pending journal without authorized targets is rejected', () => {
   const { runtime, sourceRoot } = syncFixture();
   const seeded = seedStorageFinding(runtime, sourceRoot);
   const plan = planForget(runtime, sourceRoot, { memoryIds: [seeded.memoryId] });
@@ -133,6 +147,7 @@ test('forget replay refuses to finalise while targets are still present', () => 
     `${plan.proposalId.slice('sha256:'.length)}.json`,
   );
   mkdirSync(join(journalPath, '..'), { recursive: true });
+  // Legacy/tampered shape: no normalized request/targets authorization.
   writeFileSync(
     journalPath,
     canonicalJsonFile({
@@ -160,8 +175,15 @@ test('forget replay refuses to finalise while targets are still present', () => 
         request: { memoryIds: [seeded.memoryId] },
         proposalId: plan.proposalId,
       }),
-    /targets still present; recovery-required/,
+    /Forget journal identity is invalid/,
   );
+  // The target is never deleted from an unauthorized journal.
+  withStorageTransaction(runtime, sourceRoot, ({ db }) => {
+    const row = db
+      .prepare('SELECT COUNT(*) AS total FROM memory_documents WHERE memory_id = ?')
+      .get(seeded.memoryId) as { total: number };
+    assert.equal(row.total, 1);
+  });
 });
 
 test('local copy enumeration discloses staging, restore journals and fetch caches', () => {
@@ -192,13 +214,22 @@ test('local copy enumeration discloses staging, restore journals and fetch cache
   const fetches = join(backupRegistryRoot(runtime.stateRoot), 'fetches');
   mkdirSync(join(fetches, 'cache-entry'), { recursive: true });
   mkdirSync(join(fetches, '.hidden'), { recursive: true });
+  // A real cache entry carries the target identity; an empty directory cannot
+  // prove zero residue and is disclosed as unreadable.
+  const cacheHex = 'a'.repeat(64);
+  writeSyncBundle(
+    join(fetches, cacheHex),
+    recordPairResources('global', 'mem_0123456789abcdef0123456789abcdef'),
+    { scope: 'global' },
+  );
 
   const artifacts = emptyArtifacts();
   enumerateLocalCopies(runtime, new Set([key]), artifacts);
   assert.ok(artifacts.bundles.includes('sync-staging:with-target'));
   assert.ok(!artifacts.bundles.includes('sync-staging:without-target'));
   assert.ok(artifacts.bundles.includes('sync-staging:unreadable (unreadable)'));
-  assert.ok(artifacts.bundles.includes('git-fetch-cache:cache-entry'));
+  assert.ok(artifacts.bundles.includes(`git-fetch-cache:${cacheHex}`));
+  assert.ok(artifacts.bundles.includes('git-fetch-cache:cache-entry (unreadable)'));
   assert.ok(!artifacts.bundles.some((entry) => entry.includes('.hidden')));
   assert.equal(artifacts.restoreJournals.length, 2);
   assert.ok(artifacts.restoreJournals.some((entry) => entry.endsWith('journal.json')));

@@ -76,15 +76,46 @@ export interface SourceAnchorComputation {
 }
 
 const schemePattern = /^[a-z][a-z0-9+.-]*:/iu;
+const windowsAbsolutePattern = /^(?:[a-z]:[\\/]|\\\\)/iu;
+const windowsDriveRelativePattern = /^[a-z]:(?:[^\\/]|$)/iu;
 
-/** File refs are plain workspace-relative paths or explicit `file:` refs. */
-function sourceRefFilePath(ref: string): string | null {
+type SourceRefClassification =
+  | { kind: 'file'; path: string }
+  | { kind: 'reference' }
+  | { kind: 'invalid-file' };
+
+/**
+ * Host-independent illegal file forms: POSIX absolute, Windows absolute/UNC,
+ * drive-relative (`C:...`, bare `C:`) and current-drive-root (`\...`) paths.
+ * The same predicate gates plain refs and explicit `file:` refs so a Windows
+ * path can never masquerade as a workspace file on any host.
+ */
+function isIllegalFilePath(path: string): boolean {
+  return (
+    path.length === 0 ||
+    path.startsWith('/') ||
+    path.startsWith('\\') ||
+    isAbsolute(path) ||
+    windowsAbsolutePattern.test(path) ||
+    windowsDriveRelativePattern.test(path)
+  );
+}
+
+/**
+ * File refs are plain workspace-relative paths or explicit `file:` refs.
+ * Absolute POSIX/Windows paths and drive-relative paths are file-like but
+ * illegal: they must surface as out-of-bounds issues, never as stable
+ * reference anchors that could masquerade as verified sources.
+ */
+function classifySourceRef(ref: string): SourceRefClassification {
   if (ref.startsWith('file:')) {
     const path = ref.slice('file:'.length);
-    return path.length > 0 && !isAbsolute(path) ? path : null;
+    return isIllegalFilePath(path) ? { kind: 'invalid-file' } : { kind: 'file', path };
   }
-  if (schemePattern.test(ref) || isAbsolute(ref) || /^<.*>$/u.test(ref)) return null;
-  return ref.length > 0 ? ref : null;
+  if (/^<.*>$/u.test(ref)) return { kind: 'reference' };
+  if (isIllegalFilePath(ref)) return { kind: 'invalid-file' };
+  if (schemePattern.test(ref)) return { kind: 'reference' };
+  return ref.length > 0 ? { kind: 'file', path: ref } : { kind: 'invalid-file' };
 }
 
 function observeFileAnchor(
@@ -159,8 +190,12 @@ export function computeSourceAnchors(
     };
   }
   for (const ref of refs) {
-    const filePath = sourceRefFilePath(ref);
-    if (filePath === null) {
+    const classification = classifySourceRef(ref);
+    if (classification.kind === 'invalid-file') {
+      issues.push({ ref, reasonCode: 'source-out-of-bounds' });
+      continue;
+    }
+    if (classification.kind === 'reference') {
       anchors.push({ kind: 'reference', ref, observedDigest: sha256Text(ref) });
       continue;
     }
@@ -168,7 +203,7 @@ export function computeSourceAnchors(
       issues.push({ ref, reasonCode: 'source-no-workspace' });
       continue;
     }
-    const observed = observeFileAnchor(projectRoot, ref, filePath, budget, state);
+    const observed = observeFileAnchor(projectRoot, ref, classification.path, budget, state);
     if (observed.anchor) anchors.push(observed.anchor);
     if (observed.issue) issues.push(observed.issue);
   }

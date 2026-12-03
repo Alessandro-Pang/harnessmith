@@ -16,6 +16,7 @@ import {
   syncStateRoot,
   validSyncDigest,
 } from '../sync-contract.js';
+import { triggerSyncTestFault } from '../sync-test-faults.js';
 
 /**
  * Materialize inspected bundle resources under per-device state, never memory.
@@ -50,6 +51,9 @@ export function writeSyncStaging(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, bytes, { mode: 0o600 });
   }
+  // Test-only seam: a crash here leaves real staged resources without the
+  // authorization proposal, exactly like a power loss mid-staging.
+  triggerSyncTestFault('staging-resources-written');
   atomicWrite(join(dir, 'proposal.json'), serialized, 0o600);
 }
 

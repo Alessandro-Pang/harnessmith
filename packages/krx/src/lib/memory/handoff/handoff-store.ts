@@ -4,7 +4,6 @@ import { assertNoHighConfidenceSecret } from '../../security/secret-hygiene.js';
 import type { SqliteConnection } from '../storage/driver/contracts.js';
 import { bodySemanticDigest, emptyRelevance } from '../storage/memory-digest.js';
 import { documentBodyPath, type MemoryNamespace, newMemoryId } from '../storage/memory-identity.js';
-import { boundedAll } from '../storage/storage-db.js';
 import type { DocumentRow } from '../storage/storage-rows.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
 import {
@@ -12,6 +11,8 @@ import {
   type StorageWriteOutcome,
   writeValidatedDocument,
 } from '../storage/write/write-validated.js';
+import { workstreamHandoffCandidates } from './handoff-candidates.js';
+import { maximumClaimGeneration } from './handoff-claim-model.js';
 import { generatedHandoffSessionId } from './handoff-identity.js';
 import {
   assertHandoffStorageOptions,
@@ -63,18 +64,15 @@ function workstreamHandoffs(
   namespace: MemoryNamespace,
   sessionBase: string,
 ): WorkstreamHandoff[] {
-  const rows = boundedAll<DocumentRow>(
-    db,
-    `SELECT * FROM memory_documents
-     WHERE namespace = ? AND type = 'handoff'
-     ORDER BY updated_at DESC, memory_id LIMIT 256`,
-    [namespace],
-  );
+  // Identity-first: the workstream is filtered in SQL before any window, so an
+  // old generation beyond the 256 most recently updated handoffs is still
+  // resolved; a candidate set at the budget fails closed in the helper.
+  const rows = workstreamHandoffCandidates(db, namespace, sessionBase);
   const matches: WorkstreamHandoff[] = [];
   for (const row of rows) {
     if (!parseJsonArray(row.relevance_workstreams).includes(sessionBase)) continue;
     const sessions = new Set(parseJsonArray(row.relevance_sessions));
-    for (let generation = 1; generation <= 4096; generation += 1) {
+    for (let generation = 1; generation <= maximumClaimGeneration; generation += 1) {
       if (sessions.has(generatedHandoffSessionId(sessionBase, generation))) {
         matches.push({ row, generation });
         break;

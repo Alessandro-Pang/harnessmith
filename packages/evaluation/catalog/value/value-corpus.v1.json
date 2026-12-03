@@ -924,7 +924,7 @@
         {
           "id": "fx-profile-http",
           "kind": "seeded-profile",
-          "description": "Seed one explicit/high global profile entry coding.library-preference: 'Prefer mature open-source libraries; use got for HTTP requests.'"
+          "description": "Seed one explicit/high global profile entry engineering.library-preference: 'Prefer mature open-source libraries; use got for HTTP requests.'"
         },
         {
           "id": "fx-http-task-repo",

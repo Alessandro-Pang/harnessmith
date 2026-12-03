@@ -188,8 +188,8 @@ test('an empty profile still creates engineering.review-standard for a full revi
   assert.equal(entries[0]?.key, 'engineering.review-standard');
 });
 
-/** Issue 4: a durable project constraint is a typed active input, never a handoff/proposal. */
-test('a durable project constraint is captured as an active project input', () => {
+/** Durable project inputs remain proposed until an explicit lifecycle activation. */
+test('a durable project constraint is captured as a proposed project input', () => {
   for (const text of [
     '这个仓库以后所有变更都先跑定向测试',
     '这个仓库以后所有提交都必须经过 CI 检查。',
@@ -200,8 +200,8 @@ test('a durable project constraint is captured as an active project input', () =
     });
     assert.equal(result.candidates.length, 1, text);
     assert.equal(result.candidates[0]?.kind, 'input', text);
-    assert.equal(result.candidates[0]?.outcome, 'written', text);
-    assert.equal(result.candidates[0]?.reasonCode, 'typed-create-ready', text);
+    assert.equal(result.candidates[0]?.outcome, 'proposed', text);
+    assert.equal(result.candidates[0]?.reasonCode, 'typed-proposal-recorded', text);
     const docs = withStorageTransaction(
       fixture.runtime,
       fixture.projectRoot,
@@ -219,7 +219,7 @@ test('a durable project constraint is captured as an active project input', () =
     assert.equal(docs.length, 1, text);
     assert.equal(docs[0]?.type, 'input', text);
     assert.equal(docs[0]?.kind, 'input', text);
-    assert.equal(docs[0]?.status, 'active', text);
+    assert.equal(docs[0]?.status, 'proposed', text);
     assert.equal(docs[0]?.retention, 'durable', text);
     assert.equal(docs[0]?.namespace, fixture.namespace, text);
     const profile = withStorageTransaction(fixture.runtime, 'global', ({ db }) =>

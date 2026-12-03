@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { capturedIo } from '../../../__tests__/helpers/harness.js';
 import { storageFixture, testDocument } from '../../../__tests__/helpers/memory-storage.js';
 import { sha256Text } from '../../../lib/memory/storage/canonical-json.js';
 import { storageCheck } from '../../../lib/memory/storage/check/storage-check.js';
+import { documentContentDigest } from '../../../lib/memory/storage/memory-digest.js';
 import { withImmediateTransaction } from '../../../lib/memory/storage/storage-db.js';
 import { withStorageTransaction } from '../../../lib/memory/storage/storage-transaction.js';
 import {
@@ -30,6 +31,7 @@ function insertOperation(
   memoryId: string,
   bodyPath: string,
   bodyFileDigest: string,
+  contentDigest = `sha256:${'00'.repeat(32)}`,
 ): string {
   const operationId = newOperationId();
   withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ db, now }) => {
@@ -46,7 +48,7 @@ function insertOperation(
         fixture.namespace,
         bodyPath,
         `staging/${operationId}.md`,
-        `sha256:${'00'.repeat(32)}`,
+        contentDigest,
         bodyFileDigest,
         now,
         now,
@@ -135,15 +137,20 @@ test('recover separates operationRecovered from rootValid and never fakes a miss
   const fixture = storageFixture();
   const healthy = writeDoc(fixture, 'Healthy');
   const broken = writeDoc(fixture, 'Broken');
-  // Leave a committed operation with a leftover staging file to clean up. The
-  // staging content digest must match the recorded body_file_digest.
-  const stagedContent = 'staged';
+  // Leave a valid committed operation with a leftover staging file to clean up. The journal,
+  // current body and staged bytes must all carry the identities enforced by the recovery oracle.
+  const stagedContent = readFileSync(join(fixture.memoryRoot, healthy.metadata.bodyPath), 'utf8');
+  const contentDigest = documentContentDigest(
+    { ...healthy.metadata, revision: 1, contentDigest: '' },
+    healthy.body,
+  );
   const operationId = insertOperation(
     fixture,
     'committed',
     healthy.metadata.memoryId,
     healthy.metadata.bodyPath,
     sha256Text(stagedContent),
+    contentDigest,
   );
   mkdirSync(join(fixture.memoryRoot, 'staging'), { recursive: true });
   writeFileSync(join(fixture.memoryRoot, `staging/${operationId}.md`), stagedContent, {

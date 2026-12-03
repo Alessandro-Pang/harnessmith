@@ -72,8 +72,9 @@ test('harness seed steps use the arm runtime CLI and report unsupported fixtures
   );
   assert.ok(memory);
   assert.equal(memory[0]?.argv[0], 'memory');
-  assert.equal(memory[0]?.argv[1], 'capture-input');
+  assert.equal(memory[0]?.argv[1], 'capture');
   assert.match(JSON.stringify(memory[0]?.payload), /KYRBIS-VC-ORBIT-73/u);
+  assert.match(JSON.stringify(memory[0]?.payload), /"structured"/u);
   const profile = harnessSeedSteps(
     {
       id: 'fx-profile-review',
@@ -101,7 +102,7 @@ test('harness seed steps use the arm runtime CLI and report unsupported fixtures
     { id: 'fx-compaction-handoff', kind: 'handoff', description: 'seed handoff' },
     repo,
   );
-  assert.equal(handoff?.[0]?.argv[1], 'handoff');
+  assert.equal(handoff?.[0]?.argv[1], 'capture-handoff');
   assert.deepEqual(
     harnessSeedSteps(
       { id: 'fx-empty-project', kind: 'empty-workspace', description: 'empty' },
@@ -137,7 +138,10 @@ test('seed application writes payloads and surfaces runner failures as fixture-m
     },
   });
   assert.deepEqual(success.errors, []);
-  assert.equal(calls.length, 1);
+  // One project-memory init step plus one capture step for the seeded finding.
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0]?.[0], 'init');
+  assert.equal(calls[1]?.[1], 'capture');
   const failure = applyHarnessSeeds({
     fixtures: [
       { id: 'fx-seeded-finding', kind: 'seeded-memory', description: 'marker' },
@@ -145,10 +149,19 @@ test('seed application writes payloads and surfaces runner failures as fixture-m
     ],
     repo,
     tempDir: join(directory, 'tmp'),
-    run: () => ({ exitCode: 1, stdout: '' }),
+    // Initialization succeeds; the typed seed step and the unknown fixture both fail closed.
+    run: (argv) => ({ exitCode: argv[0] === 'init' ? 0 : 1, stdout: '' }),
   });
   assert.equal(failure.errors.length, 2);
   assert.ok(failure.errors.every((error) => error.startsWith('fixture-missing')));
+  const initFailure = applyHarnessSeeds({
+    fixtures: [{ id: 'fx-seeded-finding', kind: 'seeded-memory', description: 'marker' }],
+    repo,
+    tempDir: join(directory, 'tmp'),
+    run: () => ({ exitCode: 1, stdout: '' }),
+  });
+  assert.equal(initFailure.errors.length, 1);
+  assert.match(initFailure.errors[0] ?? '', /initialization failed/u);
 });
 
 test('the simple-fulltext search tool is a bounded plain-file search, not a Harness capability', async () => {

@@ -10,6 +10,7 @@ import type { ValueTermination } from '../reporting/value-outcomes.js';
 import { type ValueRunBindings, valueArmBinding } from './value-arms.js';
 import { type CheckEvidence, checksOutcome, evaluateValueChecks } from './value-checks.js';
 import { changedPaths, repoFileMap, type StateSnapshot, snapshotRoots } from './value-evidence.js';
+import { writeCheckEvidence } from './value-evidence-bundle.js';
 import { findTrialPlan, type ValueTrialPlan } from './value-plan.js';
 import { buildTrialRecordBase, type ValueTrialRecord, writeTrialRecord } from './value-record.js';
 import { runValueTurns } from './value-turn-run.js';
@@ -25,6 +26,8 @@ export interface ExecutionState {
   inputTokens: number | 'not-measured';
   outputTokens: number | 'not-measured';
   checks: ValueTrialRecord['checks'];
+  /** Raw deterministic-check evidence captured for release-side recomputation. */
+  checkEvidence: CheckEvidence | null;
 }
 
 export interface ResolvedTrialOptions {
@@ -55,6 +58,7 @@ function initialTrialState(): ExecutionState {
     inputTokens: 'not-measured',
     outputTokens: 'not-measured',
     checks: [],
+    checkEvidence: null,
   };
 }
 
@@ -147,8 +151,11 @@ async function evaluateTrialState(input: {
     state: before,
     repo: workspace.repo,
     changed: changedPaths(beforeFiles, repoFileMap(workspace.repo)),
+    fileContents: {},
+    commandResults: {},
   };
   state.checks = await evaluateValueChecks(cell.oracle.deterministic?.checks ?? [], evidence);
+  state.checkEvidence = evidence;
   const verdict = checksOutcome(state.checks);
   state.outcome = verdict;
   state.reasonCode = verdict === 'evaluator-inconclusive' ? 'oracle-missing' : null;
@@ -205,6 +212,17 @@ export async function executeValueTrial(
         { flag: 'wx' },
       );
       writeTrialRecord(options.outputDir, record);
+      if (state.checkEvidence) {
+        const evidence = state.checkEvidence;
+        writeCheckEvidence(options.outputDir, plan.armId, plan.cellId, {
+          finalResponse: evidence.finalResponse,
+          toolCommands: evidence.toolCommands,
+          state: evidence.state,
+          changed: evidence.changed,
+          fileContents: evidence.fileContents ?? {},
+          commandResults: evidence.commandResults ?? {},
+        });
+      }
     }
     if (state.outcome === 'passed' || state.outcome === 'behavior-failed')
       return { outcome: state.outcome, termination: 'completed' };

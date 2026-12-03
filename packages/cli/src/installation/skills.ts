@@ -1,7 +1,7 @@
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { errorMessage } from '@kyrbis/shared/errors/error-message';
 import { execaSync } from 'execa';
 import { fdir } from 'fdir';
@@ -11,7 +11,55 @@ import type { Adapter } from '../shared/types.js';
 import { withTemporaryWorkspace } from '../temporary-resources/temporary-resource.js';
 import { installationRenderer } from './install/install-template.js';
 
-const skillsCli = createRequire(import.meta.url).resolve('skills/bin/cli.mjs');
+const skillsRequire = createRequire(import.meta.url);
+const skillsCli = skillsRequire.resolve('skills/bin/cli.mjs');
+
+/**
+ * The official `skills` CLI revision this installer is validated against. The shared skill target
+ * layout (notably `pi` → `~/.agents/skills`) is frozen to this exact revision; a different resolved
+ * version fails closed instead of silently writing to an unverified location.
+ */
+export const frozenSkillsRevision = '1.7.6';
+
+export function resolvedSkillsRevision(): string {
+  const manifest = skillsRequire('skills/package.json') as { version?: string };
+  return typeof manifest.version === 'string' ? manifest.version : '';
+}
+
+export function assertFrozenSkillsRevision(): void {
+  const actual = resolvedSkillsRevision();
+  if (actual !== frozenSkillsRevision) {
+    throw new KyrbisError(
+      'INTEGRITY_ERROR',
+      `skills CLI revision ${actual || 'unknown'} does not match the frozen official revision ${frozenSkillsRevision}`,
+      3,
+    );
+  }
+}
+
+/**
+ * DeepSeek Harness discovers the shared skill under `${DSH_AGENTS_HOME:-~/.agents}/skills`, but the
+ * frozen official `skills` CLI only writes the shared `pi` target to `~/.agents/skills`. A custom
+ * DSH_AGENTS_HOME would leave the installed skill invisible to the host, so the outer Adapter
+ * rejects the non-default target rather than claiming a host-configured install it cannot reach.
+ */
+export function assertSharedSkillTargetSupported(
+  adapters: Adapter[],
+  env: NodeJS.ProcessEnv,
+): void {
+  const usesDeepSeekSharedSkill = adapters.some((adapter) => adapter.name === 'deepseek');
+  if (!usesDeepSeekSharedSkill) return;
+  const configured = env.DSH_AGENTS_HOME;
+  if (configured === undefined || configured.trim().length === 0) return;
+  const defaultRoot = join(resolveSkillsHome(env), '.agents');
+  if (resolve(configured) !== resolve(defaultRoot)) {
+    throw new KyrbisError(
+      'SAFETY_CONFLICT',
+      `DSH_AGENTS_HOME=${configured} is not the default ${defaultRoot}; the frozen skills CLI cannot install the shared DeepSeek skill into a custom agents home. Unset DSH_AGENTS_HOME or use the default ~/.agents root.`,
+      3,
+    );
+  }
+}
 
 const agentDetectionVariables = [
   'AI_AGENT',
@@ -144,6 +192,8 @@ function runSkills(
 }
 
 export function installSkills(adapters: Adapter[], env: NodeJS.ProcessEnv): void {
+  assertFrozenSkillsRevision();
+  assertSharedSkillTargetSupported(adapters, env);
   for (const scope of skillScopes(adapters)) runSkills('add', scope, env);
 }
 
@@ -152,6 +202,8 @@ export function uninstallSkills(
   env: NodeJS.ProcessEnv,
   installedPeers: Adapter[] = [],
 ): void {
+  assertFrozenSkillsRevision();
+  assertSharedSkillTargetSupported([...adapters, ...installedPeers], env);
   for (const scope of skillScopes(adapters)) {
     const sharedSkill = join(resolveSkillsHome(env), '.agents', 'skills', 'krx-harness');
     const sharedSkillExisted = scope.global && existsSync(sharedSkill);

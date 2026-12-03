@@ -7,12 +7,7 @@ import { KyrbisError } from '../shared/errors.js';
 import { removeExact } from '../shared/files.js';
 import type { Adapter } from '../shared/types.js';
 import {
-  type CodexHookManagedEvent,
   codexHookCommand,
-  codexHookManagedEvents,
-  codexHookTrustNotice,
-  codexPreCompactTimeoutSeconds,
-  codexSessionEndTimeoutSeconds,
   countPreservedHandlers,
   readHooksDocument,
   renderDocument,
@@ -20,14 +15,20 @@ import {
   withManagedGroups,
   withoutManagedGroups,
 } from './codex-hook-document.js';
+import { basePlan, type CodexHookOptions, type CodexHookPlan } from './codex-hook-plan.js';
 import {
   assertHookPaths,
-  type CodexHookPaths,
   type CodexHookRecord,
   codexHookPaths,
   mutableHookPaths,
   readHookRecord,
 } from './codex-hook-record.js';
+import {
+  assertUninstallRecordUnchanged,
+  freshRestoreBackup,
+  resolveOrphanInstallState,
+  verifyInstallRecord,
+} from './codex-hook-verify.js';
 
 /**
  * WP6 T06-05: managed Codex PreCompact/SessionEnd hook lifecycle (T00-05 go).
@@ -43,56 +44,8 @@ export {
   codexPreCompactTimeoutSeconds,
   codexSessionEndTimeoutSeconds,
 } from './codex-hook-document.js';
+export type { CodexHookOptions, CodexHookPlan } from './codex-hook-plan.js';
 export { codexHookPaths } from './codex-hook-record.js';
-
-export interface CodexHookPlan {
-  command: 'install' | 'restore' | 'uninstall';
-  action: 'install' | 'unchanged' | 'restore' | 'uninstall' | 'conflict';
-  target: string;
-  record: string;
-  dryRun: boolean;
-  managedEvents: readonly CodexHookManagedEvent[];
-  hookCommand: string;
-  timeouts: { PreCompact: number; SessionEnd: number };
-  trust: typeof codexHookTrustNotice;
-  beforeDigest: string | null;
-  afterDigest: string | null;
-  preservedHooks: number;
-  reasonCode: string;
-}
-
-function basePlan(
-  command: CodexHookPlan['command'],
-  paths: CodexHookPaths,
-  hookCommand: string,
-  dryRun: boolean,
-): CodexHookPlan {
-  return {
-    command,
-    action: 'unchanged',
-    target: paths.target,
-    record: paths.record,
-    dryRun,
-    managedEvents: codexHookManagedEvents,
-    hookCommand,
-    timeouts: {
-      PreCompact: codexPreCompactTimeoutSeconds,
-      SessionEnd: codexSessionEndTimeoutSeconds,
-    },
-    trust: codexHookTrustNotice,
-    beforeDigest: null,
-    afterDigest: null,
-    preservedHooks: 0,
-    reasonCode: 'hook-plan-ready',
-  };
-}
-
-export interface CodexHookOptions {
-  dryRun?: boolean;
-  force?: boolean;
-  nodePath?: string;
-  runtimeEntry: string;
-}
 
 /** Install only the managed PreCompact/SessionEnd receipt hooks. */
 export function installCodexHooks(scope: Adapter, options: CodexHookOptions): CodexHookPlan {
@@ -104,33 +57,61 @@ export function installCodexHooks(scope: Adapter, options: CodexHookOptions): Co
   plan.preservedHooks = countPreservedHandlers(document);
   const rendered = renderDocument(withManagedGroups(document, hookCommand));
   plan.afterDigest = sha256(rendered);
-  if (content === rendered) {
-    plan.action = 'unchanged';
-    plan.reasonCode = 'hooks-already-managed';
+  if (options.dryRun) {
+    if (content === rendered)
+      verifyInstallRecord(paths, plan, hookCommand, options, rendered, true);
+    else if (
+      !resolveOrphanInstallState(
+        paths,
+        plan,
+        hookCommand,
+        options,
+        { content, document },
+        rendered,
+        true,
+      )
+    ) {
+      plan.action = 'install';
+      plan.reasonCode = 'hooks-install-ready';
+    }
     return plan;
   }
-  plan.action = 'install';
-  plan.reasonCode = 'hooks-install-ready';
-  if (options.dryRun) return plan;
   assertHookPaths(paths);
   withScopeLocks([scope], () => {
+    // Re-read under the lock: a target changed after the plan is merged from
+    // the fresh bytes, never overwritten with the stale rendered document.
+    const fresh = readHooksDocument(paths.target);
+    const freshRendered = renderDocument(withManagedGroups(fresh.document, hookCommand));
+    plan.beforeDigest = fresh.content === null ? null : sha256(fresh.content);
+    plan.preservedHooks = countPreservedHandlers(fresh.document);
+    plan.afterDigest = sha256(freshRendered);
+    if (fresh.content === freshRendered) {
+      verifyInstallRecord(paths, plan, hookCommand, options, freshRendered, false);
+      return;
+    }
+    // No record + managed bytes or an existing backup: recover or conflict;
+    // a normal install here would overwrite the unproven pre-install backup.
+    if (resolveOrphanInstallState(paths, plan, hookCommand, options, fresh, freshRendered, false))
+      return;
     lifecycleTransaction(mutableHookPaths(paths), () => {
       const record: CodexHookRecord = {
         schemaVersion: 1,
         kind: 'codex-hooks',
         installedAt: new Date().toISOString(),
         target: paths.target,
-        backup: { path: paths.backup, existed: content !== null },
+        backup: { path: paths.backup, existed: fresh.content !== null },
         hookCommand,
-        contentDigest: sha256(rendered),
+        contentDigest: sha256(freshRendered),
         runtimeEntry: options.runtimeEntry,
         node: options.nodePath ?? process.execPath,
       };
-      if (content !== null) atomicWrite(paths.backup, content, 0o600);
+      if (fresh.content !== null) atomicWrite(paths.backup, fresh.content, 0o600);
       else removeExact(paths.backup);
-      atomicWrite(paths.target, rendered, 0o644);
+      atomicWrite(paths.target, freshRendered, 0o644);
       atomicWrite(paths.record, `${JSON.stringify(record, null, 2)}\n`, 0o600);
     });
+    plan.action = 'install';
+    plan.reasonCode = 'hooks-install-ready';
   });
   return plan;
 }
@@ -180,9 +161,18 @@ export function restoreCodexHooks(scope: Adapter, options: CodexHookOptions): Co
   if (options.dryRun) return plan;
   assertHookPaths(paths);
   withScopeLocks([scope], () => {
+    // Re-read under the lock: restore never writes bytes validated only against
+    // a pre-lock snapshot of the record, target or backup.
+    const freshBackup = freshRestoreBackup(
+      paths,
+      plan,
+      record,
+      backupContent,
+      Boolean(options.force),
+    );
     lifecycleTransaction(mutableHookPaths(paths), () => {
-      if (backupContent === null) removeExact(paths.target);
-      else atomicWrite(paths.target, backupContent, 0o644);
+      if (freshBackup === null) removeExact(paths.target);
+      else atomicWrite(paths.target, freshBackup, 0o644);
       removeExact(paths.backup);
       removeExact(paths.record);
     });
@@ -218,12 +208,35 @@ export function uninstallCodexHooks(scope: Adapter, options: CodexHookOptions): 
   if (options.dryRun) return plan;
   assertHookPaths(paths);
   withScopeLocks([scope], () => {
+    // Re-read under the lock: a changed record conflicts; a changed target is
+    // cleaned from the fresh bytes so concurrent user edits survive.
+    const freshRecord = assertUninstallRecordUnchanged(paths, record);
+    const fresh = readHooksDocument(paths.target);
+    const freshCleaned = withoutManagedGroups(fresh.document);
+    const freshRendered = renderDocument(freshCleaned);
+    const freshRemovesTarget =
+      Object.keys(freshCleaned).length === 0 && freshRecord?.backup.existed === false;
+    plan.beforeDigest = fresh.content === null ? null : sha256(fresh.content);
+    plan.preservedHooks = countPreservedHandlers(fresh.document);
+    plan.afterDigest = freshRemovesTarget ? null : sha256(freshRendered);
+    if (fresh.content === null && !freshRecord) {
+      plan.action = 'unchanged';
+      plan.reasonCode = 'hooks-not-installed';
+      return;
+    }
+    if (fresh.content !== null && fresh.content === freshRendered && !freshRecord) {
+      plan.action = 'unchanged';
+      plan.reasonCode = 'hooks-not-managed';
+      return;
+    }
     lifecycleTransaction(mutableHookPaths(paths), () => {
-      if (removesTarget) removeExact(paths.target);
-      else if (content !== null) atomicWrite(paths.target, rendered, 0o644);
+      if (freshRemovesTarget) removeExact(paths.target);
+      else if (fresh.content !== null) atomicWrite(paths.target, freshRendered, 0o644);
       removeExact(paths.backup);
       removeExact(paths.record);
     });
+    plan.action = 'uninstall';
+    plan.reasonCode = 'hooks-uninstall-ready';
   });
   return plan;
 }

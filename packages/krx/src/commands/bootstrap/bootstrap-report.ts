@@ -12,6 +12,7 @@ import {
   bootstrapTaskLedgerByteLimit,
 } from '../../lib/bootstrap/bootstrap-tasks.js';
 import type { DocumentationIntent } from '../../lib/documentation/docs-routing.js';
+import type { RelevanceContext } from '../../lib/memory/storage/storage-query.js';
 import {
   type ProjectSnapshotBudgetResult,
   statusRawByteLimit,
@@ -66,6 +67,7 @@ interface BootstrapScan {
   taskLedgerByteLimit: number;
   statusRawBytes: number;
   statusRawByteLimit: number;
+  statusRawTruncated: boolean;
   workspaceChangedFiles: number;
   workspaceFileLimit: number;
   workspaceBytesHashed: number;
@@ -116,6 +118,12 @@ export interface BootstrapOptions {
   intent?: DocumentationIntent;
   /** Prior-turn intent to inherit for an explicit same-thread continuation request. */
   continueFrom?: DocumentationIntent;
+  /**
+   * Explicit automatic-injection context. Restricted Memory documents only
+   * surface when at least one declared relevance dimension intersects; an
+   * absent context injects unrestricted documents only.
+   */
+  relevance?: RelevanceContext;
 }
 
 const briefOmittedSections = [
@@ -219,6 +227,7 @@ export function assembleBootstrapReport(input: BootstrapAssembleInput): Bootstra
       taskLedgerByteLimit: bootstrapTaskLedgerByteLimit,
       statusRawBytes: snapshotResult.statusRawBytes,
       statusRawByteLimit,
+      statusRawTruncated: snapshotResult.statusRawTruncated,
       workspaceChangedFiles: snapshotResult.workspace.changedFiles,
       workspaceFileLimit: snapshotResult.workspace.fileLimit,
       workspaceBytesHashed: snapshotResult.workspace.bytesHashed,

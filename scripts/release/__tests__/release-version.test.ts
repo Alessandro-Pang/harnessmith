@@ -19,9 +19,15 @@ import {
   evaluationCaseFingerprints,
   evaluationRegistry,
 } from '../../../packages/evaluation/src/suites/registry/eval-suite-registry.js';
+import { writeValueEvidence } from './release-value-fixture.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const modulePath = join(root, 'scripts', 'release', 'release-version.ts');
+const valueBinding = {
+  corpusDigest: 'e'.repeat(64),
+  evaluatorContractSha256: 'f'.repeat(64),
+  valueReportSha256: '1'.repeat(64),
+};
 
 function structureEvaluation(fingerprint: ReturnType<typeof currentFingerprint>) {
   const caseIds = evaluationRegistry().map((entry) => entry.id);
@@ -104,7 +110,7 @@ test('release attestation rejects a candidate digest that differs from local gat
     () =>
       verifyReleaseAttestation(
         {
-          schemaVersion: 5,
+          schemaVersion: 6,
           packageName: 'kyrbis',
           packageVersion: '0.5.0',
           tag: 'v0.5.0',
@@ -124,6 +130,8 @@ test('release attestation rejects a candidate digest that differs from local gat
             infraBlocked: [],
           },
           assurance: 'maintainer-attested-structure',
+          preparedHead: 'a'.repeat(40),
+          value: valueBinding,
           preparedAt: '2026-08-24T12:00:00.000Z',
         },
         {
@@ -136,13 +144,15 @@ test('release attestation rejects a candidate digest that differs from local gat
           rulesSha256: 'b'.repeat(64),
           scenarios: {},
           requiredHosts: ['codex'],
+          preparedHead: 'a'.repeat(40),
+          value: valueBinding,
         },
       ),
     /artifact digest/i,
   );
 });
 
-test('release attestation preserves an explicit risk exception without claiming full coverage', async () => {
+test('release attestation rejects the disabled risk exception instead of preserving it', async () => {
   const { verifyReleaseAttestation } = await import('../release-version.js');
   const subject = {
     packageName: 'kyrbis',
@@ -154,9 +164,11 @@ test('release attestation preserves an explicit risk exception without claiming 
     rulesSha256: 'c'.repeat(64),
     scenarios: { 'memory-autopilot-unprompted': 'd'.repeat(64) },
     requiredHosts: ['codex'],
+    preparedHead: 'a'.repeat(40),
+    value: valueBinding,
   };
   const attestation = {
-    schemaVersion: 5 as const,
+    schemaVersion: 6 as const,
     ...subject,
     coverageCount: 0,
     exactArtifactCoverageCount: 0,
@@ -180,20 +192,9 @@ test('release attestation preserves an explicit risk exception without claiming 
     preparedAt: '2026-08-26T09:00:00.000Z',
   };
 
-  assert.doesNotThrow(() => verifyReleaseAttestation(attestation, subject));
   assert.throws(
-    () =>
-      verifyReleaseAttestation(
-        {
-          ...attestation,
-          riskAcceptance: {
-            ...attestation.riskAcceptance,
-            packageArtifactSha256: 'e'.repeat(64),
-          },
-        },
-        subject,
-      ),
-    /required Host evaluation matrix/i,
+    () => verifyReleaseAttestation(attestation as never, subject),
+    /risk assurance is disabled/i,
   );
 });
 
@@ -230,15 +231,17 @@ test('release finalization rejects changelog edits because release notes live on
   copyFileSync(candidateArtifact, artifact);
   chmodSync(artifact, 0o400);
   writeReleaseState(directory, {
-    schemaVersion: 5,
+    schemaVersion: 6,
     status: 'prepared',
     artifactPath: artifact,
     artifactSha256: fingerprint.packageArtifactSha256,
     packageVersion: fingerprint.packageVersion,
     preparedAt: '2026-08-24T12:00:00.000Z',
     preparedHead: 'a'.repeat(40),
+    value: valueBinding,
     evaluation: structureEvaluation(fingerprint),
   });
+  writeValueEvidence(directory, fingerprint.packageArtifactSha256, 'a'.repeat(40));
   const runner = (_executable: string, args: string[]) => ({
     status: elementAt(args, 0) === 'rev-parse' && args.includes('-q') ? 1 : 0,
     stdout:
@@ -274,15 +277,17 @@ async function finalizeFixture() {
   copyFileSync(candidateArtifact, artifact);
   chmodSync(artifact, 0o400);
   writeReleaseState(directory, {
-    schemaVersion: 5,
+    schemaVersion: 6,
     status: 'prepared',
     artifactPath: artifact,
     artifactSha256: fingerprint.packageArtifactSha256,
     packageVersion: fingerprint.packageVersion,
     preparedAt: '2026-08-24T12:00:00.000Z',
     preparedHead,
+    value: valueBinding,
     evaluation: structureEvaluation(fingerprint),
   });
+  writeValueEvidence(directory, fingerprint.packageArtifactSha256, preparedHead);
   return { directory, fixture, preparedHead };
 }
 
@@ -385,7 +390,7 @@ test('release state reader rejects legacy schema versions and missing evaluation
   const calls: string[][] = [];
   const runner = finalizeRunner({ head: preparedHead, calls });
 
-  for (const legacySchemaVersion of [3, 4]) {
+  for (const legacySchemaVersion of [3, 4, 5]) {
     writeFileSync(
       statePath,
       `${JSON.stringify({ ...current, schemaVersion: legacySchemaVersion }, null, 2)}\n`,
@@ -411,7 +416,7 @@ test('release finalization is deterministic when resumed at the same prepared HE
   const first = finalizeReleaseVersion(runner, fixture);
   const firstAttestation = readFileSync(join(fixture, 'release-attestation.json'), 'utf8');
   const created = JSON.parse(firstAttestation) as { schemaVersion: number; evidence?: unknown };
-  assert.equal(created.schemaVersion, 5);
+  assert.equal(created.schemaVersion, 6);
   assert.ok(created.evidence);
   const second = finalizeReleaseVersion(runner, fixture);
 

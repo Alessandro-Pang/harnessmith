@@ -385,6 +385,15 @@ export function coverMemoryContract(): void {
     }).outcome,
     'passed',
   );
+  // A curation-apply that neither closed an input nor archived a memory fails closed.
+  assert.equal(
+    verifyMemoryContract({
+      before: state(emptyGlobal, emptyProject),
+      after: state(emptyGlobal, emptyProject),
+      contract: { kind: 'typed-operation', operation: 'curation-apply', deterministic: true },
+    }).outcome,
+    'failed',
+  );
   const findingId = 'mem_ffffffffffffffffffffffffffffffff';
   const finding = docRow(findingId, { type: 'finding', kind: 'working', status: 'proposed' });
   const findingBody = [

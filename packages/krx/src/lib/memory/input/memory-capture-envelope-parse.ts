@@ -45,6 +45,8 @@ const candidateKeys = [
   'workstream',
   'namespace',
   'details',
+  'structuredEvidence',
+  'structuredSourceRefs',
   'sourceDigest',
   'reasonCode',
 ] as const;
@@ -121,6 +123,20 @@ function parseCandidateDetails(value: unknown): CandidateDetails {
   };
 }
 
+function parseOptionalBoundedLines(
+  value: unknown,
+  field: 'structuredEvidence' | 'structuredSourceRefs',
+  maximumItems: number,
+  maximumItemChars: number,
+): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    throw new Error(`Capture envelope candidate ${field} must be a string array`);
+  }
+  validateBoundedLines(value, field, maximumItems, maximumItemChars);
+  return (value as string[]).map((item) => item.trim());
+}
+
 function parseEnvelopeCandidate(value: unknown): MemoryCandidate {
   if (!plainObject(value)) {
     throw new Error('Capture envelope candidate must be a JSON object');
@@ -164,6 +180,24 @@ function parseEnvelopeCandidate(value: unknown): MemoryCandidate {
       value.kind === 'experience' ? 'Experience' : 'Finding',
     );
   }
+  const structuredEvidence = parseOptionalBoundedLines(
+    value.structuredEvidence,
+    'structuredEvidence',
+    structuredFactLimits.maxEvidenceItems,
+    structuredFactLimits.maxEvidenceItemChars,
+  );
+  const structuredSourceRefs = parseOptionalBoundedLines(
+    value.structuredSourceRefs,
+    'structuredSourceRefs',
+    structuredFactLimits.maxSourceRefs,
+    structuredFactLimits.maxSourceRefChars,
+  );
+  if (structuredSourceRefs) {
+    assertSourceReferenceBoundary(
+      structuredSourceRefs,
+      value.kind === 'experience' ? 'Experience' : 'Finding',
+    );
+  }
   const sourceDigest = sha256Text(value.text);
   if (value.sourceDigest !== undefined && value.sourceDigest !== sourceDigest) {
     throw new Error('Capture envelope candidateDigest does not match the candidate text');
@@ -183,6 +217,8 @@ function parseEnvelopeCandidate(value: unknown): MemoryCandidate {
       ? {}
       : { namespace: value.namespace as 'global' | 'project' }),
     ...(details === undefined ? {} : { details }),
+    ...(structuredEvidence === undefined ? {} : { structuredEvidence }),
+    ...(structuredSourceRefs === undefined ? {} : { structuredSourceRefs }),
     sourceDigest,
     reasonCode: value.reasonCode as MemoryCandidate['reasonCode'],
   };

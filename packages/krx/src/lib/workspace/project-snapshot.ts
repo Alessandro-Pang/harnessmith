@@ -4,6 +4,7 @@ import { canonicalPath } from '@kyrbis/shared/filesystem/path';
 import type { ProjectSnapshot } from '../../types.js';
 import {
   createProjectGitBudget,
+  GitOutputBudgetError,
   type ProjectGitBudget,
   type ProjectSnapshotOptions,
   projectGit,
@@ -31,6 +32,8 @@ export interface ProjectSnapshotBudgetResult {
   workspace: WorkspaceDigestReport;
   statusRawBytes: number;
   statusRawByteLimit: number;
+  /** True when the producer stopped Git status output at the byte limit. */
+  statusRawTruncated: boolean;
 }
 
 function projectLocation(
@@ -90,13 +93,35 @@ function computeProjectSnapshot(
 ): ProjectSnapshotBudgetResult {
   const budget = createProjectGitBudget(options);
   const { requested, repository, root } = projectLocation(input, budget);
-  const statusRaw = repository ? projectGitRaw(root, ['status', '--short'], budget) : null;
+  let statusRaw: Buffer | null = null;
+  let statusRawTruncated = false;
+  if (repository) {
+    try {
+      // Producer-side cap: oversized status output is stopped at the limit
+      // instead of being fully read and limited afterwards.
+      statusRaw = projectGitRaw(root, ['status', '--short'], budget, statusRawByteLimit);
+    } catch (error) {
+      if (!(error instanceof GitOutputBudgetError)) throw error;
+      statusRawTruncated = true;
+      budget.exhausted = true;
+    }
+  }
   const status = statusRaw?.toString('utf8').trim() ?? null;
   const statusRawBytes = statusRaw?.length ?? 0;
   const branch = repository ? projectGit(root, ['branch', '--show-current'], budget) : null;
   const head = repository ? projectGit(root, ['rev-parse', '--short=12', 'HEAD'], budget) : null;
   let workspace: WorkspaceDigestReport;
-  if (budget.exhausted) {
+  if (statusRawTruncated) {
+    workspace = {
+      status: 'budget-exhausted',
+      digest: null,
+      changedFiles: 0,
+      bytesHashed: 0,
+      fileLimit: workspaceDigestFileLimit,
+      byteLimit: workspaceDigestByteLimit,
+      reason: `Status raw input budget-exhausted at the ${statusRawByteLimit} byte producer limit`,
+    };
+  } else if (budget.exhausted) {
     workspace = {
       status: 'unavailable',
       digest: null,
@@ -109,16 +134,7 @@ function computeProjectSnapshot(
   } else if (repository) {
     workspace = workspaceDigest(root, budget);
   } else {
-    const digest = localWorkspaceDigest(root);
-    workspace = {
-      status: digest ? 'ok' : 'unavailable',
-      digest,
-      changedFiles: 0,
-      bytesHashed: 0,
-      fileLimit: workspaceDigestFileLimit,
-      byteLimit: workspaceDigestByteLimit,
-      reason: digest ? null : 'Local workspace digest is unavailable',
-    };
+    workspace = localWorkspaceDigest(root);
   }
   const snapshot: ProjectSnapshot = {
     requested,
@@ -144,7 +160,7 @@ function computeProjectSnapshot(
       'Taskfile.yml',
     ].filter((name) => existsSync(join(root, name))),
   };
-  return { snapshot, workspace, statusRawBytes, statusRawByteLimit };
+  return { snapshot, workspace, statusRawBytes, statusRawByteLimit, statusRawTruncated };
 }
 
 /**

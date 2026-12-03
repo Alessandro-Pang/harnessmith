@@ -195,7 +195,7 @@ krx memory curate /path/to/project --task task-id --apply-file /tmp/curation-sel
 
 `memory relationships` 是项目级只读报告：统一列出 Task、默认 phase/workstream、Memory owner、session 与 lifecycle role，并报告 orphan task reference 和 cross-workstream binding。它不把 Task 完成推断为 workstream 完成，也不把 Handoff 当作 acceptance evidence 或事实源。关系归关系，验收归验收。
 
-`memory maintain` 只报告未索引、过期、重复、可归档和替代关系异常，不会自行删除或改写。只支持当前 schema 2 metadata，没有旧格式迁移命令。`supersede` 建立替代关系，`archive` 只处理已关闭内容，`close` 完成 active/blocked/proposed 记忆，`promote` 只输出提升到权威事实层的提案。
+`memory maintain` 只报告未索引、过期、重复、可归档和替代关系异常，不会自行删除或改写。只支持当前 schema 2 metadata，没有旧格式迁移命令。`supersede` 建立替代关系，`archive` 只处理已关闭内容，`close` 完成 active/blocked/proposed 记忆，`activate` 显式把 proposed 记忆转为 active（自动捕获只产生 proposal，不会自动激活 durable 记忆），`promote` 只输出提升到权威事实层的提案。
 
 `memory curate` 默认仍是零写入的 `proposal-only` 报告，Task close 不会自动执行候选。每个 promote、close、supersede 或 archive 候选包含稳定 `proposalId`、`sourceDigest`、排除 `.agent-docs` 的 workspace digest、`expiresOn`、前置条件和精确 verifier。显式执行必须选择 1–16 个 proposal，并传入 `--yes`；需要 replacement 或 promotion 参数时使用项目外的有界 `--apply-file`。执行前会重新生成并比对 proposal identity，因此 source、工作区、Task 状态、引用关系或日期变化都会 fail closed 并要求重新生成。close、supersede 与 archive 只调用既有 typed lifecycle，继续执行 inbound reference、cycle、锁和 rollback 门禁；promotion 只调用正式 promotion proposal 流程，不写事实源。批量报告逐项 action、reason、validation、recovery path 和 remaining proposals，单项失败只形成 `partial`，不能把整批标为成功。该执行层与 Task acceptance gate 独立。
 

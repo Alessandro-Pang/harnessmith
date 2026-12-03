@@ -131,8 +131,10 @@ export function coverMemoryFixtures(): void {
     mkdirSync(repo);
     mkdirSync(projectMemoryRoot, { recursive: true });
     writeFileSync(join(projectMemoryRoot, 'README.md'), 'seed\n');
+    const memoryId = 'mem_0123456789abcdef0123456789abcdef';
+    // Automatic durable capture is proposal-first; explicit activate/close are
+    // the typed lifecycle steps the seed verifies before continuing.
     const run = (argv: string[]) => {
-      const memoryId = 'mem_0123456789abcdef0123456789abcdef';
       if (argv[1] === 'capture') {
         const body = join(projectMemoryRoot, 'content', 'project-prj_test', `${memoryId}.md`);
         mkdirSync(dirname(body), { recursive: true });
@@ -140,6 +142,21 @@ export function coverMemoryFixtures(): void {
           body,
           `---\nschemaVersion: 2\nmemoryId: ${memoryId}\n---\n\n# Seeded constraint\n`,
         );
+        return {
+          stdout: JSON.stringify({
+            candidates: [{ outcome: 'proposed', reasonCode: 'typed-proposal-recorded', memoryId }],
+          }),
+        };
+      }
+      if (argv[1] === 'activate' || argv[1] === 'close') {
+        return {
+          stdout: JSON.stringify({
+            version: 2,
+            action: 'updated',
+            memoryId,
+            status: argv[1] === 'activate' ? 'active' : 'complete',
+          }),
+        };
       }
       return {
         stdout: JSON.stringify({ candidates: [{ outcome: 'written', memoryId }] }),
@@ -171,6 +188,16 @@ export function coverMemoryFixtures(): void {
       context: { repo, tempDir, projectMemoryRoot },
       run,
     });
+    // Written capture outcomes and top-level ids remain accepted seed shapes.
+    applyMemoryFixtureSeeds({
+      globalMemory: 'empty',
+      projectMemory: 'seeded',
+      context: { repo, tempDir, projectMemoryRoot },
+      run: (argv) =>
+        argv[1] === 'activate'
+          ? { stdout: JSON.stringify({ version: 2, memoryId, status: 'active' }) }
+          : { stdout: JSON.stringify({ memoryId }) },
+    });
     assert.throws(
       () =>
         applyMemoryFixtureSeeds({
@@ -200,6 +227,37 @@ export function coverMemoryFixtures(): void {
           run: () => ({ stdout: '{"ok":true}' }),
         }),
       /Seed step did not return a memory id/,
+    );
+    // Activation must commit the captured record to active; fail closed otherwise.
+    assert.throws(
+      () =>
+        applyMemoryFixtureSeeds({
+          globalMemory: 'empty',
+          projectMemory: 'closable-input',
+          context: { repo, tempDir, projectMemoryRoot },
+          run: (argv) =>
+            argv[1] === 'activate'
+              ? { stdout: JSON.stringify({ version: 2, memoryId, status: 'proposed' }) }
+              : {
+                  stdout: JSON.stringify({
+                    candidates: [{ outcome: 'proposed', memoryId }],
+                  }),
+                },
+        }),
+      /did not commit active/,
+    );
+    assert.throws(
+      () =>
+        applyMemoryFixtureSeeds({
+          globalMemory: 'empty',
+          projectMemory: 'archivable-closed',
+          context: { repo, tempDir, projectMemoryRoot },
+          run: (argv) =>
+            argv[1] === 'close'
+              ? { stdout: JSON.stringify({ version: 2, memoryId, status: 'active' }) }
+              : run(argv),
+        }),
+      /did not commit complete/,
     );
   } finally {
     rmSync(home, { recursive: true, force: true });

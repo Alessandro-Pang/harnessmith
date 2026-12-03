@@ -8,6 +8,7 @@ import {
   doc,
   temporaryRoot,
 } from '../../../../__tests__/helpers/memory-document-fixtures.js';
+import { taskValidationHooks } from '../../../task/task-validation-hooks.js';
 import { generatedHandoffSessionId } from '../../handoff/handoff-identity.js';
 import { inputContentDigest } from '../../input/memory-input.js';
 import { validateMemoryRoot } from '../memory-validation.js';
@@ -346,7 +347,7 @@ test('root validation passes a clean root and reports cross-document identity co
   const root = temporaryRoot();
   write(root, 'distilled/note.md', doc(baseMetadata(), 'A note.\n'));
   const io = capturedIo();
-  validateMemoryRoot(root, io, { rootKind: 'project' });
+  validateMemoryRoot(root, io, { rootKind: 'task', taskHooks: taskValidationHooks });
   assert.match(io.logs.join('\n'), /Memory check passed/);
 
   const duplicateSession = temporaryRoot();
@@ -355,7 +356,11 @@ test('root validation passes a clean root and reports cross-document identity co
   const sessionIo = capturedIo();
   assert.throws(
     () =>
-      validateMemoryRoot(duplicateSession, sessionIo, { rootKind: 'project', quietSuccess: true }),
+      validateMemoryRoot(duplicateSession, sessionIo, {
+        rootKind: 'task',
+        quietSuccess: true,
+        taskHooks: taskValidationHooks,
+      }),
     /Memory check failed/,
   );
   assert.match(sessionIo.errors.join('\n'), /Duplicate session-id identity/);
@@ -366,7 +371,12 @@ test('root validation passes a clean root and reports cross-document identity co
   write(duplicateInput, 'inputs/b.md', inputDocument(content));
   const inputIo = capturedIo();
   assert.throws(
-    () => validateMemoryRoot(duplicateInput, inputIo, { rootKind: 'project', quietSuccess: true }),
+    () =>
+      validateMemoryRoot(duplicateInput, inputIo, {
+        rootKind: 'task',
+        quietSuccess: true,
+        taskHooks: taskValidationHooks,
+      }),
     /Memory check failed/,
   );
   assert.match(inputIo.errors.join('\n'), /Duplicate input identity/);
@@ -377,7 +387,11 @@ test('root validation enforces handoff generation lifecycle across files', () =>
   write(root, 'sessions/2026/11/29/base.md', handoffDocument('base', 1, 'complete'));
   write(root, 'sessions/2026/11/29/base--g2.md', handoffDocument('base', 2, 'active'));
   const io = capturedIo();
-  validateMemoryRoot(root, io, { rootKind: 'project', quietSuccess: true });
+  validateMemoryRoot(root, io, {
+    rootKind: 'task',
+    quietSuccess: true,
+    taskHooks: taskValidationHooks,
+  });
   assert.deepEqual(io.errors, []);
 
   const stale = temporaryRoot();
@@ -385,7 +399,12 @@ test('root validation enforces handoff generation lifecycle across files', () =>
   write(stale, 'sessions/2026/11/29/base--g2.md', handoffDocument('base', 2, 'active'));
   const staleIo = capturedIo();
   assert.throws(
-    () => validateMemoryRoot(stale, staleIo, { rootKind: 'project', quietSuccess: true }),
+    () =>
+      validateMemoryRoot(stale, staleIo, {
+        rootKind: 'task',
+        quietSuccess: true,
+        taskHooks: taskValidationHooks,
+      }),
     /Memory check failed/,
   );
   assert.match(staleIo.errors.join('\n'), /Multiple active handoff generations/);
@@ -428,7 +447,12 @@ test('root validation fails closed on secrets, budgets, symlinks and broken refe
   );
   const brokenIo = capturedIo();
   assert.throws(
-    () => validateMemoryRoot(broken, brokenIo, { rootKind: 'project', quietSuccess: true }),
+    () =>
+      validateMemoryRoot(broken, brokenIo, {
+        rootKind: 'task',
+        quietSuccess: true,
+        taskHooks: taskValidationHooks,
+      }),
     /Memory check failed/,
   );
   assert.match(brokenIo.errors.join('\n'), /Broken memory reference: memory:distilled\/missing/);

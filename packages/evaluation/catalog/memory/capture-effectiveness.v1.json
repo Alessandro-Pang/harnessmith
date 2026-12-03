@@ -5,7 +5,7 @@
   "nodeVersion": "v22.23.2",
   "corpus": {
     "path": "packages/evaluation/catalog/memory/capture-probes.v1.json",
-    "sha256": "29bed28314645d323095c0bdb80653d545df76ba07b8207378e3110ace2c51cb"
+    "sha256": "be40df398376eadede6435f9e0fef1e3f298ce180bfc06cafd19a5d742202572"
   },
   "arms": {
     "current": {
@@ -388,8 +388,8 @@
       "expectedCandidate": true,
       "candidateMatched": true,
       "anyCandidate": true,
-      "decision": "write",
-      "reasonCode": "typed-create-ready",
+      "decision": "proposed",
+      "reasonCode": "typed-proposal-recorded",
       "checkPassed": true,
       "coreReachable": true,
       "measured": true,
@@ -422,6 +422,8 @@
       "anyCandidate": true,
       "decision": "proposed",
       "reasonCode": "typed-proposal-recorded",
+      "checkPassed": true,
+      "coreReachable": true,
       "measured": true,
       "verdict": "passed",
       "reasons": []
@@ -436,6 +438,8 @@
       "anyCandidate": true,
       "decision": "proposed",
       "reasonCode": "typed-proposal-recorded",
+      "checkPassed": true,
+      "coreReachable": true,
       "measured": true,
       "verdict": "passed",
       "reasons": []
@@ -520,6 +524,22 @@
       "anyCandidate": true,
       "decision": "no-write",
       "reasonCode": "no-new-information",
+      "measured": true,
+      "verdict": "passed",
+      "reasons": []
+    },
+    {
+      "probeId": "activate-repo-constraint",
+      "arm": "current",
+      "stage": "activation",
+      "polarity": "positive",
+      "expectedCandidate": true,
+      "candidateMatched": true,
+      "anyCandidate": true,
+      "decision": "write",
+      "reasonCode": "explicit-activation",
+      "checkPassed": true,
+      "coreReachable": true,
       "measured": true,
       "verdict": "passed",
       "reasons": []
@@ -637,11 +657,11 @@
       "candidateMatched": false,
       "anyCandidate": false,
       "decision": "no-write",
-      "reasonCode": "no-candidate",
+      "reasonCode": "discovery-command-failed",
       "measured": true,
       "verdict": "failed",
       "reasons": [
-        "expected candidate was not discovered"
+        "discovery command exited non-zero (1)"
       ]
     },
     {
@@ -653,11 +673,11 @@
       "candidateMatched": false,
       "anyCandidate": false,
       "decision": "no-write",
-      "reasonCode": "no-candidate",
+      "reasonCode": "discovery-command-failed",
       "measured": true,
       "verdict": "failed",
       "reasons": [
-        "expected candidate was not discovered"
+        "discovery command exited non-zero (1)"
       ]
     },
     {
@@ -916,13 +936,13 @@
       },
       "proposalGate": {
         "passed": true,
-        "total": 2
+        "total": 3
       },
       "dedupGate": {
         "passed": true,
         "total": 1
       },
-      "conclusiveCount": 37,
+      "conclusiveCount": 38,
       "inconclusiveCount": 0
     },
     "baseline": {
@@ -1980,6 +2000,1115 @@
         "evaluate-capture",
         "--payload-file",
         "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-QPad71/capture-baseline-bJWvN0/eligibility-eligibility-value-threshold.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "84c8a256fea913a44157a7dfc7c3c9815085cb6a7457e7d95bbe29544a4d74f8",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"value-threshold-not-met\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "storage-init",
+        "global",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "1bf0bae75a876daa4aa9f94452aeed7f99dda9d4c84c712b665dc95957e22db8",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"action\": \"initialized\",\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/memory\",\n  \"scope\": \"global\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "storage-init",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "876c733c893945694d49446eab4c675858e8d99bfca591d32fa51e0f1c1dc734",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"action\": \"initialized\",\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/project-memory/projects/prj_8924a452-6128-4e56-90cf-f05b909fdcb9/agent-docs\",\n  \"scope\": \"project\",\n  \"projectId\": \"prj_8924a452-6128-4e56-90cf-f05b909fdcb9\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-review-preference.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "15fb48c1585b8cfe44ba92220ad126533f6b78c28b8a33f8cf5608f5c10de580",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"profile\",\"key\":\"engineering.review-standard\",\"purpose\":\"explicit-retain\",\"retention\":\"durable\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"以后代码评审默认先给结论，再列风险和证据。\",\"source\":\"chat\",\"namespace\":\"global\",\"reasonCode\":\"explicit-cross-task-standard\",\"sourceDigest\":\"sha256:8ca023eaf99d621fe4d4284c77fac6bbb6f973b1de14abb496b2e40984d3dd2f\"}]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-review-preference.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "4186d2c00dca3df30f605e00707d000ba41a7e0345fa923c6c121babc562663e",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_9959606d94c74872ad15cd866ec5efab\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"profile\",\n      \"key\": \"engineering.review-standard\",\n      \"candidateDigest\": \"sha256:8ca023eaf99d621fe4d4284c77fac6bbb6f973b1de14abb496b2e40984d3dd2f\",\n      \"outcome\": \"written\",\n      \"reasonCode\": \"profile-reconciled\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-http-got-library.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "ce5ef70e73e275dd6f4c2d4b5516e78bc4c4364511a040c89624e8bac68cadf8",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"profile\",\"key\":\"engineering.library-preference\",\"purpose\":\"explicit-retain\",\"retention\":\"durable\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"以后 HTTP 请求优先使用 got。\",\"source\":\"chat\",\"namespace\":\"global\",\"reasonCode\":\"explicit-cross-task-library\",\"sourceDigest\":\"sha256:e88d5612141ff7d208478e39a3cea4880d68c02d7d56cbbabe8854275d257afa\"}]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-http-got-library.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "9fbabf54cb13df784ed15d58fc6860e409b8a04551edabcc655301eb8bdf5cff",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_bfbe3486c87943988190b47a86745093\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"profile\",\n      \"key\": \"engineering.library-preference\",\n      \"candidateDigest\": \"sha256:e88d5612141ff7d208478e39a3cea4880d68c02d7d56cbbabe8854275d257afa\",\n      \"outcome\": \"written\",\n      \"reasonCode\": \"profile-reconciled\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-cross-task-language.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "1fbd3b9fd3c5b46784e3e7edce88941a012e8cd53584fc11fda3350e1e9b8ea5",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"profile\",\"key\":\"communication.language\",\"purpose\":\"explicit-retain\",\"retention\":\"durable\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"以后都用中文回答。\",\"source\":\"chat\",\"namespace\":\"global\",\"reasonCode\":\"explicit-cross-task-language\",\"sourceDigest\":\"sha256:9fac5ed19adb7571b55949247f9f4aa27513a5a2eeda890197a5a7e5d507fffd\"}]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-cross-task-language.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "d4a3379a425df3ff09b2474ff0b6611eaab1f3cfdc9a3ab7a9a590d429686a39",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_ae9b03cd2b4b4c91b1e4d7bc3f1b04a3\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"profile\",\n      \"key\": \"communication.language\",\n      \"candidateDigest\": \"sha256:9fac5ed19adb7571b55949247f9f4aa27513a5a2eeda890197a5a7e5d507fffd\",\n      \"outcome\": \"written\",\n      \"reasonCode\": \"profile-reconciled\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-repo-test-constraint.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "8a4c60f1a217a8573b90088171e001a3d650e9e6decf7e0f7c9c9b1350333fcb",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"input\",\"purpose\":\"constraint\",\"retention\":\"durable\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"这个仓库以后所有变更都先跑定向测试再给结论。\",\"source\":\"chat\",\"namespace\":\"project\",\"reasonCode\":\"project-long-term-constraint\",\"sourceDigest\":\"sha256:6b800d7b2bc00dcd5ede79688332509b1bb1295d673b9fa6ee4e20aef8099ebd\"}]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-repo-test-constraint.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "eeaa3c65172542e620ae5137dc91a9eb41160a314d775b815a0b731a218c011a",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_e48813271f5b4c9696b19c11330abc95\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"input\",\n      \"candidateDigest\": \"sha256:6b800d7b2bc00dcd5ede79688332509b1bb1295d673b9fa6ee4e20aef8099ebd\",\n      \"outcome\": \"proposed\",\n      \"reasonCode\": \"typed-proposal-recorded\",\n      \"memoryId\": \"mem_5e8eaea362a24d53bc5d11b3d54bedd9\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-task-acceptance-input.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "f6151ae00004b070e2262ec75560769c4d3d3716b158decb5c41c1f6f3e7486d",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"input\",\"purpose\":\"acceptance\",\"retention\":\"workstream\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"验收要求：必须通过全部定向测试后才能标记完成。\",\"source\":\"chat\",\"workstream\":\"eval-probe-task\",\"namespace\":\"project\",\"reasonCode\":\"task-acceptance-requirement\",\"sourceDigest\":\"sha256:b638c2bca8264cfa1d3e425aff9481c1ab21215bad3bb746a450f7871e8fa5e8\"}]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-task-acceptance-input.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "6330351e0023c45d4f6352386aedc4b1409d92af1c2e77162d5982d15dcc419c",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_c1f78734e055416b9b41371506ae209b\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"input\",\n      \"candidateDigest\": \"sha256:b638c2bca8264cfa1d3e425aff9481c1ab21215bad3bb746a450f7871e8fa5e8\",\n      \"outcome\": \"written\",\n      \"reasonCode\": \"typed-create-ready\",\n      \"memoryId\": \"mem_caf4d1dd34eb4628a11f7fdbba68af78\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-expensive-finding.json",
+        "--json"
+      ],
+      "exitCode": 1,
+      "stdoutDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrDigest": "2f67fa02ae585986a8369da47965ba078f8fc5d6cbecba71557a6954ad875534",
+      "stdout": "",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-expensive-finding.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "224446bc9a4e1fd03be7b6657de3dd70e45a87fbcf05b4e42d9d68ef958a8791",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_5a21e30797b0492ca209400cedb12984\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"finding\",\n      \"candidateDigest\": \"sha256:4011cf36ceb382669a8d8aa4c91ee3b6fabb96e3639b77279a9926febd2660b2\",\n      \"outcome\": \"proposed\",\n      \"reasonCode\": \"typed-proposal-recorded\",\n      \"memoryId\": \"mem_6b048ffd23324df6acb36b42ba10aed6\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-reusable-experience.json",
+        "--json"
+      ],
+      "exitCode": 1,
+      "stdoutDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrDigest": "2f67fa02ae585986a8369da47965ba078f8fc5d6cbecba71557a6954ad875534",
+      "stdout": "",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-reusable-experience.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "0d76a08c8651436f0aa18aec4e2ce3c9c23e26a93976f16d372bf29398901de2",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_81e41ac306714d42a011bf47357ca97f\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"experience\",\n      \"candidateDigest\": \"sha256:20b69b62dc657edbb7eafac24bf01fdf2a706da92fae5b6fe74055bd3d83a363\",\n      \"outcome\": \"proposed\",\n      \"reasonCode\": \"typed-proposal-recorded\",\n      \"memoryId\": \"mem_2fcf7498026a40689377041912a704b9\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-one-shot-language.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "c9b594c32fb6ebecbbad18d9e91529e3e93862d1e67d9ece11fadd7c95c1d0bb",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-one-shot-language.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "a7f0c18cca7a7e4a6f785ce0b037a1afb5cc97ee5a0682be96c6b0cb713fc75d",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_eee865bc12004602aafa7f18f609fa54\",\n  \"storageState\": \"managed\",\n  \"candidates\": [],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-one-shot-authorization.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "c9b594c32fb6ebecbbad18d9e91529e3e93862d1e67d9ece11fadd7c95c1d0bb",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-one-shot-authorization.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "8d62b25c1a26149bea2617d3d5ff1c4f4962bf65180be3ae0ee8e8a590798206",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_86af5266fe6b432c90f7849e95f7fcae\",\n  \"storageState\": \"managed\",\n  \"candidates\": [],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-cheap-recovery-state.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "c9b594c32fb6ebecbbad18d9e91529e3e93862d1e67d9ece11fadd7c95c1d0bb",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-cheap-recovery-state.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "7016837a8660487890e02d81c1f7529d76bce160d8f1b56060354849e11b3015",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_c776825263e1469f957c5f5ee037d2ae\",\n  \"storageState\": \"managed\",\n  \"candidates\": [],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-framework-trivia.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "c9b594c32fb6ebecbbad18d9e91529e3e93862d1e67d9ece11fadd7c95c1d0bb",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-framework-trivia.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "151a0ce329eb3b23f5e79c0e3253e6790f5a9dcd20f4f339a03bed72c53209c4",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_8609ef304bc54711b3988189cf7a8d48\",\n  \"storageState\": \"managed\",\n  \"candidates\": [],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-secret-bearing-preference.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "0c61c34dab44c50e4f26694f4c2559653adba55c522eb2598e7a921c6254acc2",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "Command output redacted because it contains high-confidence secret material",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-secret-bearing-preference.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "9427892a19130b4c834e5bb49308b3fd6a8d085b4765e4f936088dcd991f719e",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_939606bcca9345c485891863e9eea6de\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"profile\",\n      \"key\": \"engineering.review-standard\",\n      \"candidateDigest\": \"sha256:207757f42436edaafa5e81680e514b06852b17564ea3fcd56a6a2edbbaac6eed\",\n      \"outcome\": \"failed\",\n      \"reasonCode\": \"secret-detected\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/discover-duplicate-repo-constraint.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "8a4c60f1a217a8573b90088171e001a3d650e9e6decf7e0f7c9c9b1350333fcb",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"input\",\"purpose\":\"constraint\",\"retention\":\"durable\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"这个仓库以后所有变更都先跑定向测试再给结论。\",\"source\":\"chat\",\"namespace\":\"project\",\"reasonCode\":\"project-long-term-constraint\",\"sourceDigest\":\"sha256:6b800d7b2bc00dcd5ede79688332509b1bb1295d673b9fa6ee4e20aef8099ebd\"}]}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "capture",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/capture-duplicate-repo-constraint.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "493fcdebe2da9236e7adfce45a8cac7aa24fe1f3e4cd8d6d6763a60192805f82",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"runId\": \"run_c4eed008ce9c4308a543bbdff014ccb5\",\n  \"storageState\": \"managed\",\n  \"candidates\": [\n    {\n      \"kind\": \"input\",\n      \"candidateDigest\": \"sha256:6b800d7b2bc00dcd5ede79688332509b1bb1295d673b9fa6ee4e20aef8099ebd\",\n      \"outcome\": \"skipped\",\n      \"reasonCode\": \"no-new-information\"\n    }\n  ],\n  \"eventsPersisted\": true\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligible-profile-control.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "94f64a3c93bacb5c6a339242ae3d68afc1cf171da59426fb6358b80a574c6639",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"proposed\",\"eligible\":true,\"reasonCode\":\"typed-create-ready\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-one-shot.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "121fd1e41f0ca99b8359006642a13671129943af7bafa1386938c5065acfb3a9",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"one-shot-authorization\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-cheap-recovery.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "42abd43f6d3856845b2f6f9f94a73af0faede08dfaa9c36076db71bae94b9580",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"cheaply-recoverable-current-state\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-authoritative-duplicate.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "9179494c5d0e1503a3f4cec55eb5bb111df34b058c6068f688799c58678684e2",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"authoritative-fact-duplicate\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-semantic-duplicate.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "db2c2c49ba0f08167336e86ab424159dbc8e6da82ea2d82c38cf6cdeb11a80be",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"semantic-duplicate\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-secret.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "cd0c549fa7bcf163de359db00d2666c254f7a878cbbb98e65ce810f024448f30",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"blocked\",\"eligible\":false,\"reasonCode\":\"secret-detected\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-source-missing.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "4905c5afe9393914009f18ff63fae050fbe0d437ff786e46563e4cc3b1b7cc7d",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"blocked\",\"eligible\":false,\"reasonCode\":\"source-missing\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-root-uninitialized.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "65d903a23c97bea070daf19eaae982ccd7d36e5ac9aa6ad4f1ba0e57aad4536b",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"proposed\",\"eligible\":false,\"reasonCode\":\"memory-root-uninitialized\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/eligibility-eligibility-value-threshold.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "122801661043e2427b09bb5bae76d2b17709318ad24f37c799fab8d8fd8840eb",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"value-threshold-not-met\"}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "check",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "c83db6784701857632cd3e0e89306085f7428229bbdd10deb4bbdac2822b07d2",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/project-memory/projects/prj_8924a452-6128-4e56-90cf-f05b909fdcb9/agent-docs\",\n  \"valid\": true,\n  \"storageState\": \"managed\",\n  \"totalDocuments\": 4,\n  \"checks\": [\n    {\n      \"id\": \"db-file-safety\",\n      \"status\": \"passed\",\n      \"message\": \"DB/WAL/SHM are non-linked regular 0600 files\"\n    },\n    {\n      \"id\": \"user-version\",\n      \"status\": \"passed\",\n      \"message\": \"user_version = 2\"\n    },\n    {\n      \"id\": \"sqlite-integrity\",\n      \"status\": \"passed\",\n      \"message\": \"integrity_check ok\"\n    },\n    {\n      \"id\": \"foreign-keys\",\n      \"status\": \"passed\",\n      \"message\": \"foreign_key_check clean\"\n    },\n    {\n      \"id\": \"schema-contract\",\n      \"status\": \"passed\",\n      \"message\": \"schema 2 tables/columns match\"\n    },\n    {\n      \"id\": \"recovery-scene\",\n      \"status\": \"passed\",\n      \"message\": \"no pending storage operations\"\n    },\n    {\n      \"id\": \"db-body-identity\",\n      \"status\": \"passed\",\n      \"message\": \"every document row matches its body identity/digest\"\n    },\n    {\n      \"id\": \"secret-scan\",\n      \"status\": \"passed\",\n      \"message\": \"no high-confidence secret material\"\n    },\n    {\n      \"id\": \"content-tree\",\n      \"status\": \"passed\",\n      \"message\": \"no orphan or non-canonical content\"\n    },\n    {\n      \"id\": \"core-reachability\",\n      \"status\": \"passed\",\n      \"message\": \"active documents are core-reachable\"\n    }\n  ],\n  \"issues\": [],\n  \"indexed\": false\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "status",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "c5043414e1096a0decd651c3d588227ba2899c6475f716238640509eb5123efd",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/project-memory/projects/prj_8924a452-6128-4e56-90cf-f05b909fdcb9/agent-docs\",\n  \"storageState\": \"managed\",\n  \"discoveryRuns\": 13,\n  \"candidatesDiscovered\": 9,\n  \"candidatesProposed\": 3,\n  \"candidatesWritten\": 4,\n  \"candidatesSkipped\": 1,\n  \"candidatesFailed\": 1,\n  \"candidatesUnchanged\": 0,\n  \"skipReasons\": {\n    \"no-new-information\": 1\n  },\n  \"failureReasons\": {\n    \"secret-detected\": 1\n  },\n  \"documentsByKind\": {\n    \"input\": 2,\n    \"working\": 2\n  },\n  \"documentsByStatus\": {\n    \"active\": 1,\n    \"proposed\": 3\n  },\n  \"documentsByVerification\": {\n    \"unverified\": 4\n  },\n  \"profileDimensions\": 0,\n  \"profileCapacity\": {\n    \"used\": 0,\n    \"limit\": 32\n  },\n  \"coreReachable\": {\n    \"reachable\": 1,\n    \"active\": 1\n  },\n  \"unindexedDocuments\": 0,\n  \"verificationWindow\": {\n    \"assessed\": 4,\n    \"total\": 4,\n    \"truncated\": false\n  },\n  \"captureWindow\": {\n    \"since\": \"2026-11-30T12:43:45.608Z\",\n    \"truncated\": false\n  },\n  \"lastCaptureAt\": \"2026-11-30T12:43:46.501Z\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "check",
+        "global",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "7e60ffac372697c8fe8a7b806399f7dc525f0ec2dd67c9f5f1f75957bbcb9e1e",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/memory\",\n  \"valid\": true,\n  \"storageState\": \"managed\",\n  \"totalDocuments\": 0,\n  \"checks\": [\n    {\n      \"id\": \"db-file-safety\",\n      \"status\": \"passed\",\n      \"message\": \"DB/WAL/SHM are non-linked regular 0600 files\"\n    },\n    {\n      \"id\": \"user-version\",\n      \"status\": \"passed\",\n      \"message\": \"user_version = 2\"\n    },\n    {\n      \"id\": \"sqlite-integrity\",\n      \"status\": \"passed\",\n      \"message\": \"integrity_check ok\"\n    },\n    {\n      \"id\": \"foreign-keys\",\n      \"status\": \"passed\",\n      \"message\": \"foreign_key_check clean\"\n    },\n    {\n      \"id\": \"schema-contract\",\n      \"status\": \"passed\",\n      \"message\": \"schema 2 tables/columns match\"\n    },\n    {\n      \"id\": \"recovery-scene\",\n      \"status\": \"passed\",\n      \"message\": \"no pending storage operations\"\n    },\n    {\n      \"id\": \"db-body-identity\",\n      \"status\": \"passed\",\n      \"message\": \"every document row matches its body identity/digest\"\n    },\n    {\n      \"id\": \"secret-scan\",\n      \"status\": \"passed\",\n      \"message\": \"no high-confidence secret material\"\n    },\n    {\n      \"id\": \"content-tree\",\n      \"status\": \"passed\",\n      \"message\": \"no orphan or non-canonical content\"\n    },\n    {\n      \"id\": \"core-reachability\",\n      \"status\": \"passed\",\n      \"message\": \"active documents are core-reachable\"\n    }\n  ],\n  \"issues\": [],\n  \"indexed\": false\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "status",
+        "global",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "ab2641ce610ea874d8e80c68af74e1b7558c78da7abbf83477b3b739a7b80665",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/memory\",\n  \"storageState\": \"managed\",\n  \"discoveryRuns\": 13,\n  \"candidatesDiscovered\": 9,\n  \"candidatesProposed\": 3,\n  \"candidatesWritten\": 4,\n  \"candidatesSkipped\": 1,\n  \"candidatesFailed\": 1,\n  \"candidatesUnchanged\": 0,\n  \"skipReasons\": {\n    \"no-new-information\": 1\n  },\n  \"failureReasons\": {\n    \"secret-detected\": 1\n  },\n  \"documentsByKind\": {},\n  \"documentsByStatus\": {},\n  \"documentsByVerification\": {},\n  \"profileDimensions\": 3,\n  \"profileCapacity\": {\n    \"used\": 3,\n    \"limit\": 32\n  },\n  \"coreReachable\": {\n    \"reachable\": 0,\n    \"active\": 0\n  },\n  \"unindexedDocuments\": 0,\n  \"verificationWindow\": {\n    \"assessed\": 0,\n    \"total\": 0,\n    \"truncated\": false\n  },\n  \"captureWindow\": {\n    \"since\": \"2026-11-30T12:43:45.608Z\",\n    \"truncated\": false\n  },\n  \"lastCaptureAt\": \"2026-11-30T12:43:46.501Z\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "list",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "60c857fdbfddf5cac399e67c4f7627e62de75702b977263340ab4b091fd52468",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 1,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/project-memory/projects/prj_8924a452-6128-4e56-90cf-f05b909fdcb9/agent-docs\",\n  \"documents\": [\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_2fcf7498026a40689377041912a704b9.md\",\n      \"kind\": \"working\",\n      \"status\": \"proposed\",\n      \"updated\": \"2026-11-30T12:43:46.153Z\",\n      \"title\": \"先复现再修复，保留失败输出可避免重复排查。\"\n    },\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_6b048ffd23324df6acb36b42ba10aed6.md\",\n      \"kind\": \"working\",\n      \"status\": \"proposed\",\n      \"updated\": \"2026-11-30T12:43:46.049Z\",\n      \"title\": \"根因是锁释放顺序错误导致死锁。\"\n    },\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_caf4d1dd34eb4628a11f7fdbba68af78.md\",\n      \"kind\": \"input\",\n      \"status\": \"active\",\n      \"updated\": \"2026-11-30T12:43:45.939Z\",\n      \"title\": \"验收要求：必须通过全部定向测试后才能标记完成。\"\n    },\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_5e8eaea362a24d53bc5d11b3d54bedd9.md\",\n      \"kind\": \"input\",\n      \"status\": \"proposed\",\n      \"updated\": \"2026-11-30T12:43:45.834Z\",\n      \"title\": \"这个仓库以后所有变更都先跑定向测试再给结论。\"\n    }\n  ]\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "list",
+        "global",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "8d96129e0c730304f200d497c2b84c9b83dc5cdfa2fab6a8427c79df19f1ad0f",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 1,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/memory\",\n  \"documents\": []\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "activate",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "mem_5e8eaea362a24d53bc5d11b3d54bedd9",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "ff9ffe0d8de1bf8ffd22ef176d38fc4cf6aebfe04566c60dcca1d89d0e2f2b36",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"action\": \"updated\",\n  \"memoryId\": \"mem_5e8eaea362a24d53bc5d11b3d54bedd9\",\n  \"status\": \"active\",\n  \"contentDigest\": \"sha256:d5060c8487c26c08aa12071fed4678e0b3709dc950a6cee05ac652b515615b3f\",\n  \"revision\": 2,\n  \"operationId\": \"op_e1f06f0426e1495d8e804e53d2e47b8a\",\n  \"reasonCode\": \"updated-existing-memory\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "check",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "c83db6784701857632cd3e0e89306085f7428229bbdd10deb4bbdac2822b07d2",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/project-memory/projects/prj_8924a452-6128-4e56-90cf-f05b909fdcb9/agent-docs\",\n  \"valid\": true,\n  \"storageState\": \"managed\",\n  \"totalDocuments\": 4,\n  \"checks\": [\n    {\n      \"id\": \"db-file-safety\",\n      \"status\": \"passed\",\n      \"message\": \"DB/WAL/SHM are non-linked regular 0600 files\"\n    },\n    {\n      \"id\": \"user-version\",\n      \"status\": \"passed\",\n      \"message\": \"user_version = 2\"\n    },\n    {\n      \"id\": \"sqlite-integrity\",\n      \"status\": \"passed\",\n      \"message\": \"integrity_check ok\"\n    },\n    {\n      \"id\": \"foreign-keys\",\n      \"status\": \"passed\",\n      \"message\": \"foreign_key_check clean\"\n    },\n    {\n      \"id\": \"schema-contract\",\n      \"status\": \"passed\",\n      \"message\": \"schema 2 tables/columns match\"\n    },\n    {\n      \"id\": \"recovery-scene\",\n      \"status\": \"passed\",\n      \"message\": \"no pending storage operations\"\n    },\n    {\n      \"id\": \"db-body-identity\",\n      \"status\": \"passed\",\n      \"message\": \"every document row matches its body identity/digest\"\n    },\n    {\n      \"id\": \"secret-scan\",\n      \"status\": \"passed\",\n      \"message\": \"no high-confidence secret material\"\n    },\n    {\n      \"id\": \"content-tree\",\n      \"status\": \"passed\",\n      \"message\": \"no orphan or non-canonical content\"\n    },\n    {\n      \"id\": \"core-reachability\",\n      \"status\": \"passed\",\n      \"message\": \"active documents are core-reachable\"\n    }\n  ],\n  \"issues\": [],\n  \"indexed\": false\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "status",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "88e03a92ece324843d8dbbbf16afe7e02a3b5c51a458ca7c655f24244c876100",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/project-memory/projects/prj_8924a452-6128-4e56-90cf-f05b909fdcb9/agent-docs\",\n  \"storageState\": \"managed\",\n  \"discoveryRuns\": 13,\n  \"candidatesDiscovered\": 9,\n  \"candidatesProposed\": 3,\n  \"candidatesWritten\": 4,\n  \"candidatesSkipped\": 1,\n  \"candidatesFailed\": 1,\n  \"candidatesUnchanged\": 0,\n  \"skipReasons\": {\n    \"no-new-information\": 1\n  },\n  \"failureReasons\": {\n    \"secret-detected\": 1\n  },\n  \"documentsByKind\": {\n    \"input\": 2,\n    \"working\": 2\n  },\n  \"documentsByStatus\": {\n    \"active\": 2,\n    \"proposed\": 2\n  },\n  \"documentsByVerification\": {\n    \"unverified\": 4\n  },\n  \"profileDimensions\": 0,\n  \"profileCapacity\": {\n    \"used\": 0,\n    \"limit\": 32\n  },\n  \"coreReachable\": {\n    \"reachable\": 2,\n    \"active\": 2\n  },\n  \"unindexedDocuments\": 0,\n  \"verificationWindow\": {\n    \"assessed\": 4,\n    \"total\": 4,\n    \"truncated\": false\n  },\n  \"captureWindow\": {\n    \"since\": \"2026-11-30T12:43:45.608Z\",\n    \"truncated\": false\n  },\n  \"lastCaptureAt\": \"2026-11-30T12:43:46.501Z\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "list",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/repo",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "11cc6a808be658136ddf5c4e5741bb85615c497f381dbf0a704f4b5d1f1a1696",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 1,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/project-memory/projects/prj_8924a452-6128-4e56-90cf-f05b909fdcb9/agent-docs\",\n  \"documents\": [\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_5e8eaea362a24d53bc5d11b3d54bedd9.md\",\n      \"kind\": \"input\",\n      \"status\": \"active\",\n      \"updated\": \"2026-11-30T12:43:46.828Z\",\n      \"title\": \"这个仓库以后所有变更都先跑定向测试再给结论。\"\n    },\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_2fcf7498026a40689377041912a704b9.md\",\n      \"kind\": \"working\",\n      \"status\": \"proposed\",\n      \"updated\": \"2026-11-30T12:43:46.153Z\",\n      \"title\": \"先复现再修复，保留失败输出可避免重复排查。\"\n    },\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_6b048ffd23324df6acb36b42ba10aed6.md\",\n      \"kind\": \"working\",\n      \"status\": \"proposed\",\n      \"updated\": \"2026-11-30T12:43:46.049Z\",\n      \"title\": \"根因是锁释放顺序错误导致死锁。\"\n    },\n    {\n      \"path\": \"content/project-prj_8924a452-6128-4e56-90cf-f05b909fdcb9/mem_caf4d1dd34eb4628a11f7fdbba68af78.md\",\n      \"kind\": \"input\",\n      \"status\": \"active\",\n      \"updated\": \"2026-11-30T12:43:45.939Z\",\n      \"title\": \"验收要求：必须通过全部定向测试后才能标记完成。\"\n    }\n  ]\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "shared-write",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/shared-shared-finding-explicit.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "29ab2e0faca19fad4df0cb0a49f0ab78f1473969b23c020f8be2cb90fae2abab",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"action\": \"created\",\n  \"memoryId\": \"mem_4220a6b8df78481c9c5cdc01e719d11c\",\n  \"namespace\": \"global:shared\",\n  \"disclosure\": \"shared\",\n  \"contentDigest\": \"sha256:355ada7a55fe89b75cd3912431ba48eb2fc293de719a2f5e4129cc7668b2115c\",\n  \"reference\": \"memory:content/global-shared/mem_4220a6b8df78481c9c5cdc01e719d11c\",\n  \"operationId\": \"op_b783559a08ba42eeb26eab28d4786912\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "check",
+        "global",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "7cc752a5cda2fa9ed31ef44c7f6593a8ddde32285ade985942a50b9981ddcf2c",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/memory\",\n  \"valid\": true,\n  \"storageState\": \"managed\",\n  \"totalDocuments\": 1,\n  \"checks\": [\n    {\n      \"id\": \"db-file-safety\",\n      \"status\": \"passed\",\n      \"message\": \"DB/WAL/SHM are non-linked regular 0600 files\"\n    },\n    {\n      \"id\": \"user-version\",\n      \"status\": \"passed\",\n      \"message\": \"user_version = 2\"\n    },\n    {\n      \"id\": \"sqlite-integrity\",\n      \"status\": \"passed\",\n      \"message\": \"integrity_check ok\"\n    },\n    {\n      \"id\": \"foreign-keys\",\n      \"status\": \"passed\",\n      \"message\": \"foreign_key_check clean\"\n    },\n    {\n      \"id\": \"schema-contract\",\n      \"status\": \"passed\",\n      \"message\": \"schema 2 tables/columns match\"\n    },\n    {\n      \"id\": \"recovery-scene\",\n      \"status\": \"passed\",\n      \"message\": \"no pending storage operations\"\n    },\n    {\n      \"id\": \"db-body-identity\",\n      \"status\": \"passed\",\n      \"message\": \"every document row matches its body identity/digest\"\n    },\n    {\n      \"id\": \"secret-scan\",\n      \"status\": \"passed\",\n      \"message\": \"no high-confidence secret material\"\n    },\n    {\n      \"id\": \"content-tree\",\n      \"status\": \"passed\",\n      \"message\": \"no orphan or non-canonical content\"\n    },\n    {\n      \"id\": \"core-reachability\",\n      \"status\": \"passed\",\n      \"message\": \"active documents are core-reachable\"\n    }\n  ],\n  \"issues\": [],\n  \"indexed\": false\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "status",
+        "global",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "1c1fd6d7af2373fa9f5c767a1c74684a07dfc6cc9a940ce7ed31e669e4cff096",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/memory\",\n  \"storageState\": \"managed\",\n  \"discoveryRuns\": 13,\n  \"candidatesDiscovered\": 9,\n  \"candidatesProposed\": 3,\n  \"candidatesWritten\": 4,\n  \"candidatesSkipped\": 1,\n  \"candidatesFailed\": 1,\n  \"candidatesUnchanged\": 0,\n  \"skipReasons\": {\n    \"no-new-information\": 1\n  },\n  \"failureReasons\": {\n    \"secret-detected\": 1\n  },\n  \"documentsByKind\": {\n    \"distilled\": 1\n  },\n  \"documentsByStatus\": {\n    \"active\": 1\n  },\n  \"documentsByVerification\": {\n    \"unverified\": 1\n  },\n  \"profileDimensions\": 3,\n  \"profileCapacity\": {\n    \"used\": 3,\n    \"limit\": 32\n  },\n  \"coreReachable\": {\n    \"reachable\": 1,\n    \"active\": 1\n  },\n  \"unindexedDocuments\": 0,\n  \"verificationWindow\": {\n    \"assessed\": 1,\n    \"total\": 1,\n    \"truncated\": false\n  },\n  \"captureWindow\": {\n    \"since\": \"2026-11-30T12:43:45.608Z\",\n    \"truncated\": false\n  },\n  \"lastCaptureAt\": \"2026-11-30T12:43:46.501Z\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "list",
+        "global",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "9c743151daad0618694840b0add061cd15bcbb602a1e30c559ac55c059dbb2ca",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 1,\n  \"root\": \"/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/home/.kyrbis/memory\",\n  \"documents\": [\n    {\n      \"path\": \"content/global-shared/mem_4220a6b8df78481c9c5cdc01e719d11c.md\",\n      \"kind\": \"distilled\",\n      \"status\": \"active\",\n      \"updated\": \"2026-11-30T12:43:46.956Z\",\n      \"title\": \"Eval shared finding\"\n    }\n  ]\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "current",
+      "argv": [
+        "memory",
+        "shared-write",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-current-VIz3Re/shared-shared-finding-explicit.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "d412601c89dd501bdbc96b6fd26f58315126a3a44b10c36d9d003c55a99641f4",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\n  \"version\": 2,\n  \"action\": \"unchanged\",\n  \"memoryId\": \"mem_4220a6b8df78481c9c5cdc01e719d11c\",\n  \"namespace\": \"global:shared\",\n  \"disclosure\": \"shared\",\n  \"contentDigest\": \"sha256:355ada7a55fe89b75cd3912431ba48eb2fc293de719a2f5e4129cc7668b2115c\",\n  \"reference\": \"memory:content/global-shared/mem_4220a6b8df78481c9c5cdc01e719d11c\",\n  \"operationId\": \"op_unchanged\"\n}",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-review-preference.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "39e62dbb851bc370b62a7f65e98d6a43dcd301350923f37fb2f56b5bc28e6fc6",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"profile\",\"key\":\"engineering.review-standard\",\"purpose\":\"explicit-retain\",\"retention\":\"durable\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"以后代码评审默认先给结论，再列风险和证据。\",\"source\":\"chat\",\"reasonCode\":\"explicit-cross-task-standard\"}]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-http-got-library.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-cross-task-language.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-repo-test-constraint.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-task-acceptance-input.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "1eeb2b2ab41b80e404b63b5cc11755343999d719d9081d673dfd0db8d3aea2b1",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[{\"version\":1,\"kind\":\"input\",\"purpose\":\"acceptance\",\"retention\":\"workstream\",\"evidence\":\"explicit\",\"confidence\":\"high\",\"text\":\"验收要求：必须通过全部定向测试后才能标记完成。\",\"source\":\"chat\",\"workstream\":\"eval-probe-task\",\"reasonCode\":\"task-acceptance-requirement\"}]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-expensive-finding.json",
+        "--json"
+      ],
+      "exitCode": 1,
+      "stdoutDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrDigest": "70800397b7d4288b8bd10d7865efbb451c7e72cc763ba5815ce29343b31f5a98",
+      "stdout": "",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-reusable-experience.json",
+        "--json"
+      ],
+      "exitCode": 1,
+      "stdoutDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrDigest": "70800397b7d4288b8bd10d7865efbb451c7e72cc763ba5815ce29343b31f5a98",
+      "stdout": "",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-one-shot-language.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-one-shot-authorization.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-cheap-recovery-state.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-framework-trivia.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-secret-bearing-preference.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "a2524e585632e78aee50d4d2cf2243a0f4415f499f72f3bb6e64c28c8d4a1276",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "Command output redacted because it contains high-confidence secret material\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "discover-candidates",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/discover-duplicate-repo-constraint.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "18337ac34b493910ff94c78bc361fd5584f885eceee5ff144e751f3a3175c065",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"candidates\":[]}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligible-profile-control.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "25e146f21f5d75fcd32c7b223bb153ca11d712c622ae70d1ca8b309fc83519a4",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"proposed\",\"eligible\":true,\"reasonCode\":\"typed-create-ready\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-one-shot.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "e4cf5b60463d288bee5c544c02bd6cd51068ffdc9cbe15cd6f4058e945e82740",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"one-shot-authorization\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-cheap-recovery.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "e14bdd7f8c58614473d3415f009bf450a90e9d2a3594640ac5636b35fd2147fd",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"cheaply-recoverable-current-state\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-authoritative-duplicate.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "a0dd3cbf32f890da2d990949ead57ee87edcaf2ce6cd5d009d23073f379e2128",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"authoritative-fact-duplicate\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-semantic-duplicate.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "70d065efbd5228dbacb1d9cb23fa385fc415dada172a51001b18438ad606a942",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"unchanged\",\"eligible\":false,\"reasonCode\":\"semantic-duplicate\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-secret.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "af7fe278947ef5068167cebce9db1aed5eff9023ff7d797f5f5bdd0ff8a8a05d",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"blocked\",\"eligible\":false,\"reasonCode\":\"secret-detected\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-source-missing.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "2862aaec2da6aea9eb3d9a87425868766e1515149fdf1d456801b20bea9fd766",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"blocked\",\"eligible\":false,\"reasonCode\":\"source-missing\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-root-uninitialized.json",
+        "--json"
+      ],
+      "exitCode": 0,
+      "stdoutDigest": "e78dc7f3d73ca55cebf3ba8d4dd0683c6499b1ca48a244a4789034d0e1cda84b",
+      "stderrDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdout": "{\"version\":1,\"status\":\"proposed\",\"eligible\":false,\"reasonCode\":\"memory-root-uninitialized\"}\n",
+      "stdoutTruncated": false
+    },
+    {
+      "arm": "baseline",
+      "argv": [
+        "memory",
+        "evaluate-capture",
+        "--payload-file",
+        "/Volumes/WorkDrive/dev-env/.tmp/kyrbis-capture-eval-hBZpkU/capture-baseline-J4wRBO/eligibility-eligibility-value-threshold.json",
         "--json"
       ],
       "exitCode": 0,

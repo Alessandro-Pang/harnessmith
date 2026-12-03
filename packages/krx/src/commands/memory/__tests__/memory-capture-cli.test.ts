@@ -59,7 +59,7 @@ function capture(
   return { exitCode, io, result: JSON.parse(elementAt(io.logs, 0)) as Record<string, unknown> };
 }
 
-test('legacy events payload keeps working and exits zero on a written input', () => {
+test('legacy events payload keeps working and exits zero on a proposed input', () => {
   const fixture = storageFixture();
   const { exitCode, result } = capture(fixture, {
     events: [{ source: 'chat', text: constraintText }],
@@ -67,8 +67,8 @@ test('legacy events payload keeps working and exits zero on a written input', ()
   assert.equal(exitCode, 0);
   assert.equal(result.version, 2);
   const candidates = result.candidates as Array<Record<string, unknown>>;
-  assert.equal(candidates[0]?.outcome, 'written');
-  assert.equal(candidates[0]?.reasonCode, 'typed-create-ready');
+  assert.equal(candidates[0]?.outcome, 'proposed');
+  assert.equal(candidates[0]?.reasonCode, 'typed-proposal-recorded');
 });
 
 test('envelope payload keeps candidateDigest continuous from discover to capture', () => {
@@ -366,7 +366,7 @@ test('secret-bearing no-candidate payload is a real CLI block: exit 1 + failed/s
   assert.ok(!JSON.stringify(window.entries).includes(token));
 });
 
-test('clean English repository constraint capture stays exit zero and writes (no false positive)', () => {
+test('clean English repository constraint capture stays exit zero and proposes (no false positive)', () => {
   const fixture = storageFixture();
   const { exitCode, result } = capture(fixture, {
     events: [
@@ -375,7 +375,7 @@ test('clean English repository constraint capture stays exit zero and writes (no
   });
   assert.equal(exitCode, 0);
   const candidates = result.candidates as Array<Record<string, unknown>>;
-  assert.equal(candidates[0]?.outcome, 'written');
+  assert.equal(candidates[0]?.outcome, 'proposed');
 });
 
 test('secret in a dropped extra event field blocks a writable candidate: exit 1 + failed/secret-detected', () => {
@@ -427,12 +427,12 @@ test('secret in a dropped extra field with no discoverable candidate still block
   assert.ok(!JSON.stringify(window.entries).includes(token));
 });
 
-test('clean extra event field keeps the normal CLI write (no secret false positive)', () => {
+test('clean extra event field keeps the normal CLI proposal (no secret false positive)', () => {
   const fixture = storageFixture();
   const { exitCode, result } = capture(fixture, {
     events: [{ source: 'chat', text: constraintText, metadata: { note: 'clean context' } }],
   });
   assert.equal(exitCode, 0);
   const candidates = result.candidates as Array<Record<string, unknown>>;
-  assert.equal(candidates[0]?.outcome, 'written');
+  assert.equal(candidates[0]?.outcome, 'proposed');
 });

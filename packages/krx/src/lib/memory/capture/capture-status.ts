@@ -8,17 +8,13 @@ import { openStorageDb } from '../storage/storage-db.js';
 import { detectStorageLayout } from '../storage/storage-layout.js';
 import { pendingStorageOperations } from '../storage/write/write-validated.js';
 import type { VerificationIdentity } from '../verification/source-verification.js';
-import { readCaptureEventWindow } from './capture-events.js';
+import { type CaptureEvent, readCaptureEventWindow } from './capture-events.js';
+import { dbStatistics } from './capture-status-db.js';
 import {
   buildStatusDiagnostics,
   type MemoryStatusDiagnostic,
 } from './capture-status-diagnostics.js';
-import {
-  dbStatistics,
-  type EventStatistics,
-  eventStatistics,
-  scopeEvents,
-} from './capture-status-statistics.js';
+import { type EventStatistics, eventStatistics, scopeEvents } from './capture-status-statistics.js';
 
 /**
  * Read-only `memory status --json`. Event statistics come from the device
@@ -69,6 +65,8 @@ export interface MemoryStatusReport {
   profileCapacity: { used: number; limit: number };
   coreReachable: { reachable: number; active: number };
   unindexedDocuments: number;
+  /** Honest coverage of the per-document verification annotation. */
+  verificationWindow: { assessed: number; total: number; truncated: boolean };
   captureWindow: { since: string | null; truncated: boolean };
   lastCaptureAt: string | null;
   /**
@@ -78,6 +76,20 @@ export interface MemoryStatusReport {
    */
   bodyConsistency: { examined: number; total: number; complete: boolean } | null;
   diagnosticsReasonCode?: 'capture-diagnostics-unavailable';
+}
+
+/**
+ * Event aggregation with the upstream no-candidate correction: a `discovered`
+ * run marker without a candidateKind is not a discovered candidate, while the
+ * run itself still counts toward discoveryRuns.
+ */
+function countEventStatistics(events: readonly CaptureEvent[]): EventStatistics {
+  const stats = eventStatistics(events);
+  const markers = events.filter(
+    (event) => event.outcome === 'discovered' && event.candidateKind === undefined,
+  ).length;
+  stats.candidatesDiscovered -= markers;
+  return stats;
 }
 
 function storageStatistics(
@@ -174,8 +186,8 @@ export function memoryStatus(
   });
 
   const scoped = scopeEvents(window.entries, { kind: parsed.kind, projectId, resolution });
-  const counted = eventStatistics(scoped);
-  const device = eventStatistics(window.entries);
+  const counted = countEventStatistics(scoped);
+  const device = countEventStatistics(window.entries);
   const lastCaptureAt = scoped.length > 0 ? (scoped[scoped.length - 1]?.at ?? null) : null;
   return {
     version: 2,
@@ -201,6 +213,7 @@ export function memoryStatus(
     profileCapacity: { used: stats?.profileDimensions ?? 0, limit: profileCapacity },
     coreReachable: stats?.coreReachable ?? { reachable: 0, active: 0 },
     unindexedDocuments: stats?.unindexedDocuments ?? 0,
+    verificationWindow: stats?.verificationWindow ?? { assessed: 0, total: 0, truncated: false },
     captureWindow: { since: window.since, truncated: window.truncated },
     lastCaptureAt,
     bodyConsistency:

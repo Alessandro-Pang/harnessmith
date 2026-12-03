@@ -8,6 +8,7 @@ import { emptyRelevance } from '../storage/memory-digest.js';
 import { documentBodyPath, type MemoryNamespace, newMemoryId } from '../storage/memory-identity.js';
 import { documentConsistencyIssues } from '../storage/storage-body.js';
 import { withStorageTransaction } from '../storage/storage-transaction.js';
+import type { FaultInjector } from '../storage/write/write-journal.js';
 import { writeValidatedDocument } from '../storage/write/write-validated.js';
 import { renderCandidateBody } from './capture-body.js';
 import { type CandidateWriteOutcome, mergeCandidateRecord } from './capture-merge.js';
@@ -55,7 +56,7 @@ export function reconcileProfileCandidate(
  * aborting the whole capture run.
  */
 function assertCandidateSourceRefs(candidate: MemoryCandidate): void {
-  const refs = candidate.details?.sourceRefs;
+  const refs = candidate.details?.sourceRefs ?? candidate.structuredSourceRefs;
   if (!refs || refs.length === 0) return;
   try {
     assertSourceReferenceBoundary(refs, candidate.kind === 'experience' ? 'Experience' : 'Finding');
@@ -84,14 +85,35 @@ function structuredBodyAndRefs(
       sourceRefs,
     };
   }
+  // Upstream structured projection without narrative details: keep the
+  // conclusion/evidence body and the real source refs instead of a synthetic
+  // capture date.
+  if (
+    (candidate.kind === 'finding' || candidate.kind === 'experience') &&
+    candidate.structuredEvidence !== undefined
+  ) {
+    return {
+      body: candidateBody(candidate),
+      sourceRefs: candidate.structuredSourceRefs ?? [`capture:${now.slice(0, 10)}`],
+    };
+  }
   // Chat-derived inputs/profiles have no original refs; the capture date is the
   // honest fallback pointer. Structured facts never take this branch.
   return { body: `${candidate.text}\n`, sourceRefs: [`capture:${now.slice(0, 10)}`] };
 }
 
+/** Structured facts keep their conclusion and evidence in the narrative body. */
+function candidateBody(candidate: MemoryCandidate): string {
+  if (candidate.structuredEvidence === undefined) return `${candidate.text}\n`;
+  const evidence = candidate.structuredEvidence.map((item) => `- ${item}`).join('\n');
+  return `# 结论\n\n${candidate.text}\n\n# 证据\n\n${evidence}\n`;
+}
+
 /**
  * Write one eligible project candidate through the phased storage writer.
- * Findings/experiences stay proposal-first; inputs become active records.
+ * Findings/experiences and automatic durable inputs stay proposal-first; only
+ * session-scoped workstream inputs become active records. Durable activation
+ * is a separate explicit typed lifecycle step, never an automatic write.
  * A source-update match merges new evidence/refs into the existing record
  * (same memoryId, CAS revision) instead of creating a duplicate.
  */
@@ -104,6 +126,7 @@ export function writeCandidateRecord(
   now: string,
   match?: CandidateMatch,
   scopeOptions: MemoryScopeOptions = {},
+  fault?: FaultInjector,
 ): CandidateWriteOutcome {
   assertCandidateSourceRefs(candidate);
   if (match?.kind === 'source-update' && match.memoryId !== undefined) {
@@ -117,7 +140,10 @@ export function writeCandidateRecord(
       scopeOptions,
     );
   }
-  const isProposal = candidate.kind === 'finding' || candidate.kind === 'experience';
+  const isProposal =
+    candidate.kind === 'finding' ||
+    candidate.kind === 'experience' ||
+    (candidate.kind === 'input' && candidate.retention === 'durable');
   const memoryId = newMemoryId();
   const bodyPath = documentBodyPath(namespace, memoryId);
   const { body, sourceRefs } = structuredBodyAndRefs(candidate, now);
@@ -157,7 +183,7 @@ export function writeCandidateRecord(
           },
           body,
         },
-        { now },
+        { now, ...(fault === undefined ? {} : { fault }) },
       );
       if (outcome.status !== 'committed') {
         throw new Error(`Capture write did not commit: ${outcome.reasonCode}`);

@@ -1,5 +1,6 @@
 import { basename, dirname, resolve, sep } from 'node:path';
 import { errorMessage } from '@kyrbis/shared/errors/error-message';
+import { isUnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { entryExists } from '@kyrbis/shared/filesystem/path';
 import { KyrbisError } from '../../shared/errors.js';
@@ -70,6 +71,9 @@ export function readInstallRecordAt(scope: Adapter, recordPath: string): Install
     return record;
   } catch (error) {
     if (error instanceof KyrbisError) throw error;
+    // Preserve the unified fail-closed schema payload (all five fields) instead of wrapping it
+    // into a generic integrity message that would drop artifact/foundVersion/expectedVersion.
+    if (isUnsupportedSchemaError(error)) throw error;
     throw new KyrbisError(
       'INTEGRITY_ERROR',
       `Invalid installation record ${resolvedRecordPath}: ${errorMessage(error)}`,

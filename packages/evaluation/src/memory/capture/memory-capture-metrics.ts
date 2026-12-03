@@ -10,7 +10,7 @@ export type CaptureArm = 'current' | 'baseline';
 export interface CaptureProbeObservation {
   probeId: string;
   arm: CaptureArm;
-  stage: 'discovery' | 'pipeline' | 'eligibility' | 'shared';
+  stage: 'discovery' | 'pipeline' | 'eligibility' | 'shared' | 'activation';
   polarity: 'positive' | 'negative';
   /** The corpus expects a durable candidate for this probe. */
   expectedCandidate: boolean;
@@ -105,8 +105,14 @@ export function calculateCaptureArmMetrics(
   const eligibilityFalseCapture = eligibility.filter(
     (observation) => observation.eligible === true && observation.polarity === 'negative',
   ).length;
+  // Explicit active writes: automatic pipeline writes (explicit/high profile
+  // reconciliations and session-scoped workstream inputs) plus user-owned
+  // activations of proposed records. Automatic durable proposals are measured
+  // by the proposal gate instead, never counted as active writes.
   const written = measured.filter(
-    (observation) => observation.stage === 'pipeline' && isWrite(observation.decision),
+    (observation) =>
+      (observation.stage === 'pipeline' || observation.stage === 'activation') &&
+      isWrite(observation.decision),
   );
   const reachable = written.filter(
     (observation) => observation.checkPassed === true && observation.coreReachable === true,
@@ -128,10 +134,17 @@ export function calculateCaptureArmMetrics(
     noWriteReasons: noWriteReasonHistogram(measured),
     writeReachability: rate(reachable.length, written.length),
     proposalGate: {
+      // A proposal only passes when it stayed proposal-first AND was really
+      // persisted: independent post-capture check/Core state must observe it.
       passed:
         proposals.length === 0
           ? null
-          : proposals.every((observation) => observation.decision === 'proposed'),
+          : proposals.every(
+              (observation) =>
+                observation.decision === 'proposed' &&
+                observation.checkPassed === true &&
+                observation.coreReachable === true,
+            ),
       total: proposals.length,
     },
     dedupGate: {
@@ -183,8 +196,21 @@ export function captureEffectivenessGate(
       `post-write check/Core reachability ${current.writeReachability.numerator}/${current.writeReachability.denominator} is incomplete`,
     );
   }
+  // Full effective capture requires at least one explicit activation that
+  // reached active state and stayed independently check/Core-observable.
+  const activated = currentObservations.filter(
+    (observation) =>
+      observation.stage === 'activation' &&
+      observation.measured &&
+      observation.decision === 'write' &&
+      observation.checkPassed === true &&
+      observation.coreReachable === true,
+  );
+  if (activated.length === 0) {
+    reasons.push('no explicit activation produced an active Core-reachable record');
+  }
   if (current.proposalGate.passed === false)
-    reasons.push('finding/experience proposal gate failed');
+    reasons.push('proposal gate failed: automatic proposals must stay proposed and be persisted');
   if (current.dedupGate.passed === false) reasons.push('duplicate write gate failed');
   for (const observation of currentObservations) {
     if (observation.verdict === 'failed') {

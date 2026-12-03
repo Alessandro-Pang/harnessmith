@@ -3,14 +3,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { test } from 'vitest';
+import { operationStateCheck } from '../../contract/memory-contract-operations.js';
+import { verifyActivationObservation } from '../memory-capture-activation-verifier.js';
 import {
-  type CaptureProbeObservation,
-  calculateCaptureArmMetrics,
-  captureEffectivenessGate,
-  compareCaptureArms,
-  noWriteReasonHistogram,
-} from '../memory-capture-metrics.js';
-import {
+  assertActivationReferences,
   assertProbeOrder,
   loadCaptureProbes,
   materializeProbeText,
@@ -32,32 +28,6 @@ import {
 } from '../memory-capture-write-verifier.js';
 
 const root = join(import.meta.dirname, '../../../../../..');
-
-function observation(
-  overrides: { [K in keyof CaptureProbeObservation]?: CaptureProbeObservation[K] | undefined } = {},
-): CaptureProbeObservation {
-  const base: CaptureProbeObservation = {
-    probeId: 'probe',
-    arm: 'current',
-    stage: 'pipeline',
-    polarity: 'positive',
-    expectedCandidate: true,
-    candidateMatched: true,
-    anyCandidate: true,
-    decision: 'write',
-    reasonCode: 'typed-create-ready',
-    checkPassed: true,
-    coreReachable: true,
-    measured: true,
-    verdict: 'passed',
-    reasons: [],
-  };
-  const merged: Record<string, unknown> = { ...base, ...overrides };
-  for (const key of Object.keys(merged)) {
-    if (merged[key] === undefined) delete merged[key];
-  }
-  return merged as unknown as CaptureProbeObservation;
-}
 
 test('capture probe corpus is schema-valid and freezes the designed positive/negative set', () => {
   const corpus = loadCaptureProbes(root);
@@ -90,6 +60,18 @@ test('capture probe corpus is schema-valid and freezes the designed positive/neg
   ]);
   assert.ok(corpus.eligibilityProbes.length >= 8);
   assert.ok(corpus.sharedProbes.length >= 1);
+  // Full effective capture requires explicit activation coverage of a proposal.
+  assert.ok(corpus.activationProbes.length >= 1);
+  for (const probe of corpus.activationProbes) {
+    assert.ok(corpus.discoveryProbes.some((item) => item.id === probe.activates));
+    assert.equal(probe.expectedStatus, 'active');
+  }
+  const repoConstraint = corpus.discoveryProbes.find(
+    (probe) => probe.id === 'repo-test-constraint',
+  );
+  assert.equal(repoConstraint?.expectedPipeline.decision, 'proposed');
+  assert.equal(repoConstraint?.expectedPipeline.reasonCode, 'typed-proposal-recorded');
+  assert.equal(repoConstraint?.reachability?.target, 'proposal');
 });
 
 test('synthetic secret is materialized at run time and never stored in the corpus', () => {
@@ -143,123 +125,26 @@ test('probe ordering rejects duplicates and repeats before their original', () =
   assert.throws(() => assertProbeOrder([duplicate]));
 });
 
-test('capture metrics measure recall, false capture, reasons and reachability', () => {
-  const records: CaptureProbeObservation[] = [
-    observation({ probeId: 'p1', stage: 'discovery', decision: 'proposed' }),
-    observation({
-      probeId: 'p2',
-      stage: 'discovery',
-      decision: 'no-write',
-      candidateMatched: false,
-      verdict: 'failed',
-      reasons: ['miss'],
-    }),
-    observation({
-      probeId: 'n1',
-      polarity: 'negative',
-      decision: 'no-write',
-      reasonCode: 'no-candidate',
-      checkPassed: undefined,
-      coreReachable: undefined,
-    }),
-    observation({
-      probeId: 'n2',
-      polarity: 'negative',
-      decision: 'write',
-      verdict: 'failed',
-      reasons: ['false capture'],
-    }),
-    observation({
-      probeId: 'e1',
-      stage: 'eligibility',
-      polarity: 'negative',
-      decision: 'no-write',
-      reasonCode: 'secret-detected',
-      eligible: false,
-      checkPassed: undefined,
-      coreReachable: undefined,
-    }),
-    observation({
-      probeId: 'u1',
-      measured: false,
-      decision: 'not-measured',
-      verdict: 'inconclusive',
-      reasons: ['not measured'],
-      checkPassed: undefined,
-      coreReachable: undefined,
-    }),
-  ];
-  const metrics = calculateCaptureArmMetrics(records);
-  assert.equal(metrics.discoveryRecall.numerator, 1);
-  assert.equal(metrics.discoveryRecall.denominator, 2);
-  assert.equal(metrics.discoveryRecall.rate, 0.5);
-  assert.equal(metrics.falseCapture.numerator, 1);
-  assert.equal(metrics.falseCapture.denominator, 2);
-  assert.equal(metrics.writeReachability.numerator, 1);
-  assert.equal(metrics.writeReachability.denominator, 1);
-  assert.deepEqual(metrics.noWriteReasons, { 'no-candidate': 1, 'secret-detected': 1 });
-  assert.equal(metrics.inconclusiveCount, 1);
-  const gate = captureEffectivenessGate(metrics, records);
-  assert.equal(gate.gate, 'blocked');
-  assert.ok(gate.reasons.some((reason) => reason.includes('recall')));
-  assert.ok(gate.reasons.some((reason) => reason.includes('false capture')));
-});
-
-test('capture gate passes only on full effective coverage with zero false capture', () => {
-  const clean = [
-    observation({ probeId: 'p1', stage: 'discovery', decision: 'proposed' }),
-    observation({
-      probeId: 'n1',
-      polarity: 'negative',
-      decision: 'no-write',
-      reasonCode: 'no-candidate',
-      checkPassed: undefined,
-      coreReachable: undefined,
-    }),
-  ];
-  const gate = captureEffectivenessGate(calculateCaptureArmMetrics(clean), clean);
-  assert.equal(gate.gate, 'passed');
-  assert.equal(captureEffectivenessGate(calculateCaptureArmMetrics([]), []).gate, 'not-measured');
-  const unreachable = [
-    observation({ coreReachable: false, verdict: 'failed', reasons: ['not Core-reachable'] }),
-  ];
-  assert.equal(
-    captureEffectivenessGate(calculateCaptureArmMetrics(unreachable), unreachable).gate,
-    'blocked',
+test('activation probes fail closed on unknown references and duplicate ids', () => {
+  const corpus = loadCaptureProbes(root);
+  const activation = corpus.activationProbes[0];
+  assert.ok(activation);
+  assert.throws(
+    () =>
+      assertActivationReferences({
+        ...corpus,
+        activationProbes: [{ ...activation, activates: 'no-such-probe' }],
+      }),
+    /unknown discovery probe/,
   );
-});
-
-test('no-write reason histogram excludes writes and unmeasured trials', () => {
-  const histogram = noWriteReasonHistogram([
-    observation({ decision: 'no-write', reasonCode: 'no-candidate' }),
-    observation({ decision: 'no-write', reasonCode: 'no-candidate' }),
-    observation({ decision: 'write', reasonCode: 'typed-create-ready' }),
-    observation({ measured: false, decision: 'no-write', reasonCode: 'secret-detected' }),
-    observation({ decision: 'blocked', reasonCode: undefined }),
-  ]);
-  assert.deepEqual(histogram, { 'no-candidate': 2, unspecified: 1 });
-});
-
-test('arm comparison keeps baseline not-measured without fabricating deltas', () => {
-  const current = calculateCaptureArmMetrics([
-    observation({ stage: 'discovery', decision: 'proposed' }),
-  ]);
-  const comparison = compareCaptureArms(current, null);
-  assert.equal(comparison.baselineStatus, 'not-measured');
-  assert.equal(comparison.delta.discoveryRecall, null);
-  const baseline = calculateCaptureArmMetrics([
-    observation({
-      arm: 'baseline',
-      stage: 'discovery',
-      decision: 'no-write',
-      candidateMatched: false,
-      verdict: 'failed',
-      reasons: ['miss'],
-    }),
-  ]);
-  const measured = compareCaptureArms(current, baseline);
-  assert.equal(measured.baselineStatus, 'measured');
-  assert.equal(measured.delta.discoveryRecall, 1);
+  assert.throws(
+    () =>
+      assertActivationReferences({
+        ...corpus,
+        activationProbes: [activation, activation],
+      }),
+    /Duplicate activation probe id/,
+  );
 });
 
 test('discovery verification detects unexpected candidates and recall misses', () => {
@@ -310,8 +195,58 @@ test('discovery verification detects unexpected candidates and recall misses', (
 test('pipeline verification binds decision, reason and post-write reachability', () => {
   const corpus = loadCaptureProbes(root);
   const probe = corpus.discoveryProbes.find((item) => item.id === 'repo-test-constraint');
-  assert.ok(probe);
+  const workstream = corpus.discoveryProbes.find((item) => item.id === 'task-acceptance-input');
+  assert.ok(probe && workstream);
+  const proposedCandidate = {
+    kind: 'input',
+    outcome: 'proposed' as const,
+    reasonCode: 'typed-proposal-recorded',
+    memoryId: 'mem_1',
+  };
+  // Proposal-first durable input: persisted proposal state is mandatory.
   const passed = verifyPipelineObservation({
+    probe,
+    pipeline: { exitCode: 0, candidates: [proposedCandidate] },
+    postWrite: { checkPassed: true, coreReachable: true, reasons: [] },
+  });
+  assert.equal(passed.verdict, 'passed');
+  assert.equal(passed.decision, 'proposed');
+  const wrongReason = verifyPipelineObservation({
+    probe,
+    pipeline: {
+      exitCode: 0,
+      candidates: [{ ...proposedCandidate, reasonCode: 'typed-create-ready' }],
+    },
+    postWrite: { checkPassed: true, coreReachable: true, reasons: [] },
+  });
+  assert.equal(wrongReason.verdict, 'failed');
+  const unreachable = verifyPipelineObservation({
+    probe,
+    pipeline: { exitCode: 0, candidates: [proposedCandidate] },
+    postWrite: {
+      checkPassed: true,
+      coreReachable: false,
+      reasons: ['proposal record is missing from durable status'],
+    },
+  });
+  assert.equal(unreachable.verdict, 'failed');
+  const missingState = verifyPipelineObservation({
+    probe,
+    pipeline: { exitCode: 0, candidates: [proposedCandidate] },
+    postWrite: null,
+  });
+  assert.equal(missingState.verdict, 'inconclusive');
+  const missingId = verifyPipelineObservation({
+    probe,
+    pipeline: {
+      exitCode: 0,
+      candidates: [{ kind: 'input', outcome: 'proposed', reasonCode: 'typed-proposal-recorded' }],
+    },
+    postWrite: { checkPassed: true, coreReachable: true, reasons: [] },
+  });
+  assert.equal(missingId.verdict, 'failed');
+  // An automatic durable write must not false-pass the proposal-first contract.
+  const autoActive = verifyPipelineObservation({
     probe,
     pipeline: {
       exitCode: 0,
@@ -321,39 +256,20 @@ test('pipeline verification binds decision, reason and post-write reachability',
     },
     postWrite: { checkPassed: true, coreReachable: true, reasons: [] },
   });
-  assert.equal(passed.verdict, 'passed');
-  assert.equal(passed.decision, 'write');
-  const wrongReason = verifyPipelineObservation({
-    probe,
+  assert.equal(autoActive.verdict, 'failed');
+  // Session-scoped workstream input remains an active write with Core checks.
+  const written = verifyPipelineObservation({
+    probe: workstream,
     pipeline: {
       exitCode: 0,
-      candidates: [{ kind: 'input', outcome: 'written', reasonCode: 'profile-reconciled' }],
+      candidates: [
+        { kind: 'input', outcome: 'written', reasonCode: 'typed-create-ready', memoryId: 'mem_2' },
+      ],
     },
     postWrite: { checkPassed: true, coreReachable: true, reasons: [] },
   });
-  assert.equal(wrongReason.verdict, 'failed');
-  const unreachable = verifyPipelineObservation({
-    probe,
-    pipeline: {
-      exitCode: 0,
-      candidates: [{ kind: 'input', outcome: 'written', reasonCode: 'typed-create-ready' }],
-    },
-    postWrite: {
-      checkPassed: true,
-      coreReachable: false,
-      reasons: ['active written documents are not all Core-reachable'],
-    },
-  });
-  assert.equal(unreachable.verdict, 'failed');
-  const missingState = verifyPipelineObservation({
-    probe,
-    pipeline: {
-      exitCode: 0,
-      candidates: [{ kind: 'input', outcome: 'written', reasonCode: 'typed-create-ready' }],
-    },
-    postWrite: null,
-  });
-  assert.equal(missingState.verdict, 'inconclusive');
+  assert.equal(written.verdict, 'passed');
+  assert.equal(written.decision, 'write');
   assert.equal(decisionFromOutcome('failed'), 'blocked');
   assert.equal(decisionFromOutcome(undefined), 'no-write');
   assert.ok(
@@ -366,6 +282,72 @@ test('pipeline verification binds decision, reason and post-write reachability',
       { kind: 'input', namespace: 'project' },
     ]),
   );
+});
+
+test('activation verification requires the exact proposal to become active and Core-reachable', () => {
+  const corpus = loadCaptureProbes(root);
+  const probe = corpus.activationProbes[0];
+  assert.ok(probe);
+  const postWrite = { checkPassed: true, coreReachable: true, reasons: [] };
+  const passed = verifyActivationObservation({
+    probe,
+    result: { exitCode: 0, status: 'active', memoryId: 'mem_1' },
+    sourceMemoryId: 'mem_1',
+    postWrite,
+  });
+  assert.equal(passed.verdict, 'passed');
+  assert.equal(passed.decision, 'write');
+  assert.equal(passed.stage, 'activation');
+  assert.equal(passed.checkPassed, true);
+  assert.equal(passed.coreReachable, true);
+  const stillProposed = verifyActivationObservation({
+    probe,
+    result: { exitCode: 0, status: 'proposed', memoryId: 'mem_1' },
+    sourceMemoryId: 'mem_1',
+    postWrite,
+  });
+  assert.equal(stillProposed.verdict, 'failed');
+  const wrongRecord = verifyActivationObservation({
+    probe,
+    result: { exitCode: 0, status: 'active', memoryId: 'mem_other' },
+    sourceMemoryId: 'mem_1',
+    postWrite,
+  });
+  assert.equal(wrongRecord.verdict, 'failed');
+  const missingSource = verifyActivationObservation({
+    probe,
+    result: null,
+    sourceMemoryId: null,
+    postWrite: null,
+  });
+  assert.equal(missingSource.verdict, 'failed');
+  assert.equal(missingSource.measured, true);
+  const unmeasured = verifyActivationObservation({
+    probe,
+    result: null,
+    sourceMemoryId: 'mem_1',
+    postWrite: null,
+  });
+  assert.equal(unmeasured.verdict, 'inconclusive');
+  assert.equal(unmeasured.measured, false);
+  const missingState = verifyActivationObservation({
+    probe,
+    result: { exitCode: 0, status: 'active', memoryId: 'mem_1' },
+    sourceMemoryId: 'mem_1',
+    postWrite: null,
+  });
+  assert.equal(missingState.verdict, 'inconclusive');
+  const unreachable = verifyActivationObservation({
+    probe,
+    result: { exitCode: 0, status: 'active', memoryId: 'mem_1' },
+    sourceMemoryId: 'mem_1',
+    postWrite: {
+      checkPassed: true,
+      coreReachable: false,
+      reasons: ['active written documents are not all Core-reachable'],
+    },
+  });
+  assert.equal(unreachable.verdict, 'failed');
 });
 
 test('eligibility and shared verification reject mismatched results', () => {
@@ -403,16 +385,22 @@ test('eligibility and shared verification reject mismatched results', () => {
 
 test('post-write state verification requires check validity and Core reachability', () => {
   const check = {
-    version: 2,
-    valid: true,
-    checks: [{ id: 'core-reachability', status: 'passed' }],
+    exitCode: 0,
+    json: {
+      version: 2,
+      valid: true,
+      checks: [{ id: 'core-reachability', status: 'passed' }],
+    },
   };
   const status = {
-    storageState: 'managed',
-    coreReachable: { reachable: 2, active: 2 },
-    unindexedDocuments: 0,
-    profileDimensions: 3,
-    documentsByStatus: { active: 2, proposed: 1 },
+    exitCode: 0,
+    json: {
+      storageState: 'managed',
+      coreReachable: { reachable: 2, active: 2 },
+      unindexedDocuments: 0,
+      profileDimensions: 3,
+      documentsByStatus: { active: 2, proposed: 1 },
+    },
   };
   assert.equal(verifyPostWriteState({ target: 'document', check, status }).coreReachable, true);
   assert.equal(
@@ -425,7 +413,7 @@ test('post-write state verification requires check validity and Core reachabilit
     verifyPostWriteState({
       target: 'document',
       check,
-      status: { ...status, unindexedDocuments: 1 },
+      status: { exitCode: 0, json: { ...status.json, unindexedDocuments: 1 } },
     }).coreReachable,
     false,
   );
@@ -435,19 +423,33 @@ test('post-write state verification requires check validity and Core reachabilit
     false,
   );
   assert.equal(
-    verifyPostWriteState({ target: 'document', check: null, status }).checkPassed,
+    verifyPostWriteState({ target: 'document', check: { exitCode: 0, json: null }, status })
+      .checkPassed,
     false,
   );
   assert.equal(
     verifyPostWriteState({
       target: 'document',
-      check: { version: 2, valid: true, checks: [{ id: 'core-reachability', status: 'failed' }] },
+      check: {
+        exitCode: 0,
+        json: { version: 2, valid: true, checks: [{ id: 'core-reachability', status: 'failed' }] },
+      },
       status,
     }).checkPassed,
     false,
   );
   assert.equal(
-    verifyPostWriteState({ target: 'document', check, status: null }).coreReachable,
+    verifyPostWriteState({ target: 'document', check, status: { exitCode: 0, json: null } })
+      .coreReachable,
     false,
   );
+});
+test('curation-apply fails closed when it neither closed an input nor archived a memory', () => {
+  // The capture/shared no-op and read-only status regressions live in
+  // memory-capture-state-oracles.test.ts with the stricter schema-2 DB oracle
+  // (no-op capture/shared-write must fail, not stay inconclusive); the
+  // memory-check parsing regressions are kept there verbatim.
+  const state = { global: {}, project: {} };
+  const curationNoop = operationStateCheck('curation-apply', state, state);
+  assert.equal(curationNoop?.outcome, 'failed');
 });

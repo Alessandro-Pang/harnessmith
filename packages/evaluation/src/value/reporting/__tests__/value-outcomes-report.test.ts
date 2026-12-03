@@ -3,7 +3,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { onTestFinished, test } from 'vitest';
-import { makeArtifactBindings, makeTrialRecord } from '../../__tests__/value-four-arm-fixture.js';
+import {
+  makeArtifactBindings,
+  makeFrozenContract,
+  makeTrialRecord,
+} from '../../__tests__/value-four-arm-fixture.js';
 import { loadValueContract } from '../../contract/value-contract.js';
 import { VALUE_OUTCOMES, type ValueOutcome } from '../../contract/value-contract-types.js';
 import { planValueTrials } from '../../execution/value-plan.js';
@@ -179,9 +183,10 @@ test('trial records are validated against current digests, cells, and arm bindin
 
 test('report aggregates per arm with held-out separation and honest missing trials', () => {
   const { bindings } = reportFixture();
+  const frozen = makeFrozenContract();
   const records = plans.map((plan) =>
     makeTrialRecord({
-      contract,
+      contract: frozen,
       bindings,
       plan,
       outcome:
@@ -191,7 +196,7 @@ test('report aggregates per arm with held-out separation and honest missing tria
     }),
   );
   const report = buildValueReport({
-    contract,
+    contract: frozen,
     bindings,
     plans,
     records,
@@ -221,7 +226,7 @@ test('report aggregates per arm with held-out separation and honest missing tria
   );
   assert.ok(noMemory.capabilityGapTrials.includes('vc-memory-recall-fact'));
   const partial = buildValueReport({
-    contract,
+    contract: frozen,
     bindings,
     plans,
     records: records.slice(0, 10),
@@ -257,7 +262,10 @@ test('report rebuild preserves evidence identity and rejects host or model relab
   assert.equal(rebuilt.bindings.hostId, 'codex');
   assert.equal(rebuilt.bindings.hostVersion, 'codex-1.2.3');
   assert.equal(rebuilt.bindings.modelId, 'test-model');
-  assert.equal(rebuilt.result, 'measured');
+  // The live corpus is still proposed, so a rebuild stays inconclusive (never measured), but
+  // the evidence identity is preserved and no relabeling error is introduced.
+  assert.equal(rebuilt.result, 'inconclusive');
+  assert.ok(!rebuilt.validationErrors.some((error) => /modelId mismatch/u.test(error)));
 
   const relabeled = executeValueReport({ ...options, model: 'other-model', runsDir: directory });
   assert.equal(relabeled.result, 'inconclusive');

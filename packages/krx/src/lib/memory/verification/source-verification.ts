@@ -107,6 +107,27 @@ function assess(input: VerificationInput): VerificationAssessment {
       bytesRead: 0,
     };
   }
+  // Reverification order is workspace → content/refs → observedDigest. Cheap
+  // identity checks run first so combined drift classifies by its root cause
+  // and never spends the external-read budget on an already-invalid record.
+  if (record) {
+    if (!recordMatchesIdentity(record, identity)) {
+      return drifted(
+        'unverified',
+        'workspace-changed',
+        { anchors: [], bytesRead: 0 },
+        currentDigest,
+      );
+    }
+    // The more specific source-set drift is classified before generic content
+    // drift, because sourceRefs changes also change contentDigest.
+    if (canonicalSet(metadata.sourceRefs).join('\u0000') !== anchorRefs(record).join('\u0000')) {
+      return drifted('stale', 'source-refs-changed', { anchors: [], bytesRead: 0 }, currentDigest);
+    }
+    if (currentDigest !== record.contentDigest) {
+      return drifted('stale', 'content-changed', { anchors: [], bytesRead: 0 }, currentDigest);
+    }
+  }
   const computation = computeSourceAnchors(projectRoot, metadata.sourceRefs, input.budget);
   if (computation.issues.length > 0) {
     const reasonCode = computation.issues[0]?.reasonCode ?? 'source-unreadable';
@@ -130,17 +151,6 @@ function assess(input: VerificationInput): VerificationAssessment {
       contentDigest: currentDigest,
       bytesRead: computation.bytesRead,
     };
-  }
-  if (!recordMatchesIdentity(record, identity)) {
-    return drifted('unverified', 'workspace-changed', computation, currentDigest);
-  }
-  // The more specific source-set drift is classified before generic content
-  // drift, because sourceRefs changes also change contentDigest.
-  if (canonicalSet(metadata.sourceRefs).join('\u0000') !== anchorRefs(record).join('\u0000')) {
-    return drifted('stale', 'source-refs-changed', computation, currentDigest);
-  }
-  if (currentDigest !== record.contentDigest) {
-    return drifted('stale', 'content-changed', computation, currentDigest);
   }
   const currentByRef = new Map(computation.anchors.map((anchor) => [anchor.ref, anchor]));
   for (const anchor of record.anchors) {

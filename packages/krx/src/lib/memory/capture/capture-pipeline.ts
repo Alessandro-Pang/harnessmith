@@ -9,15 +9,16 @@ import type { CaptureEnvelope } from '../input/memory-capture-envelope.js';
 import { parseCaptureEnvelope } from '../input/memory-capture-envelope-parse.js';
 import type { MemoryScopeOptions } from '../project/memory-scope.js';
 import { resolveStorageScope, withStorageTransaction } from '../storage/storage-transaction.js';
+import type { FaultInjector } from '../storage/write/write-journal.js';
 import { type CaptureCandidateResult, captureOneCandidate } from './capture-candidate.js';
 import {
   appendCaptureEvents,
+  type CaptureAppendResult,
   type CaptureEvent,
-  type CaptureEventOutcome,
-  newCaptureEventId,
   newCaptureRunId,
   readCaptureEventWindow,
 } from './capture-events.js';
+import { captureEventPusher, recordSecretBlockedOutcomes } from './capture-pipeline-events.js';
 import { projectCaptureEvents } from './capture-projection.js';
 import { secretBlockedEntries } from './capture-secret-gate.js';
 import { storageStateFor } from './capture-stage.js';
@@ -32,7 +33,9 @@ import { storageStateFor } from './capture-stage.js';
  *
  * The raw secret gate runs first: secret-bearing events/envelopes fail closed
  * with failed/secret-detected before any discovery or durable write, even when
- * no candidate would be discovered.
+ * no candidate would be discovered. Discovery events are persisted before any
+ * writer runs, so a crash mid-write still leaves the discovery audit trail on
+ * disk.
  *
  * Self-reported origin/authorized/source/highValue are audit hints only; the
  * pipeline recomputes authorization from the runtime identity, secrets from
@@ -60,16 +63,24 @@ export interface CapturePipelineResult {
   eventsReasonCode?: 'capture-diagnostics-unavailable';
 }
 
+/** Fault injection seam for crash-gap tests; production callers omit it. */
+export type CapturePipelineFault = FaultInjector;
+
+/** Scope flags plus the optional fault seam; production callers pass scope only. */
+export type CapturePipelineOptions = MemoryScopeOptions & { fault?: CapturePipelineFault };
+
 export function runCapturePipeline(
   runtime: Runtime,
   scopeInput: string | undefined,
   input: CapturePipelineInput,
-  scopeOptions: MemoryScopeOptions = {},
+  options: CapturePipelineOptions = {},
 ): CapturePipelineResult {
+  const { fault, ...scopeOptions } = options;
   const runId = newCaptureRunId();
   const now = new Date().toISOString();
   const storageState = storageStateFor(runtime, scopeInput, scopeOptions);
-  const events: CaptureEvent[] = [];
+  const discoveryEvents: CaptureEvent[] = [];
+  const outcomeEvents: CaptureEvent[] = [];
   const results: CaptureCandidateResult[] = [];
   const authorized = verifyRuntimeIdentity(runtime).valid;
   // Attribute the run to the bound project it executed under so status can
@@ -81,27 +92,7 @@ export function runCapturePipeline(
     scopeProjectId = undefined;
   }
 
-  const pushEvent = (
-    outcome: CaptureEventOutcome,
-    reasonCode: string,
-    candidate?: Pick<MemoryCandidate, 'kind' | 'sourceDigest'>,
-    memoryId?: string,
-    namespace?: string,
-  ) => {
-    events.push({
-      schemaVersion: 2,
-      eventId: newCaptureEventId(),
-      runId,
-      at: now,
-      ...(namespace === undefined ? {} : { namespace }),
-      ...(scopeProjectId === undefined ? {} : { projectId: scopeProjectId }),
-      ...(candidate === undefined ? {} : { candidateKind: candidate.kind }),
-      ...(candidate?.sourceDigest === undefined ? {} : { candidateDigest: candidate.sourceDigest }),
-      outcome,
-      reasonCode,
-      ...(memoryId === undefined ? {} : { memoryId }),
-    });
-  };
+  const pushEvent = captureEventPusher(runId, now, scopeProjectId);
 
   // Fail-closed secret gate: raw events/envelopes are deep-scanned before any
   // candidate discovery or persistence. A secret-bearing run never reaches the
@@ -111,29 +102,31 @@ export function runCapturePipeline(
     events: input.events,
     envelopes: input.envelopes,
   });
+  let discovered: MemoryCandidate[] = [];
   if (secretEntries.length > 0) {
-    for (const { result, namespace } of secretEntries) {
-      results.push(result);
-      pushEvent(
-        'failed',
-        'secret-detected',
-        {
-          kind: result.kind,
-          ...(result.candidateDigest === undefined ? {} : { sourceDigest: result.candidateDigest }),
-        },
-        undefined,
-        namespace,
-      );
-    }
+    recordSecretBlockedOutcomes(secretEntries, results, outcomeEvents, pushEvent);
   } else {
-    const discovered = [
+    discovered = [
       ...input.events.flatMap((event) => discoverMemoryCandidates(event)),
       ...(input.envelopes ?? []).map((envelope) => parseCaptureEnvelope(envelope).candidate),
     ];
-    if (discovered.length === 0) pushEvent('discovered', 'no-candidate');
+    if (discovered.length === 0) pushEvent(discoveryEvents, 'discovered', 'no-candidate');
     for (const candidate of discovered) {
-      pushEvent('discovered', candidate.reasonCode, candidate, undefined, candidate.namespace);
+      pushEvent(
+        discoveryEvents,
+        'discovered',
+        candidate.reasonCode,
+        candidate,
+        undefined,
+        candidate.namespace,
+      );
     }
+  }
+  // Discovery is persisted before any writer runs: a crash mid-write must
+  // still leave the discovery audit trail on disk (design §4.3.2).
+  const discoveryAppend = appendCaptureEvents(runtime.stateRoot, discoveryEvents);
+
+  if (secretEntries.length === 0) {
     for (const candidate of discovered) {
       const result = captureOneCandidate(
         runtime,
@@ -143,9 +136,17 @@ export function runCapturePipeline(
         authorized,
         now,
         scopeOptions,
+        fault,
       );
       results.push(result);
-      pushEvent(result.outcome, result.reasonCode, candidate, result.memoryId, candidate.namespace);
+      pushEvent(
+        outcomeEvents,
+        result.outcome,
+        result.reasonCode,
+        candidate,
+        result.memoryId,
+        candidate.namespace,
+      );
     }
   }
 
@@ -153,11 +154,12 @@ export function runCapturePipeline(
     runId,
     storageState,
     results,
-    events,
+    discoveryAppend,
+    outcomeEvents,
   });
 }
 
-/** Append the sanitized device events, rebuild the disposable projection, report. */
+/** Append the sanitized outcome events, rebuild the disposable projection, report. */
 function persistCaptureRun(
   runtime: Runtime,
   scopeInput: string | undefined,
@@ -166,10 +168,15 @@ function persistCaptureRun(
     runId: string;
     storageState: string;
     results: CaptureCandidateResult[];
-    events: CaptureEvent[];
+    discoveryAppend: CaptureAppendResult;
+    outcomeEvents: CaptureEvent[];
   },
 ): CapturePipelineResult {
-  const appended = appendCaptureEvents(runtime.stateRoot, run.events);
+  const outcomeAppend = appendCaptureEvents(runtime.stateRoot, run.outcomeEvents);
+  const appended = {
+    persisted: run.discoveryAppend.persisted && outcomeAppend.persisted,
+    reasonCode: run.discoveryAppend.reasonCode ?? outcomeAppend.reasonCode,
+  };
   if (run.storageState === 'managed') {
     try {
       const window = readCaptureEventWindow(runtime.stateRoot);

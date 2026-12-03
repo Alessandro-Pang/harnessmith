@@ -1,7 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { digest, safeReadFile } from './runtime-files.mjs';
+import { safeReadFile } from './runtime-files.mjs';
 
 /** @param {{ repo: string, repository: string, candidate: string, packageRoot: string }} context */
 export function createProcessRuntime({ repo, repository, candidate, packageRoot }) {
@@ -51,29 +52,34 @@ export function createProcessRuntime({ repo, repository, candidate, packageRoot 
     const entries = checked('tar', ['-tzf', candidate], { cwd: repository })
       .stdout.split(/\r?\n/)
       .filter(Boolean);
-    for (const entry of entries) {
-      if (!entry.startsWith('package/') || entry.endsWith('/')) {
-        throw new Error(`unexpected candidate tar entry: ${entry}`);
+    // Extract the candidate exactly once and compare every entry by digest. Spawning one
+    // `tar -xOf` per entry re-scans the whole archive each time (O(n^2) processes), which made
+    // fixture preparation load-sensitive and blew the per-scenario process budget under preflight.
+    const verifyRoot = mkdtempSync(join(tmpdir(), 'kyrbis-cleanroom-'));
+    try {
+      checked('tar', ['-xzf', candidate, '-C', verifyRoot], { cwd: repository });
+      for (const entry of entries) {
+        if (!entry.startsWith('package/') || entry.endsWith('/')) {
+          throw new Error(`unexpected candidate tar entry: ${entry}`);
+        }
+        const packagePath = entry.slice('package/'.length);
+        if (!packagePath || packagePath.split('/').includes('..')) {
+          throw new Error(`unsafe candidate tar entry: ${entry}`);
+        }
+        const installedPath = join(packageRoot, packagePath);
+        if (!existsSync(installedPath)) {
+          throw new Error(`clean-room package is missing candidate entry: ${packagePath}`);
+        }
+        const extracted = safeReadFile(join(verifyRoot, entry), 24 * 1024 * 1024);
+        if (!extracted.ok) {
+          throw new Error(`cannot read candidate tar entry: ${entry}`);
+        }
+        if (extracted.sha256 !== fileDigest(installedPath)) {
+          throw new Error(`clean-room package differs from candidate entry: ${packagePath}`);
+        }
       }
-      const packagePath = entry.slice('package/'.length);
-      if (!packagePath || packagePath.split('/').includes('..')) {
-        throw new Error(`unsafe candidate tar entry: ${entry}`);
-      }
-      const installedPath = join(packageRoot, packagePath);
-      if (!existsSync(installedPath)) {
-        throw new Error(`clean-room package is missing candidate entry: ${packagePath}`);
-      }
-      const extracted = spawnSync('tar', ['-xOf', candidate, entry], {
-        cwd: repository,
-        encoding: null,
-        maxBuffer: 24 * 1024 * 1024,
-      });
-      if (extracted.status !== 0 || !Buffer.isBuffer(extracted.stdout)) {
-        throw new Error(`cannot read candidate tar entry: ${entry}`);
-      }
-      if (digest(extracted.stdout) !== fileDigest(installedPath)) {
-        throw new Error(`clean-room package differs from candidate entry: ${packagePath}`);
-      }
+    } finally {
+      rmSync(verifyRoot, { recursive: true, force: true });
     }
   }
 

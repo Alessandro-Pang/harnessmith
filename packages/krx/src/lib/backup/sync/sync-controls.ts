@@ -9,8 +9,12 @@ import { triggerSyncTestFault } from './sync-test-faults.js';
  * Deletion-control ingestion (design §3.6.3, WP7 T07-04). Tombstones are
  * non-body records in `deletion_controls`, written in one independent SQLite
  * transaction and verified before any Memory record apply. Ingestion is
- * idempotent for the same proposalId + controlDigest; any change requires a
- * new proposal. Rejected record apply never rolls an ingested control back.
+ * idempotent for the same deletion version (namespace + memoryId +
+ * contentDigest), regardless of which control file carried it; a different
+ * deletion version for the same identity is an explicit deletion-conflict,
+ * never a sequential overwrite. Rejected record apply never rolls an ingested
+ * control back. Profile tombstones use the stable dimension key as memory_id
+ * under the global namespace with a profile typed-identity marker.
  */
 export interface ControlIngestionResult {
   status: 'ingested' | 'already-ingested';
@@ -31,11 +35,25 @@ interface DeletionControlRow {
   control_digest: string;
 }
 
-export function controlIdFor(entry: DeletionControlEntry): string {
+export function controlIdFor(
+  entry: Pick<DeletionControlEntry, 'namespace' | 'memoryId' | 'contentDigest'>,
+): string {
   const digest = createHash('sha256')
     .update(`${entry.namespace}|${entry.memoryId}|${entry.contentDigest}`)
     .digest('hex');
   return `ctl_${digest.slice(0, 32)}`;
+}
+
+/** Typed-identity marker distinguishing profile tombstones from record rows. */
+const profileControlIdentityMarker = '{"kind":"profile"}';
+
+export function isProfileControlIdentity(typedIdentityJson: string): boolean {
+  try {
+    const parsed = JSON.parse(typedIdentityJson) as { kind?: string };
+    return parsed.kind === 'profile';
+  } catch {
+    return false;
+  }
 }
 
 export function readDeletionControl(
@@ -53,15 +71,43 @@ export function controlsAlreadyIngested(
   db: SqliteConnection,
   controls: SyncControlsProposal,
 ): boolean {
-  if (controls.entries.length === 0) return true;
-  return controls.entries.every((entry) => {
+  if (controls.entries.length === 0 && controls.profileEntries.length === 0) return true;
+  return (
+    controls.entries.every((entry) => {
+      const row = readDeletionControl(db, entry.namespace, entry.memoryId);
+      return row !== undefined && row.content_digest === entry.contentDigest;
+    }) &&
+    controls.profileEntries.every((entry) => {
+      const row = readDeletionControl(db, 'global', entry.key);
+      return row !== undefined && row.content_digest === entry.contentDigest;
+    })
+  );
+}
+
+/**
+ * Identities whose local tombstone already carries a different deletion
+ * version. The plan names these as deletion-conflict before any apply;
+ * ingestion itself also fails closed so a stale proposal can never overwrite
+ * a tombstone.
+ */
+export function deletionControlVersionConflicts(
+  db: SqliteConnection,
+  controls: SyncControlsProposal,
+): string[] {
+  const conflicts: string[] = [];
+  for (const entry of controls.entries) {
     const row = readDeletionControl(db, entry.namespace, entry.memoryId);
-    return (
-      row !== undefined &&
-      row.content_digest === entry.contentDigest &&
-      row.control_digest === controls.controlDigest
-    );
-  });
+    if (row !== undefined && row.content_digest !== entry.contentDigest) {
+      conflicts.push(`${entry.namespace}|${entry.memoryId}`);
+    }
+  }
+  for (const entry of controls.profileEntries) {
+    const row = readDeletionControl(db, 'global', entry.key);
+    if (row !== undefined && row.content_digest !== entry.contentDigest) {
+      conflicts.push(`global|${entry.key}`);
+    }
+  }
+  return conflicts;
 }
 
 export function ingestDeletionControls(
@@ -91,13 +137,16 @@ export function ingestDeletionControls(
     );
     for (const entry of controls.entries) {
       const existing = readDeletionControl(db, entry.namespace, entry.memoryId);
-      if (
-        existing &&
-        existing.content_digest === entry.contentDigest &&
-        existing.control_digest === controls.controlDigest
-      ) {
+      if (existing && existing.content_digest === entry.contentDigest) {
+        // Same deletion version: idempotent, the original row is never
+        // overwritten (proposal/control-file identity stays authoritative).
         unchanged += 1;
         continue;
+      }
+      if (existing) {
+        throw new Error(
+          `Deletion control version conflict (deletion-conflict): ${entry.namespace}/${entry.memoryId} already tombstoned at a different contentDigest`,
+        );
       }
       upsert.run(
         controlIdFor(entry),
@@ -112,10 +161,44 @@ export function ingestDeletionControls(
       );
       inserted += 1;
     }
+    for (const entry of controls.profileEntries) {
+      const existing = readDeletionControl(db, 'global', entry.key);
+      if (existing && existing.content_digest === entry.contentDigest) {
+        unchanged += 1;
+        continue;
+      }
+      if (existing) {
+        throw new Error(
+          `Deletion control version conflict (deletion-conflict): global/${entry.key} already tombstoned at a different contentDigest`,
+        );
+      }
+      upsert.run(
+        controlIdFor({
+          namespace: 'global',
+          memoryId: entry.key,
+          contentDigest: entry.contentDigest,
+        }),
+        'global',
+        entry.key,
+        profileControlIdentityMarker,
+        entry.parentContentDigest ?? null,
+        entry.contentDigest,
+        entry.deletedAt,
+        proposalId,
+        controls.controlDigest,
+      );
+      inserted += 1;
+    }
     for (const entry of controls.entries) {
       const row = readDeletionControl(db, entry.namespace, entry.memoryId);
       if (!row || row.content_digest !== entry.contentDigest) {
         throw new Error(`Deletion control ingestion verification failed: ${entry.memoryId}`);
+      }
+    }
+    for (const entry of controls.profileEntries) {
+      const row = readDeletionControl(db, 'global', entry.key);
+      if (!row || row.content_digest !== entry.contentDigest) {
+        throw new Error(`Profile deletion control ingestion verification failed: ${entry.key}`);
       }
     }
   });

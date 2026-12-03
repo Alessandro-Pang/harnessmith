@@ -1,5 +1,5 @@
 import type { Runtime } from '../../../../types.js';
-import { readSyncBase, withPublishedBase, writeSyncBase } from '../../sync/sync-base.js';
+import { mutateSyncBase, withPublishedBase } from '../../sync/sync-base.js';
 import type { SyncBaseEntry } from '../../sync/sync-contract.js';
 import { remoteRefCommit } from '../git-backup-commit.js';
 import {
@@ -31,10 +31,8 @@ export function successfulState(
   publication: ConfirmedPublication,
 ): GitBackupState {
   const current = readGitBackupState(runtime.stateRoot, state.projectId) ?? state;
-  const base = readSyncBase(runtime.stateRoot, 'project', state.projectId);
   const branch = publication.ref;
-  writeSyncBase(
-    runtime.stateRoot,
+  mutateSyncBase(runtime.stateRoot, 'project', state.projectId, (base) =>
     withPublishedBase(base, 'project', publication.projectRoot, state.projectId, {
       deviceId: state.deviceId,
       branch,

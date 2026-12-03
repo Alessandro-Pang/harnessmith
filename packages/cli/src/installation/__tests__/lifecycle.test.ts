@@ -264,14 +264,17 @@ test('restore rejects old-schema or foreign recordBackups without unwinding anyt
   assert.throws(
     () => restoreAll([adapter]),
     (error: unknown) => {
-      const cause = (error as { cause?: unknown }).cause;
+      // The unified unsupported-schema error is preserved unwrapped (or as the integrity cause),
+      // keeping all five contract fields instead of a generic wrapped message.
+      const schemaError =
+        error instanceof UnsupportedSchemaError ? error : (error as { cause?: unknown }).cause;
       return (
-        cause instanceof UnsupportedSchemaError &&
-        cause.reasonCode === 'unsupported-schema' &&
-        cause.artifact === 'install-record' &&
-        cause.foundVersion === 2 &&
-        cause.expectedVersion === 4 &&
-        cause.nextAction.length > 0
+        schemaError instanceof UnsupportedSchemaError &&
+        schemaError.reasonCode === 'unsupported-schema' &&
+        schemaError.artifact === 'install-record' &&
+        schemaError.foundVersion === 2 &&
+        schemaError.expectedVersion === 4 &&
+        schemaError.nextAction.length > 0
       );
     },
   );

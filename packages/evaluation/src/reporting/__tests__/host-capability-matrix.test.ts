@@ -14,6 +14,8 @@ import {
   writeRun,
 } from '../../__tests__/run-fixture.js';
 import { writeCandidateTarball } from '../../__tests__/tarball-fixture.js';
+import { hostAdapterCaseSupport, registeredHostAdapters } from '../../adapters/registry.js';
+import { evaluationRegistry } from '../../suites/registry/eval-suite-registry.js';
 import {
   buildHostCapabilityMatrixReport,
   readHostCapabilityMatrix,
@@ -81,6 +83,50 @@ test('host capability matrix is complete, unique, and backed by repository evide
   }
 });
 
+test('matrix executable support is mechanically derived from registered adapter case support', () => {
+  const matrix = readHostCapabilityMatrix();
+  const registry = evaluationRegistry();
+  const registered = new Set(registeredHostAdapters());
+  for (const host of matrix.hosts) {
+    for (const capability of matrix.capabilities) {
+      const support = capability.supportOverrides?.[host.id] ?? host;
+      if (support.state !== 'executable') continue;
+      assert.ok(
+        registered.has(host.id),
+        `${host.id}/${capability.id} claims executable but has no registered evaluation adapter`,
+      );
+      const caseSupport = hostAdapterCaseSupport(host.id);
+      for (const scenarioId of capability.scenarioIds) {
+        const entry = registry.find((item) => item.id === `behavior:${scenarioId}`);
+        assert.ok(entry, `${host.id}/${capability.id} references unknown scenario ${scenarioId}`);
+        const covered = caseSupport.mode === 'full' || caseSupport.supports(entry);
+        assert.ok(
+          covered,
+          `${host.id}/${capability.id} claims executable but its case support does not cover ${entry.id}`,
+        );
+      }
+    }
+  }
+});
+
+test('core-only hosts never claim executable behavior capabilities outside their subset', () => {
+  const matrix = readHostCapabilityMatrix();
+  // Claude Code and OpenCode execute only the shared Core memory subset; every matrix capability
+  // is a behavior scenario outside that subset, so none may be claimed executable for them.
+  for (const hostId of ['claude-code', 'opencode'] as const) {
+    const host = matrix.hosts.find((item) => item.id === hostId);
+    assert.ok(host);
+    for (const capability of matrix.capabilities) {
+      const support = capability.supportOverrides?.[hostId] ?? host;
+      assert.notEqual(
+        support.state,
+        'executable',
+        `${hostId}/${capability.id} must not be executable (Core-only adapter)`,
+      );
+    }
+  }
+});
+
 test('matrix schema derives its host list from the adapter registry', () => {
   const schema = JSON.parse(
     readFileSync(
@@ -141,8 +187,10 @@ test('matrix report binds every cell to one candidate and preserves real outcome
   assert.equal(report.cells.length, 500);
   assert.equal(report.summary.passed, 1);
   assert.equal(report.summary['infra-inconclusive'], 2);
-  assert.equal(report.summary.inconclusive, 483);
-  assert.equal(report.summary['not-executed'], 14);
+  // OpenCode and Claude Code are Core-only adapters: their behavior capability cells are
+  // suite-owned inconclusive, not executable/not-executed, so only Codex contributes not-executed.
+  assert.equal(report.summary.inconclusive, 493);
+  assert.equal(report.summary['not-executed'], 4);
   assert.equal(report.summary.unsupported, 0);
   assert.equal(report.rejectedNonCandidateRecords, 0);
   const passed = report.cells.find(

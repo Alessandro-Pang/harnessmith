@@ -1,4 +1,3 @@
-import { validateMemoryPreflight } from '../../lib/memory/core/memory-preflight.js';
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import {
   assertTaskMutable,
@@ -13,6 +12,7 @@ import {
   assertVerifyRequestMatchesVerifier,
   verifierExecutionInput,
 } from '../../lib/task/task-verifier.js';
+import { validateTaskPreflight } from '../../lib/task/task-work-state.js';
 import { assertAcceptanceEvidenceRole } from '../../lib/workflow/workflow-relations.js';
 import type { Io, Runtime, TaskRecord } from '../../types.js';
 import { assertTaskIdentity, writableTaskContext } from './task-context.js';
@@ -71,7 +71,7 @@ export function verifyAcceptance(
           context.projectMemoryRoot,
         );
       }
-      validateMemoryPreflight(context.memoryRoot, 'task');
+      validateTaskPreflight(context.memoryRoot);
       const time = now();
       const result = mechanicallyVerifyEvidence(
         root,

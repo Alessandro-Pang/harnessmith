@@ -29,7 +29,7 @@ export const structuredFactLimits = {
 
 export function validateBoundedLines(
   values: readonly unknown[],
-  field: 'evidence' | 'sourceRefs',
+  field: 'evidence' | 'sourceRefs' | 'structuredEvidence' | 'structuredSourceRefs',
   maxItems: number,
   maxChars: number,
 ): void {

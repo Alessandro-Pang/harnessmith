@@ -131,7 +131,7 @@ export function planForget(
       artifacts.syncBaseEntries.push(`applied:${target.key}`);
     }
   }
-  enumerateLocalCopies(runtime, new Set(targets.map((target) => target.key)), artifacts);
+  enumerateLocalCopies(runtime, new Set(targets.map((target) => target.key)), artifacts, conflicts);
   const plan: ForgetPlan = {
     schemaVersion: 2,
     action: 'forget-plan',

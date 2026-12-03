@@ -1,8 +1,8 @@
 import type { SqliteConnection } from '../storage/driver/contracts.js';
-import { boundedAll } from '../storage/storage-db.js';
+import { boundedAll, countRows, storageQueryRowLimit } from '../storage/storage-db.js';
 import type { DocumentRow } from '../storage/storage-rows.js';
 
-/** Pure bounded scan helpers for the report-only maintenance pass. */
+/** Bounded read-only scans behind the maintenance report (never repairs). */
 export function supersessionCycles(db: SqliteConnection): string[][] {
   const edges = new Map<string, string>();
   const rows = boundedAll<{ source_memory_id: string; target_memory_id: string }>(
@@ -66,4 +66,33 @@ export function scanLifecycle(
     if (['complete', 'superseded'].includes(row.status)) closed.push(row.memory_id);
   }
   return { expiredWorking, closed, activeInputCount };
+}
+
+/** Hard lifecycle scan cap, aligned with the `memory check` document budget. */
+const maintenanceScanLimit = 10_000;
+
+/**
+ * Bounded keyset pagination over every document. A single LIMIT page would
+ * silently drop drift beyond the first page while claiming a complete scan.
+ */
+export function scanAllDocuments(db: SqliteConnection): { rows: DocumentRow[]; total: number } {
+  const total = countRows(db, 'memory_documents');
+  const budget = Math.min(total, maintenanceScanLimit);
+  const rows: DocumentRow[] = [];
+  let last: DocumentRow | undefined;
+  while (rows.length < budget) {
+    const pageSize = Math.min(storageQueryRowLimit, budget - rows.length);
+    const page = boundedAll<DocumentRow>(
+      db,
+      `SELECT * FROM memory_documents
+       ${last === undefined ? '' : 'WHERE memory_id > ?'}
+       ORDER BY memory_id LIMIT ?`,
+      last === undefined ? [pageSize] : [last.memory_id, pageSize],
+      pageSize,
+    );
+    if (page.length === 0) break;
+    rows.push(...page);
+    last = page[page.length - 1];
+  }
+  return { rows, total };
 }

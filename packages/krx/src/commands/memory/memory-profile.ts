@@ -10,7 +10,6 @@ import {
 } from '../../lib/memory/core/memory-write.js';
 import { registeredDimension } from '../../lib/memory/profile/dimension-registry.js';
 import {
-  forgetProfileEntry,
   profileAutopilotState,
   profileCapacity,
   readProfileEntries,
@@ -28,6 +27,12 @@ import {
 import { assertNoHighConfidenceSecret } from '../../lib/security/secret-hygiene.js';
 import { assertRuntimeCanMutate } from '../../runtime.js';
 import type { Io, Runtime } from '../../types.js';
+import {
+  type RemoveProfileOptions,
+  removeProfileEntry as removeProfileEntryCommand,
+} from './memory-profile-forget.js';
+
+export type { RemoveProfileOptions };
 
 /**
  * Schema 2 profile commands: the current profile lives only in the global
@@ -44,11 +49,6 @@ export interface ProfileOptions {
   userDirected?: boolean;
   sourceRef?: string;
   expectedDigest?: string;
-  json?: boolean;
-}
-
-export interface RemoveProfileOptions {
-  key: string;
   json?: boolean;
 }
 
@@ -201,6 +201,11 @@ export function setProfileAutopilot(
   return output(result, Boolean(options.json), io);
 }
 
+/**
+ * Forget requires an explicit registered dimension; a free-form or guessed key
+ * fails closed instead of silently no-op'ing. The CLI never auto-selects an entry.
+ * The deletion itself keeps the tombstone contract in `memory-profile-forget`.
+ */
 export function removeProfileEntry(
   runtime: Runtime,
   options: RemoveProfileOptions,
@@ -216,19 +221,6 @@ export function removeProfileEntry(
       'Profile key must be 1-100 characters using lowercase ASCII letters, digits, dots, or hyphens',
     );
   }
-  // Forget requires an explicit registered dimension; a free-form or guessed key
-  // fails closed instead of silently no-op'ing. The CLI never auto-selects an entry.
   registeredDimension(options.key);
-  const result = withStorageTransaction(runtime, 'global', ({ root, db, now }) => {
-    const removed = forgetProfileEntry(db, options.key, now);
-    if (!removed) return profileResult('unchanged', storageDbPath(root));
-    const persisted = db
-      .prepare('SELECT COUNT(*) AS total FROM profile_entries WHERE key = ?')
-      .get(options.key) as { total: number };
-    if (persisted.total !== 0) {
-      throw new Error(`Profile forget postcondition failed: ${options.key}`);
-    }
-    return profileResult('updated', storageDbPath(root));
-  });
-  return output(result, Boolean(options.json), io);
+  return removeProfileEntryCommand(runtime, options, io);
 }

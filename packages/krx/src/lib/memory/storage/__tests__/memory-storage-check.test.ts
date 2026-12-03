@@ -5,8 +5,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'vitest';
 import { storageFixture, testDocument } from '../../../../__tests__/helpers/memory-storage.js';
 import { storageCheck } from '../check/storage-check.js';
-import { renderBodyDocument } from '../memory-digest.js';
+import { documentContentDigest, renderBodyDocument } from '../memory-digest.js';
 import { withImmediateTransaction } from '../storage-db.js';
+import { upsertDocumentRow } from '../storage-rows.js';
 import { withStorageTransaction } from '../storage-transaction.js';
 import { newOperationId, writeValidatedDocument } from '../write/write-validated.js';
 
@@ -105,6 +106,26 @@ test('illegal links and unreachable Core entries fail the check', () => {
   clean.close();
   report = storageCheck(fixture.memoryRoot);
   assert.ok(report.issues.some((issue) => issue.includes('not core-reachable')));
+});
+
+test('257 unreachable documents are all reported by the core-reachability check', () => {
+  const fixture = storageFixture();
+  withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ db }) => {
+    withImmediateTransaction(db, () => {
+      for (let index = 0; index < 257; index += 1) {
+        const input = testDocument(fixture.namespace, { title: `Seed ${index}` });
+        upsertDocumentRow(db, {
+          ...input.metadata,
+          revision: 1,
+          contentDigest: documentContentDigest({ ...input.metadata, revision: 1 }, input.body),
+        });
+      }
+    });
+  });
+  const report = storageCheck(fixture.memoryRoot);
+  assert.equal(report.valid, false);
+  const unreachableIssues = report.issues.filter((issue) => issue.includes('not core-reachable'));
+  assert.equal(unreachableIssues.length, 257);
 });
 
 test('pending operations make check recovery-required without repairing anything', () => {

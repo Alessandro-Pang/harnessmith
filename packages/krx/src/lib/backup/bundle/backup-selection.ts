@@ -11,10 +11,12 @@ import {
   type BackupProfile,
   type BackupScope,
   canonicalDeletionControls,
+  canonicalProfileDeletionControls,
   type DeletionControlEntry,
   type DeletionControlsFile,
   deletionControlDigest,
   deletionControlsPath,
+  type ProfileDeletionControlEntry,
   profileResourcePath,
   recordBodyResourcePath,
   recordContentClass,
@@ -55,7 +57,7 @@ function selectDocumentRows(
 function selectDeletionControls(
   db: SqliteConnection,
   namespaces: readonly MemoryNamespace[],
-): DeletionControlEntry[] {
+): { controls: DeletionControlEntry[]; profileControls: ProfileDeletionControlEntry[] } {
   const rows = boundedAll<{
     namespace: string;
     memory_id: string;
@@ -75,19 +77,34 @@ function selectDeletionControls(
   if (rows.length > maximumBackupRecords) {
     throw new Error('Backup deletion-control budget exceeded');
   }
-  return rows.map((row) => {
-    const typed = JSON.parse(row.typed_identity) as DeletionControlEntry['typedIdentity'];
-    return {
+  const controls: DeletionControlEntry[] = [];
+  const profileControls: ProfileDeletionControlEntry[] = [];
+  for (const row of rows) {
+    const typed = JSON.parse(row.typed_identity) as { type?: string; kind?: string };
+    if (typed.kind === 'profile') {
+      // Profile tombstones are keyed by the stable dimension key, never body.
+      profileControls.push({
+        key: row.memory_id,
+        ...(row.parent_content_digest === null
+          ? {}
+          : { parentContentDigest: row.parent_content_digest }),
+        contentDigest: row.content_digest,
+        deletedAt: row.deleted_at,
+      });
+      continue;
+    }
+    controls.push({
       namespace: row.namespace as MemoryNamespace,
       memoryId: row.memory_id,
-      typedIdentity: typed,
+      typedIdentity: typed as DeletionControlEntry['typedIdentity'],
       ...(row.parent_content_digest === null
         ? {}
         : { parentContentDigest: row.parent_content_digest }),
       contentDigest: row.content_digest,
       deletedAt: row.deleted_at,
-    };
-  });
+    });
+  }
+  return { controls, profileControls };
 }
 
 /**
@@ -159,13 +176,18 @@ export function selectStorageBackupResources(
       });
     }
   }
-  const controls = selectDeletionControls(db, namespaces);
-  if (controls.length > 0) {
+  const { controls, profileControls } = selectDeletionControls(db, namespaces);
+  if (controls.length > 0 || profileControls.length > 0) {
     const file: DeletionControlsFile = {
       format: 'kyrbis-deletion-controls',
       schemaVersion: 2,
       kind: 'deletion-controls',
       controls: canonicalDeletionControls(controls),
+      // Tombstones travel with every bundle of the scope, independent of the
+      // profile content opt-in, so an old bundle can never resurrect a key.
+      ...(profileControls.length > 0
+        ? { profileControls: canonicalProfileDeletionControls(profileControls) }
+        : {}),
       controlDigest: '',
     };
     file.controlDigest = deletionControlDigest(file);

@@ -58,6 +58,7 @@ function snapshotResult(
     },
     statusRawBytes: 0,
     statusRawByteLimit,
+    statusRawTruncated: false,
     ...overrides,
   };
 }

@@ -15,6 +15,7 @@ import {
   evaluationRegistry,
 } from '../../../packages/evaluation/src/suites/registry/eval-suite-registry.js';
 import { type ReleaseRunner, releaseCandidate, releasePublishGuard } from '../release-publish.js';
+import { writeValueReport } from './release-value-fixture.js';
 
 const inheritedSource = {
   packageVersion: '0.5.0',
@@ -86,7 +87,12 @@ function withPreparedHead(runner: ReleaseRunner): ReleaseRunner {
 }
 
 function release(args: string[], runner: ReleaseRunner): void {
-  releaseCandidate(args, withPreparedHead(runner), evaluationGate);
+  const valueReport = writeValueReport(temporaryDirectory());
+  releaseCandidate(
+    [...args, '--value-report', valueReport],
+    withPreparedHead(runner),
+    evaluationGate,
+  );
 }
 
 test('release helpers preserve exact CLI and risk-acceptance contracts in an isolated process', () => {
@@ -373,7 +379,7 @@ test('release prepare checks a persistent snapshot without contacting npm', () =
 
   assert.deepEqual(calls, [['run', 'release:check']]);
   const state = JSON.parse(readFileSync(join(stateDirectory, 'release-state.json'), 'utf8'));
-  assert.equal(state.schemaVersion, 5);
+  assert.equal(state.schemaVersion, 6);
   assert.equal(state.evaluation.assurance, 'maintainer-attested-structure');
   assert.equal(state.evaluation.coverageCount, evaluationRegistry().length);
   assert.equal(state.evaluation.packageArtifactSha256, state.artifactSha256);
@@ -401,62 +407,6 @@ test('release prepare rejects inherited-only evidence without writing a new rele
     /inherited.*historical|inherited.*exact/i,
   );
   assert.equal(existsSync(join(stateDirectory, 'release-state.json')), false);
-});
-
-test('release prepare records an explicit eval-risk exception without claiming passing coverage', () => {
-  const stateDirectory = temporaryDirectory();
-  const acceptancePath = join(temporaryDirectory(), 'risk-acceptance.json');
-  const uncoveredScenarios = Object.keys(currentFingerprint().scenarios).map(
-    (scenario) => `codex/${scenario}`,
-  );
-  writeFileSync(
-    acceptancePath,
-    `${JSON.stringify({
-      schemaVersion: 1,
-      acceptedAt: '2026-08-26T09:00:00.000Z',
-      authorizedBy: 'user',
-      reason: 'Explicitly accepted known Host Eval risk for 0.6.0.',
-      uncoveredScenarios,
-      infraBlockedScenarios: uncoveredScenarios.slice(0, 2),
-    })}\n`,
-  );
-  const calls: string[][] = [];
-  const runner: ReleaseRunner = (_executable, args) => {
-    calls.push(args);
-    return { status: 0, signal: null };
-  };
-
-  releaseCandidate(
-    [
-      '--package-artifact',
-      candidateArtifact,
-      '--state-dir',
-      stateDirectory,
-      '--accept-eval-risk',
-      acceptancePath,
-      '--prepare-only',
-    ],
-    withPreparedHead(runner),
-    () => {
-      throw new Error('full eval gate must not be called for an explicit risk exception');
-    },
-  );
-
-  assert.deepEqual(calls, [
-    ['run', 'preflight'],
-    ['run', 'test:coverage'],
-  ]);
-  const state = JSON.parse(readFileSync(join(stateDirectory, 'release-state.json'), 'utf8'));
-  assert.equal(state.schemaVersion, 5);
-  assert.equal(state.evaluation.coverageCount, 0);
-  assert.equal(state.evaluation.exactArtifactCoverageCount, 0);
-  assert.equal(state.evaluation.inheritedBehaviorCoverageCount, 0);
-  assert.deepEqual(state.evaluation.riskAcceptance.uncoveredScenarios, uncoveredScenarios);
-  assert.deepEqual(state.evaluation.evidence, {
-    exact: [],
-    inherited: [],
-    infraBlocked: uncoveredScenarios.slice(0, 2),
-  });
 });
 
 test('release resume rejects a prepared snapshot whose bytes changed', () => {

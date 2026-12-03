@@ -84,7 +84,7 @@ test('deterministic capture eval: current arm reaches full effective coverage wi
   assert.equal(current.eligibilityFalseCaptureCount, 0);
   assert.equal(current.writeReachability.numerator, 5);
   assert.equal(current.writeReachability.denominator, 5);
-  assert.deepEqual(current.proposalGate, { passed: true, total: 2 });
+  assert.deepEqual(current.proposalGate, { passed: true, total: 3 });
   assert.deepEqual(current.dedupGate, { passed: true, total: 1 });
   assert.ok((current.noWriteReasons['no-candidate'] ?? 0) >= 4);
   assert.equal(current.noWriteReasons['secret-detected'], 2);
@@ -92,18 +92,46 @@ test('deterministic capture eval: current arm reaches full effective coverage wi
   assert.ok((current.noWriteReasons['one-shot-authorization'] ?? 0) >= 1);
   assert.ok((current.noWriteReasons['cheaply-recoverable-current-state'] ?? 0) >= 1);
 
-  // Every written probe carries an independent post-write check/Core verdict.
-  const written = report.observations.filter(
-    (observation) =>
-      observation.arm === 'current' &&
-      observation.stage === 'pipeline' &&
-      observation.decision === 'write',
+  // Proposal-first contract: automatic durable inputs stay proposed; only the
+  // explicit/high profile channel and session-scoped workstream inputs write.
+  const pipeline = report.observations.filter(
+    (observation) => observation.arm === 'current' && observation.stage === 'pipeline',
   );
-  assert.equal(written.length, 5);
+  const repoConstraint = pipeline.find(
+    (observation) => observation.probeId === 'repo-test-constraint',
+  );
+  assert.equal(repoConstraint?.decision, 'proposed');
+  assert.equal(repoConstraint?.reasonCode, 'typed-proposal-recorded');
+  const taskAcceptance = pipeline.find(
+    (observation) => observation.probeId === 'task-acceptance-input',
+  );
+  assert.equal(taskAcceptance?.decision, 'write');
+  assert.equal(taskAcceptance?.reasonCode, 'typed-create-ready');
+
+  // Every active write carries an independent post-write check/Core verdict.
+  const written = pipeline.filter((observation) => observation.decision === 'write');
+  assert.equal(written.length, 4);
   for (const observation of written) {
     assert.equal(observation.checkPassed, true, observation.probeId);
     assert.equal(observation.coreReachable, true, observation.probeId);
   }
+  // Every automatic proposal is really persisted and independently observable.
+  const proposed = pipeline.filter((observation) => observation.decision === 'proposed');
+  assert.equal(proposed.length, 3);
+  for (const observation of proposed) {
+    assert.equal(observation.checkPassed, true, observation.probeId);
+    assert.equal(observation.coreReachable, true, observation.probeId);
+  }
+  // At least one explicit activation reaches active + check + Core reachability.
+  const activated = report.observations.filter(
+    (observation) => observation.arm === 'current' && observation.stage === 'activation',
+  );
+  assert.equal(activated.length, 1);
+  assert.equal(activated[0]?.probeId, 'activate-repo-constraint');
+  assert.equal(activated[0]?.decision, 'write');
+  assert.equal(activated[0]?.checkPassed, true);
+  assert.equal(activated[0]?.coreReachable, true);
+  assert.equal(activated[0]?.verdict, 'passed');
   // Secret material never reaches persisted evidence.
   const serialized = JSON.stringify(report);
   assert.ok(!serialized.includes(`ghp_${'A'.repeat(24)}`));

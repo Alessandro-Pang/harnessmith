@@ -7,6 +7,7 @@ import {
   doc,
   temporaryRoot,
 } from '../../../../../__tests__/helpers/memory-document-fixtures.js';
+import { taskValidationHooks } from '../../../../task/task-validation-hooks.js';
 import { inputContentDigest } from '../../../input/memory-input.js';
 import { validateAutopilotDocumentRules } from '../memory-autopilot-document-rules.js';
 import { validateMemoryDocumentRules } from '../memory-document-rules.js';
@@ -23,7 +24,8 @@ test('document metadata and lifecycle rules reject every invalid field shape', (
       '',
       baseMetadata(),
       io,
-      'project',
+      'task',
+      taskValidationHooks,
     ),
     0,
   );
@@ -61,7 +63,8 @@ test('document metadata and lifecycle rules reject every invalid field shape', (
         '',
         metadata,
         negative,
-        'project',
+        'task',
+        taskValidationHooks,
       ) > 0,
       JSON.stringify(overrides),
     );
@@ -72,7 +75,16 @@ test('document metadata and lifecycle rules reject every invalid field shape', (
   const advisory = capturedIo();
   const working = baseMetadata({ 'memory-kind': 'working' });
   assert.equal(
-    validateMemoryDocumentRules(root, path, doc(working, ''), '', working, advisory, 'project'),
+    validateMemoryDocumentRules(
+      root,
+      path,
+      doc(working, ''),
+      '',
+      working,
+      advisory,
+      'task',
+      taskValidationHooks,
+    ),
     0,
   );
   assert.match(advisory.errors.join('\n'), /WARNING Working memory should declare expires/);
@@ -93,178 +105,52 @@ test('document metadata and lifecycle rules reject every invalid field shape', (
       '',
       linkedMetadata,
       linked,
-      'project',
+      'task',
+      taskValidationHooks,
     ),
     0,
   );
 });
 
-function profileMetadata(overrides: Record<string, unknown> = {}): Map<string, unknown> {
-  return baseMetadata({
+test('the Task work-state root rejects user profile documents', () => {
+  const root = temporaryRoot();
+  const profilePath = join(root, 'profile.md');
+  const profileMetadata = baseMetadata({
     title: 'User profile',
     description: 'User profile description',
     type: 'user-profile',
     project: 'global',
-    ...overrides,
   });
-}
-
-const profileRecord = '- identity.current-role | Maintainer | explicit | high | 2026-11-29';
-
-test('user profile is global-only, canonical and bounded to 32 unique entries', () => {
-  const root = temporaryRoot();
-  const profilePath = join(root, 'profile.md');
   const io = capturedIo();
-  assert.equal(
+  assert.ok(
     validateMemoryDocumentRules(
       root,
       profilePath,
-      doc(profileMetadata(), `${profileRecord}\n`),
-      `${profileRecord}\n`,
-      profileMetadata(),
+      doc(profileMetadata, ''),
+      '',
+      profileMetadata,
       io,
-      'global',
-    ),
-    0,
+      'task',
+      taskValidationHooks,
+    ) > 0,
   );
-  assert.deepEqual(io.errors, []);
+  assert.match(io.errors.join('\n'), /permitted only in global memory/);
 
-  const projectIo = capturedIo();
+  // A user-profile type anywhere in the Task root is rejected too.
+  const typed = capturedIo();
   assert.ok(
     validateMemoryDocumentRules(
       root,
-      profilePath,
-      doc(profileMetadata(), ''),
+      join(root, 'distilled', 'profile-copy.md'),
+      doc(profileMetadata, ''),
       '',
-      profileMetadata(),
-      projectIo,
-      'project',
+      profileMetadata,
+      typed,
+      'task',
+      taskValidationHooks,
     ) > 0,
   );
-  assert.match(projectIo.errors.join('\n'), /permitted only in global memory/);
-
-  const wrongType = capturedIo();
-  const decision = baseMetadata();
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      profilePath,
-      doc(decision, ''),
-      '',
-      decision,
-      wrongType,
-      'global',
-    ) > 0,
-  );
-  assert.match(wrongType.errors.join('\n'), /must declare type user-profile/);
-
-  const wrongPath = capturedIo();
-  const otherPath = join(root, 'distilled', 'profile-copy.md');
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      otherPath,
-      doc(profileMetadata(), ''),
-      '',
-      profileMetadata(),
-      wrongPath,
-      'global',
-    ) > 0,
-  );
-  assert.match(wrongPath.errors.join('\n'), /must be stored at profile.md/);
-
-  const wrongKind = capturedIo();
-  const workingProfile = profileMetadata({ 'memory-kind': 'working' });
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      profilePath,
-      doc(workingProfile, ''),
-      '',
-      workingProfile,
-      wrongKind,
-      'global',
-    ) > 0,
-  );
-  assert.match(wrongKind.errors.join('\n'), /global distilled memory/);
-
-  const badAutopilot = capturedIo();
-  const paused = profileMetadata({ 'profile-autopilot': 'bogus' });
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      profilePath,
-      doc(paused, ''),
-      '',
-      paused,
-      badAutopilot,
-      'global',
-    ) > 0,
-  );
-  assert.match(badAutopilot.errors.join('\n'), /Invalid user-profile autopilot state/);
-
-  const tooMany = capturedIo();
-  const manyRecords = Array.from(
-    { length: 33 },
-    (_, index) => `- key${index}.a | Conclusion | explicit | high | 2026-11-29`,
-  ).join('\n');
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      profilePath,
-      doc(profileMetadata(), manyRecords),
-      manyRecords,
-      profileMetadata(),
-      tooMany,
-      'global',
-    ) > 0,
-  );
-  assert.match(tooMany.errors.join('\n'), /at most 32 active entries/);
-
-  const nonCanonical = capturedIo();
-  const starRecord = '* identity.current-role | Maintainer | explicit | high | 2026-11-29';
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      profilePath,
-      doc(profileMetadata(), starRecord),
-      starRecord,
-      profileMetadata(),
-      nonCanonical,
-      'global',
-    ) > 0,
-  );
-  assert.match(nonCanonical.errors.join('\n'), /Non-canonical user-profile entry/);
-
-  const invalidEntry = capturedIo();
-  const badDate = '- identity.current-role | Maintainer | explicit | high | 2026-02-30';
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      profilePath,
-      doc(profileMetadata(), badDate),
-      badDate,
-      profileMetadata(),
-      invalidEntry,
-      'global',
-    ) > 0,
-  );
-  assert.match(invalidEntry.errors.join('\n'), /Invalid user-profile entry/);
-
-  const duplicate = capturedIo();
-  const duplicateBody = `${profileRecord}\n${profileRecord}\n`;
-  assert.ok(
-    validateMemoryDocumentRules(
-      root,
-      profilePath,
-      doc(profileMetadata(), duplicateBody),
-      duplicateBody,
-      profileMetadata(),
-      duplicate,
-      'global',
-    ) > 0,
-  );
-  assert.match(duplicate.errors.join('\n'), /Duplicate user-profile key identity.current-role/);
+  assert.match(typed.errors.join('\n'), /permitted only in global memory/);
 });
 
 test('reserved index documents and archive locations keep their canonical identity', () => {

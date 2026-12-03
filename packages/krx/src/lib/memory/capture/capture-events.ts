@@ -133,9 +133,9 @@ export function appendCaptureEvents(
       () => {
         assertSafePath(root, captureEventsPath(stateRoot));
         const cutoff = now - captureEventLimits.maxAgeMs;
-        const existing = readExistingEvents(stateRoot).filter(
-          (event) => Date.parse(event.at) >= cutoff,
-        );
+        const parsedExisting = readExistingEvents(stateRoot);
+        const existing = parsedExisting.filter((event) => Date.parse(event.at) >= cutoff);
+        const ageDropped = parsedExisting.length - existing.length;
         const combined = [...existing, ...events];
         const dropped = Math.max(0, combined.length - captureEventLimits.maxEntries);
         const retained = combined.slice(dropped);
@@ -147,7 +147,8 @@ export function appendCaptureEvents(
           content = content.length > 0 ? `${content}\n` : '';
         }
         atomicWrite(captureEventsPath(stateRoot), content, 0o600);
-        const trimmed = readTrimmedCount(stateRoot) + (combined.length - retained.length);
+        const trimmed =
+          readTrimmedCount(stateRoot) + ageDropped + (combined.length - retained.length);
         atomicWrite(
           windowMetaPath(stateRoot),
           `${JSON.stringify({ schemaVersion: 2, trimmed, updatedAt: new Date(now).toISOString() })}\n`,
@@ -190,12 +191,15 @@ export function readCaptureEventWindow(stateRoot: string, now = Date.now()): Cap
       return { available: true, entries: [], since: null, truncated: false };
     }
     const cutoff = now - captureEventLimits.maxAgeMs;
-    const entries = readExistingEvents(stateRoot).filter((event) => Date.parse(event.at) >= cutoff);
+    const parsed = readExistingEvents(stateRoot);
+    const entries = parsed.filter((event) => Date.parse(event.at) >= cutoff);
     return {
       available: true,
       entries,
       since: entries[0]?.at ?? null,
-      truncated: readTrimmedCount(stateRoot) > 0,
+      // Age-dropped entries are truncation too: the window must not present
+      // itself as the complete history when retention removed lines.
+      truncated: readTrimmedCount(stateRoot) > 0 || parsed.length > entries.length,
     };
   } catch {
     return {

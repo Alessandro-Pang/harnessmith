@@ -21,6 +21,7 @@ import {
   validateMemoryRoot,
 } from '../../../lib/memory/core/memory-validation.js';
 import { writeTaskWithProgress } from '../../../lib/task/task-store.js';
+import { taskValidationHooks } from '../../../lib/task/task-validation-hooks.js';
 import { checkpointTask, closeTask, initTask } from '../task.js';
 import { verifyAcceptance } from '../task-verification.js';
 
@@ -84,6 +85,7 @@ test('task core labels escape literal memory tokens without creating broken refe
     validateMemoryRoot(resolveTaskRoot(runtime, project), capturedIo(), {
       quietSuccess: true,
       rootKind: 'task',
+      taskHooks: taskValidationHooks,
     }),
   );
 });
@@ -132,6 +134,7 @@ test('task progress treats checkpoint and closure summaries as opaque user text'
     validateMemoryRoot(resolveTaskRoot(runtime, project), capturedIo(), {
       quietSuccess: true,
       rootKind: 'task',
+      taskHooks: taskValidationHooks,
     }),
   );
 });
@@ -181,6 +184,7 @@ This ordinary memory points at memory:does-not-exist.
       validateMemoryRoot(resolveTaskRoot(runtime, project), io, {
         quietSuccess: true,
         rootKind: 'task',
+        taskHooks: taskValidationHooks,
       }),
     /issue/i,
   );
@@ -226,6 +230,7 @@ test('closing a task removes only its exact core token and retains prefix and si
       validateMemoryRoot(resolveTaskRoot(runtime, project), invalid, {
         quietSuccess: true,
         rootKind: 'task',
+        taskHooks: taskValidationHooks,
       }),
     /issue/i,
   );
@@ -242,6 +247,7 @@ test('closing a task removes only its exact core token and retains prefix and si
   validateMemoryRoot(resolveTaskRoot(runtime, project), capturedIo(), {
     quietSuccess: true,
     rootKind: 'task',
+    taskHooks: taskValidationHooks,
   });
   bindVerifier(runtime, project, task.id, exitZeroVerifier(['verification.txt']));
   verifyAcceptance(
@@ -273,6 +279,7 @@ test('closing a task removes only its exact core token and retains prefix and si
     validateMemoryRoot(resolveTaskRoot(runtime, project), capturedIo(), {
       quietSuccess: true,
       rootKind: 'task',
+      taskHooks: taskValidationHooks,
     }),
   );
 });

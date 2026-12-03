@@ -1,32 +1,34 @@
 import { UnsupportedSchemaError } from '@kyrbis/shared/errors/unsupported-schema';
 import type { ProjectSnapshot, Runtime } from '../../types.js';
-import {
-  classifyMemoryFact,
-  type MemoryFactClass,
-  type MemoryFactClassification,
+import type {
+  MemoryFactClass,
+  MemoryFactClassification,
 } from '../contract/memory-fact-semantics.js';
-import {
-  type MemoryCoreBudgetReport,
-  memoryCoreBudget,
-  memoryHardBudgetPrefix,
-} from '../memory/core/memory-core-budget.js';
+import { memoryHardBudgetPrefix } from '../memory/core/memory-core-budget.js';
 import type { MemoryMaintenanceReport } from '../memory/maintenance/memory-maintenance.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
-import { readCoreEntries, renderCoreText } from '../memory/storage/core-projection.js';
 import type { SqliteConnection } from '../memory/storage/driver/contracts.js';
-import { isMemoryNamespace, type MemoryNamespace } from '../memory/storage/memory-identity.js';
+import { documentReference, type MemoryNamespace } from '../memory/storage/memory-identity.js';
 import { storageBodyConsistency } from '../memory/storage/storage-body.js';
-import {
-  boundedAll,
-  countRows,
-  openStorageDb,
-  storageQueryRowLimit,
-} from '../memory/storage/storage-db.js';
+import { countRows, openStorageDb, storageQueryRowLimit } from '../memory/storage/storage-db.js';
 import { detectStorageLayout } from '../memory/storage/storage-layout.js';
-import { queryDocumentRows } from '../memory/storage/storage-query.js';
-import type { DocumentRow } from '../memory/storage/storage-rows.js';
+import {
+  filterByRelevance,
+  queryDocumentRows,
+  type RelevanceContext,
+} from '../memory/storage/storage-query.js';
+import { type DocumentRow, readDocumentRow } from '../memory/storage/storage-rows.js';
 import { pendingStorageOperations } from '../memory/storage/write/write-validated.js';
+import {
+  authorizedNamespaces,
+  type BootstrapCoreProjection,
+  classifyManagedReadFailure,
+  coreIdentities,
+  coreProjection,
+  metadataFromRow,
+} from './bootstrap-memory-core.js';
 
+export type { BootstrapCoreIdentity } from './bootstrap-memory-core.js';
 export {
   type BootstrapRecommendation,
   bootstrapBriefRecommendationLimit,
@@ -57,75 +59,34 @@ export interface BootstrapMetadata {
 export interface BootstrapMemoryRead {
   state: BootstrapState;
   metadata: BootstrapMetadata[];
-  core: { budget: MemoryCoreBudgetReport; references: string[] } | null;
+  core: BootstrapCoreProjection | null;
   maintenance: MemoryMaintenanceReport | null;
   discoveredMetadata: number;
-}
-
-/**
- * Schema 2 bootstrap Memory read (WP2/WP3 boundary): bounded SQL metadata
- * candidates plus the derived Core projection. Legacy frontmatter is never
- * scanned; an old layout fails closed with a stable unsupported-schema reason.
- * Route/recommendation semantics are preserved through `core.references` and
- * the metadata reference mapping consumed by `recommendedBootstrapReads`.
- */
-function metadataFromRow(row: DocumentRow): BootstrapMetadata {
-  const semantics = classifyMemoryFact(
-    new Map<string, unknown>([
-      ['fact-class', row.fact_class],
-      ['type', row.type === 'handoff' ? 'session-handoff' : row.type],
-    ]),
-  );
-  return {
-    path: row.body_path,
-    type: row.type,
-    kind: row.kind,
-    status: row.status,
-    updated: row.updated_at,
-    title: row.title,
-    ...semantics,
-  };
 }
 
 function emptyRead(state: BootstrapState, discoveredMetadata = 0): BootstrapMemoryRead {
   return { state, metadata: [], core: null, maintenance: null, discoveredMetadata };
 }
 
-function coreProjection(db: SqliteConnection): {
-  budget: MemoryCoreBudgetReport;
-  references: string[];
-} {
-  const entries = readCoreEntries(db, 256);
-  return {
-    budget: memoryCoreBudget(renderCoreText(entries)),
-    references: entries.map((entry) => entry.reference),
-  };
-}
-
-function authorizedNamespaces(db: SqliteConnection): MemoryNamespace[] {
-  // Namespace/disclosure-filtered SQL candidates (design §4.2): the authorized
-  // namespaces present in this root, bounded and stably ordered, feed the
-  // disclosure-aware query instead of a raw full-table scan.
-  return boundedAll<{ namespace: string }>(
-    db,
-    'SELECT DISTINCT namespace FROM memory_documents ORDER BY namespace LIMIT ?',
-    [8],
-    8,
-  )
-    .map((row) => row.namespace)
-    .filter((value): value is MemoryNamespace => isMemoryNamespace(value));
-}
-
-function metadataCandidates(
+/** Relevance-filtered metadata candidates with the bounded budget reasons. */
+function selectMetadataCandidates(
   db: SqliteConnection,
+  relevance: RelevanceContext,
   reasons: string[],
-): { total: number; rows: DocumentRow[] } {
+): { namespaces: MemoryNamespace[]; relevantRows: DocumentRow[]; total: number } {
   const total = countRows(db, 'memory_documents');
+  const namespaces = authorizedNamespaces(db);
   const rows = queryDocumentRows(db, {
-    namespaces: authorizedNamespaces(db),
+    namespaces,
     disclosures: ['project', 'shared'],
     limit: bootstrapMemoryCandidateRowLimit,
   });
+  const relevantRows = filterByRelevance(rows, relevance);
+  if (relevantRows.length < rows.length) {
+    reasons.push(
+      `Memory relevance filtered: ${rows.length - relevantRows.length} of ${rows.length} candidates excluded by context`,
+    );
+  }
   if (total > bootstrapMemoryCandidateRowLimit) {
     reasons.push(
       `Memory metadata budget-exhausted: ${total} documents, ${bootstrapMemoryCandidateRowLimit} row budget`,
@@ -136,10 +97,53 @@ function metadataCandidates(
       `Memory metadata truncated: ${total} discovered, ${bootstrapMetadataLimit} returned`,
     );
   }
-  return { total, rows };
+  return { namespaces, relevantRows, total };
 }
 
-function readManagedMemory(root: string, reasons: string[]): BootstrapMemoryRead {
+/** Whole-store DB↔body consistency, shared with `memory check`/`memory status`. Drift
+ * fails closed; an exhausted budget recommends nothing (candidates may be unexamined). */
+function applyBodyConsistency(
+  db: SqliteConnection,
+  root: string,
+  core: BootstrapCoreProjection,
+  relevantRows: DocumentRow[],
+): { metadata: BootstrapMetadata[]; consistency: ReturnType<typeof storageBodyConsistency> } {
+  const consistency = storageBodyConsistency(db, root);
+  const inconsistent = new Set(consistency.inconsistentMemoryIds);
+  const metadata = consistency.complete
+    ? relevantRows
+        .filter((row) => !inconsistent.has(row.memory_id))
+        .slice(0, bootstrapMetadataLimit)
+        .map(metadataFromRow)
+    : [];
+  if (!consistency.complete) {
+    // Unexamined documents are never recommended: Core identity/references drop entirely.
+    core.identities = [];
+    core.references = [];
+  } else if (inconsistent.size > 0) {
+    // Drifted documents lose Core identity/reference so recommendations never resurrect them.
+    const inconsistentReferences = new Set(
+      consistency.inconsistentMemoryIds.flatMap((memoryId) => {
+        const row = readDocumentRow(db, memoryId);
+        return row ? [documentReference(row.body_path)] : [];
+      }),
+    );
+    core.identities = (core.identities ?? []).filter(
+      (identity) => !inconsistentReferences.has(identity.reference),
+    );
+    core.references = core.references.filter((reference) => !inconsistentReferences.has(reference));
+  }
+  return { metadata, consistency };
+}
+
+/** Schema 2 bootstrap Memory read (WP2/WP3 boundary): bounded SQL candidates plus the
+ * derived Core projection with carried identity. Legacy frontmatter is never scanned;
+ * old layouts fail closed; every post-open failure is classified, never escaped. */
+function readManagedMemory(
+  root: string,
+  reasons: string[],
+  relevance: RelevanceContext,
+): BootstrapMemoryRead {
   let db: SqliteConnection;
   try {
     db = openStorageDb(root, { readOnly: true });
@@ -166,20 +170,18 @@ function readManagedMemory(root: string, reasons: string[]): BootstrapMemoryRead
       reasons.push('Memory invalid: SQLite integrity_check failed');
       return emptyRead('invalid');
     }
-    const { total, rows } = metadataCandidates(db, reasons);
+    const { namespaces, relevantRows, total } = selectMetadataCandidates(db, relevance, reasons);
     const core = coreProjection(db);
-    // A managed layout is not automatically healthy: the whole-store DB↔body
-    // consistency check is shared with `memory check`/`memory status`. Drift
-    // fails closed; an exhausted budget stays inconclusive and recommends
-    // nothing, because updated_at-ranked candidates are not guaranteed examined.
-    const consistency = storageBodyConsistency(db, root);
-    const inconsistent = new Set(consistency.inconsistentMemoryIds);
-    const metadata = consistency.complete
-      ? rows
-          .filter((row) => !inconsistent.has(row.memory_id))
-          .slice(0, bootstrapMetadataLimit)
-          .map(metadataFromRow)
-      : [];
+    const coreIdentityRead = coreIdentities(db, namespaces, relevance, reasons);
+    core.identities = coreIdentityRead.identities;
+    // Only authorized, relevance-passing references (plus profile) surface; nothing leaks.
+    const identityReferences = new Set(
+      coreIdentityRead.identities.map((identity) => identity.reference),
+    );
+    core.references = core.references.filter(
+      (reference) => reference === 'memory:profile' || identityReferences.has(reference),
+    );
+    const { metadata, consistency } = applyBodyConsistency(db, root, core, relevantRows);
     const read = { metadata, core, maintenance: null, discoveredMetadata: total };
     if (consistency.issues.length > 0) {
       reasons.push(
@@ -200,6 +202,10 @@ function readManagedMemory(root: string, reasons: string[]): BootstrapMemoryRead
       return { state: 'inconclusive', ...read };
     }
     return { state: 'valid', ...read };
+  } catch (error) {
+    const failure = classifyManagedReadFailure(error);
+    reasons.push(failure.reason);
+    return emptyRead(failure.state);
   } finally {
     db.close();
   }
@@ -209,12 +215,11 @@ export function readBootstrapMemory(
   runtime: Runtime,
   snapshot: ProjectSnapshot,
   reasons: string[],
+  relevance: RelevanceContext = {},
 ): BootstrapMemoryRead {
-  // Binding gate before any read: the snapshot path alone never authorizes
-  // opening a project entity. Only a bound central project (or the independent
-  // global personal root) may expose readable Memory facts; an unbound or
-  // conflicting checkout `.agent-docs` is classified shallowly but never opened,
-  // even when it happens to hold a managed schema 2 layout.
+  // Binding gate before any read: the snapshot path alone never authorizes opening a
+  // project entity. Only a bound central project (or the independent global personal root)
+  // exposes readable Memory facts; unbound/conflicting checkouts are classified, never opened.
   const context = resolveProjectMemoryContext(runtime, snapshot.root);
   const readable =
     context.rootKind === 'global-personal' ||
@@ -228,7 +233,7 @@ export function readBootstrapMemory(
       );
       return emptyRead('invalid');
     }
-    return readManagedMemory(memoryRoot, reasons);
+    return readManagedMemory(memoryRoot, reasons, relevance);
   }
   if (layout === 'legacy') {
     reasons.push(

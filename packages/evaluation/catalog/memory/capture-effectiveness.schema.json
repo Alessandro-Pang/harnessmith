@@ -142,7 +142,7 @@
       "properties": {
         "probeId": { "type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 128 },
         "arm": { "enum": ["current", "baseline"] },
-        "stage": { "enum": ["discovery", "pipeline", "eligibility", "shared"] },
+        "stage": { "enum": ["discovery", "pipeline", "eligibility", "shared", "activation"] },
         "polarity": { "enum": ["positive", "negative"] },
         "expectedCandidate": { "type": "boolean" },
         "candidateMatched": { "type": "boolean" },

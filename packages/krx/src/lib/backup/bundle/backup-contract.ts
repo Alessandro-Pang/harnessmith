@@ -83,11 +83,20 @@ export interface DeletionControlEntry {
   deletedAt: string;
 }
 
+/** Non-body profile tombstone keyed by the stable dimension key (no value). */
+export interface ProfileDeletionControlEntry {
+  key: string;
+  parentContentDigest?: string;
+  contentDigest: string;
+  deletedAt: string;
+}
+
 export interface DeletionControlsFile {
   format: 'kyrbis-deletion-controls';
   schemaVersion: 2;
   kind: 'deletion-controls';
   controls: DeletionControlEntry[];
+  profileControls?: ProfileDeletionControlEntry[];
   controlDigest: string;
 }
 
@@ -95,6 +104,7 @@ export {
   backupBundleDigest,
   backupSourceDigest,
   canonicalDeletionControls,
+  canonicalProfileDeletionControls,
   deletionControlDigest,
   deletionControlsPath,
   profileResourcePath,

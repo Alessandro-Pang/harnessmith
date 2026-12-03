@@ -14,10 +14,26 @@
       "maxItems": 10000,
       "items": { "$ref": "#/$defs/control" }
     },
+    "profileControls": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": { "$ref": "#/$defs/profileControl" }
+    },
     "controlDigest": { "$ref": "#/$defs/digest" }
   },
   "$defs": {
     "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
+    "profileControl": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "contentDigest", "deletedAt"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$", "maxLength": 200 },
+        "parentContentDigest": { "$ref": "#/$defs/digest" },
+        "contentDigest": { "$ref": "#/$defs/digest" },
+        "deletedAt": { "type": "string", "format": "date-time" }
+      }
+    },
     "control": {
       "type": "object",
       "additionalProperties": false,

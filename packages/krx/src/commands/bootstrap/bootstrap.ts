@@ -83,7 +83,14 @@ export function bootstrapProject(
 export function bootstrapProject(
   runtime: Runtime,
   project: string,
-  { detail = 'brief', json = false, query = [], intent, continueFrom }: BootstrapOptions = {},
+  {
+    detail = 'brief',
+    json = false,
+    query = [],
+    intent,
+    continueFrom,
+    relevance,
+  }: BootstrapOptions = {},
   io: Io = console,
 ): BootstrapReport {
   assertNoHighConfidenceSecret([project], 'Bootstrap request');
@@ -98,7 +105,7 @@ export function bootstrapProject(
     memorySnapshot: projectMemorySnapshot,
   });
   const reasons: string[] = [];
-  const memory = readBootstrapMemory(runtime, snapshotResult.snapshot, reasons);
+  const memory = readBootstrapMemory(runtime, snapshotResult.snapshot, reasons, relevance);
   const ledgerLimit =
     detail === 'brief' ? bootstrapBriefTaskLedgerLimit : bootstrapFullTaskLedgerLimit;
   const tasks = readBootstrapTasks(runtime, snapshotResult.snapshot, reasons, ledgerLimit);

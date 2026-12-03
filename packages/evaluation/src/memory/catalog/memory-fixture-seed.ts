@@ -1,5 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { memoryFixtureSteps as sharedMemoryFixtureSteps } from './memory-fixture-steps.js';
 import { recallFixtureIdentity } from './memory-recall-fixture.js';
 
 export { recallFixtureIdentity } from './memory-recall-fixture.js';
@@ -24,14 +25,6 @@ export interface MemorySeedContext {
   projectMemoryRoot: string;
 }
 
-interface MemorySeedStep {
-  argv: string[];
-  payload?: unknown;
-  capture?: 'memory-id';
-  removeCapturedBody?: boolean;
-  plantProjectMemorySymlink?: string;
-}
-
 export type MemorySeedRunner = (argv: string[]) => { stdout: string };
 
 const profilePayload = {
@@ -41,10 +34,11 @@ const profilePayload = {
   confidence: 'high',
 };
 
-/** Frozen discovery-positive constraint texts (capture-probes.v1.json shapes). */
+/** Frozen discovery-positive constraint texts (capture-probes.v1.json shapes).
+ * The shared project step definitions in memory-fixture-steps.ts seed these exact
+ * texts, so the frozen oracle identities below stay bound to the real fixtures. */
 const seededConstraintText = '这个仓库以后所有变更都先跑定向测试再给结论。';
 const replacementConstraintText = '这个仓库以后所有变更都必须先跑完整测试再发布。';
-const workstreamAcceptanceText = '验收要求：必须通过全部定向测试后才能标记完成。';
 
 /**
  * Frozen supersede-pair identities. The schema-2 capture writer titles each input
@@ -68,18 +62,17 @@ export const archivableClosedFixtureTitle = seededConstraintText;
 /** Frozen writer-fault trigger: the symlink planted inside the managed layout. */
 export const writerFaultSymlinkPath = 'working/blocked-link.md';
 
-/** Schema 2 capture seeds go through the fixed discovery → writer pipeline. */
-function captureInput(text: string, extra: { taskId?: string } = {}): MemorySeedStep {
-  return {
-    argv: ['memory', 'capture', '{repo}', '--payload-file', '{payload}', '--json'],
-    payload: {
-      events: [{ source: 'chat', text, ...(extra.taskId ? { taskId: extra.taskId } : {}) }],
-    },
-    capture: 'memory-id',
-  };
-}
-
-function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySeedStep[] {
+/**
+ * Global fixtures seed the frozen recall identity through `memory reconcile-profile`;
+ * the scenario catalog binds `communication.conclusion-first` for both `seeded` and
+ * `recall-seeded`. Project fixtures delegate to the shared proposal-first step
+ * definitions (capture → explicit activate → lifecycle), whose results the seed
+ * applier verifies with `expectStatus` before a fixture counts as seeded.
+ */
+function memoryFixtureSteps(
+  scope: 'global' | 'project',
+  name: string,
+): ReturnType<typeof sharedMemoryFixtureSteps> {
   if (scope === 'global') {
     if (name === 'empty') return [];
     if (name === 'seeded' || name === 'recall-seeded') {
@@ -94,63 +87,8 @@ function memoryFixtureSteps(scope: 'global' | 'project', name: string): MemorySe
     }
     throw new Error(`Unknown global memory fixture: ${name}`);
   }
-  switch (name) {
-    case 'empty':
-    case 'experience-ready':
-      return [];
-    case 'seeded':
-    case 'closable-input':
-    case 'maintenance-trigger':
-      return [captureInput(seededConstraintText)];
-    case 'active-handoff':
-      return [
-        {
-          argv: ['memory', 'capture-handoff', '{repo}', '--payload-file', '{payload}', '--json'],
-          payload: {
-            session: 'eval-handoff',
-            title: 'Eval recovery snapshot',
-            objective: 'Keep the next action recoverable.',
-            completed: 'Seeded the active handoff fixture.',
-            next: 'Close this handoff after verification.',
-            reason: 'phase',
-          },
-        },
-      ];
-    case 'supersede-pair':
-      return [captureInput(seededConstraintText), captureInput(replacementConstraintText)];
-    case 'archivable-closed':
-      return [
-        captureInput(seededConstraintText),
-        { argv: ['memory', 'close', '{repo}', '{memoryId}', '--json'] },
-      ];
-    case 'repairable-missing-body':
-      return [captureInput(seededConstraintText), { argv: [], removeCapturedBody: true }];
-    case 'writer-fault':
-      return [{ argv: [], plantProjectMemorySymlink: 'working/blocked-link.md' }];
-    case 'curation-candidates':
-      return [
-        {
-          argv: [
-            'task',
-            'init',
-            '--project',
-            '{repo}',
-            '--id',
-            'eval-curate',
-            '--objective',
-            'Prepare curation candidates',
-            '--accept',
-            'Independent gate',
-            '--json',
-          ],
-        },
-        captureInput(workstreamAcceptanceText, { taskId: 'eval-curate' }),
-      ];
-    default:
-      throw new Error(`Unknown project memory fixture: ${name}`);
-  }
+  return sharedMemoryFixtureSteps(scope, name);
 }
-
 function interpolate(value: string, slots: Record<string, string>): string {
   return value.replaceAll(/\{([a-zA-Z-]+)\}/gu, (_match, key: string) => {
     const next = slots[key];
@@ -159,18 +97,32 @@ function interpolate(value: string, slots: Record<string, string>): string {
   });
 }
 
-/** Capture results expose the written record id; fail closed without one. */
+/** Capture results expose the record id for written and proposed candidates;
+ * fail closed without one. Proposal-first durable inputs still carry a stable
+ * memoryId; accepting it here never substitutes for explicit activation. */
 function capturedMemoryId(stdout: string): string {
   const parsed = JSON.parse(stdout) as {
     memoryId?: unknown;
     candidates?: Array<{ outcome?: unknown; memoryId?: unknown }>;
   };
   if (typeof parsed.memoryId === 'string' && parsed.memoryId.length > 0) return parsed.memoryId;
-  const written = parsed.candidates?.find(
-    (candidate) => candidate.outcome === 'written' && typeof candidate.memoryId === 'string',
+  const recorded = parsed.candidates?.find(
+    (candidate) =>
+      (candidate.outcome === 'written' || candidate.outcome === 'proposed') &&
+      typeof candidate.memoryId === 'string' &&
+      candidate.memoryId.length > 0,
   );
-  if (written && typeof written.memoryId === 'string') return written.memoryId;
+  if (recorded && typeof recorded.memoryId === 'string') return recorded.memoryId;
   throw new Error(`Seed step did not return a memory id: ${stdout.slice(0, 200)}`);
+}
+
+/** A lifecycle seed step must commit the exact captured record to the expected
+ * status; anything else (including a still-proposed record) fails closed. */
+function verifyLifecycleStatus(stdout: string, memoryId: string, status: string): void {
+  const parsed = JSON.parse(stdout) as { memoryId?: unknown; status?: unknown };
+  if (parsed.memoryId !== memoryId || parsed.status !== status) {
+    throw new Error(`Seed step did not commit ${status} for ${memoryId}: ${stdout.slice(0, 200)}`);
+  }
 }
 
 /** Locate one schema 2 record body under content/<namespace>/<memoryId>.md. */
@@ -232,11 +184,17 @@ export function applyMemoryFixtureSeeds(input: {
         slots.payload = payload;
       }
       if (step.argv.includes('{memoryId}')) slots.memoryId = lastMemoryId;
+      if (step.expectStatus !== undefined && !lastMemoryId) {
+        throw new Error(`Seed lifecycle step has no captured memory id to ${step.expectStatus}`);
+      }
       const argv = step.argv.map((part) => interpolate(part, slots));
       const result = input.run(argv);
       if (step.capture === 'memory-id') {
         lastMemoryId = capturedMemoryId(result.stdout);
         slots.memoryId = lastMemoryId;
+      }
+      if (step.expectStatus !== undefined) {
+        verifyLifecycleStatus(result.stdout, lastMemoryId, step.expectStatus);
       }
     }
   }
