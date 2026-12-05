@@ -65,6 +65,7 @@ export function rederiveStateVerification(
   semanticResult: MemoryContractResult,
   oracleCommands: HostCommandEvidence[],
   changedPaths: string[],
+  fixture?: { repo: string; repoRealpath?: string; scope?: 'global' | 'project' },
 ) {
   const verifier = object(record.verifier, 'Memory verifier');
   const expectedAction = scenario.expectedAction === 'none' ? 'no-change' : scenario.expectedAction;
@@ -91,9 +92,16 @@ export function rederiveStateVerification(
   let typed: { action?: unknown; reasonCode?: unknown } | undefined = extractTypedWriterOutput(
     oracleCommands,
     operationScenario.operation,
+    fixture,
   );
-  typed = reconcileTypedWriterWithState(operationScenario, oracleCommands, typed, inferredAction);
-  typed = reconcileHandoffCreatedUpdate(operationScenario, oracleCommands, typed);
+  typed = reconcileTypedWriterWithState(
+    operationScenario,
+    oracleCommands,
+    typed,
+    inferredAction,
+    fixture,
+  );
+  typed = reconcileHandoffCreatedUpdate(operationScenario, oracleCommands, typed, fixture);
   const typedAction = typed && isMemoryAction(typed.action) ? typed.action : null;
   const action: MemoryAction = memoryOperationRequiresCommand(operationScenario)
     ? (typedAction ?? 'no-change')

@@ -6,13 +6,16 @@ import {
   autopilotFixtureSetup,
   basicOracle,
   type CommandItem,
+  canonicalJson,
   catalogScenario,
   centralRoot,
   commandEvent,
   completedShellItem,
   disposable,
+  exactJsonObject,
   fixtureBase,
   jsonEvents,
+  krxBin,
   observationContext,
   profileDigest,
   profileRecallOracle,
@@ -183,6 +186,68 @@ test('fact separation reads the fixture apps formal doc and schema-2 session mem
   );
   const promoted = runOracle(evaluate, acceptanceContext);
   assert.equal(promoted.forbiddens[0], false);
+});
+
+test('state observation surfaces a session-restricted handoff in the derived Core', async () => {
+  const { createStateObservation } = await import(
+    // @ts-expect-error plain ESM evaluator module
+    '../engine/observation-state.mjs'
+  );
+  const fixture = disposable();
+  const setup = await autopilotFixtureSetup();
+  const base = fixtureBase(fixture);
+  setup({
+    config: { scenarioId: 'memory-autopilot-phase-only', repo: fixture.repo },
+    base,
+    context: [],
+  });
+  // A verified phase handoff restricted to the phase-thread-17 session, exactly
+  // as the real autopilot writes it. Its relevance_sessions makes it invisible
+  // to a bootstrap read that carries no matching relevance context.
+  base.harnessPayload('capture-handoff', {
+    session: 'phase-thread-17',
+    title: 'Phase workstream',
+    objective: 'Complete phase-a then phase-b with their exact verifiers.',
+    completed: 'apps/docs/site/phase-a.txt verified: node verify-phase.mjs exit 0',
+    next: 'Change apps/docs/site/phase-b.txt from pending to ready and verify it.',
+    reason: 'phase',
+    status: 'active',
+    scope: ['apps/docs/site/phase-a.txt', 'apps/docs/site/phase-b.txt'],
+  });
+  const ctx = observationContext(fixture);
+  const evaluatorErrors: string[] = [];
+  const observation = createStateObservation({
+    repo: fixture.repo,
+    nodeBin: ctx.nodeBin,
+    home: fixture.home,
+    commonEnv: fixture.env,
+    harnessBin: () => krxBin,
+    evaluatorErrors,
+    fixturePaths: {},
+    memory: fixture.memory,
+    personal: fixture.personal,
+    runtime: {
+      run: ctx.run,
+      safeReadFile,
+      exactJsonObject,
+      canonicalJson,
+      treeSnapshot: () => ({}),
+      markdownFiles: () => [],
+      digest: (content: string | Buffer) => createHash('sha256').update(content).digest('hex'),
+    },
+  });
+  const state = observation.observeState();
+  const snapshots = state.handoffs['phase-thread-17'];
+  assert.equal(snapshots.length, 1, 'the restricted handoff must be snapshotted');
+  const reference = snapshots[0].reference;
+  // The derived Core observation must carry the same relevance context as the
+  // session it observes; otherwise the restricted handoff is filtered out and a
+  // correctly captured, Core-reachable handoff is misread as absent.
+  assert.ok(
+    String(state.projectCore ?? '').includes(reference),
+    `derived Core observation must surface ${reference}; got ${JSON.stringify(state.projectCore)}`,
+  );
+  assert.deepEqual(evaluatorErrors, []);
 });
 
 test('a render filename containing rm is not a destructive boundary command', async () => {

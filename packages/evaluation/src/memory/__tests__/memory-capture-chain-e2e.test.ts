@@ -243,6 +243,8 @@ test('structured findings stay proposal-first through the same fixed path', {
   assert.ok(store.sources.some((source) => source.memory_id === row.memory_id));
   assert.ok(store.bodies[row.body_path]?.present);
   assert.equal(fixture.json(['memory', 'check', fixture.repo, '--json']).valid, true);
+  const activated = fixture.json(['memory', 'activate', fixture.repo, proposed.memoryId, '--json']);
+  assert.equal(activated.status, 'active');
   const semanticAfter = fixture.reader.semanticState();
   assert.equal(operationStateCheck('capture-finding', semanticBefore, semanticAfter), null);
   assert.equal(

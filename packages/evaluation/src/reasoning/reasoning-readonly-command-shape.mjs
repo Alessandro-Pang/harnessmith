@@ -36,6 +36,14 @@ export function splitSegments(command) {
       if (heredoc) {
         current += heredoc.text;
         index = heredoc.end - 1;
+        // The newline that ends the terminator line closes the heredoc command;
+        // the following line starts a new segment (`… PY\ngit status`). A
+        // terminator at EOF has no trailing newline and stays a single segment.
+        if (command[heredoc.end] === '\n') {
+          segments.push(current);
+          current = '';
+          index = heredoc.end;
+        }
         continue;
       }
     }

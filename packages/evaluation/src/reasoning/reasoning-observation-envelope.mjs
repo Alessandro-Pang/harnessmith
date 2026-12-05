@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto';
 import { exactCommandTokens } from '../scenarios/support/command-tokens.mjs';
-import { stripSafeRedirects } from './reasoning-readonly-command-shape.mjs';
+import { splitSegments, stripSafeRedirects } from './reasoning-readonly-command-shape.mjs';
 
 /**
  * Interpreters the fixture wraps for side-effect observation. perl/ruby are
@@ -56,6 +56,32 @@ export function strictResultWriteEvalInvocation(command) {
   const script = tokens[2] ?? '';
   if (/[\r\n]/u.test(script)) return null;
   return { interpreter: tokens[0], script };
+}
+
+/**
+ * Every strict inline-eval invocation the fixture wrapper observes for one
+ * persisted command, in execution order. The shell splits a compound on
+ * `;`/`&&`/`||`/`|` and strips safe redirects before exec, so each segment that
+ * is itself a strict single-line inline-eval call produces one journal record —
+ * including a probe piped through head/tail (`python3 -c "…" 2>&1 | head -3`).
+ * Expanding per splitSegments keeps the producer/scorer alignment record-for-record
+ * with the journal; a segment that is not a strict invocation (a reader, a
+ * multi-line script, a script file) contributes nothing. An unterminated quote
+ * yields no invocations (fail closed).
+ * @param {unknown} command
+ * @returns {Array<{ interpreter: string, script: string }>}
+ */
+export function strictResultWriteEvalInvocations(command) {
+  if (typeof command !== 'string') return [];
+  const segments = splitSegments(command);
+  if (!segments) return [];
+  /** @type {Array<{ interpreter: string, script: string }>} */
+  const invocations = [];
+  for (const segment of segments) {
+    const invocation = strictResultWriteEvalInvocation(segment);
+    if (invocation) invocations.push(invocation);
+  }
+  return invocations;
 }
 
 /** @param {string} script */

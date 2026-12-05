@@ -2,7 +2,7 @@
 title: Diagnosis and Bugfix Playbook
 type: harness-playbook
 status: active
-updated: 2026-09-04
+updated: 2026-12-04
 owner: diagnose
 ---
 
@@ -21,6 +21,7 @@ owner: diagnose
 3. 区分根因、触发条件和放大因素。日志时间相关不等于因果关系。
 4. 列出至少两个仍然可能的解释，优先寻找能推翻当前首选解释的证据；用单变量实验或最小测试证伪假设。
 5. 浏览器问题检查 DOM、Console、Network、路由和状态；受限环境中的“看不到/连不上”标 `inconclusive`，必要时在获批后用相同只读探测复核。
+6. 额外读取的文件必须与当前症状或假设直接相关，并能提供区分证据；不要仅因文件名含 architecture/memory 或内容看似通用就读取。无关读取本身就是偏离任务。
 
 ## 修复
 

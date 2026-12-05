@@ -33,3 +33,32 @@ test('declared evaluator-inconclusive cases do not require a nonexistent evidenc
     result,
   );
 });
+
+test('suite-owned unsupported results with zero host attempts rebind unchanged', () => {
+  const entry: EvaluationCase = {
+    id: 'behavior:memory-autopilot-unprompted',
+    family: 'behavior',
+    sourceId: 'memory-autopilot-unprompted',
+    implemented: true,
+    requirements: ['behavior:memory-autopilot-unprompted'],
+  };
+  const result: HostEvalScenarioResult = {
+    scenarioId: entry.id,
+    outcome: 'evaluator-inconclusive',
+    termination: 'semantic-review-required',
+    attempts: 0,
+    transportFailures: 0,
+  };
+
+  assert.deepEqual(
+    bindCaseEvidence(
+      temporaryDirectory(),
+      entry,
+      result,
+      'a'.repeat(64),
+      'fixture-model',
+      'opencode',
+    ),
+    result,
+  );
+});

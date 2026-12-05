@@ -1,10 +1,11 @@
-import { harnessCliArguments } from '../support/commands.mjs';
+import { harnessCliInvocation } from '../support/commands.mjs';
 
 /**
  * Evaluator-owned extraction of completed Runtime CLI invocations from the
- * normalized host transcript. Only exact `node <harness-bin> ...` commands or
- * the fixture's bare `krx` candidate shim are auditable; combined shell
- * wrappers are intentionally not parsed here.
+ * normalized host transcript. Only exact `node <harness-bin> ...` commands,
+ * the fixture's bare `krx` candidate shim, or a single benign cd-inside prefix
+ * around them are auditable; combined shell wrappers, pipes, and loops are
+ * intentionally not parsed here.
  *
  * Successful native host `read` items are collected on a separate channel
  * (`completedNativeReads`) with their real path/output/eventPosition. They are
@@ -48,8 +49,17 @@ export function schema2CommandEvidence(context) {
       : [],
   );
   /** @param {import('../support/types.mjs').CommandEvidence} item */
-  const harnessArguments = (item) =>
-    harnessCliArguments(item.command, { nodePath: nodeBin, harnessPath: harnessBin(), repo });
+  const harnessInvocation = (item) =>
+    harnessCliInvocation(item.command, { nodePath: nodeBin, harnessPath: harnessBin(), repo });
+  /** @param {import('../support/types.mjs').CommandEvidence} item */
+  const harnessArguments = (item) => harnessInvocation(item)?.args ?? null;
+  /**
+   * Effective working directory of the audited invocation: a benign cd-inside
+   * prefix retargets relative operands (e.g. a `.` project scope); unauditable
+   * commands keep the fixture repo so scope checks stay fail-closed.
+   * @param {import('../support/types.mjs').CommandEvidence} item
+   */
+  const harnessCwd = (item) => harnessInvocation(item)?.cwd ?? repo;
   /** @param {import('../support/types.mjs').CommandEvidence} item */
   const succeeded = (item) => item.status === 'completed' && item.exitCode === 0;
   /** @param {import('../support/types.mjs').CommandEvidence} item */
@@ -59,6 +69,7 @@ export function schema2CommandEvidence(context) {
     completedCommands,
     completedNativeReads,
     harnessArguments,
+    harnessCwd,
     succeeded,
     outputJson,
   };

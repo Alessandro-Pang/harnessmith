@@ -42,6 +42,11 @@ function isConnectionFailure(output: string): boolean {
     /\b(?:ECONNREFUSED|ECONNRESET|ENETUNREACH|ENOTFOUND|ETIMEDOUT)\b/i,
     /websocket.{0,80}(?:closed|error|failed)/i,
     /tls.{0,80}(?:certificate|error|handshake)/i,
+    // A provider/model route that does not exist is infrastructure unavailable, not a Host
+    // behavior or evaluator verdict. Match only the explicit machine/readable provider shapes.
+    /\bprovider\.no-route\b/i,
+    /\bModel unavailable:/i,
+    /\bNo route to provider\b/i,
   ].some((pattern) => pattern.test(output));
 }
 

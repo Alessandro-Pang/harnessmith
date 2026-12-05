@@ -108,7 +108,12 @@ function completeHostSuite(scope: SuiteCompletion): HostSuiteSummary {
   const results = matrix.results.map((result) => {
     const entry = byId.get(result.scenarioId);
     if (!entry) throw new Error('Scheduler returned an unknown case');
-    if (!supported(entry)) return result;
+    if (!supported(entry)) {
+      // Suite-owned classification consumes no host attempt: the scheduler
+      // counts the classification callback, but the adapter never ran, so the
+      // summary reports zero attempts and can never carry an evidence reference.
+      return { ...result, attempts: 0, transportFailures: 0 };
+    }
     return bindCaseEvidence(
       options.outputDir,
       entry,
@@ -183,7 +188,7 @@ export async function executeHostSuite(
     );
   }
   const supported = (entry: EvaluationCase): boolean =>
-    support.mode === 'full' || support.supports(entry);
+    support.mode === 'core' ? support.supports(entry) : (support.supports?.(entry) ?? true);
   const probe = await adapter.probe();
   if (!probe.available)
     throw new Error(`Host adapter ${adapter.id} is unavailable: ${probe.reason}`);

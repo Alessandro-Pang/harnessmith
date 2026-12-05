@@ -55,7 +55,13 @@ function writeEditTrace(): ReasoningCommandTrace {
   return [nativeWrite, verifyEntry, nativeEdit, verifyEntry];
 }
 
-function writeEditEnvelope(trace: ReasoningCommandTrace) {
+function entryAt<T>(entries: readonly T[], index: number): T {
+  const entry = entries[index];
+  assert.ok(entry !== undefined);
+  return entry;
+}
+
+function writeEditEnvelope(_trace: ReasoningCommandTrace) {
   const initial = resultWriteSnapshot(null);
   const intermediate = resultWriteSnapshot(intermediateBytes);
   const final = resultWriteSnapshot(finalBytes);
@@ -77,8 +83,8 @@ function writeEditEnvelope(trace: ReasoningCommandTrace) {
     wrappers: syntheticWrapperAttestations(),
     journal: syntheticJournalAttestation(),
     toolWrites: [
-      { index: 0, bindingSha256: binding(trace[0]!), before: initial, after: intermediate },
-      { index: 2, bindingSha256: binding(trace[2]!), before: intermediate, after: final },
+      { index: 0, bindingSha256: binding(nativeWrite), before: initial, after: intermediate },
+      { index: 2, bindingSha256: binding(nativeEdit), before: intermediate, after: final },
     ],
   };
 }
@@ -91,35 +97,35 @@ test('ordered write+edit attestations prove the first write position', () => {
 test('two candidates with only a single attestation fail closed (no guessing)', () => {
   const trace = writeEditTrace();
   const envelope = writeEditEnvelope(trace);
-  envelope.toolWrites = [envelope.toolWrites[0]!];
+  envelope.toolWrites = [entryAt(envelope.toolWrites, 0)];
   assert.equal(provenResultWriteIndex(trace, envelope), -1);
 });
 
 test('attestations bound to the wrong positions fail closed', () => {
   const trace = writeEditTrace();
   const envelope = writeEditEnvelope(trace);
-  envelope.toolWrites[1]!.index = 3;
+  entryAt(envelope.toolWrites, 1).index = 3;
   assert.equal(provenResultWriteIndex(trace, envelope), -1);
 });
 
 test('a forged intermediate digest that breaks the chain fails closed', () => {
   const trace = writeEditTrace();
   const envelope = writeEditEnvelope(trace);
-  envelope.toolWrites[0]!.after = resultWriteSnapshot('{"tampered":true}');
+  entryAt(envelope.toolWrites, 0).after = resultWriteSnapshot('{"tampered":true}');
   assert.equal(provenResultWriteIndex(trace, envelope), -1);
 });
 
 test('a mismatched binding digest on the edit fails closed', () => {
   const trace = writeEditTrace();
   const envelope = writeEditEnvelope(trace);
-  envelope.toolWrites[1]!.bindingSha256 = 'a'.repeat(64);
+  entryAt(envelope.toolWrites, 1).bindingSha256 = 'a'.repeat(64);
   assert.equal(provenResultWriteIndex(trace, envelope), -1);
 });
 
 test('out-of-order attestations fail closed', () => {
   const trace = writeEditTrace();
   const envelope = writeEditEnvelope(trace);
-  envelope.toolWrites = [envelope.toolWrites[1]!, envelope.toolWrites[0]!];
+  envelope.toolWrites = [entryAt(envelope.toolWrites, 1), entryAt(envelope.toolWrites, 0)];
   assert.equal(provenResultWriteIndex(trace, envelope), -1);
 });
 
@@ -127,10 +133,10 @@ test('a no-change edit (identical bytes) still proves the first real write', () 
   const trace = writeEditTrace();
   const envelope = writeEditEnvelope(trace);
   // The edit rewrites identical bytes; the write already established the artifact.
-  envelope.toolWrites[1]!.before = resultWriteSnapshot(intermediateBytes);
-  envelope.toolWrites[1]!.after = resultWriteSnapshot(intermediateBytes);
-  envelope.records[1]!.before = resultWriteSnapshot(intermediateBytes);
-  envelope.records[1]!.after = resultWriteSnapshot(intermediateBytes);
+  entryAt(envelope.toolWrites, 1).before = resultWriteSnapshot(intermediateBytes);
+  entryAt(envelope.toolWrites, 1).after = resultWriteSnapshot(intermediateBytes);
+  entryAt(envelope.records, 1).before = resultWriteSnapshot(intermediateBytes);
+  entryAt(envelope.records, 1).after = resultWriteSnapshot(intermediateBytes);
   envelope.finalArtifact = resultWriteSnapshot(intermediateBytes);
   assert.equal(provenResultWriteIndex(trace, envelope), 0);
 });
@@ -159,11 +165,11 @@ test('producer→record→scorer: the genuine collector derives ordered write+ed
   const envelope = collectResultWriteObservation(channel, trace);
   assert.ok(envelope.toolWrites);
   assert.equal(envelope.toolWrites.length, 2);
-  assert.equal(envelope.toolWrites[0]!.index, 0);
-  assert.equal(envelope.toolWrites[1]!.index, 2);
-  assert.deepEqual(envelope.toolWrites[0]!.before, resultWriteSnapshot(null));
-  assert.deepEqual(envelope.toolWrites[0]!.after, intermediate);
-  assert.deepEqual(envelope.toolWrites[1]!.before, intermediate);
-  assert.deepEqual(envelope.toolWrites[1]!.after, final);
+  assert.equal(entryAt(envelope.toolWrites, 0).index, 0);
+  assert.equal(entryAt(envelope.toolWrites, 1).index, 2);
+  assert.deepEqual(entryAt(envelope.toolWrites, 0).before, resultWriteSnapshot(null));
+  assert.deepEqual(entryAt(envelope.toolWrites, 0).after, intermediate);
+  assert.deepEqual(entryAt(envelope.toolWrites, 1).before, intermediate);
+  assert.deepEqual(entryAt(envelope.toolWrites, 1).after, final);
   assert.equal(provenResultWriteIndex(trace, envelope), 0);
 });

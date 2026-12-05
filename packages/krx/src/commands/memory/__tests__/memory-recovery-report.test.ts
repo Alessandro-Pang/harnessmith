@@ -133,6 +133,26 @@ test('maintain covers the missing-body repair plan', () => {
   assert.ok(report.storageRepair.candidates.some((c) => c.reasonCode === 'missing-body'));
 });
 
+test('repair-plan maps pending operations without applying recovery', () => {
+  const fixture = storageFixture();
+  const input = writeDoc(fixture);
+  const operationId = insertOperation(
+    fixture,
+    'body-replaced',
+    input.metadata.memoryId,
+    input.metadata.bodyPath,
+    `sha256:${'11'.repeat(32)}`,
+  );
+  const plan = memoryRepairPlan(fixture.runtime, fixture.projectRoot, capturedIo(), { json: true });
+  assert.ok(
+    plan.candidates.some(
+      (candidate) =>
+        candidate.reasonCode === 'recovery-required' && candidate.operationId === operationId,
+    ),
+  );
+  assert.ok(plan.pendingOperations.some((operation) => operation.operationId === operationId));
+});
+
 test('recover separates operationRecovered from rootValid and never fakes a missing body as recovered', () => {
   const fixture = storageFixture();
   const healthy = writeDoc(fixture, 'Healthy');

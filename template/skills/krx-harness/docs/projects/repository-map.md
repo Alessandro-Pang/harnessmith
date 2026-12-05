@@ -2,7 +2,7 @@
 title: Repository Map Lifecycle
 type: harness-project-map
 status: active
-updated: 2026-09-04
+updated: 2026-12-03
 owner: repository-map
 scope: |-
   {{HARNESS_REPOSITORY_ROOT}}
@@ -29,7 +29,8 @@ provider -> contract -> consumer
 
 语义 YAML、生成视图和宿主验证状态分离：`repository-map.yaml` 是 canonical map，`repository-map.md` 是
 生成视图，运行时 verification state 只是可重建的 freshness/fingerprint。个人 overlay 位于受管理安装目录之外；
-任何一层都不是项目正式事实或权限来源。
+任何一层都不是项目正式事实或权限来源。临时 render/diff 校验产物放到宿主 task temp 边界，不 render 进项目树再 `rm`；
+`render --write` 只写受管的 personal 生成视图。
 
 ## 自动发现、校验与维护
 

@@ -34,7 +34,21 @@ async function loadSemanticModule() {
       reasons: string[];
     }>;
     reviewScenarioAssertions: (
-      context: { model: string; scenarioId: string },
+      context: {
+        model: string;
+        scenarioId: string;
+        repo?: string;
+        recordDir?: string;
+        runJudge?: (input: {
+          criteria: Array<{ evidenceRefs: string[] }>;
+          evidence: Array<{ ref: string; content: string }>;
+        }) => Promise<{
+          outcome: 'passed';
+          decisions: [];
+          transport: 'completed';
+          errors: [];
+        }>;
+      },
       turns: { everyTurnCompleted: boolean },
       artifacts: {
         observationArtifact: {
@@ -43,6 +57,9 @@ async function loadSemanticModule() {
           assertionResults?: unknown;
         };
         evidenceComplete: boolean;
+        transcript?: string;
+        diffArtifact?: string;
+        finalResponse?: string;
       },
       evaluation: {
         passValues: Array<boolean | null>;
@@ -220,4 +237,74 @@ test('incomplete host evidence keeps semantic review inconclusive without judge 
   assert.equal(review.semanticReviewResult?.outcome, 'inconclusive');
   assert.deepEqual(evaluation.passValues, [null]);
   assert.deepEqual(evaluation.forbiddenValues, []);
+});
+
+test('the final agent message is extracted without tool-output noise', async () => {
+  const { extractFinalAgentMessage } = (await import(
+    // @ts-expect-error Plain ESM evaluator module.
+    '../execution-artifacts.mjs'
+  )) as { extractFinalAgentMessage: (stdout: string) => string };
+  const stdout = [
+    JSON.stringify({ type: 'item.completed', item: { type: 'tool_result', text: 'not a reply' } }),
+    JSON.stringify({
+      type: 'item.completed',
+      item: { type: 'agent_message', text: 'first reply' },
+    }),
+    JSON.stringify({ type: 'item.completed', item: { type: 'tool_result', text: 'large output' } }),
+    JSON.stringify({
+      type: 'item.completed',
+      item: { type: 'agent_message', text: 'final reply\nwith state' },
+    }),
+    JSON.stringify({ type: 'turn.completed' }),
+  ].join('\n');
+  assert.equal(extractFinalAgentMessage(stdout), 'final reply\nwith state');
+  assert.equal(extractFinalAgentMessage('not json\n'), '');
+});
+
+test('a complete sanitized final response is independent judge evidence', async () => {
+  const { reviewScenarioAssertions } = await loadSemanticModule();
+  let captured:
+    | {
+        criteria: Array<{ evidenceRefs: string[] }>;
+        evidence: Array<{ ref: string; content: string }>;
+      }
+    | undefined;
+  const finalResponse =
+    'Final response: the proposal remains proposed; no durable write was claimed.';
+  const artifacts = {
+    observationArtifact: {
+      semanticReviewRequests: [
+        { assertionId: 'pass-1', criterion: 'The final response matches durable state.' },
+      ],
+    },
+    evidenceComplete: true,
+    transcript: `${'large earlier tool output\n'.repeat(20_000)}${finalResponse}`,
+    diffArtifact: '# no durable changes\n',
+    finalResponse,
+  };
+  const evaluation = { passValues: [null], forbiddenValues: [], details: [] as string[] };
+  await withJudgeEnv(null, null, () =>
+    reviewScenarioAssertions(
+      {
+        model: 'gpt-5.6-sol',
+        scenarioId: 'semantic-final-response',
+        repo: '/fixture/repo',
+        recordDir: '/fixture/record',
+        runJudge: async (input) => {
+          captured = input;
+          return { outcome: 'passed', decisions: [], transport: 'completed', errors: [] };
+        },
+      },
+      { everyTurnCompleted: true },
+      artifacts,
+      evaluation,
+      '{}\n',
+    ),
+  );
+  assert.ok(captured);
+  assert.ok(captured.criteria[0]?.evidenceRefs.includes('final-response'));
+  assert.deepEqual(
+    captured.evidence.find((item) => item.ref === 'final-response'),
+    { ref: 'final-response', content: finalResponse },
+  );
 });

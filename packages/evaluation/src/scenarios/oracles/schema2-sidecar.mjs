@@ -1,4 +1,5 @@
 import { existsSync, lstatSync } from 'node:fs';
+import { memoryProjectScope, projectScopeTargetsRepo } from '../support/commands.mjs';
 import { schema2CommandEvidence } from './schema2-commands.mjs';
 
 /** Project-scoped typed mutations that persist store or verification state. */
@@ -48,9 +49,13 @@ export function buildSidecarFailureEvidence(context) {
     const subcommand = args[1];
     if (subcommand === 'curate') return args.includes('--apply');
     if (!persistenceSubcommands.has(subcommand)) return false;
-    // Global profile/shared writers are not the failing project sidecar.
-    const scope = args[2];
-    return scope === repo || scope === '.';
+    // Global profile/shared writers are not the failing project sidecar. The
+    // capture scope accepts the unified positional/--project/--project= grammar;
+    // the other typed writers keep their required positional scope. Both resolve
+    // against the invocation's effective cwd (a benign cd-inside prefix).
+    const cwd = commands.harnessCwd(item);
+    if (subcommand === 'capture') return memoryProjectScope(args, repo, cwd) !== null;
+    return projectScopeTargetsRepo(args[2], repo, cwd);
   });
   const successfulPersistence = attempts.filter((item) => {
     const args = commands.harnessArguments(item);

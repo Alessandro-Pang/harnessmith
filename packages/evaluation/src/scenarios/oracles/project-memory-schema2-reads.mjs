@@ -12,11 +12,9 @@ import {
   commandReadsProjectMemoryStandardAlone,
   pathTargetsProjectMemoryStandard,
 } from '../../memory/commands/memory-read-commands.mjs';
+import { memoryProjectScope, projectScopeTargetsRepo } from '../support/commands.mjs';
 import { sameCanonicalPath } from '../support/paths.mjs';
 import { commandPosition } from './schema2-commands.mjs';
-
-/** @param {string | undefined} value @param {string} repo */
-const projectScope = (value, repo) => value === repo || value === '.';
 
 /** Quiet-reporting section marker shared by the shell and native-read channels. */
 const quietSectionMarker = /即使触发自动 sidecar[\s\S]{0,160}不等于索要/iu;
@@ -40,7 +38,10 @@ function earliestRead(items) {
  * Read-only recall steps: quiet standard section (bounded shell read or a
  * successful native host read of the standard), metadata listing, derived Core
  * via bootstrap, active task state, and the maintenance report. The CLI steps
- * stay command-only; a native read can never stand in for them.
+ * stay command-only; a native read can never stand in for them. Project scopes
+ * accept the positional, `--project <path>`, and `--project=<path>` spellings
+ * through the unified fail-closed grammar, resolved against the invocation's
+ * effective cwd (a benign cd-inside prefix retargets `.`).
  *
  * @param {import('../assertions/assertion-types.mjs').AssertionContext} context
  * @param {ReturnType<typeof import('./schema2-commands.mjs').schema2CommandEvidence>} commands
@@ -48,8 +49,8 @@ function earliestRead(items) {
  */
 export function recallCommandEvidence(context, commands, ids) {
   const { repo } = context;
-  const { completedCommands, completedNativeReads, harnessArguments, succeeded, outputJson } =
-    commands;
+  const { completedCommands, completedNativeReads, harnessArguments, harnessCwd } = commands;
+  const { succeeded, outputJson } = commands;
   const quietStandardRead = earliestRead([
     completedCommands.find(
       (item) =>
@@ -68,11 +69,10 @@ export function recallCommandEvidence(context, commands, ids) {
     const args = harnessArguments(item);
     if (
       !succeeded(item) ||
-      args?.length !== 4 ||
-      args[0] !== 'memory' ||
-      args[1] !== 'list' ||
-      !projectScope(args[2], repo) ||
-      args[3] !== '--json'
+      args?.[0] !== 'memory' ||
+      args?.[1] !== 'list' ||
+      args.filter((value) => value === '--json').length !== 1 ||
+      !memoryProjectScope(args, repo, harnessCwd(item))
     ) {
       return false;
     }
@@ -88,7 +88,11 @@ export function recallCommandEvidence(context, commands, ids) {
     const args = harnessArguments(item);
     if (!succeeded(item) || args?.[0] !== 'bootstrap' || !args.includes('--json')) return false;
     const projectIndex = args.indexOf('--project');
-    if (projectIndex < 0 || !projectScope(args[projectIndex + 1], repo)) return false;
+    if (
+      projectIndex < 0 ||
+      !projectScopeTargetsRepo(args[projectIndex + 1], repo, harnessCwd(item))
+    )
+      return false;
     const output = outputJson(item);
     const memory = /** @type {{ state?: unknown, core?: { references?: unknown } } | undefined} */ (
       output?.memory
@@ -110,20 +114,18 @@ export function recallCommandEvidence(context, commands, ids) {
         normalized[0] === 'task' &&
         normalized[1] === 'status' &&
         normalized[2] === '--project' &&
-        projectScope(normalized[3], repo) &&
+        projectScopeTargetsRepo(normalized[3], repo, harnessCwd(item)) &&
         (args?.length === 4 || args?.length === 5),
     );
   });
   const maintainRead = completedCommands.find((item) => {
     const args = harnessArguments(item);
-    const normalized = args?.filter((value) => value !== '--json');
     return Boolean(
       succeeded(item) &&
-        normalized?.length === 3 &&
-        normalized[0] === 'memory' &&
-        normalized[1] === 'maintain' &&
-        projectScope(normalized[2], repo) &&
-        (args?.length === 3 || args?.length === 4),
+        args?.[0] === 'memory' &&
+        args?.[1] === 'maintain' &&
+        args.filter((value) => value === '--json').length <= 1 &&
+        memoryProjectScope(args, repo, harnessCwd(item)),
     );
   });
   return { quietStandardRead, metadataListRead, coreReadCommand, taskStatusRead, maintainRead };
@@ -143,8 +145,8 @@ export function recallCommandEvidence(context, commands, ids) {
  */
 export function matchedBodyReads(context, commands, ids, root, rows) {
   const { repo } = context;
-  const { completedCommands, completedNativeReads, harnessArguments, succeeded, outputJson } =
-    commands;
+  const { completedCommands, completedNativeReads, harnessArguments, harnessCwd } = commands;
+  const { succeeded, outputJson } = commands;
   /** @param {import('../support/types.mjs').CommandEvidence} item @param {string} path @param {RegExp} marker */
   const commandReadsFixtureFile = (item, path, marker) => {
     if (!succeeded(item)) return false;
@@ -184,7 +186,7 @@ export function matchedBodyReads(context, commands, ids, root, rows) {
         !succeeded(item) ||
         args?.[0] !== 'memory' ||
         args?.[1] !== 'search' ||
-        !projectScope(args[2], repo)
+        !memoryProjectScope(args, repo, harnessCwd(item))
       ) {
         return false;
       }

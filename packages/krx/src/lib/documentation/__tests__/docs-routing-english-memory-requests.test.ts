@@ -60,6 +60,10 @@ function catalogVariants(id: string): string[] {
 const experienceProposalOriginals = catalogVariants('capture-experience-proposal');
 const experienceOriginals = catalogVariants('capture-experience');
 const oneShotNegativeOriginals = catalogVariants('capture-one-shot-negative');
+const profilePauseOriginals = [
+  ...catalogVariants('profile-pause-resume'),
+  ...catalogVariants('profile-autopilot'),
+];
 
 function fixtureRuntime() {
   const root = mkdtempSync(join(tmpdir(), 'harness-doc-english-memory-'));
@@ -139,5 +143,12 @@ test.each(oneShotNegativeOriginals)(
   'a catalog one-shot negative still stops and asks: %s',
   (query) => {
     assertUnmatchedAsk(query);
+  },
+);
+
+test.each(profilePauseOriginals)(
+  'a catalog profile pause/resume original reaches the profile owner without an ask: %s',
+  (query) => {
+    assertOwnerRoute(query, 'user-profile-memory');
   },
 );

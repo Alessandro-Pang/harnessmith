@@ -20,6 +20,15 @@ export function strictResultWriteEvalInvocation(
   command: unknown,
 ): { interpreter: string; script: string } | null;
 
+/**
+ * Every strict inline-eval invocation the wrapper observes for one command, in
+ * splitSegments execution order (one per strict segment, including a probe piped
+ * through head/tail). Empty for non-commands and unterminated quotes.
+ */
+export function strictResultWriteEvalInvocations(
+  command: unknown,
+): Array<{ interpreter: string; script: string }>;
+
 /** sha256 of the exact eval script bytes, matching the wrapper's record digest. */
 export function observationScriptSha256(script: string): string;
 

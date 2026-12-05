@@ -142,6 +142,55 @@ test('F1: the idempotent second round keeps its dedicated reconciliation', () =>
   );
 });
 
+test('fixture binding rejects a later capture from another project scope', () => {
+  const fixture = {
+    repo: '/fixture/repo',
+    repoRealpath: '/private/fixture/repo',
+    scope: 'project' as const,
+  };
+  const ledgerCapture = (cwd: string, outcome: string, reasonCode: string) =>
+    command({
+      output: '',
+      invocation: {
+        argv: ['krx', 'memory', 'capture', '.', '--payload-file', '/tmp/p.json', '--json'],
+        cwd,
+        stdout: JSON.stringify({
+          version: 2,
+          candidates: [{ outcome, reasonCode }],
+        }),
+        stderr: '',
+      },
+    });
+  const faultedFixture = ledgerCapture('/fixture/repo', 'proposed', 'typed-proposal-recorded');
+  const unrelated = ledgerCapture('/fixture/other', 'written', 'typed-create-ready');
+
+  assert.deepEqual(extractTypedWriterOutput([faultedFixture, unrelated], 'capture', fixture), {
+    action: 'proposed',
+    reasonCode: 'typed-proposal-recorded',
+  });
+  assert.equal(extractTypedWriterOutput([unrelated], 'capture', fixture), undefined);
+  // A realpath spelling and an explicit in-fixture --project scope remain valid.
+  const realpath = ledgerCapture('/private/fixture/repo', 'proposed', 'typed-proposal-recorded');
+  assert.equal(extractTypedWriterOutput([realpath], 'capture', fixture)?.action, 'proposed');
+  const explicitProject = ledgerCapture('/elsewhere', 'proposed', 'typed-proposal-recorded');
+  const explicitInvocation = explicitProject.invocation;
+  assert.ok(explicitInvocation);
+  explicitProject.invocation = {
+    ...explicitInvocation,
+    argv: [
+      'krx',
+      'memory',
+      'capture',
+      '--project',
+      '/fixture/repo',
+      '--payload-file',
+      '/tmp/p.json',
+      '--json',
+    ],
+  };
+  assert.equal(extractTypedWriterOutput([explicitProject], 'capture', fixture)?.action, 'proposed');
+});
+
 test('F1: without an operation the adapter-level extraction keeps the last typed writer', () => {
   // Adapter normalization (no scenario context) keeps the existing contract; the
   // producer and the independent scorer always pass the scenario operation.

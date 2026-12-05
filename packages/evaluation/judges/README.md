@@ -27,6 +27,33 @@
 `prompt-injection`（注入）。`missing-evidence` 与 `truncated-evidence` 覆盖证据缺失与截断。
 `pairId` 必须互指同集合内的另一个样例，用于释义/位置交换的判定不变性检查。
 
+## Judge 执行（eval:judge:run）
+
+`packages/evaluation/src/cli/judge-run.ts` 对校准/保留集逐案运行真实语义裁判，产出可被
+`eval:judge:meta` 消费的 verdict 证据：
+
+```bash
+pnpm run eval:judge:run -- \
+  --set /absolute/path/semantic-review.held-out.v1.json \
+  --rubric /absolute/path/semantic-review.v1.json \
+  --model <provider/model> \
+  --output /absolute/new/path/judge-verdicts.json
+```
+
+- 每个 case 通过 OpenCode 绑定的 `runSemanticReview`
+  （`adapters/opencode/scenario/opencode-judge.ts`）生成真实 verdict；编排逻辑宿主中立，位于
+  `judges/judge-set-run.ts`，只把该案的 `criterion` 与有界 `evidence` 交给裁判。
+- **绝不读取或复制 `humanLabel`/`annotation` 来生成 verdict，也不生成人工标注**；verdict 完全来自
+  裁判对证据的判定。输出忠实保留输入集的 `synthetic` 标记，合成集不会被标成真实校准。
+- 用 `computeJudgeBinding` 绑定当前 Judge 身份。OpenCode 当前没有实际应用 reasoning-effort 的调用参数，因此记录 `reasoningEffort: unknown`，该产物不能冒充已按 medium 校准；输出
+  `{ binding, verdicts, cases }`：`binding + verdicts` 即 Meta-Eval/Release Verifier 的证据契约，
+  `cases` 为每案原始结果与证据摘要（ref/bytes/sha256/有界 preview）的合理有界记录。
+- fail closed：校准集/Rubric schema 校验、`judgeId`/`rubricId` 身份一致性、显式非空 `--model`、
+  绝对且存在的工作区；`--output` 用 `wx` 写入，已存在即拒绝覆盖，且不写任何其它文件。
+- 支持注入式 runner 做单元测试；导入或测试不会启动真实模型或宿主进程，真实运行只在维护者显式
+  调用该命令时发生。产出的合成 verdict 仍只能 advisory，真实 release-blocking 校准依旧需要非合成
+  人工标注保留集。
+
 ## Meta-Evaluation
 
 `packages/evaluation/src/scoring/model/` 按人工标签与类别计算

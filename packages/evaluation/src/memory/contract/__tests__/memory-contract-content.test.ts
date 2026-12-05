@@ -56,7 +56,10 @@ function proposalState(input: {
   sources?: boolean;
   operation: string;
 }) {
-  const row = docRow(input.id, { type: input.type, kind: 'working', status: 'proposed' });
+  const status = ['capture-finding', 'capture-experience'].includes(input.operation)
+    ? 'active'
+    : 'proposed';
+  const row = docRow(input.id, { type: input.type, kind: 'working', status });
   const project = projection({
     documents: [row],
     bodies: { [row.body_path]: bodyFor(row) },

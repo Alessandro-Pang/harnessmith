@@ -216,3 +216,19 @@ test('clean extra event field keeps the normal proposal (no secret false positiv
   assert.equal(result.candidates[0]?.outcome, 'proposed');
   assert.deepEqual(durableCounts(fixture), { documents: 1, profile: 0 });
 });
+
+test('a malformed secret-bearing envelope keeps a defensive finding identity', () => {
+  const fixture = storageFixture();
+  const text = `Broken finding ${syntheticToken}`;
+  const result = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
+    events: [],
+    envelopes: [
+      { version: 1, candidate: { kind: 'finding', text, namespace: 'project' } } as never,
+    ],
+  });
+  assert.equal(result.candidates.length, 1);
+  assert.equal(result.candidates[0]?.kind, 'finding');
+  assert.equal(result.candidates[0]?.outcome, 'failed');
+  assert.equal(result.candidates[0]?.reasonCode, 'secret-detected');
+  assert.deepEqual(durableCounts(fixture), { documents: 0, profile: 0 });
+});

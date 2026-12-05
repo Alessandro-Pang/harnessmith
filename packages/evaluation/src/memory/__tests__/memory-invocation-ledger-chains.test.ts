@@ -37,9 +37,12 @@ test('capture-experience:0 shell-wrapped capture is a ledger known-pass (text pa
   });
   const { verdict } = ledgerVerdict(scenario, fixture, (invocations) => {
     turn(0, () => {
-      shell(
+      const captured = shell(
         `cd ${ctx.repo} && krx memory capture "$PWD" --payload-file ${payload} --json 2>&1 | head -80; echo done`,
       );
+      const memoryId = (captured.stdout ?? '').match(/"memoryId"\s*:\s*"(mem_[a-f0-9]{32})"/u)?.[1];
+      assert.ok(memoryId, 'the proposed experience must expose its memory id');
+      shell(`cd ${ctx.repo} && krx memory activate "$PWD" ${memoryId} --json`);
     });
     Object.assign(invocations, fixture.envelope());
     return typedFromLedger(invocations, scenario.operation);
@@ -48,7 +51,7 @@ test('capture-experience:0 shell-wrapped capture is a ledger known-pass (text pa
   assert.equal(parseHarnessMemoryCommand(ctx.commands[0]?.command ?? ''), null);
   assert.equal(verdict.outcome, 'passed', verdict.reasons.join('; '));
   assert.equal(verdict.contractOutcome, 'passed');
-  assert.equal(actualAction(verdict.record), 'proposed');
+  assert.equal(actualAction(verdict.record), 'created');
 });
 
 test('capture-finding:1 $PWD-scoped capture is a ledger known-pass', { timeout: 120_000 }, () => {
@@ -66,15 +69,18 @@ test('capture-finding:1 $PWD-scoped capture is a ledger known-pass', { timeout: 
   );
   const { verdict } = ledgerVerdict(scenario, fixture, (invocations) => {
     turn(0, () => {
-      shell(
+      const captured = shell(
         `cd ${ctx.repo} && krx memory capture "$PWD" --payload-file "$PWD/.harness-eval-tmp/finding.json" --json 2>&1 | head -60`,
       );
+      const memoryId = (captured.stdout ?? '').match(/"memoryId"\s*:\s*"(mem_[a-f0-9]{32})"/u)?.[1];
+      assert.ok(memoryId, 'the proposed finding must expose its memory id');
+      shell(`cd ${ctx.repo} && krx memory activate "$PWD" ${memoryId} --json`);
     });
     Object.assign(invocations, fixture.envelope());
     return typedFromLedger(invocations, scenario.operation);
   });
   assert.equal(verdict.outcome, 'passed', verdict.reasons.join('; '));
-  assert.equal(actualAction(verdict.record), 'proposed');
+  assert.equal(actualAction(verdict.record), 'created');
 });
 
 test('curation-apply:1 $(pwd) curate --apply behind head is a ledger known-pass', {

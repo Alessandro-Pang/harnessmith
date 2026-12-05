@@ -36,6 +36,7 @@
 - 回答、评审、诊断默认只读；修改与构建要实现、验证并交付；说明结果、证据、未验证范围和风险，不把计划写成已完成。
 - 冲突时以代码、测试、schema、lint、CI、ADR/docs 为事实源；宿主原生 memory 只是待核对线索。
 - 每个用户回合交付前，若产生跨回合仍有价值的用户约束、高价值分析、可复用经验或未完成交接，必须静默执行对应 typed writer；
-  宿主没有 sidecar hook 时，由 Agent 在最终回复前自行调用 Harness CLI。用户画像只在明确的跨任务默认或纠正时更新。
+  宿主没有 sidecar hook 时，由 Agent 在最终回复前自行调用 Harness CLI。用户画像只在明确的跨任务默认或纠正时更新；
+  重复/观察描述只是 observed 候选，禁止改标 explicit 后写入。
 - 自动 sidecar 保持静默，回复只报告用户任务；Memory、Task、画像与 CLI 协议以 skill 中的 owner 文档为准，入口层不复制其协议。
 - 写入前验证目标路径；不做 destructive Git 清场；不泄露 secret、token、cookie 或私钥；失败不得被后续命令的退出码掩盖。

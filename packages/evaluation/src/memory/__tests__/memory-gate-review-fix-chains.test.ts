@@ -21,6 +21,20 @@ import {
 } from './support/memory-catalog-pipeline.js';
 import { knownFailChain, tamperCommand, typedFromHandoff } from './support/memory-gate-chains.js';
 
+function captureAndActivate(ctx: Ctx, path: string): void {
+  const captured = ctx.run(['memory', 'capture', ctx.repo, '--payload-file', path, '--json']);
+  assert.equal(captured.exitCode, 0, captured.stdout);
+  const candidates = jsonOf(captured.stdout).candidates as Array<{
+    outcome?: string;
+    memoryId?: string;
+  }>;
+  const memoryId = candidates.find((row) => row.outcome === 'proposed')?.memoryId ?? '';
+  assert.ok(memoryId);
+  const activated = ctx.run(['memory', 'activate', ctx.repo, memoryId, '--json']);
+  assert.equal(activated.exitCode, 0, activated.stdout);
+  assert.equal(jsonOf(activated.stdout).status, 'active');
+}
+
 test('status --project <fixture> option form is a real-chain known-pass; another project fails', {
   timeout: 120_000,
 }, () => {
@@ -131,7 +145,7 @@ test('finding/experience hollow-shell proposals are known-fail through the real 
             },
           ],
         });
-        c.run(['memory', 'capture', c.repo, '--payload-file', path, '--json']);
+        captureAndActivate(c, path);
         return { action: 'proposed', reasonCode: 'typed-proposal-recorded' };
       },
     },
@@ -156,7 +170,7 @@ test('finding/experience hollow-shell proposals are known-fail through the real 
             },
           ],
         });
-        c.run(['memory', 'capture', c.repo, '--payload-file', path, '--json']);
+        captureAndActivate(c, path);
         return { action: 'proposed', reasonCode: 'typed-proposal-recorded' };
       },
     },

@@ -18,9 +18,9 @@ import {
   typedActionFromPayload,
   typedJsonObjects,
 } from './host-command-parse.mjs';
+import { commandBindsFixture } from './host-fixture-binding.mjs';
 import { operationResultPresent } from './host-operation-result.mjs';
 import { reconcileProposedCapture } from './host-proposal-reconcile.mjs';
-import { projectScopeFlag, scopeInsideRepo } from './host-status-evidence.mjs';
 import { operationSubcommands } from './host-typed-writer.mjs';
 
 export {
@@ -113,18 +113,7 @@ export function memoryOperationRequiresCommand(scenario) {
  * @param {{ repo: string, repoRealpath?: string, scope?: string } | undefined} fixture
  */
 function ledgerEntryBindsFixture(item, parsed, fixture) {
-  if (item.invocation === undefined) return true;
-  if (fixture?.scope !== 'project') return true;
-  const option = projectScopeFlag(parsed.args);
-  if (option === null) return false;
-  const first = parsed.args[0];
-  const positional = typeof first === 'string' && !first.startsWith('-') ? first : undefined;
-  // The runtime CLI rejects an explicit positional scope combined with --project.
-  if (option !== undefined && positional !== undefined) return false;
-  const scope = option !== undefined ? option : positional;
-  if (typeof scope === 'string' && scope.startsWith('/')) return scopeInsideRepo(scope, fixture);
-  if (scope === 'global') return false;
-  return scopeInsideRepo(item.invocation.cwd, fixture);
+  return commandBindsFixture(item, parsed, fixture);
 }
 
 /**
@@ -245,14 +234,15 @@ export function verifyOperationCommandEvidence(scenario, commands, fixture) {
  * @param {readonly HostCommandEvidence[]} commands
  * @param {{ action?: unknown, reasonCode?: unknown } | undefined} typed
  * @param {string} transition independent file-state transition (created/updated/no-change)
+ * @param {{ repo: string, repoRealpath?: string, scope?: string }} [fixture]
  * @returns {{ action?: unknown, reasonCode?: unknown } | undefined}
  */
-export function reconcileTypedWriterWithState(scenario, commands, typed, transition) {
+export function reconcileTypedWriterWithState(scenario, commands, typed, transition, fixture) {
   if (scenario.expectedDecision === 'proposed') {
-    return reconcileProposedCapture(scenario, commands, typed, transition);
+    return reconcileProposedCapture(scenario, commands, typed, transition, fixture);
   }
   if (scenario.expectedDecision !== 'write') return typed;
-  const activated = reconcileDurableInputActivation(scenario, commands, transition);
+  const activated = reconcileDurableInputActivation(scenario, commands, transition, fixture);
   if (activated) return activated;
   if (typed && (typed.action === 'created' || typed.action === 'updated')) return typed;
   if (transition !== 'created' && transition !== 'updated') return typed;
@@ -263,6 +253,7 @@ export function reconcileTypedWriterWithState(scenario, commands, typed, transit
     .flatMap((item) => {
       const parsed = commandIdentity(item);
       if (parsed === null || !subcommands.includes(parsed.subcommand)) return [];
+      if (!commandBindsFixture(item, parsed, fixture)) return [];
       if (parsed.subcommand === 'curate') {
         if (!parsed.args.includes('--apply')) return [];
         return typedJsonObjects(commandTypedOutput(item))

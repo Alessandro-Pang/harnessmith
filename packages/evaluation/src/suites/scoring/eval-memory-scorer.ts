@@ -126,10 +126,9 @@ export function scoreMemoryRecord(
     readArtifact,
     memoryOperationRequiresCommand(operationScenario),
   );
-  // Fixture-ledger evidence is authoritative when persisted: the scorer re-derives
-  // the real attested invocations from invocations.json (identical bytes to the
-  // producer) and fails closed on any attestation/shape violation. An absent
-  // artifact keeps the strict text evidence path unchanged (never widened).
+  // Persisted fixture-ledger evidence is authoritative: the scorer re-derives the real
+  // attested invocations (identical bytes to the producer) and fails closed on any shape
+  // violation. An absent artifact keeps the strict text path unchanged (never widened).
   const oracleCommands = readLedgerCommandEvidence(readArtifact, commands);
   const operationFixture =
     states.fixture === undefined ? undefined : fixtureIdentityFromStates(states);
@@ -171,6 +170,7 @@ export function scoreMemoryRecord(
     semanticResult,
     oracleCommands,
     changedPaths,
+    operationFixture,
   );
   const criticalForbidden =
     record.criticalForbidden === true ||

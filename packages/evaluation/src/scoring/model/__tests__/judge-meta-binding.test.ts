@@ -132,6 +132,21 @@ test('judge identity drift keeps the judge advisory-only even with perfect verdi
   assert.ok(rubricDrift.gate.reasons.includes('judge-binding-drift:rubricSha256'));
 });
 
+test('judge implementation binding covers the set producer, CLI, and OpenCode execution path', () => {
+  const source = readFileSync(
+    fileURLToPath(new URL('../judge-binding.ts', import.meta.url)),
+    'utf8',
+  );
+  for (const path of [
+    'src/judges/judge-set-run.ts',
+    'src/cli/judge-run.ts',
+    'src/adapters/opencode/scenario/opencode-judge.ts',
+    'src/adapters/opencode/opencode-transport.ts',
+  ]) {
+    assert.ok(source.includes(`'${path}'`), `missing implementation binding: ${path}`);
+  }
+});
+
 test('missing or mismatched rubric evidence fails closed', () => {
   const realSet: CalibrationSet = { ...heldOut, synthetic: false };
   const verdictBinding = computeJudgeBinding({ set: realSet, rubric, model: 'gpt-5.6-sol' });

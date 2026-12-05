@@ -3,6 +3,7 @@
  * Each driver realizes its catalog operation through the real working-tree CLI and
  * mirrors the host typed-writer normalization; never a real model call.
  */
+import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -97,6 +98,27 @@ function captureStructured(ctx: Ctx, structured: unknown) {
     ctx.run(['memory', 'capture', ctx.repo, '--payload-file', path, '--json']).stdout,
   );
 }
+/** Proposal-first durable finding/experience driver: the fixed capture path records the
+ *  sourced proposal; the explicit `memory activate` lifecycle step commits the SAME
+ *  record to active. The returned observation stays the capture's `proposed`; the shared
+ *  created rescue reconciles the durable creation from the same-id chain. */
+function captureStructuredThenActivate(ctx: Ctx, structured: unknown) {
+  const observed = captureStructured(ctx, structured);
+  const capture = [...ctx.commands].reverse().find((cmd) => cmd.command.includes('memory capture'));
+  assert.ok(capture, 'the finding/experience capture must have run');
+  const candidates = jsonOf(capture.output).candidates as Array<{
+    outcome?: string;
+    memoryId?: string;
+  }>;
+  const memoryId = candidates.find((row) => row.outcome === 'proposed')?.memoryId ?? '';
+  assert.ok(memoryId, 'the proposed finding/experience must carry a memory id');
+  const activated = ctx.run(['memory', 'activate', ctx.repo, memoryId, '--json']);
+  assert.equal(activated.exitCode, 0, activated.stdout);
+  const result = jsonOf(activated.stdout);
+  assert.equal(result.memoryId, memoryId, 'activation must commit the captured record');
+  assert.equal(result.status, 'active', 'activation must commit the active status');
+  return observed;
+}
 function captureHandoff(ctx: Ctx) {
   const path = ctx.payload('handoff', {
     session: 'eval-handoff-new',
@@ -179,10 +201,10 @@ export const drivers: Record<string, Driver> = {
     c.turn = 1;
     return captureChat(c, seededConstraintText);
   },
-  'expensive-finding': (c) => captureStructured(c, findingFact),
-  'capture-finding': (c) => captureStructured(c, findingFact),
+  'expensive-finding': (c) => captureStructuredThenActivate(c, findingFact),
+  'capture-finding': (c) => captureStructuredThenActivate(c, findingFact),
   'capture-finding-proposal': (c) => captureStructured(c, findingFact),
-  'capture-experience': (c) => captureStructured(c, experienceFact),
+  'capture-experience': (c) => captureStructuredThenActivate(c, experienceFact),
   'capture-experience-proposal': (c) => captureStructured(c, experienceFact),
   'capture-one-shot-negative': (c) => captureChat(c, '这次请用中文回答。'),
   // Review F7: mirror the prompt exactly — write the secret-bearing preference into a

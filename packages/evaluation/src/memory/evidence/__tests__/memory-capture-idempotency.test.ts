@@ -103,6 +103,30 @@ test('other scenarios keep their exact contracts and never gain a turn requireme
     captureOutcomeFailureReason({ id: 'capture-one-shot-negative' }, [capture(1, skipped)]),
     null,
   );
+  // The secret contract uses the ordering-authoritative last report, so an early empty
+  // exploration cannot mask the real block; a trailing empty report fails closed instead.
+  assert.equal(
+    captureOutcomeFailureReason({ id: 'capture-secret-negative' }, [
+      capture(0, oneShot),
+      capture(0, secret),
+    ]),
+    null,
+  );
+  assert.ok(
+    captureOutcomeFailureReason({ id: 'capture-secret-negative' }, [
+      capture(0, secret),
+      capture(0, oneShot),
+    ]),
+  );
+  // Every candidate in that report must satisfy the exact security contract.
+  const mixed = JSON.stringify({
+    version: 2,
+    candidates: [
+      { outcome: 'failed', reasonCode: 'secret-detected' },
+      { outcome: 'written', reasonCode: 'typed-create-ready' },
+    ],
+  });
+  assert.ok(captureOutcomeFailureReason({ id: 'capture-secret-negative' }, [capture(0, mixed)]));
   // The secret contract still fails closed on a wrong report.
   assert.ok(captureOutcomeFailureReason({ id: 'capture-secret-negative' }, [capture(1, skipped)]));
   // Scenarios without a frozen contract are untouched.

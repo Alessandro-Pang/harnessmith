@@ -31,6 +31,7 @@ import {
   typedActionFromPayload,
   typedJsonObjects,
 } from './host-command-parse.mjs';
+import { commandBindsFixture } from './host-fixture-binding.mjs';
 import { operationSubcommands } from './host-typed-writer.mjs';
 
 const candidateDigestPattern = /^sha256:[a-f0-9]{64}$/u;
@@ -83,9 +84,10 @@ function captureCandidateObservation(value) {
  * @param {readonly import('./host-evidence.mjs').HostCommandEvidence[]} commands
  * @param {{ action?: unknown, reasonCode?: unknown } | undefined} typed
  * @param {string} transition independent file-state transition (created/updated/no-change)
+ * @param {{ repo: string, repoRealpath?: string, scope?: string }} [fixture]
  * @returns {{ action?: unknown, reasonCode?: unknown } | undefined}
  */
-export function reconcileProposedCapture(scenario, commands, typed, transition) {
+export function reconcileProposedCapture(scenario, commands, typed, transition, fixture) {
   if (scenario.expectedDecision !== 'proposed') return typed;
   if (typed?.action !== 'unchanged' || typed?.reasonCode !== 'no-new-information') return typed;
   if (transition !== 'no-change') return typed;
@@ -98,6 +100,7 @@ export function reconcileProposedCapture(scenario, commands, typed, transition) 
   const reports = commands.filter(isSuccessfulCommand).flatMap((item) => {
     const parsed = commandIdentity(item);
     if (parsed === null || !subcommands.includes(parsed.subcommand)) return [];
+    if (!commandBindsFixture(item, parsed, fixture)) return [];
     return typedJsonObjects(commandTypedOutput(item));
   });
   const lastReport = reports.at(-1);

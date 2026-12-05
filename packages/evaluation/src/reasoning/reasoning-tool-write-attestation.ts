@@ -27,7 +27,7 @@ import {
   type ResultWriteSnapshot,
   type ResultWriteToolWriteAttestation,
   reasoningToolWriteCandidate,
-  strictResultWriteEvalInvocation,
+  strictResultWriteEvalInvocations,
 } from './reasoning-result-write.mjs';
 import type { ReasoningCommandTrace } from './reasoning-types.js';
 
@@ -42,15 +42,20 @@ export function deriveToolWriteAttestations(
     .map((entry, index) => ({ index, candidate: reasoningToolWriteCandidate(entry) }))
     .filter((item) => item.candidate !== null);
   if (candidates.length === 0) return [];
-  // Positionally align journal records to the trace's strict inline-eval calls.
+  // Positionally align journal records to the trace's strict inline-eval calls,
+  // one record per strict segment (splitSegments order), exactly as the shared
+  // judgment binds them.
   const recordPositions: Array<{ index: number; record: ResultWriteRecord }> = [];
   let next = 0;
   for (let index = 0; index < commandTrace.length; index += 1) {
     const entry = commandTrace[index];
-    if (!entry || !strictResultWriteEvalInvocation(entry.command)) continue;
-    const record = records?.[next];
-    next += 1;
-    if (record) recordPositions.push({ index, record });
+    if (!entry) continue;
+    const invocations = strictResultWriteEvalInvocations(entry.command);
+    for (let count = 0; count < invocations.length; count += 1) {
+      const record = records?.[next];
+      next += 1;
+      if (record) recordPositions.push({ index, record });
+    }
   }
   // Chain candidates in trace order: each before-state comes from the closest
   // preceding event (a journal record after the previous candidate, or the previous

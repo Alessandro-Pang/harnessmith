@@ -110,6 +110,7 @@ function collectScenarioLedger(channel, outputs, recordDir, redactEvidence, turn
  * @param {string} recordDir
  * @param {(text: string) => string} redactEvidence
  * @param {string} inferredAction
+ * @param {{ repo: string, scope: 'global' | 'project' }} fixtureIdentity
  * @returns {{ typed: { action?: unknown, reasonCode?: unknown } | undefined, invocations: Record<string, unknown> | undefined }}
  */
 function resolveTypedObservation(
@@ -120,6 +121,7 @@ function resolveTypedObservation(
   recordDir,
   redactEvidence,
   inferredAction,
+  fixtureIdentity,
 ) {
   const textCommands = outputs.flatMap((output, turn) =>
     host.commandEvidence(output).map((evidence) => ({ ...evidence, turn })),
@@ -137,9 +139,15 @@ function resolveTypedObservation(
   // Both evidence paths extract through the SAME operation-scoped shared contract;
   // the independent scorer re-derives the identical observation from the saved bytes.
   /** @type {{ action?: unknown, reasonCode?: unknown } | undefined} */
-  let typed = extractTypedWriterOutput(authoritativeCommands, scenario.operation);
-  typed = reconcileTypedWriterWithState(scenario, authoritativeCommands, typed, inferredAction);
-  typed = reconcileHandoffCreatedUpdate(scenario, authoritativeCommands, typed);
+  let typed = extractTypedWriterOutput(authoritativeCommands, scenario.operation, fixtureIdentity);
+  typed = reconcileTypedWriterWithState(
+    scenario,
+    authoritativeCommands,
+    typed,
+    inferredAction,
+    fixtureIdentity,
+  );
+  typed = reconcileHandoffCreatedUpdate(scenario, authoritativeCommands, typed, fixtureIdentity);
   return { typed, invocations: ledger?.invocations };
 }
 
@@ -267,6 +275,7 @@ export async function executeMemoryScenario(setup, fixture, host, limits = {}) {
     recordDir,
     redactEvidence,
     inferredAction,
+    { repo, scope },
   );
   const action = resolveScenarioAction(scenario, typed, inferredAction);
   return {

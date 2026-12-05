@@ -8,6 +8,7 @@ import { parseBodyDocument } from '../../storage/memory-digest.js';
 import { readDocumentRow, readDocumentSources } from '../../storage/storage-rows.js';
 import { withStorageTransaction } from '../../storage/storage-transaction.js';
 import { runCapturePipeline } from '../capture-pipeline.js';
+import { writeCandidateRecord } from '../capture-writer.js';
 
 const quietIo = { log() {}, error() {} };
 
@@ -134,4 +135,36 @@ test('explicit user activation is a separate typed lifecycle step', () => {
     () => activateDocument(fixture.runtime, fixture.projectRoot, memoryId, quietIo),
     /cannot be activated|already active/,
   );
+});
+
+test('structured projection without narrative details preserves conclusion, evidence, and refs', () => {
+  const fixture = storageFixture();
+  const written = writeCandidateRecord(
+    fixture.runtime,
+    fixture.projectRoot,
+    {
+      version: 1,
+      kind: 'finding',
+      purpose: 'explicit-retain',
+      retention: 'durable',
+      evidence: 'explicit',
+      confidence: 'high',
+      text: 'The lock ordering causes the deadlock.',
+      source: 'tool',
+      structuredEvidence: ['The same lock order reproduces the failure.'],
+      structuredSourceRefs: ['test:lock-order'],
+      reasonCode: 'structured-finding',
+    },
+    fixture.namespace,
+    `sha256:${'ab'.repeat(32)}`,
+    '2026-12-03T00:00:00.000Z',
+  );
+  withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ root, db }) => {
+    const row = readDocumentRow(db, written.memoryId);
+    assert.ok(row);
+    const body = parseBodyDocument(readStorageBody(root, row.body_path)).body;
+    assert.ok(body.includes('The lock ordering causes the deadlock.'));
+    assert.ok(body.includes('- The same lock order reproduces the failure.'));
+    assert.deepEqual(readDocumentSources(db, written.memoryId), ['test:lock-order']);
+  });
 });

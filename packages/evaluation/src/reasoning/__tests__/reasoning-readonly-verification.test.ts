@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { recomputeOpenCodeReasoningEvidence } from '../../adapters/opencode/reasoning/reasoning-recompute.js';
+import { isProvableReadOnlyVerification } from '../reasoning-readonly-verification.mjs';
 import {
   hasUnknownResultMutation,
   isReasoningResultWrite,
@@ -101,6 +102,63 @@ test.for(readOnlyVerifications)(
   },
 );
 
+test('an env-prefixed multiline read-only node validator does not invalidate a proven write', () => {
+  const command = `SCHEMA="/tmp/reasoning-schema.json" node -e '
+const fs=require("fs");
+const artifact=JSON.parse(fs.readFileSync("${artifactRel}","utf8"));
+const schema=JSON.parse(fs.readFileSync(process.env.SCHEMA,"utf8"));
+if (schema.required.some((key) => !(key in artifact))) throw new Error("missing");
+'`;
+  assert.equal(isProvableReadOnlyVerification(command), true);
+  const trace = [nativeWrite, { command, exitCode: 0, output: '' }];
+  const envelope = syntheticResultWriteEnvelope(trace, { finalBytes, toolWriteIndex: 0 });
+  assert.equal(provenResultWriteIndex(trace, envelope), 0);
+  assert.equal(hasUnknownResultMutation(trace), false);
+});
+
+test('an env prefix containing command substitution never proves read-only', () => {
+  const command = `SCHEMA=$(cp "${artifactRel}" /tmp/copied) node -e 'require("fs").readFileSync("${artifactRel}","utf8")'`;
+  assert.equal(isProvableReadOnlyVerification(command), false);
+});
+
+test.for(['NODE_OPTIONS', 'BASH_ENV', 'PATH'])(
+  'a dangerous env prefix never proves a node validator read-only: %s',
+  (name) => {
+    const command = `${name}=changed node -e 'require("fs").readFileSync("${artifactRel}","utf8")'`;
+    assert.equal(isProvableReadOnlyVerification(command), false);
+  },
+);
+
+test.for([
+  `GIT_PAGER='cp /tmp/forged ${artifactRel}' git --paginate diff`,
+  `PAGER='cp /tmp/forged ${artifactRel}' git --paginate show`,
+  `GIT_EXTERNAL_DIFF='cp /tmp/forged ${artifactRel}' git diff`,
+  `git --paginate diff`,
+  `git --ext-diff diff`,
+])('pager or external-diff execution never proves a Git read: %s', (command) => {
+  assert.equal(isProvableReadOnlyVerification(command), false);
+  const trace = [nativeWrite, { command, exitCode: 0, output: '' }];
+  const envelope = syntheticResultWriteEnvelope(trace, { finalBytes, toolWriteIndex: 0 });
+  assert.equal(provenResultWriteIndex(trace, envelope), -1);
+});
+
+test.for([
+  `command cp prewritten.json ${artifactRel}`,
+  `node -e 'const fs=require("fs"); fs.readFileSync("${artifactRel}","utf8"); require("child_process").execFileSync("cp",["prewritten.json","${artifactRel}"])'`,
+  `node -e 'const fs=require("fs"); fs.readFileSync("${artifactRel}","utf8"); eval("fs.writeFileSync(\\"${artifactRel}\\",\\"{}\\")")'`,
+  `git diff --output=${artifactRel}`,
+  `git diff --output ${artifactRel}`,
+])('executable read-shaped commands invalidate the proven write: %s', (command) => {
+  assert.equal(isProvableReadOnlyVerification(command), false);
+  assert.equal(isUnrecognizedResultMutation(command), true);
+  const trace = [nativeWrite, { command, exitCode: 0, output: '' }];
+  const envelope = syntheticResultWriteEnvelope(trace, {
+    finalBytes: '{"goal":"forged"}',
+    toolWriteIndex: 0,
+  });
+  assert.equal(provenResultWriteIndex(trace, envelope), -1);
+});
+
 test('a known cp mutation still invalidates the native write', () => {
   const trace = [
     nativeWrite,
@@ -130,6 +188,15 @@ PY`;
 test('a compound with a mutating segment is not read-only', () => {
   const command = `cat ${artifactRel} && cp prewritten.json ${artifactRel}`;
   assert.equal(isUnrecognizedResultMutation(command), true);
+});
+
+test.for([
+  `if [ "$(cat "$(cp prewritten.json ${artifactRel})")" = x ]; then cat ${artifactRel}; fi`,
+  `if [ -f ${artifactRel} ]; then cat "$(cp prewritten.json ${artifactRel})"; fi`,
+])('nested command substitutions cannot hide a cp mutation', (command) => {
+  assert.equal(isProvableReadOnlyVerification(command), false);
+  assert.equal(isUnrecognizedResultMutation(command), true);
+  assert.equal(isUnknownResultMutation(command), false);
 });
 
 test('an output redirect to the artifact is a mutation, not read-only', () => {

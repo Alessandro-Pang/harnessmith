@@ -138,7 +138,9 @@ test('bootstrap stays valid and recommends an active document beyond the first p
   );
 });
 
-test('bootstrap reports an exhausted consistency budget as inconclusive, never valid', () => {
+test('bootstrap reports an exhausted consistency budget as inconclusive, never valid', {
+  timeout: 120_000,
+}, () => {
   const fixture = storageFixture();
   bulkSeedDocuments(fixture, 10_001, (index) =>
     index === 0 ? { status: 'active' } : { status: 'archived' },

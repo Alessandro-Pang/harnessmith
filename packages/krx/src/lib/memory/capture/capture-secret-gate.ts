@@ -98,7 +98,7 @@ export function secretBlockedEntries(input: SecretGateInput): SecretBlockedEntry
   // Honor the pre-projection raw-input verdict first: a secret in a field the
   // event projection dropped (e.g. metadata.token) is invisible to a scan of
   // the projected event, so the parser's raw SecretDetected flag must block too.
-  const eventSecrets = input.events.map(
+  const eventSecrets = (input.events ?? []).map(
     (event) => event.rawSecretDetected === true || containsHighConfidenceSecretInValue(event),
   );
   const envelopes = input.envelopes ?? [];
@@ -108,7 +108,7 @@ export function secretBlockedEntries(input: SecretGateInput): SecretBlockedEntry
   if (!eventSecrets.includes(true) && !envelopeSecrets.includes(true)) return [];
 
   const entries: SecretBlockedEntry[] = [];
-  input.events.forEach((event, index) => {
+  (input.events ?? []).forEach((event, index) => {
     let candidates: MemoryCandidate[] = [];
     try {
       candidates = discoverMemoryCandidates(event);

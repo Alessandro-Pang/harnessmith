@@ -14,6 +14,8 @@ import {
   extractOpenCodeTypedWriterOutput,
   openCodeCommandEvidence,
 } from '../opencode-writer-evidence.js';
+import { evaluateOpenCodeTurnCompletion } from '../scenario/opencode-completion.js';
+import { runOpenCodeJudgeProcess } from '../scenario/opencode-judge.js';
 
 assert.deepEqual(classifyOpenCodeAttempt('passed', false), {
   outcome: 'passed',
@@ -155,6 +157,15 @@ assert.equal(openCodeCommandEvidence(undefined).length, 0);
 assert.equal(openCodeCommandEvidence(normalized).length, 1);
 assert.equal(extractOpenCodeTypedWriterOutput([normalized])?.action, 'created');
 assert.equal(normalizeOpenCodeTurn('').completionError, 'missing-step-finish');
+const completionStdout = [
+  JSON.stringify({ type: 'turn.completed' }),
+  JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'done' } }),
+].join('\n');
+assert.equal(
+  evaluateOpenCodeTurnCompletion({ status: 0, stdout: completionStdout }).completed,
+  true,
+);
+assert.equal(evaluateOpenCodeTurnCompletion({ status: 0, stdout: '' }).completed, false);
 for (const error of [
   { type: 'error', message: 'plain' },
   { type: 'error', error: { message: 'nested' } },
@@ -205,6 +216,33 @@ try {
     maxOutputBytes: 1024,
   });
   assert.deepEqual(completed, { kind: 'completed', exitCode: 0, stdout: 'ok', stderr: '' });
+  const judged = await runOpenCodeJudgeProcess({
+    invocation: {
+      executable: process.execPath,
+      args: ['-e', "process.stdout.write(process.argv[1] ?? '')"],
+      cwd: root,
+      env: plain,
+    },
+    prompt: 'fixture judge prompt',
+    signal: new AbortController().signal,
+    maxOutputBytes: 1024,
+  });
+  assert.deepEqual(judged, {
+    kind: 'completed',
+    exitCode: 0,
+    stdout: 'fixture judge prompt',
+    stderr: '',
+  });
+  assert.throws(
+    () =>
+      runOpenCodeJudgeProcess({
+        invocation: { executable: process.execPath, args: [], cwd: root, env: plain },
+        prompt: '',
+        signal: new AbortController().signal,
+        maxOutputBytes: 1024,
+      }),
+    /exact shared judge prompt/u,
+  );
 } finally {
   providerKeys.forEach((key, index) => {
     const value = previous[index];

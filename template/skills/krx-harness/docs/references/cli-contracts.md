@@ -2,7 +2,7 @@
 title: Harness CLI Contracts
 type: harness-reference
 status: active
-updated: 2026-12-02
+updated: 2026-12-03
 owner: harness-cli-architecture
 ---
 
@@ -42,6 +42,9 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
   healthy 只由 failed check 决定，audit 未配置是允许状态，warning 不是 failed。doctor 偏环境/入口可用性，
   validate 偏安装、内容、schema 与项目接入。
 - 预期无结果、歧义、非法输入、身份失败和执行失败必须保持可区分；不要用后续命令的成功码覆盖前一条失败。
+- 关键可审计命令（bootstrap、tools select、memory capture/capture-handoff/supersede/archive/promote、task verify 等）
+  必须各自独立成一条命令执行：不用 `;`/`&&`/管道串联，也不包进 shell 替换或复合命令，使每条命令的 argv、退出码与
+  JSON 输出都能被独立核验。
 
 - 参数、退出码和 JSON 错误以 `--help`、源码和测试的当前实现为准；文档中的示例不是事实源。
 - 项目定位有三种形态，不可互换：`bootstrap`、`health`、`task *` 用 `--project <path>`；读写 Memory 的

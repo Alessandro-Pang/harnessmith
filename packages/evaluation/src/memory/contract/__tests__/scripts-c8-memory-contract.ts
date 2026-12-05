@@ -10,6 +10,7 @@ import {
   emptyProjection,
   type MemoryStoreProjection,
 } from '../../state/memory-db-reader.js';
+import { global as globalProjection } from '../memory-contract-operation-support.js';
 import { verifyMemoryContract } from '../memory-contract-verifier.js';
 
 const KEY = 'communication.conclusion-first';
@@ -73,6 +74,7 @@ export function coverMemoryContract(): void {
     projection({ profile: [profileRow(KEY, 'Conclusion first'), profileRow(OTHER, 'Chinese')] }),
     emptyProject,
   );
+  assert.equal(globalProjection(before).profile.length, 2);
   assert.equal(verifyMemoryContract({ before, after: before }).outcome, 'inconclusive');
   assert.equal(
     verifyMemoryContract({ before, after: before, contract: { kind: 'no-write' } }).outcome,
@@ -395,7 +397,7 @@ export function coverMemoryContract(): void {
     'failed',
   );
   const findingId = 'mem_ffffffffffffffffffffffffffffffff';
-  const finding = docRow(findingId, { type: 'finding', kind: 'working', status: 'proposed' });
+  const finding = docRow(findingId, { type: 'finding', kind: 'working', status: 'active' });
   const findingBody = [
     '---',
     'schemaVersion: 2',

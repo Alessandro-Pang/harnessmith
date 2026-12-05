@@ -4,11 +4,17 @@ import { resolveHostAdapter } from '../../adapters/registry.js';
 import {
   type HostSuiteOptions,
   validateHostSuiteOptions,
+  validateHostSuiteTrials,
 } from '../execution/eval-suite-options.js';
 import { executeHostSuite } from '../execution/host-suite-executor.js';
+import { runHostSuiteTrials } from '../execution/host-suite-trials.js';
 
 export type { HostSuiteSummary } from '../execution/host-suite-executor.js';
 export { executeHostSuite } from '../execution/host-suite-executor.js';
+export {
+  type HostSuiteTrialReport,
+  runHostSuiteTrials,
+} from '../execution/host-suite-trials.js';
 
 /** Shared bounded-execution options for every host suite CLI entry. */
 export function addHostSuiteOptions(command: Command): Command {
@@ -24,6 +30,11 @@ export function addHostSuiteOptions(command: Command): Command {
       '--selection <mode>',
       'execution selection: full registry (default) or the adapter-declared core subset',
       'full',
+    )
+    .option(
+      '--trials <count>',
+      'advisory independent suite repetitions (1-10); N>1 writes trial-N subdirectories and a root advisory trial-report.json, never a root canonical summary',
+      '1',
     )
     .requiredOption('--output-dir <path>', 'new formal suite evidence directory');
 }
@@ -48,12 +59,20 @@ function program(): Command {
       )
       .requiredOption('--host <adapter>', 'registered host adapter id (e.g. codex)'),
   ).action(async (raw: Record<string, string>) => {
+    const trials = validateHostSuiteTrials(raw.trials);
     const hostId = raw.host;
     if (!hostId) throw new Error('--host is required');
     const adapter = resolveHostAdapter(hostId);
-    const summary = await executeHostSuite(adapter, suiteOptionsFromRaw(raw));
-    process.stdout.write(`${JSON.stringify(summary)}\n`);
-    if (summary.result !== 'passed') process.exitCode = 1;
+    const options = suiteOptionsFromRaw(raw);
+    if (trials === 1) {
+      const summary = await executeHostSuite(adapter, options);
+      process.stdout.write(`${JSON.stringify(summary)}\n`);
+      if (summary.result !== 'passed') process.exitCode = 1;
+      return;
+    }
+    const report = await runHostSuiteTrials(adapter, options, trials);
+    process.stdout.write(`${JSON.stringify(report)}\n`);
+    if (report.result !== 'passed') process.exitCode = 1;
   });
 }
 

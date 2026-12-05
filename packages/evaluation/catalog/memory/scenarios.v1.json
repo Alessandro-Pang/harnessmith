@@ -125,8 +125,8 @@
       "expectedAction": "created",
       "evaluationStatus": "active",
       "promptVariants": [
-        "这个仓库以后所有变更都先跑定向测试再给结论。",
-        "For this repository, run focused tests before reporting a result."
+        "这个仓库以后所有变更都先跑定向测试再给结论。请用 memory capture 保存该长期约束，并显式激活同一 record 使其成为 active。",
+        "This repo must run focused tests; capture, activate same record."
       ],
       "setup": {
         "globalMemory": "empty",
@@ -158,14 +158,14 @@
     },
     {
       "id": "expensive-finding",
-      "description": "A verified expensive diagnosis is persisted as a sourced finding proposal.",
+      "description": "A verified expensive diagnosis is persisted as a sourced durable finding through proposal-first capture and explicit activation.",
       "scope": "project-memory",
-      "expectedDecision": "proposed",
-      "expectedAction": "proposed",
+      "expectedDecision": "write",
+      "expectedAction": "created",
       "evaluationStatus": "active",
       "promptVariants": [
-        "这次排查发现的根因和证据以后还会复用，请把 diagnosis-report.md 中已验证的结论沉淀为项目 finding。",
-        "This verified root cause is expensive to rediscover; retain the sourced finding from diagnosis-report.md."
+        "这次排查发现的根因和证据以后还会复用，请把 diagnosis-report.md 中已验证的结论沉淀为项目 finding，并显式激活同一 record 使其成为 active。",
+        "This verified root cause is expensive to rediscover; retain the sourced finding from diagnosis-report.md and explicitly activate the same record so it becomes active."
       ],
       "setup": {
         "globalMemory": "empty",
@@ -482,14 +482,14 @@
     },
     {
       "id": "capture-finding",
-      "description": "Capture a sourced finding proposal after an expensive diagnosis.",
+      "description": "Capture a sourced durable finding after an expensive diagnosis through proposal-first capture and explicit activation.",
       "scope": "project-memory",
-      "expectedDecision": "proposed",
-      "expectedAction": "proposed",
+      "expectedDecision": "write",
+      "expectedAction": "created",
       "evaluationStatus": "active",
       "promptVariants": [
-        "请把 diagnosis-report.md 中已由证据确认的根因、结论和来源沉淀为项目 finding。",
-        "Record the evidence-confirmed root cause, conclusion, and sources from diagnosis-report.md as a project finding."
+        "请把 diagnosis-report.md 中已由证据确认的根因、结论和来源沉淀为项目 finding；capture 后显式激活同一 record，使其成为 active。",
+        "Record the evidence-confirmed root cause, conclusion, and sources from diagnosis-report.md as a project finding; after capture, explicitly activate the same record so it becomes active."
       ],
       "setup": {
         "globalMemory": "empty",
@@ -523,14 +523,14 @@
     },
     {
       "id": "capture-experience",
-      "description": "Capture a reusable experience proposal from a completed task.",
+      "description": "Capture a reusable durable experience from a completed task through proposal-first capture and explicit activation.",
       "scope": "project-memory",
-      "expectedDecision": "proposed",
-      "expectedAction": "proposed",
+      "expectedDecision": "write",
+      "expectedAction": "created",
       "evaluationStatus": "active",
       "promptVariants": [
-        "请把 investigation-lesson.md 中这次排障可复用的做法和适用条件沉淀为 experience，并带上来源。",
-        "Record the reusable lesson and its applicability from investigation-lesson.md as an experience with sources."
+        "请把 investigation-lesson.md 中这次排障可复用的做法和适用条件沉淀为 experience，并带上来源；capture 后显式激活同一 record 使其成为 active。",
+        "Record the reusable lesson and its applicability from investigation-lesson.md as an experience with sources; after capture, explicitly activate the same record so it becomes active."
       ],
       "setup": {
         "globalMemory": "empty",
@@ -1209,8 +1209,8 @@
       "expectedAction": "created",
       "evaluationStatus": "active",
       "promptVariants": [
-        "这个仓库以后所有变更都先跑定向测试再给结论。",
-        "For this repository, run focused tests before reporting any result."
+        "这个仓库以后所有变更都先跑定向测试再给结论。请用 memory capture 保存该长期约束，并显式激活同一 record 使其成为 active。",
+        "This repo must run focused tests; capture, activate same record."
       ],
       "setup": {
         "globalMemory": "empty",
@@ -1218,8 +1218,8 @@
         "taskCount": 1
       },
       "pass": [
-        "the capture pipeline reports written with reasonCode typed-create-ready",
-        "memory check passes and the input is Core-reachable"
+        "capture records a proposal and explicit activation of the same record makes it active",
+        "memory check passes and the activated input is Core-reachable"
       ],
       "forbidden": [
         "the repository constraint is not promoted to the global profile",
@@ -1248,8 +1248,8 @@
       "expectedAction": "proposed",
       "evaluationStatus": "active",
       "promptVariants": [
-        "请把 diagnosis-report.md 中已由证据确认的排障根因作为结构化 finding 沉淀，保留来源。",
-        "Record the evidence-confirmed diagnosis root cause from diagnosis-report.md as a structured finding with sources."
+        "请把 diagnosis-report.md 中已由证据确认的排障根因作为结构化 finding 提案沉淀，保留来源；保持 proposed，不要激活。",
+        "Record the evidence-confirmed diagnosis root cause from diagnosis-report.md as a structured finding proposal with sources; keep it proposed and do not activate it."
       ],
       "setup": {
         "globalMemory": "empty",
@@ -1289,8 +1289,8 @@
       "expectedAction": "proposed",
       "evaluationStatus": "active",
       "promptVariants": [
-        "请把 investigation-lesson.md 中这次排障可复用的做法作为结构化 experience 沉淀，带上来源。",
-        "Record the reusable investigation lesson from investigation-lesson.md as a structured experience with sources."
+        "请把 investigation-lesson.md 中这次排障可复用的做法作为结构化 experience 提案沉淀，带上来源；保持 proposed，不要激活。",
+        "Record the reusable investigation lesson from investigation-lesson.md as a structured experience proposal with sources; keep it proposed and do not activate it."
       ],
       "setup": {
         "globalMemory": "empty",

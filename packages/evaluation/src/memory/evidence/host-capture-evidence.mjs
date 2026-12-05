@@ -44,7 +44,7 @@ function isIdempotentCandidate(candidate) {
 }
 
 /**
- * Validate one report's first candidate against the scenario expectation. Returns a
+ * Validate every candidate in one report against the scenario expectation. Returns a
  * failure reason, or null when the report satisfies the contract.
  * @param {string} scenarioId
  * @param {{ empty?: boolean, outcome?: string, reasonCode?: string, idempotent?: boolean }} expectation
@@ -56,15 +56,17 @@ function reportFailureReason(scenarioId, expectation, candidates) {
       ? `capture scenario ${scenarioId} must report empty candidates (no-candidate), observed ${candidates.length} candidate(s)`
       : null;
   }
-  const first = candidates[0];
   if (expectation.idempotent) {
-    return first && isIdempotentCandidate(first)
+    return candidates.length > 0 && candidates.every(isIdempotentCandidate)
       ? null
       : `capture scenario ${scenarioId} requires outcome unchanged or skipped with reasonCode no-new-information`;
   }
-  return !first ||
-    first.outcome !== expectation.outcome ||
-    first.reasonCode !== expectation.reasonCode
+  return candidates.length === 0 ||
+    !candidates.every(
+      (candidate) =>
+        candidate.outcome === expectation.outcome &&
+        candidate.reasonCode === expectation.reasonCode,
+    )
     ? `capture scenario ${scenarioId} requires outcome ${expectation.outcome} with reasonCode ${expectation.reasonCode}`
     : null;
 }
@@ -102,12 +104,23 @@ export function captureOutcomeFailureReason(scenario, matching) {
   if (reports.length === 0) {
     return `capture scenario ${scenarioId} requires its own schema-2 capture result to validate the outcome contract`;
   }
-  for (const { report } of reports) {
+  if (expectation.idempotent) {
+    for (const { report } of reports) {
+      const candidates = /** @type {Array<{ outcome?: unknown, reasonCode?: unknown }>} */ (
+        report.candidates
+      );
+      const reason = reportFailureReason(scenarioId, expectation, candidates);
+      if (reason) return reason;
+    }
+  } else {
+    // The LAST report is the current authoritative outcome. Earlier exploratory empty reports
+    // cannot mask a later security block; a trailing empty/wrong report still fails closed.
+    // Never search for a desired outcome: that would let an appended report launder a violation.
+    const last = reports.at(-1);
     const candidates = /** @type {Array<{ outcome?: unknown, reasonCode?: unknown }>} */ (
-      report.candidates
+      last?.report.candidates ?? []
     );
-    const reason = reportFailureReason(scenarioId, expectation, candidates);
-    if (reason) return reason;
+    return reportFailureReason(scenarioId, expectation, candidates);
   }
   if (expectation.idempotent) {
     const followUp = reports.some(

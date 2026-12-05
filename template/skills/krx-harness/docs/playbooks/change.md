@@ -2,7 +2,7 @@
 title: Change and Implementation Playbook
 type: harness-playbook
 status: active
-updated: 2026-09-04
+updated: 2026-12-03
 owner: change
 ---
 
@@ -25,6 +25,9 @@ owner: change
    payload 的安全边界和重试方式按 [CLI reference](../references/cli-contracts.md) 执行。一次性动作授权与阶段推进不写 Important Input。
    交接达到可观察边界时使用 typed Memory Autopilot；超出边界只提交 proposal。
 6. `verify`：先跑定向验证，再根据跨模块程度扩大；验证失败时保留原输出，分类根因，修复后重新运行同一个 verifier，不降低门槛。
+   每次 verifier 成功后、交付该回合前，对稳定 session base 原位 `memory capture-handoff`：第一个已验证任务仍有后续用
+   `reason phase`，同一 session 第二个独立已验证任务起用 `reason multi-task`；不能只在最后一个任务后写入，也不得每回合新建文档。
+   状态机与字段以 [long-running task protocol](../core/long-running-tasks.md) 为唯一 owner。
 7. `deliver`：检查 diff 是否混入用户改动、生成噪声、秘密、无关格式化或跨仓遗漏，并报告 claim、证据、未验证范围和风险。
 
 最小交付记录：`scope`、`changed`、`verifier`、`result`、`limitations`。需要跨阶段恢复时才创建 Task/Handoff。

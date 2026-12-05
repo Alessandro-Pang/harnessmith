@@ -16,6 +16,7 @@
     "./reporting/capability-evidence": "./src/reporting/capability-evidence.ts",
     "./suites/eval-codex-suite": "./src/suites/cli/eval-codex-suite.ts",
     "./cli/judge-meta": "./src/cli/judge-meta.ts",
+    "./cli/judge-run": "./src/cli/judge-run.ts",
     "./cli/mutation": "./src/cli/mutation.ts",
     "./suites/eval-host-suite": "./src/suites/cli/eval-host-suite.ts",
     "./suites/eval-suite-registry": "./src/suites/registry/eval-suite-registry.ts",

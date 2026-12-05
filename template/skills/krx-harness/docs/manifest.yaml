@@ -1,5 +1,5 @@
 version: 1
-updated: 2026-12-03
+updated: 2026-12-04
 root: docs
 principle: progressive-disclosure
 entries:
@@ -27,7 +27,7 @@ entries:
   harness-cli-architecture:
     kind: topic
     path: core/harness-cli-architecture.md
-    conceptAliases: [harness-cli, packages/krx, harness-package, runtime-router, architecture-design, implementation-architecture, implementation-principle, install, init, memory-command, memory-autopilot, memory-capture, memory-close, payload-file, handoff, release-handoff, reconcile-profile, forget-profile, profile-autopilot, acceptance, local-harness, harness-profile, profile-autopilot-control, doctor, health, route, memory-curate, curation-apply, memory-recover, storage-init, 架构设计, 实现架构, 实现原理, 实现思想, 安装, 初始化, 记忆命令, 自动记忆, 验收, 本地-harness, harness-画像, 画像控制, 健康检查, 路由, 记忆策展, 策展执行, 存储恢复]
+    conceptAliases: [harness-cli, packages/krx, harness-package, runtime-router, architecture-design, implementation-architecture, implementation-principle, install, installation, init, memory-command, memory-autopilot, memory-capture, memory-close, payload-file, handoff, release-handoff, reconcile-profile, forget-profile, profile-autopilot, acceptance, local-harness, harness-profile, profile-autopilot-control, doctor, health, route, memory-curate, curation-apply, memory-recover, storage-init, 架构设计, 实现架构, 实现原理, 实现思想, 安装, 初始化, 记忆命令, 自动记忆, 验收, 本地-harness, harness-画像, 画像控制, 健康检查, 路由, 记忆策展, 策展执行, 存储恢复]
   observability:
     kind: topic
     path: core/observability.md
@@ -82,7 +82,7 @@ entries:
   project-agent-docs:
     kind: standard
     path: standards/project-agent-docs.md
-    conceptAliases: [.agent-docs, project-memory, memory-policy, memory-writeback, high-value-analysis, session, evidence, handoff, acceptance, future-tasks, multi-stage, phase, verified-phase, phase-handoff, multi-task, compaction, context-budget, capture-handoff, memory-autopilot, memory-capture, payload-file, memory-list, memory-check, memory-recover, storage-recovery, memory-curate, curation-apply, secret-hygiene, host-evals, project-constraint, durable-project-constraint, for-this-repository, for-this-repo, shared-write, global-shared, shared-finding, structured-experience, experience-with-sources, 项目记忆, 记忆沉淀, 记忆策略, 高价值内容, 只读任务, 会话, 验收, 未来所有任务, 以后所有任务, 以后所有变更, 项目约束, 长期项目约束, 跨项目发现, 可复用的做法, 阶段, 多阶段, 多阶段任务, 阶段交接, 阶段已验证仍有后续, 多任务, 压缩, 上下文预算, 上下文预算信号, 自动记忆, 记忆列表, 记忆检查, 诊断修复, 修复提案, 记忆策展, 策展执行, 凭据卫生]
+    conceptAliases: [.agent-docs, project-memory, prior-memory, recall, project-memory-recall, memory-policy, memory-writeback, high-value-analysis, session, evidence, handoff, acceptance, future-tasks, multi-stage, phase, verified-phase, phase-handoff, multi-task, compaction, context-budget, capture-handoff, memory-autopilot, memory-capture, payload-file, memory-list, memory-check, memory-recover, storage-recovery, memory-curate, curation-apply, secret-hygiene, host-evals, project-constraint, durable-project-constraint, for-this-repository, for-this-repo, shared-write, global-shared, shared-finding, structured-experience, experience-with-sources, 项目记忆, 记忆沉淀, 记忆策略, 高价值内容, 只读任务, 会话, 验收, 未来所有任务, 以后所有任务, 以后所有变更, 项目约束, 长期项目约束, 跨项目发现, 可复用的做法, 阶段, 多阶段, 多阶段任务, 阶段交接, 阶段已验证仍有后续, 多任务, 压缩, 上下文预算, 上下文预算信号, 自动记忆, 记忆列表, 记忆检查, 诊断修复, 修复提案, 记忆策展, 策展执行, 凭据卫生]
   memory-contracts:
     kind: topic
     load: reference
@@ -96,7 +96,7 @@ entries:
   user-profile-memory:
     kind: standard
     path: standards/user-profile-memory.md
-    conceptAliases: [user-profile, reconcile-profile, forget-profile, profile-autopilot, future-tasks, local-harness, harness-profile, profile-autopilot-control, preference, identity, coding-style, research-interest, durable-interest, 用户画像, 画像合并, 画像暂停, 画像遗忘, 未来所有任务, 以后所有任务, 本地-harness, harness-画像, 画像控制, 偏好, 身份, 编码风格, 研究兴趣, 长期关注]
+    conceptAliases: [user-profile, reconcile-profile, forget-profile, profile-autopilot, future-tasks, local-harness, harness-profile, profile-autopilot-control, preference, identity, coding-style, research-interest, durable-interest, profile recording, automatic profile, pause automatic, resume automatic, profile pause, profile resume, 用户画像, 画像合并, 画像暂停, 画像遗忘, 未来所有任务, 以后所有任务, 本地-harness, harness-画像, 画像控制, 偏好, 身份, 编码风格, 研究兴趣, 长期关注]
   profile-contracts:
     kind: topic
     load: reference

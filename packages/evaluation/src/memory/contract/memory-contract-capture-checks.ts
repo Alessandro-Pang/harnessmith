@@ -17,7 +17,7 @@ import {
   global,
   newDocument,
   project,
-  sourcedProposal,
+  sourcedActiveRecord,
 } from './memory-contract-operation-support.js';
 import { bodyIdentityValid, documentById, sourcesFor } from './memory-contract-projection.js';
 import {
@@ -107,11 +107,16 @@ export function captureCheck(
   after: MemoryContractState,
 ): MemoryContractResult | null {
   const type = operation === 'capture-finding' ? 'finding' : 'experience';
-  const proposal = sourcedProposal(project(before), project(after), type);
-  if (!proposal) {
-    return result('failed', `${operation} did not record a sourced ${type} proposal in the store`);
+  // Durable capture requires the verified fixture record ITSELF to be active. A proposed
+  // target plus activation of an unrelated ID is not a durable write of the requested fact.
+  const activated = sourcedActiveRecord(project(before), project(after), type);
+  if (!activated) {
+    return result(
+      'failed',
+      `${operation} did not activate the sourced ${type} durable record in the store`,
+    );
   }
-  return proposalContentCheck(type, after, proposal);
+  return proposalContentCheck(type, after, activated);
 }
 
 export function captureInputCheck(

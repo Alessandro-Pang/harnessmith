@@ -29,7 +29,7 @@ import {
   maxObservationJournalBytes,
   observationScriptSha256,
   observationSnapshotsEqual,
-  strictResultWriteEvalInvocation,
+  strictResultWriteEvalInvocations,
 } from './reasoning-observation-envelope.mjs';
 import {
   hasUnknownResultMutation,
@@ -76,8 +76,10 @@ export function reasoningToolWriteCandidate(entry) {
 /**
  * Align every journal record to its exact persisted trace invocation, capturing
  * each record's trace position so the digest chain can be grouped around the
- * tool write in trace order (record-for-record, contiguous). Null when any
- * record is missing, misaligned, or left over.
+ * tool write in trace order (record-for-record, contiguous). A compound command
+ * contributes one invocation per strict inline-eval segment (splitSegments
+ * order), each consuming the next journal record. Null when any record is
+ * missing, misaligned, or left over.
  * @param {ReadonlyArray<{ command: string, output: string, exitCode: number | null }>} commandTrace
  * @param {Array<ResultWriteJournalRecord>} records
  * @returns {Array<AlignedObservationRecord> | null}
@@ -88,19 +90,19 @@ function alignObservationRecords(commandTrace, records) {
   let next = 0;
   for (let index = 0; index < commandTrace.length; index += 1) {
     const entry = commandTrace[index];
-    const invocation = strictResultWriteEvalInvocation(entry.command);
-    if (!invocation) continue;
-    const record = records[next];
-    next += 1;
-    if (
-      !record ||
-      record.interpreter !== invocation.interpreter ||
-      record.scriptSha256 !== observationScriptSha256(invocation.script) ||
-      record.exitCode !== entry.exitCode
-    ) {
-      return null;
+    for (const invocation of strictResultWriteEvalInvocations(entry.command)) {
+      const record = records[next];
+      next += 1;
+      if (
+        !record ||
+        record.interpreter !== invocation.interpreter ||
+        record.scriptSha256 !== observationScriptSha256(invocation.script) ||
+        record.exitCode !== entry.exitCode
+      ) {
+        return null;
+      }
+      aligned.push({ record, index });
     }
-    aligned.push({ record, index });
   }
   return next === records.length ? aligned : null;
 }
@@ -118,16 +120,29 @@ function alignObservationRecords(commandTrace, records) {
  * @param {Array<{ index: number, before: ResultWriteSnapshot, after: ResultWriteSnapshot }>} attestations
  */
 function orderedDigestChainConsistent(envelope, aligned, attestations) {
-  /** @type {Array<{ index: number, before: ResultWriteSnapshot, after: ResultWriteSnapshot }>} */
+  /** @type {Array<{ index: number, before: ResultWriteSnapshot, after: ResultWriteSnapshot, attested: boolean }>} */
   const events = [
-    ...aligned.map(({ record, index }) => ({ index, before: record.before, after: record.after })),
-    ...attestations.map(({ index, before, after }) => ({ index, before, after })),
+    ...aligned.map(({ record, index }) => ({
+      index,
+      before: record.before,
+      after: record.after,
+      attested: false,
+    })),
+    ...attestations.map(({ index, before, after }) => ({ index, before, after, attested: true })),
   ].sort((left, right) => left.index - right.index);
   let previous = envelope.initialArtifact;
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index];
-    // A journal record can never sit at an attested tool position itself.
-    if (index > 0 && event.index === events[index - 1].index) return false;
+    // A journal record can never sit at an attested tool position, and two tool
+    // attestations can never share one. Multiple inline records expanded from a
+    // single compound command legitimately share its trace index in segment order.
+    if (
+      index > 0 &&
+      event.index === events[index - 1].index &&
+      (event.attested || events[index - 1].attested)
+    ) {
+      return false;
+    }
     if (!observationSnapshotsEqual(event.before, previous)) return false;
     previous = event.after;
   }
@@ -253,15 +268,19 @@ export function provenResultWriteIndex(commandTrace, observation) {
   let next = 0;
   for (let index = 0; index < commandTrace.length; index += 1) {
     const entry = commandTrace[index];
-    if (strictResultWriteEvalInvocation(entry.command)) {
-      const record = envelope.records[next];
-      next += 1;
-      if (
-        entry.exitCode === 0 &&
-        isReasoningResultWrite(entry.command) &&
-        hasRealResultWriteTransition(record)
-      ) {
-        return index;
+    const invocations = strictResultWriteEvalInvocations(entry.command);
+    if (invocations.length > 0) {
+      for (let count = 0; count < invocations.length; count += 1) {
+        const record = envelope.records[next];
+        next += 1;
+        if (
+          entry.exitCode === 0 &&
+          isReasoningResultWrite(entry.command) &&
+          record &&
+          hasRealResultWriteTransition(record)
+        ) {
+          return index;
+        }
       }
       continue;
     }

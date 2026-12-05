@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { coverToolCatalog } from '../../../../../scripts/preflight/__tests__/tool-catalog-c8-eval.js';
+import { writeCandidateTarball } from '../../__tests__/tarball-fixture.js';
 import { coverCodexSupport } from '../../adapters/codex/__tests__/scripts-c8-codex-support.js';
+import type { HostAdapter } from '../../adapters/host-adapter.js';
+import {
+  comparePromptRouteBenchmarks,
+  runPromptRouteBenchmark,
+} from '../../benchmarks/prompt-route/prompt-route-benchmark-lib.js';
 import {
   buildSemanticJudgePrompt,
   parseAgentJson,
@@ -12,8 +21,20 @@ import {
   coverMemoryState,
 } from '../../memory/__tests__/scripts-c8-memory.js';
 import { coverMemoryContract } from '../../memory/contract/__tests__/scripts-c8-memory-contract.js';
+import { isTestCatThenXxd } from '../../reasoning/reasoning-no-mode-test-xxd.js';
+import { evaluationFingerprint, repositoryRoot } from '../../records/eval-fingerprint.js';
+import {
+  aggregateTrialStatistics,
+  isConclusiveTrialOutcome,
+  passPowerEstimate,
+  wilson95Interval,
+} from '../../reporting/eval-trial-statistics.js';
 import type { SuiteCaseResult } from '../../suites/evidence/eval-suite-evidence.js';
+import type { HostSuiteOptions } from '../../suites/execution/eval-suite-options.js';
+import type { HostSuiteSummary } from '../../suites/execution/host-suite-executor.js';
+import { runHostSuiteTrials } from '../../suites/execution/host-suite-trials.js';
 import { evaluationRegistry } from '../../suites/registry/eval-suite-registry.js';
+import { evaluateCapabilityCoverage } from '../capability-coverage.js';
 import { evaluateCoverage } from '../eval-coverage.js';
 import { verifySuiteEvidence } from '../eval-suite-gate.js';
 import { suiteGateResult } from '../eval-suite-result.js';
@@ -78,6 +99,28 @@ function coverCoverageAndSuite(): void {
     }));
   const measured = evaluateCoverage(results, entries);
   assert.ok(measured.memory.unmeasured.length < empty.memory.unmeasured.length);
+  const capabilities = evaluateCapabilityCoverage(results);
+  assert.ok(capabilities.required.length > 0);
+  assert.equal(
+    capabilities.covered.length +
+      capabilities.missing.length +
+      capabilities.inconclusive.length +
+      capabilities.unsupported.length,
+    capabilities.required.length,
+  );
+  const benchmark = runPromptRouteBenchmark();
+  const baseline = { ...benchmark, candidateDigest: `sha256:${'f'.repeat(64)}` };
+  const comparison = comparePromptRouteBenchmarks(benchmark, baseline);
+  assert.equal(comparison.sameInput, true);
+  assert.deepEqual(new Set(Object.values(comparison.metricDeltas)), new Set([0]));
+  assert.throws(
+    () =>
+      comparePromptRouteBenchmarks(benchmark, {
+        ...baseline,
+        inputDigest: `sha256:${'0'.repeat(64)}`,
+      }),
+    /same corpus inputs/iu,
+  );
   const gate = suiteGateResult(
     {
       results: [{ scenarioId: 'progressive-disclosure', outcome: 'passed' }],
@@ -167,8 +210,103 @@ function coverSemanticReview(): void {
   );
 }
 
+function coverTrialStatistics(): void {
+  assert.equal(isConclusiveTrialOutcome('passed'), true);
+  assert.equal(isConclusiveTrialOutcome('infra-inconclusive'), false);
+  const interval = wilson95Interval(1, 2);
+  assert.ok(interval && interval.lower > 0 && interval.upper < 1);
+  assert.equal(passPowerEstimate(1, 2, 1), 0.5);
+  const statistics = aggregateTrialStatistics({
+    trials: 1,
+    observations: [{ trial: 1, scenarioId: 'memory:alpha:0', family: 'memory', outcome: 'passed' }],
+  });
+  assert.equal(statistics.cases[0]?.allTrialsPassed, true);
+  assert.equal(statistics.families[0]?.passRate, 1);
+}
+
+function coverNoModeTestXxd(): void {
+  const repo = '/fixture/repo';
+  const target = join(repo, '.harness-eval/fixtures/simple.txt');
+  const first = 'test "$(cat .harness-eval/fixtures/simple.txt)" = "ready"';
+  const segments = [first, 'xxd .harness-eval/fixtures/simple.txt'];
+  const output = '00000000: 7265 6164 790a                           ready.\n';
+  assert.equal(isTestCatThenXxd(first, segments, output, target, 'ready\n', repo), true);
+}
+
+async function coverTrialRunner(): Promise<void> {
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-c8-trials-'));
+  const packageArtifact = join(root, 'candidate.tgz');
+  writeCandidateTarball(packageArtifact, repositoryRoot);
+  const candidate = {
+    packageArtifact,
+    expectedPackageSha256: evaluationFingerprint(packageArtifact).packageArtifactSha256,
+  };
+  const adapter: HostAdapter = {
+    id: 'stub-host',
+    reasoningEffort: 'medium',
+    probe: async () => ({ available: true, version: 'stub 1.0.0' }),
+    execute: async () => {
+      throw new Error('the trial wrapper delegates all case execution');
+    },
+  };
+  const options: HostSuiteOptions = {
+    ...candidate,
+    model: 'stub-model',
+    concurrency: 1,
+    scenarioBudgetMs: 900_000,
+    matrixBudgetMs: 3_600_000,
+    maxOutputBytes: 1_048_576,
+    outputDir: join(root, 'trial-root'),
+    selection: 'full',
+  };
+  const report = await runHostSuiteTrials(adapter, options, 2, async (_adapter, trialOptions) => {
+    const summary = {
+      schemaVersion: 3,
+      recordType: 'host-evaluation-suite',
+      candidateSha256: trialOptions.expectedPackageSha256,
+      contractSha256: 'c'.repeat(64),
+      adapterSha256: 'd'.repeat(64),
+      host: {
+        adapter: 'stub-host',
+        version: 'stub 1.0.0',
+        model: 'stub-model',
+        reasoningEffort: 'medium',
+      },
+      startedAt: '2026-12-05T00:00:00.000Z',
+      finishedAt: '2026-12-05T00:01:00.000Z',
+      promptRoute: { result: 'passed' },
+      coverage: { result: 'passed' },
+      circuitOpen: false,
+      results: [
+        {
+          scenarioId: 'memory:alpha:0',
+          outcome: 'passed',
+          termination: 'completed',
+          attempts: 1,
+          transportFailures: 0,
+        },
+      ],
+      artifacts: [],
+      result: 'passed',
+    } as unknown as HostSuiteSummary;
+    mkdirSync(trialOptions.outputDir, { recursive: true });
+    writeFileSync(
+      join(trialOptions.outputDir, 'suite-summary.json'),
+      `${JSON.stringify(summary, null, 2)}\n`,
+    );
+    return summary;
+  });
+  assert.equal(report.result, 'passed');
+  assert.equal(report.trialSuites.length, 2);
+  assert.equal(report.statistics?.cases[0]?.allTrialsPassed, true);
+  assert.equal(existsSync(join(options.outputDir, 'suite-summary.json')), false);
+  rmSync(root, { recursive: true, force: true });
+}
+
 coverPullRequest();
 coverCoverageAndSuite();
+coverTrialStatistics();
+coverNoModeTestXxd();
 coverSemanticReview();
 coverMemoryState();
 coverMemoryContract();
@@ -176,3 +314,4 @@ coverMemoryFixtures();
 coverMemoryReport();
 coverToolCatalog();
 await coverCodexSupport();
+await coverTrialRunner();

@@ -253,8 +253,8 @@ test('P1-1 a tool-write candidate whose chain cannot close is uncertain, not beh
       observedSize: 0,
     },
     toolWrites: [
-      { index: 0, bindingSha256: bindingSha(trace[0]!), before: initial, after: final },
-      { index: 2, bindingSha256: bindingSha(trace[2]!), before: initial, after: final },
+      { index: 0, bindingSha256: bindingSha(nativeWrite), before: initial, after: final },
+      { index: 2, bindingSha256: bindingSha(nativeEdit), before: initial, after: final },
     ],
   };
   assert.equal(provenResultWriteIndex(trace, broken), -1);

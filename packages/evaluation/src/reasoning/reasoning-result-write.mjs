@@ -24,6 +24,7 @@ export {
   isResultWriteObservationEnvelope,
   isResultWriteRecordList,
   strictResultWriteEvalInvocation,
+  strictResultWriteEvalInvocations,
   WRAPPABLE_EVAL_FLAGS,
 } from './reasoning-observation-envelope.mjs';
 export {

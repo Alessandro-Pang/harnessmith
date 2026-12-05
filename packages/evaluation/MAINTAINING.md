@@ -376,6 +376,31 @@ remain explicit and never count as passing evidence. Both contracts participate 
 
 ## Judge calibration and prompt mutation
 
+Produce verdict evidence by running the OpenCode semantic judge over every case of a calibration or
+held-out set:
+
+```bash
+pnpm run eval:judge:run -- \
+  --set /absolute/path/semantic-review.held-out.v1.json \
+  --rubric /absolute/path/semantic-review.v1.json \
+  --model <provider/model> \
+  --output /absolute/new/path/judge-verdicts.json
+```
+
+`eval:judge:run` sends only each case's criterion and bounded evidence to the OpenCode-bound
+`runSemanticReview`; it never reads or copies `humanLabel`/`annotation` and never produces human
+labels. It binds the current judge identity with `computeJudgeBinding`. Because the OpenCode judge
+invocation does not apply a reasoning-effort option, it records `reasoningEffort: unknown` instead of
+claiming the medium policy was applied. It writes `{ binding, verdicts, cases }`, where `cases` holds each case's raw result and a
+bounded evidence summary (ref/bytes/sha256/capped preview). The input set's `synthetic` flag is
+preserved verbatim, so a synthetic set is never promoted to real calibration. Calibration-set/rubric
+schema, judge/rubric identity, an explicit non-empty `--model`, and an absolute existing workspace are
+validated fail closed; `--output` is written with `wx` (an existing file is never overwritten) and no
+other file is created. The host-neutral orchestration lives in `judges/judge-set-run.ts` and accepts an
+injectable runner, so importing or unit-testing it starts no real model or host process. The resulting
+verdict file is exactly the evidence `eval:judge:meta` consumes below; synthetic verdicts remain
+advisory-only.
+
 Run the strict model judge against a labeled calibration or held-out set with an explicit verdict record:
 
 ```bash
@@ -416,3 +441,58 @@ whose own applied mutation has `changed: true`, no errors, and the same rule/sou
 missing or no-op control is not a surviving control. Missing, invalid, inconclusive, or contradictory
 observations remain `unproven` or `invalid`; they never count
 as killed. The classification command does not itself execute a Host or manufacture observation evidence.
+
+## Advisory repeated trials (--trials)
+
+`eval:host` and its `eval:codex` binding accept `--trials <count>`, an integer from 1 to 10
+(default 1). With the default 1 the CLI calls `executeHostSuite` exactly as before: one canonical
+suite, one `suite-summary.json`, identical output directory and summary shape. The repeated-trial
+layer (`suites/execution/host-suite-trials.ts`) is advisory only; it never changes the canonical
+scheduler, evidence rebind, gate, or comparison contracts.
+
+```bash
+pnpm run eval:host -- \
+  --host codex \
+  --trials 3 \
+  --package-artifact /absolute/path/kyrbis-x.y.z.tgz \
+  --expected-package-sha256 <sha256> \
+  --model <model> \
+  --output-dir /absolute/new/codex-eval-trials
+```
+
+For N>1 the requested output directory must not already exist. The runner creates independent
+`trial-1/` … `trial-N/` subdirectories and invokes the full existing `executeHostSuite` separately
+per trial: fresh fixtures per trial, the same candidate tarball, model, and bounded-execution
+options. Each trial directory is a complete canonical suite evidence tree with its own schema v3
+`suite-summary.json`; duplicate cases are never merged into any canonical result. The root receives
+only `trial-report.json` — never a root canonical `suite-summary.json` — so `eval:gate` still
+requires a single canonical suite directory and can never consume a trial report as release
+evidence.
+
+The advisory `trial-report.json` (schemaVersion 1, `recordType: host-evaluation-trial-report`)
+carries explicit `advisory: true` and `releaseGate: false` markers, the candidate SHA-256, the
+adapter/model/reasoning-effort identity, the shared contract and per-adapter digests, and one
+reference per trial: the relative `trial-N/suite-summary.json` path plus the SHA-256 of the exact
+persisted bytes. Tokens and cost stay `not-measured`; the trial layer adds no telemetry.
+
+Statistics (`reporting/eval-trial-statistics.ts`) are pure and fail closed. Only `passed` and
+`behavior-failed` cells are conclusive; `evaluator-failed`, `evaluator-inconclusive`,
+`infra-inconclusive`, and `infra-blocked` cells are excluded from every metric denominator. Per
+case the report records `passed`, `conclusive`, `passRate` (null without conclusive evidence),
+`allTrialsPassed` (true only when every configured trial passed), and `passPower`, the unbiased
+pass^k estimator `C(passed,k)/C(conclusive,k)` with k equal to the configured trial count; it is
+null when fewer than k conclusive trials exist. Per family it records the summed conclusive cells
+and a Wilson 95% score interval. Duplicate (trial, case) observations, out-of-range trial indexes,
+and unknown outcomes are rejected instead of silently skewing denominators.
+
+Failure semantics stay fail closed: the report result is `passed` only when every trial suite
+result is `passed`, and any non-passing trial exits the process non-zero. An executor failure
+persists a partial failed report (completed trial references, `statistics: null`, and the original
+error message) and rethrows the original error. Candidate/adapter identity drift, contract or
+adapter digest drift between trials, duplicate cases, drifting case sets, and a persisted trial
+summary that disagrees with the executor result all abort the run.
+
+Each trial keeps its own full scenario and matrix budgets; budgets are never split across trials.
+Trials run sequentially, so total wall-clock is roughly N times a single suite run (with the
+default 60-minute matrix budget, `--trials 3` can occupy up to about three hours). Choose the
+trial count with that multiplication in mind.

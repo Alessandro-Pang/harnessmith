@@ -34,7 +34,11 @@ export function newDocument(
   );
 }
 
-export function sourcedProposal(
+/** A new sourced ACTIVE finding/experience record (absent before) with a valid body.
+ *  Durable capture requires the target row itself to be active; activation of an unrelated
+ *  record can never satisfy the requested durable fact. Proposal-only contracts use a separate
+ *  proposed-only check and never inherit this durable rule. */
+export function sourcedActiveRecord(
   before: MemoryStoreProjection,
   after: MemoryStoreProjection,
   type: string,
@@ -42,7 +46,7 @@ export function sourcedProposal(
   return after.documents.find(
     (row) =>
       row.type === type &&
-      row.status === 'proposed' &&
+      row.status === 'active' &&
       !documentById(before, row.memory_id) &&
       bodyIdentityValid(after, row) &&
       sourcesFor(after, row.memory_id).length > 0,

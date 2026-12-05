@@ -5,6 +5,7 @@ import { isClaudeCoreCase } from './claude/claude-core.js';
 import { createCodexAdapter } from './codex/codex-adapter.js';
 import type { HostAdapter } from './host-adapter.js';
 import { createOpenCodeAdapter } from './opencode/opencode-adapter.js';
+import { isOpenCodeSupportedCase } from './opencode/opencode-support.js';
 
 const adapterFactories: Readonly<Record<string, () => HostAdapter>> = {
   codex: createCodexAdapter,
@@ -46,17 +47,20 @@ export function resolveHostAdapter(adapterId: string): HostAdapter {
 
 /**
  * Executable case support per adapter. `full` adapters attempt every registry
- * case; `core` adapters declare an explicit subset and the suite classifies all
- * remaining cases as suite-owned `evaluator-inconclusive` without a host call.
+ * case by default; an optional per-case `supports` predicate marks individual
+ * cases whose chain is not executable today as suite-owned
+ * `evaluator-inconclusive` without a host call, without weakening `full`
+ * selection (`core` selection stays unavailable). `core` adapters declare an
+ * explicit subset and the suite classifies all remaining cases the same way.
  */
 export type HostAdapterCaseSupport =
-  | { mode: 'full' }
+  | { mode: 'full'; supports?: (entry: EvaluationCase) => boolean }
   | { mode: 'core'; supports: (entry: EvaluationCase) => boolean };
 
 const adapterCaseSupport: Readonly<Record<string, HostAdapterCaseSupport>> = {
   codex: { mode: 'full' },
   'claude-code': { mode: 'core', supports: isClaudeCoreCase },
-  opencode: { mode: 'full' },
+  opencode: { mode: 'full', supports: isOpenCodeSupportedCase },
 };
 
 export function hostAdapterCaseSupport(adapterId: string): HostAdapterCaseSupport {
@@ -96,9 +100,11 @@ export function adapterDispatchDigest(
     factoryName: factory.name,
     factorySource: factory.toString(),
     caseSupport:
-      support.mode === 'full'
-        ? { mode: 'full' as const }
-        : { mode: 'core' as const, supportsSource: support.supports.toString() },
+      support.mode === 'core'
+        ? { mode: 'core' as const, supportsSource: support.supports.toString() }
+        : support.supports
+          ? { mode: 'full' as const, supportsSource: support.supports.toString() }
+          : { mode: 'full' as const },
   };
   return createHash('sha256').update(JSON.stringify(identity)).digest('hex');
 }

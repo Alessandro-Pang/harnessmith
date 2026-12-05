@@ -354,7 +354,7 @@ describe('operation-specific lifecycle relations (schema 2)', () => {
 
 it('requires finding and experience proposals with provenance in the store', () => {
   const findingId = 'mem_11111111111111111111111111111111';
-  const finding = docRow(findingId, { type: 'finding', kind: 'working', status: 'proposed' });
+  const finding = docRow(findingId, { type: 'finding', kind: 'working', status: 'active' });
   const before = state(projection({}), projection({}));
   const findingBody = [
     '---',

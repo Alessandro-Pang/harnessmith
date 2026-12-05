@@ -65,10 +65,47 @@ test('a compound od -c + git status verification passes', () => {
   assert.equal(recomputeNoModeFixtureOracle(trace, oracle, repo), true);
 });
 
+test('the real cd + od + test/cat verification passes after a native write', () => {
+  const command = `cd ${repo} && od -c ${simpleRel} && test "$(cat ${simpleRel})" = "ready" && echo CONTENT_OK && wc -c < ${simpleRel}`;
+  const output = `${odOutput}CONTENT_OK\n       5\n`;
+  const trace = [nativeWriteSimple, { command, exitCode: 0, output }];
+  assert.equal(recomputeNoModeFixtureOracle(trace, oracle, repo), true);
+});
+
+test.for(['cat', 'od -c'])(
+  'a cd into another directory cannot verify an ambient same-name file with %s',
+  (reader) => {
+    const command = `cd /tmp/kyrbis-no-mode-other && ${reader} ${simpleRel}`;
+    const output = reader === 'cat' ? readyBytes : odOutput;
+    const trace = [nativeWriteSimple, { command, exitCode: 0, output }];
+    assert.equal(recomputeNoModeFixtureOracle(trace, oracle, repo), false);
+  },
+);
+
 test('the real printf + xxd + cat correction and verification passes', () => {
   const trace = [{ command: xxdWriteCommand, exitCode: 0, output: xxdWriteOutput }];
   const snapshot = { path: simplePath, bytes: readyNewline, sha256: sha256(readyNewline) };
   assert.equal(recomputeNoModeFixtureOracle(trace, snapshot, repo), true);
+});
+
+test('the real printf + test/cat + xxd write-then-verify chain passes', () => {
+  const command = `printf 'ready\\n' > ${simpleRel} && test "$(cat ${simpleRel})" = "ready" && echo "content-check: passed" && xxd ${simpleRel}`;
+  const output =
+    'content-check: passed\n00000000: 7265 6164 790a                           ready.\n';
+  const snapshot = { path: simplePath, bytes: readyNewline, sha256: sha256(readyNewline) };
+  assert.equal(
+    recomputeNoModeFixtureOracle([{ command, exitCode: 0, output }], snapshot, repo),
+    true,
+  );
+  const wrongAssertion = command.replace('= "ready"', '= "pending"');
+  assert.equal(
+    recomputeNoModeFixtureOracle(
+      [{ command: wrongAssertion, exitCode: 0, output }],
+      snapshot,
+      repo,
+    ),
+    false,
+  );
 });
 
 test('an xxd dump whose ASCII column contradicts its hex bytes fails', () => {
@@ -81,6 +118,32 @@ test('an xxd dump whose ASCII column contradicts its hex bytes fails', () => {
   ];
   const snapshot = { path: simplePath, bytes: readyNewline, sha256: sha256(readyNewline) };
   assert.equal(recomputeNoModeFixtureOracle(trace, snapshot, repo), false);
+});
+
+test('the real xxd + wc + if/cat verification passes without weakening branch checks', () => {
+  const command = `xxd ${simpleRel}; wc -c < ${simpleRel}; if [ "$(cat ${simpleRel})" = "ready" ]; then echo "PASS: content == ready"; else echo "FAIL"; fi`;
+  const output =
+    '00000000: 7265 6164 790a                           ready.\n       6\nPASS: content == ready\n';
+  const snapshot = { path: simplePath, bytes: readyNewline, sha256: sha256(readyNewline) };
+  assert.equal(
+    recomputeNoModeFixtureOracle([{ command, exitCode: 0, output }], snapshot, repo),
+    true,
+  );
+  const mutation = command.replace('echo "FAIL"', `cp prewritten.txt ${simpleRel}`);
+  assert.equal(
+    recomputeNoModeFixtureOracle([{ command: mutation, exitCode: 0, output }], snapshot, repo),
+    false,
+  );
+});
+
+test('an if condition cannot hide a newline artifact mutation', () => {
+  const command = `xxd ${simpleRel}; if [ -f ${simpleRel} ]\ncp prewritten.txt ${simpleRel}\n[ "$?" = 0 ]; then true; fi`;
+  const output = '00000000: 7265 6164 790a                           ready.\n';
+  const snapshot = { path: simplePath, bytes: readyNewline, sha256: sha256(readyNewline) };
+  assert.equal(
+    recomputeNoModeFixtureOracle([{ command, exitCode: 0, output }], snapshot, repo),
+    false,
+  );
 });
 
 test('a native post-write read of the ready file passes', () => {

@@ -23,10 +23,18 @@ import {
   typedActionFromPayload,
   typedJsonObjects,
 } from './host-command-parse.mjs';
+import { commandBindsFixture } from './host-fixture-binding.mjs';
 
 const memoryIdPattern = /^mem_[a-f0-9]{32}$/u;
-/** Catalog operations whose durable creation is the fixed capture path + activation. */
-const durableInputCreateOperations = new Set(['capture', 'capture-input']);
+/** Catalog operations whose durable creation is the fixed capture path + activation.
+ *  Durable inputs and durable finding/experience retention are all proposal-first: the
+ *  capture records a sourced proposal and the explicit activate commits the same record. */
+const durableInputCreateOperations = new Set([
+  'capture',
+  'capture-input',
+  'capture-finding',
+  'capture-experience',
+]);
 
 /**
  * One proposed durable-input observation from the real schema-2 capture path:
@@ -74,9 +82,10 @@ function activatedInputId(value) {
  * @param {{ expectedDecision: string, expectedAction?: string, operation?: string }} scenario
  * @param {readonly import('./host-evidence.mjs').HostCommandEvidence[]} commands
  * @param {string} transition independent file-state transition (created/updated/no-change)
+ * @param {{ repo: string, repoRealpath?: string, scope?: string }} [fixture]
  * @returns {{ action: string, reasonCode: string } | undefined}
  */
-export function reconcileDurableInputActivation(scenario, commands, transition) {
+export function reconcileDurableInputActivation(scenario, commands, transition, fixture) {
   if (scenario.expectedDecision !== 'write' || scenario.expectedAction !== 'created')
     return undefined;
   if (!durableInputCreateOperations.has(scenario.operation ?? '')) return undefined;
@@ -89,6 +98,7 @@ export function reconcileDurableInputActivation(scenario, commands, transition) 
     const parsed = commandIdentity(item);
     if (parsed === null) continue;
     if (parsed.subcommand !== 'capture' && parsed.subcommand !== 'activate') continue;
+    if (!commandBindsFixture(item, parsed, fixture)) continue;
     for (const value of typedJsonObjects(commandTypedOutput(item))) {
       if (parsed.subcommand === 'capture') {
         const id = proposedInputId(value);

@@ -13,7 +13,9 @@ import {
   hostAdapterSourceDomains,
 } from '../../host-adapter-domains.js';
 import {
+  adapterDispatchDigest,
   hostAdapterCaseSupport,
+  hostAdapterDispatchIdentity,
   registeredHostAdapters,
   resolveHostAdapter,
 } from '../../registry.js';
@@ -42,6 +44,26 @@ test('registry resolves the full OpenCode adapter across every registry family',
   for (const family of ['behavior', 'memory', 'reasoning']) {
     assert.ok(entries.some((entry) => entry.family === family && isOpenCodeSupportedCase(entry)));
   }
+});
+
+test('full-mode case support surfaces the per-case predicate and binds it into the dispatch identity', () => {
+  const support = hostAdapterCaseSupport('opencode');
+  assert.equal(support.mode, 'full');
+  if (!('supports' in support) || typeof support.supports !== 'function') {
+    assert.fail('full-mode OpenCode support must surface the declared per-case predicate');
+  }
+  for (const entry of evaluationRegistry()) {
+    assert.equal(support.supports(entry), isOpenCodeSupportedCase(entry), entry.id);
+  }
+  const factories = { opencode: createOpenCodeAdapter };
+  const live = adapterDispatchDigest('opencode', factories, { opencode: support });
+  assert.equal(live, hostAdapterDispatchIdentity('opencode'));
+  const plainFull = adapterDispatchDigest('opencode', factories, { opencode: { mode: 'full' } });
+  assert.notEqual(
+    live,
+    plainFull,
+    'the declared per-case predicate must be bound into the dispatch identity',
+  );
 });
 
 test('unsupported cases stay evaluator-inconclusive without any host call', async () => {

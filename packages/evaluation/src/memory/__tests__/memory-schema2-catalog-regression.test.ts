@@ -64,7 +64,7 @@ const captureConstraintThenActivate: Driver = (c) => {
 const proposalFirstInputIds = new Set(['project-constraint', 'capture-project-constraint']);
 
 test('every active Memory scenario reaches a known-pass schema-2 verdict through the real verifier/finalization/scorer', {
-  timeout: 300_000,
+  timeout: 600_000,
 }, () => {
   const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
   const active = (catalog.scenarios as Array<{ id: string; evaluationStatus?: string }>).filter(

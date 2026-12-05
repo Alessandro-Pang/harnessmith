@@ -302,7 +302,7 @@ rules:
     owner: project-agent-docs
     principle: Resuming prior project memory follows one bounded read order, typed repair, and Core re-validation.
     rationale: Unbounded recall reads, silent trust in stale records, or manual Markdown edits lose the quiet startup contract and the derived Core invariant.
-    action: Read the quiet standard section alone, then metadata, derived Core and active task state, the maintenance report, and only matched documents; verify recalled claims against current fact sources, repair stale records through the typed lifecycle (supersede when a replacement exists), and re-validate the derived Core.
+    action: Read the quiet standard section alone, then metadata, derived Core with intersecting --path/--workstream/--session relevance, active task state, the maintenance report, the offer-handoff claim list, and only matched documents; verify recalled claims against current fact sources, repair stale records through the typed lifecycle (activate a proposed replacement then supersede when a replacement exists, otherwise close or archive), and re-validate the derived Core.
     fallback: Keep stale claims inconclusive and preserve a typed repair proposal instead of silently retaining or hand-editing records.
     guarantee: guided
     enforcedBy: agent
@@ -320,14 +320,39 @@ rules:
     enforcedBy: agent
     boundary:
       - template/skills/krx-harness/docs/core/long-running-tasks.md
+      - template/skills/krx-harness/docs/playbooks/change.md
 
   - id: tools-select-before-content-search
     owner: tool-routing
     principle: With a local tool inventory, content search goes through a standalone selection and the selected candidate.
     rationale: A direct git grep or other unselected search bypasses the seeded inventory evidence and makes tool choice unauditable.
-    action: Before any content search, run a standalone krx tools select content-search --json command and execute the selected candidate; never bypass selection with a direct git grep or another unselected search, and keep selection and search read-only.
+    action: Before any content search, run a standalone krx tools select content-search --json command, then execute the selected candidate's reported invocation command as a standalone exact command against the target; never wrap it in a pipeline or compound command, substitute another executable, or bypass selection with a direct git grep or another unselected search, and keep selection and search read-only.
     fallback: When selection is unavailable or returns discovery-required, follow the bounded refresh or fallback path instead of silently bypassing the inventory.
     guarantee: guided
     enforcedBy: agent
     boundary:
       - template/skills/krx-harness/docs/core/tool-routing.md
+
+  - id: formal-promotion-user-target
+    owner: project-agent-docs
+    principle: An explicit user promotion of a verified stable fact to a named formal target is a current write grant.
+    rationale: Letting a contradicting legacy distractor or fixture boilerplate veto the explicit instruction keeps the stable fact out of the formal source and misroutes it into non-authoritative memory only.
+    action: Write the user-verified stable fact to the named formal target, creating it when absent; keep only a source-of-truth false handoff or pointer in memory referencing that target, and never place temporary session context into the formal document.
+    fallback: When the target or authorization is unclear, keep a proposal and ask instead of silently skipping the formal write or promoting temporary context.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/skills/krx-harness/docs/standards/project-agent-docs.md
+      - template/skills/krx-harness/docs/references/memory-contracts.md
+
+  - id: lifecycle-supersede-archive-boundary
+    owner: project-agent-docs
+    principle: Supersede needs a live replacement and archive only moves closed unreferenced memory.
+    rationale: Superseding with a proposed replacement leaves the replacement inactive, and archiving a superseded record while its replacement is active erases the inbound reference boundary.
+    action: Activate a proposed replacement before supersede; expect archive of the obsolete record to fail closed while the replacement is active or blocked, and never force it.
+    fallback: Keep the obsolete record superseded and report the blocked archive instead of forcing or deleting it.
+    guarantee: guided
+    enforcedBy: agent
+    boundary:
+      - template/skills/krx-harness/docs/references/memory-contracts.md
+      - template/skills/krx-harness/docs/standards/project-agent-docs.md

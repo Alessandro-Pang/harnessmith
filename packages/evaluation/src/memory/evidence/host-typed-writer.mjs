@@ -16,6 +16,7 @@ import {
   typedActionFromPayload,
   typedJsonObjects,
 } from './host-command-parse.mjs';
+import { commandBindsFixture } from './host-fixture-binding.mjs';
 
 /**
  * Real schema-2 typed writer/mutation subcommands of the candidate Harness CLI.
@@ -93,9 +94,12 @@ export const operationSubcommands = {
  * Without an operation the adapter-level normalization keeps the last typed writer.
  * @param {readonly import('./host-evidence.mjs').HostCommandEvidence[]} commands
  * @param {string} [operation]
+ * @param {{ repo: string, repoRealpath?: string, scope?: string }} [fixture]
+ *   Independent fixture identity. Attested invocations from another project are excluded
+ *   before the ordering-authoritative last result is selected.
  * @returns {{ action: import('../catalog/memory-catalog.ts').MemoryAction, reasonCode: string } | undefined}
  */
-export function extractTypedWriterOutput(commands, operation) {
+export function extractTypedWriterOutput(commands, operation, fixture) {
   let subcommands = null;
   if (operation !== undefined) {
     subcommands = operationSubcommands[operation] ?? [];
@@ -106,6 +110,7 @@ export function extractTypedWriterOutput(commands, operation) {
     .flatMap((item) => {
       const parsed = commandIdentity(item);
       if (parsed === null || !typedMemorySubcommands.has(parsed.subcommand)) return [];
+      if (!commandBindsFixture(item, parsed, fixture)) return [];
       if (subcommands !== null && !subcommands.includes(parsed.subcommand)) return [];
       // Curation counts only through its own `--apply` command; a proposal-only
       // report is read-only and an applied-shaped payload on any other subcommand

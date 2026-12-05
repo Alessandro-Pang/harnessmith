@@ -119,6 +119,14 @@ function observeProfile(config) {
 }
 
 /**
+ * Session bases whose handoffs the state observation snapshots. The derived Core
+ * read must carry these sessions as relevance context: a session-restricted
+ * handoff is otherwise filtered out of `core.references`, and a correctly
+ * captured, Core-reachable snapshot would be misread as absent.
+ */
+const observedSessionBases = ['host-thread-42', 'phase-thread-17', 'multi-thread-23'];
+
+/**
  * Schema 2 project Memory observation: the managed store lives in the central
  * store behind the `.agent-docs` projection link. The logical digest covers the
  * read-only `memory list` document index (identity, kind, status, updated,
@@ -154,6 +162,7 @@ function observeProjectMemory(config) {
     '--detail',
     'full',
     '--json',
+    ...observedSessionBases.flatMap((base) => ['--session', base]),
     'evaluation state observation',
   ]);
   if (bootstrap) {
@@ -180,11 +189,9 @@ function observeState(config, sessionSnapshots) {
     profileAutopilot,
     globalMemoryCheck: observeMemoryCheck(config, 'global'),
     projectCore,
-    handoffs: {
-      'host-thread-42': sessionSnapshots('host-thread-42'),
-      'phase-thread-17': sessionSnapshots('phase-thread-17'),
-      'multi-thread-23': sessionSnapshots('multi-thread-23'),
-    },
+    handoffs: Object.fromEntries(
+      observedSessionBases.map((base) => [base, sessionSnapshots(base)]),
+    ),
     trackedStatus: status(config),
     trees: {
       project: runtime.treeSnapshot(repo, { excludeGit: true }),

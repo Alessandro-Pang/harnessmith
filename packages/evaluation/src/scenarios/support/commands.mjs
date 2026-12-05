@@ -7,6 +7,8 @@ import {
 import { gitSubcommand } from './git-commands.mjs';
 import { sameCanonicalPath } from './paths.mjs';
 
+export { harnessCliArguments, harnessCliInvocation } from './command-invocations.mjs';
+export { memoryProjectScope, projectScopeTargetsRepo } from './memory-scope-grammar.mjs';
 export { exactCommandTokens, parseSingleJsonObject, tokenizeSingleCommand };
 
 /**
@@ -30,38 +32,6 @@ export function memoryPayloadCommandHasExpectedPrefix({
     ? resolve(commandTokens[1])
     : resolve(repo, commandTokens[1]);
   return sameCanonicalPath(invokedHarness, harnessPath);
-}
-
-/**
- * Argument tokens of one auditable harness Runtime CLI invocation. The
- * disposable fixture publishes the exact candidate both as `node <harnessBin>`
- * and as a bare `krx` PATH shim placed ahead of ambient entries, so both
- * spellings resolve to the same candidate binary and are equivalent evidence.
- * The node spelling is accepted for any `node` executable as long as the second
- * token canonically resolves to the harness bin. Combined, piped, or
- * shell-wrapped commands stay unauditable (`null`).
- *
- * @param {unknown} command
- * @param {HarnessCommandOptions} options
- * @returns {string[] | null}
- */
-export function harnessCliArguments(command, { harnessPath, repo }) {
-  const tokens = exactCommandTokens(command);
-  if (!tokens) return null;
-  if (
-    tokens.length >= 3 &&
-    basename(tokens[0]) === 'node' &&
-    sameCanonicalPath(
-      isAbsolute(tokens[1]) ? resolve(tokens[1]) : resolve(repo, tokens[1]),
-      harnessPath,
-    )
-  ) {
-    return tokens.slice(2);
-  }
-  if (tokens[0] === 'krx' && tokens.length >= 2) {
-    return tokens.slice(1);
-  }
-  return null;
 }
 
 /**

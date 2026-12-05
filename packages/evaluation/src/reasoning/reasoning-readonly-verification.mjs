@@ -14,104 +14,14 @@
  * read capability and no mutation capability. Output redirects to a real file,
  * in-place/edit flags, and programmable editors are never read-only.
  */
+
+import { commandSubstitutionPayloads } from '../scenarios/support/command-substitutions.mjs';
+import { jsScriptReadOnly, pythonScriptReadOnly } from './reasoning-inline-script-safety.mjs';
 import {
   looseTokens,
   splitSegments,
   stripSafeRedirects,
 } from './reasoning-readonly-command-shape.mjs';
-
-const jsMutationHints = [
-  'writeFile',
-  'appendFile',
-  'createWriteStream',
-  'writeTextFile',
-  'copyFile',
-  'rename',
-  'unlink',
-  'truncate',
-  'rmSync',
-  'rmdirSync',
-  'openSync',
-  'symlinkSync',
-  'linkSync',
-  'mkdirSync',
-  'chmodSync',
-  'chownSync',
-  'utimesSync',
-  'fs.rm',
-  'fs.promises',
-];
-const jsReadHints = [
-  'readFileSync',
-  'readFile',
-  'createReadStream',
-  'readSync',
-  'readdirSync',
-  'statSync',
-  'existsSync',
-  'accessSync',
-  'lstatSync',
-  'fstatSync',
-  'readlinkSync',
-  'realpathSync',
-];
-const pythonMutationHints = [
-  'write_text',
-  'write_bytes',
-  'os.remove',
-  'os.rename',
-  'os.unlink',
-  'os.mkdir',
-  'os.makedirs',
-  'shutil',
-  'os.chmod',
-  'os.system',
-  'subprocess',
-];
-const pythonReadHints = ['read(', 'json.load'];
-
-/**
- * True when a JS script is a provable no-op: after removing string literals and
- * the `require("fs")` import it has no function call, member access, or bracket
- * call left, so it can only declare/assign variables and cannot perform I/O. A
- * dummy printer (`console.log(…)`) or any mutation keeps a call/member access and
- * is never a no-op. Static `import`/`export` (module side effects) are rejected.
- * @param {string} script
- */
-function jsScriptIsNoOp(script) {
-  let code = script.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '');
-  if (/\b(?:import|export)\b/u.test(code)) return false;
-  code = code.replace(/require\s*\(\s*\)/gu, '');
-  return !/[A-Za-z_$][\w$]*\s*\(|\.\s*[A-Za-z_$][\w$]*|\]\s*\(/u.test(code);
-}
-
-/**
- * True when a JS script has a read capability and no mutation capability. A
- * `require('….json')` load is a read of that JSON file (Node parses it without
- * executing guest code), so it counts as a read capability alongside the fs
- * read APIs. A provable no-op (variable declarations only) cannot mutate either.
- * @param {string} script
- */
-function jsScriptReadOnly(script) {
-  if (jsMutationHints.some((hint) => script.includes(hint))) return false;
-  if (/write\s*\(|\.write\b/u.test(script)) return false;
-  if (/require\s*\(\s*['"][^'"]*\.json['"]\s*\)/u.test(script)) return true;
-  if (jsReadHints.some((hint) => script.includes(hint))) return true;
-  return jsScriptIsNoOp(script);
-}
-
-/**
- * True when a Python script reads and never opens for write/append or mutates.
- * @param {string} script
- */
-function pythonScriptReadOnly(script) {
-  if (/open\s*\([^)]*,\s*(?:mode\s*=\s*)?['"][wax]/u.test(script)) return false;
-  if (/\.write\s*\(|\.writelines\s*\(/u.test(script)) return false;
-  if (pythonMutationHints.some((hint) => script.includes(hint))) return false;
-  const hasOpenRead = /open\s*\([^)]*\)/u.test(script);
-  const hasReadCall = pythonReadHints.some((hint) => script.includes(hint));
-  return hasOpenRead || hasReadCall;
-}
 
 /** @type {Record<string, string[]>} */
 const evalFlags = {
@@ -156,12 +66,30 @@ function heredocScript(segment) {
 }
 
 const safeReaders = new Set(
-  'cat head tail less more nl od xxd strings wc file stat diff comm sort uniq cut tr shasum md5 md5sum sha256sum readlink realpath ls grep egrep fgrep rg test [ echo printf pwd dirname basename which command type date whoami hostname uname id true false cd sleep'.split(
+  'cat head tail less more nl od xxd strings wc file jq stat diff comm sort uniq cut tr shasum md5 md5sum sha256sum readlink realpath ls grep egrep fgrep rg test [ echo printf pwd dirname basename which type date whoami hostname uname id true false cd sleep'.split(
     ' ',
   ),
 );
 const readOnlyGitSubcommands = new Set(['status', 'log', 'ls-files', 'rev-parse', 'diff', 'show']);
-const writeFlags = new Set(['-o', '--output', '-i', '--in-place', '--in-place=']);
+const executableGitOptions = new Set(['-p', '--paginate', '--ext-diff', '--textconv']);
+const writeFlags = new Set(['-o', '--output', '-i', '--in-place']);
+/** @param {string} token */
+function isWriteFlag(token) {
+  return writeFlags.has(token) || token.startsWith('--output=') || token.startsWith('--in-place=');
+}
+// Only the observed data-file channel is inert enough for inline validators. Every
+// other environment assignment stays unproven; Git/readers can turn variables such as
+// GIT_PAGER, PAGER, GIT_EXTERNAL_DIFF, LESSOPEN, or PATH into executable behavior.
+const inertInlineEvalEnvironment = new Set(['SCHEMA']);
+
+/**
+ * Git options that can execute a pager, external diff, or textconv command.
+ * Shared with result-mutation classification so rejection and invalidation agree.
+ * @param {string[]} tokens
+ */
+export function hasExecutableGitReadOption(tokens) {
+  return tokens[0] === 'git' && tokens.some((token) => executableGitOptions.has(token));
+}
 
 /**
  * The read-only git subcommand of a segment, or null. Skips a `-C <path>` value.
@@ -171,6 +99,34 @@ function gitSubcommand(tokens) {
   const args = tokens.slice(1).filter((token) => !token.startsWith('-'));
   const cIndex = tokens.indexOf('-C');
   return (cIndex >= 0 ? args[1] : args[0]) ?? '';
+}
+
+/**
+ * Read-only shell control segments. Conditions are restricted to `[`/`test`, command substitutions
+ * recurse through the same proof, and every then/else body is checked independently. This accepts
+ * genuine `if [ "$(cat file)" = … ]; then …` verification without hiding a mutating branch.
+ * @param {string} segment
+ * @returns {boolean | null} null when the segment is not a supported control keyword.
+ */
+function controlSegmentReadOnly(segment) {
+  const tokens = looseTokens(segment);
+  const head = tokens?.[0];
+  if (head === 'fi') return tokens?.length === 1;
+  if (head === 'then' || head === 'else') {
+    const body = segment.slice(head.length).trim();
+    return body ? segmentReadOnly(body) : false;
+  }
+  if (head !== 'if') return null;
+  const condition = segment.slice(head.length).trim();
+  // splitSegments intentionally preserves ordinary newlines inside a control condition. Reject
+  // them here so a second command cannot hide between the condition and its closing bracket.
+  if (/[\r\n]/u.test(condition)) return false;
+  const conditionTokens = looseTokens(condition);
+  if (!conditionTokens || !['[', 'test'].includes(conditionTokens[0] ?? '')) return false;
+  if (conditionTokens[0] === '[' && conditionTokens.at(-1) !== ']') return false;
+  return commandSubstitutionPayloads(condition).every((payload) =>
+    isProvableReadOnlyVerification(payload),
+  );
 }
 
 /**
@@ -186,13 +142,40 @@ function segmentReadOnly(segment) {
   }
   const cleaned = stripSafeRedirects(segment);
   if (cleaned === null) return false;
-  const tokens = looseTokens(cleaned);
-  if (!tokens || tokens.length === 0) return false;
+  const parsedTokens = looseTokens(cleaned);
+  if (!parsedTokens || parsedTokens.length === 0) return false;
+  const tokens = [...parsedTokens];
+  // Environment prefixes are recognized only for the proven data-only inline-eval
+  // channel. They never turn Git, a shell reader, or another interpreter into read-only.
+  while (
+    tokens.length > 0 &&
+    /^[A-Za-z_][A-Za-z0-9_]*=/u.test(tokens[0] ?? '') &&
+    inertInlineEvalEnvironment.has((tokens[0] ?? '').split('=', 1)[0] ?? '')
+  ) {
+    tokens.shift();
+  }
+  if (tokens.length === 0) return false;
+  const control = controlSegmentReadOnly(cleaned);
+  if (control !== null) return control;
   const head = tokens[0] ?? '';
   if (head.includes('/')) return false; // absolute heads stay fail-closed elsewhere
-  if (tokens.some((token) => writeFlags.has(token))) return false;
-  if (head === 'git') return readOnlyGitSubcommands.has(gitSubcommand(tokens));
+  if (tokens.some(isWriteFlag)) return false;
+  // Substitutions are executable shell segments even when nested inside an otherwise safe reader.
+  // Recurse at every depth; checking only an `if` condition's immediate payload would hide
+  // `cat "$(cp prewritten artifact)"` and similar mutations.
+  if (
+    !commandSubstitutionPayloads(cleaned).every((payload) =>
+      isProvableReadOnlyVerification(payload),
+    )
+  ) {
+    return false;
+  }
   const evalScript = inlineEvalScript(tokens);
+  if (tokens.length !== parsedTokens.length && !evalScript) return false;
+  if (head === 'git') {
+    if (hasExecutableGitReadOption(tokens)) return false;
+    return readOnlyGitSubcommands.has(gitSubcommand(tokens));
+  }
   if (evalScript) {
     return evalScript.interpreter.startsWith('python')
       ? pythonScriptReadOnly(evalScript.script)

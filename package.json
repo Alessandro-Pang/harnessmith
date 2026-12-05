@@ -101,6 +101,7 @@
     "eval:codex": "node --import tsx packages/evaluation/src/suites/cli/eval-codex-suite.ts",
     "eval:host": "node --import tsx packages/evaluation/src/suites/cli/eval-host-suite.ts",
     "eval:judge:meta": "node --import tsx packages/evaluation/src/cli/judge-meta.ts",
+    "eval:judge:run": "node --import tsx packages/evaluation/src/cli/judge-run.ts",
     "eval:mutation": "node --import tsx packages/evaluation/src/cli/mutation.ts",
     "eval:validate": "node --import tsx packages/evaluation/src/records/eval-gate.ts validate",
     "eval:gate": "node --import tsx packages/evaluation/src/records/eval-gate.ts gate",

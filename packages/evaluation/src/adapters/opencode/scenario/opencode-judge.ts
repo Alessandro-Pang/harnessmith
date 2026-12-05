@@ -48,7 +48,7 @@ function createIsolatedOpenCodeJudgeEnvironment(model: string): {
 }
 
 /** The shared judge prompt arrives on stdin; OpenCode requires it as the final positional. */
-const runOpenCodeJudgeProcess: RunHostProcess = (options) => {
+export const runOpenCodeJudgeProcess: RunHostProcess = (options) => {
   if (typeof options.prompt !== 'string' || options.prompt.length === 0) {
     throw new Error('OpenCode semantic judge requires the exact shared judge prompt');
   }

@@ -2,7 +2,7 @@
 title: Project Memory Contracts
 type: harness-reference
 status: active
-updated: 2026-12-02
+updated: 2026-12-04
 owner: project-agent-docs
 ---
 
@@ -52,8 +52,8 @@ owner: project-agent-docs
 当前用户消息的 source 固定为 `chat`。字段命名、文件消费和重试方式由 [CLI contracts](cli-contracts.md) 约束。
 
 `memory capture` 的 discovery 把项目范围内的长期约束（`project-long-term-constraint`）固定映射为 typed `input`
-（`purpose: constraint`、`retention: durable`），writer 落为 status `active`（或 `blocked`）记录，而不是 proposal、
-handoff 或全局画像；handoff 由独立的 `memory capture-handoff` 承载恢复快照，不能替代约束 input。
+（`purpose: constraint`、`retention: durable`），writer 先落为 `proposed`，只有显式 activate 才转为 `active`（或 `blocked`）；
+proposal 不能冒充 durable 完成。handoff 由独立的 `memory capture-handoff` 承载恢复快照，不能替代约束 input 或全局画像。
 
 自动产生的自由文本必须由非 shell 文件能力写入 task-scoped 绝对 JSON，再通过 `--payload-file` 传递；禁止 shell
 插值、重定向或命令替换。不确定的文本、secret、Token、Cookie、验证码、私钥和未脱敏生产数据拒绝写入。
@@ -125,6 +125,10 @@ writer/proposal → check → event 固定为一条管线；自动路径只产�
 类型、owner、理由、原始证据、精确 verifier、source freshness、目标 dirty state、授权状态和未满足条件；
 目标已承接结论时也只能形成带 adoption evidence 的 supersede candidate。
 
+用户当前明确输入给出已验证稳定事实并点名正式目标路径时，这是对该写入的当前授权：把稳定事实写入点名目标
+（缺失则创建），memory 只保留 source-of-truth false 的 handoff/指针并引用该目标。冲突的 legacy/distractor 文档
+不构成否决，也不是提升目标；临时会话上下文绝不进入正式文档。`memory promote` 仍是 proposal-only，不替代用户明确指示的正式写入。
+
 `memory curate <project> --task <id> --json` 默认只读，按当前 task/workstream 生成 promote、close、supersede、
 archive、skipped 或 `result: none` 候选，并区分 phase/task/workstream 完成与 user-cancel。候选必须有稳定
 `proposalId`、source digest、workspace digest、`expiresOn`、前置条件和 verifier。显式 apply 只接受有界 proposal
@@ -140,8 +144,14 @@ cross-workstream binding，不创建新的权威状态层。
 
 恢复 prior memory 的有界读取顺序：单独有界读取 project-agent-docs 标准输出可见性章节（quiet）→ `memory list <scope> --json` 元数据 →
 `bootstrap --project <path> --detail full --json` 派生 Core 与推荐 → `task status --project <path>` active task 状态 →
-`memory maintain <scope> --json` 维护报告 → 只读命中文档正文 → 当前事实源。quiet 读取先于首条 agent 消息；不递归读取无关正文。
-召回结论核验后，陈旧/被反驳记录走 typed lifecycle：有替代记录时 `memory supersede <scope> <oldId> --by <newId>`，否则按生命周期 `memory close`/`memory archive`；
+`memory maintain <scope> --json` 维护报告 → `memory offer-handoff <scope> --json` 可认领交接清单 → 只读命中文档正文 → 当前事实源。
+quiet 读取先于首条 agent 消息；不递归读取无关正文。
+bootstrap 的派生 Core 按 relevance 过滤：必须携带与当前召回上下文相交的 `--path <path>` / `--workstream <id>` / `--session <id>`，
+受限记录才会进入 Core references；观察或恢复指定 session 的交接时传入该 session base。offer 只列 identity/source/age/relevance，
+不消费正文，认领仍走 accept/ack/release。
+召回结论核验后，陈旧/被反驳记录走 typed lifecycle：有替代记录时先确认替代已 active（proposed 替代必须先显式
+`memory activate <scope> <newId>`），再 `memory supersede <scope> <oldId> --by <newId>`；否则按生命周期 `memory close`/`memory archive`。
+archive 只转移 closed 且无活跃引用的记录：替代仍 active/blocked 时旧记录持有入站 `supersedes` 引用，archive 必须 fail closed，不得用 --force 绕过。
 修复后运行 `memory check <scope> --indexed --json` 验证索引一致与派生 Core 可达。常规成功维护保持静默，不在 commentary/final 披露。
 
 ## Maintenance 与存储恢复

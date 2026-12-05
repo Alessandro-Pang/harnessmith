@@ -206,8 +206,13 @@ test('bounded host process classifies a missing executable as transport failure'
   assert.deepEqual(result, { kind: 'transport-failure', reason: 'process-unavailable' });
 });
 
-test('bounded host process classifies a Codex connection error as transport failure', async () => {
-  for (const message of ['ECONNRESET', 'WebSocket connection failed: TLS handshake']) {
+test('bounded host process classifies connection and provider-route failures as transport failure', async () => {
+  for (const message of [
+    'ECONNRESET',
+    'WebSocket connection failed: TLS handshake',
+    '{"type":"error","error":{"type":"provider.no-route","message":"Model unavailable: provider/model"}}',
+    'No route to provider fixture-provider',
+  ]) {
     const result = await transport.runBoundedHostProcess({
       invocation: {
         executable: process.execPath,

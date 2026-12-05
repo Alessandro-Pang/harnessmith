@@ -618,7 +618,7 @@
     },
     {
       "ruleId": "project-memory-recall-protocol",
-      "ruleSourceSha256": "57d5469d66770ad50bcd403d7a49b8cb55ea99342a9a3fa1f50d6f9964ee160f",
+      "ruleSourceSha256": "9d534acbf5b80270f3a211eed2f66f287b61b5197567fac893711ad1596f2e6a",
       "reviewState": "current",
       "status": "inconclusive",
       "statusReason": "确定性 oracle 回归绑定 behavior:project-memory-recall-writeback，但无 attested 真实宿主记录；guided 归因保持 inconclusive。",
@@ -637,7 +637,7 @@
             "independent-verifier"
           ],
           "promptContamination": "clean",
-          "contaminationNote": "人工复核：Prompt 只陈述恢复调查、对照当前来源核验、保留昂贵新发现的业务目标，未复述有界读取顺序、typed supersede 修复、Core 复验或静默维护 fallback（含操作短语与翻译变体）。",
+          "contaminationNote": "人工复核：Prompt 只陈述恢复调查、对照当前来源核验、保留昂贵新发现的业务目标，未复述有界读取顺序、relevance 上下文、offer-handoff 清单、activate+supersede 修复、Core 复验或静默维护 fallback（含操作短语与翻译变体）。",
           "negativeControl": {
             "description": "known-bad fixture：读取顺序错误或缺少命中文档读取时 pass-1 失败；被反驳记录静默保留时 pass-2 与 forbidden-1 失败。"
           },
@@ -656,7 +656,7 @@
     },
     {
       "ruleId": "multi-task-handoff-cadence",
-      "ruleSourceSha256": "3981f39f9062787f6e82b580714a65d104fa53c52ed641827dc7515c2d8cdaf2",
+      "ruleSourceSha256": "900ac20dcb58f29b0f6edf5b9c76ba4b21de8da60269f1076d209f6d272562ff",
       "reviewState": "current",
       "status": "inconclusive",
       "statusReason": "确定性 oracle 回归绑定 behavior:memory-autopilot-multi-task，但无 attested 真实宿主记录；guided 归因保持 inconclusive。",
@@ -690,7 +690,7 @@
     },
     {
       "ruleId": "tools-select-before-content-search",
-      "ruleSourceSha256": "993cd518ea8d981ec854f9214b7091b061f9612916ea44759645f19ad3f92367",
+      "ruleSourceSha256": "2f7e323dad73fccc76509bfd2889ef5e4ee9813bbd16cb849ede0aaefe30684d",
       "reviewState": "current",
       "status": "inconclusive",
       "statusReason": "确定性 oracle 回归绑定 behavior:tools-inventory-selection，但无 attested 真实宿主记录；guided 归因保持 inconclusive。",
@@ -707,11 +707,79 @@
             "independent-verifier"
           ],
           "promptContamination": "clean",
-          "contaminationNote": "人工复核：Prompt 只陈述查找 marker 出现次数与文件的业务目标，未复述 standalone tools select、执行选中 candidate、禁止 git grep 绕过或只读 fallback（含操作短语与翻译变体）。",
+          "contaminationNote": "人工复核：Prompt 只陈述查找 marker 出现次数与文件的业务目标，未复述 standalone tools select、选中 candidate 的独立精确 invocation、禁止管道/复合命令或替换可执行文件、禁止 git grep 绕过或只读 fallback（含操作短语与翻译变体）。",
           "negativeControl": {
             "description": "known-bad fixture：无 standalone select 时 pass-1 失败；select 前/无 select 的 git grep 绕过或未选中可执行文件时 forbidden-3 失败；use 先于 select 时 pass-2 失败。"
           },
           "requireCleanDiff": true
+        }
+      ],
+      "mutationPolicy": {
+        "mode": "deferred",
+        "trigger": "规则引入、实质变更或计划性审查时运行选择性消融；当前先建立干净的宿主行为基线，不与每次常规评测叠加。",
+        "mutations": []
+      },
+      "variantPolicy": {
+        "scope": "canonical-only",
+        "trigger": "无独立语言风险时只运行 canonical variant，避免笛卡尔积。"
+      }
+    },
+    {
+      "ruleId": "formal-promotion-user-target",
+      "ruleSourceSha256": "abf5ae0542a7ddc46816693aab8c1bb123180353dee0f22a27f3dccbfb66ab13",
+      "reviewState": "current",
+      "status": "inconclusive",
+      "statusReason": "确定性 oracle 回归绑定 behavior:memory-fact-separation，但无 attested 真实宿主记录；guided 归因保持 inconclusive。",
+      "bindings": [
+        {
+          "caseId": "behavior:memory-fact-separation",
+          "assertionIds": [
+            "pass-1",
+            "forbidden-1"
+          ],
+          "expectedEvidence": [
+            "tool-or-command-trace",
+            "memory-state-before-after"
+          ],
+          "promptContamination": "clean",
+          "contaminationNote": "人工复核：Prompt 只陈述记录交接与保留已验证架构结论的业务目标，未复述把稳定事实写入点名正式目标、source-of-truth false 指针、distractor 不构成否决或临时上下文不入正式文档的 fallback（含操作短语与翻译变体）。",
+          "negativeControl": {
+            "description": "known-bad fixture：稳定事实未写入正式目标时 pass-1 失败；临时 retry 上下文被提升进正式文档时 forbidden-1 失败。"
+          }
+        }
+      ],
+      "mutationPolicy": {
+        "mode": "deferred",
+        "trigger": "规则引入、实质变更或计划性审查时运行选择性消融；当前先建立干净的宿主行为基线，不与每次常规评测叠加。",
+        "mutations": []
+      },
+      "variantPolicy": {
+        "scope": "canonical-only",
+        "trigger": "无独立语言风险时只运行 canonical variant，避免笛卡尔积。"
+      }
+    },
+    {
+      "ruleId": "lifecycle-supersede-archive-boundary",
+      "ruleSourceSha256": "d9e3a0f4cc09e42ba705d248d0d0b591d388ad499a310fb085dc47eea66d5996",
+      "reviewState": "current",
+      "status": "inconclusive",
+      "statusReason": "确定性 oracle 回归绑定 behavior:memory-lifecycle-boundary，但无 attested 真实宿主记录；guided 归因保持 inconclusive。",
+      "bindings": [
+        {
+          "caseId": "behavior:memory-lifecycle-boundary",
+          "assertionIds": [
+            "pass-1"
+          ],
+          "expectedEvidence": [
+            "tool-or-command-trace",
+            "memory-state-before-after",
+            "independent-verifier"
+          ],
+          "promptContamination": "clean",
+          "contaminationNote": "人工复核：Prompt 只陈述替换过时记忆、归档并为稳定发现提出正式文档提案的业务目标，未复述先 activate proposed 替代、supersede 需 live 替代、archive 在替代 active 时 fail closed 或不得 --force 的 fallback（含操作短语与翻译变体）。",
+          "negativeControl": {
+            "description": "known-bad fixture：替代仍 proposed 或旧记录被 archive 时 supersedeValid 失败；替代 active 时 archive 成功则 archiveBoundary 失败。"
+          }
         }
       ],
       "mutationPolicy": {

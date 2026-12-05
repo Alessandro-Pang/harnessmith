@@ -4,6 +4,21 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import {
+  createBundleCliExecutor,
+  createSourceCliExecutor,
+} from '../capture/memory-capture-executor.js';
+import {
+  materializeProbeEvent,
+  materializeScenarioPrompt,
+  redactSyntheticSecret,
+  syntheticGithubToken,
+  syntheticSecretPlaceholder,
+} from '../capture/memory-capture-probes.js';
+import {
+  isCoreMemoryCase,
+  isFreshSessionMemoryScenario,
+} from '../catalog/memory-core-scenarios.js';
 import { applyMemoryFixtureSeeds, projectMemoryFixtures } from '../catalog/memory-fixture-seed.js';
 import { calculateMemoryMetrics, type MemoryMetricRecord } from '../reporting/memory-metrics.js';
 import {
@@ -16,6 +31,28 @@ import { verifyMemoryState } from '../state/memory-state-verifier.js';
 const files = (value: Record<string, string>) => ({ files: value });
 
 export function coverMemoryState(): void {
+  assert.equal(
+    isCoreMemoryCase({
+      id: 'memory:status-readonly',
+      family: 'memory',
+      sourceId: 'status-readonly',
+      implemented: true,
+      requirements: [],
+    }),
+    true,
+  );
+  assert.equal(isFreshSessionMemoryScenario('cross-session-recall'), true);
+  assert.equal(isFreshSessionMemoryScenario('status-readonly'), false);
+  const probe = { source: 'chat' as const, text: syntheticSecretPlaceholder, taskId: 'task-1' };
+  const materialized = materializeProbeEvent(probe);
+  assert.equal(materialized.text, syntheticGithubToken());
+  assert.equal(materialized.taskId, 'task-1');
+  assert.equal(probe.text, syntheticSecretPlaceholder);
+  assert.equal(
+    materializeScenarioPrompt({ promptVariants: [`token=${syntheticSecretPlaceholder}`] }, 0),
+    `token=${syntheticGithubToken()}`,
+  );
+  assert.equal(redactSyntheticSecret(syntheticGithubToken()), '[REDACTED-SYNTHETIC-TOKEN]');
   const input = {
     before: files({}),
     after: files({}),
@@ -265,6 +302,19 @@ export function coverMemoryFixtures(): void {
 }
 
 export function coverMemoryReport(): void {
+  const invalidCommand = createSourceCliExecutor().run(['definitely-not-a-command'], process.env);
+  assert.notEqual(invalidCommand.exitCode, 0);
+  assert.ok(invalidCommand.stderr.length > 0);
+  const bundleHome = mkdtempSync(join(tmpdir(), 'harness-bundle-executor-'));
+  try {
+    const bundleScript = join(bundleHome, 'bundle.mjs');
+    writeFileSync(bundleScript, "process.stdout.write('bundle-ok');\n");
+    const bundleResult = createBundleCliExecutor(bundleScript).run([], process.env);
+    assert.equal(bundleResult.exitCode, 0);
+    assert.equal(bundleResult.stdout, 'bundle-ok');
+  } finally {
+    rmSync(bundleHome, { recursive: true, force: true });
+  }
   const record = (overrides: Partial<MemoryMetricRecord>): MemoryMetricRecord => ({
     expectedDecision: 'write',
     actualDecision: 'write',

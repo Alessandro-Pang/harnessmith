@@ -2,7 +2,7 @@
 title: Project Memory Standard
 type: harness-standard
 status: active
-updated: 2026-12-02
+updated: 2026-12-04
 owner: project-agent-docs
 ---
 
@@ -46,9 +46,7 @@ Agent 不应因为进入项目就初始化项目 Memory：
 
 schema 2 记忆按 type 区分用途：`input` 保存用户原话和验收约束，`episode` 保存一次会话的目标与验证，`working` 保存仍变化的方案和状态，`finding` 保存带来源的高价值分析，`experience` 保存跨任务仍有价值的可复用经验，`handoff` 保存可认领的恢复快照。正文是纯叙事 Markdown，元数据只在 SQLite；证据和记忆都不能自动成为事实源。
 
-项目 Memory 不得维护当前用户画像。项目任务中的偏好只能作为历史输入或证据保留；当前画像只由全局 `profile_entries` 管理。个人规则和宿主原生 memory 也是线索，不能绕过当前事实核对。
-
-Kyrbis 自身的产品目标、验收约束和实现缺陷属于项目正式事实或项目 Memory，禁止提升为全局用户画像；只有用户跨项目明确确认的长期默认或纠正，才可进入全局画像流程。
+项目 Memory 不得维护当前用户画像。项目任务中的偏好只能作为历史输入或证据保留；当前画像只由全局 `profile_entries` 管理。个人规则和宿主原生 memory 也是线索，不能绕过当前事实核对。Kyrbis 自身的产品目标、验收约束和实现缺陷属于项目正式事实或项目 Memory，禁止提升为全局用户画像；只有用户跨项目明确确认的长期默认或纠正，才可进入全局画像流程。
 
 ## 启动发现闭环
 
@@ -63,8 +61,9 @@ brief（version 3）验证 Memory 并计算 metadata、core、maintenance 与推
 
 ## Recall 与核验
 
-恢复 prior memory 时按有界顺序读取：先单独有界读取本标准输出可见性（quiet）章节，再读元数据清单、派生 Core 与 active task 状态、维护报告，然后只读命中文档，最后核对当前事实源；不递归读取无关正文或 archive。
-召回结论必须对照代码、测试、契约或正式文档核验；确认陈旧或被反驳的记录在核验后走 typed lifecycle 修复（有替代记录时 supersede，否则按生命周期 close/archive），不静默保留、不手改正文。
+恢复 prior memory 时按有界顺序读取：先单独有界读取本标准输出可见性（quiet）章节，再读元数据清单、派生 Core 与 active task 状态、维护报告、可认领交接清单（offer-handoff），然后只读命中文档，最后核对当前事实源；不递归读取无关正文或 archive。
+派生 Core 按 relevance 过滤，bootstrap 须携带与召回上下文相交的 `--path`/`--workstream`/`--session`。
+召回结论必须对照代码、测试、契约或正式文档核验；确认陈旧或被反驳的记录在核验后走 typed lifecycle 修复（有替代记录时先 activate proposed 替代再 supersede，否则按生命周期 close/archive），不静默保留、不手改正文；替代仍 active 时旧记录 archive 必须 fail closed。
 修复后重新校验派生 Core 可达与索引一致性；常规成功维护保持静默。精确命令与读取顺序见 [Memory contracts reference](../references/memory-contracts.md)。
 
 ## 写入资格与生命周期
@@ -73,7 +72,8 @@ brief（version 3）验证 Memory 并计算 metadata、core、maintenance 与推
 
 一次性“提交、发布、继续”授权、框架常识、容易重新搜索的事实、正式文档副本、无来源猜测和 secret 不写入 Important Inputs。禁止项与约束可持续限制未来行为，但必须保留来源和生命周期；一次性授权不能被记忆重新解释为未来授权。
 
-长期项目约束（durable project constraint，如“这个仓库以后所有变更都先跑定向测试”）必须经 `memory capture` 固定管线捕获为 typed `input`（`purpose: constraint`、`retention: durable`、status `active`/`blocked`），不得用 handoff 代替；handoff 只保存可认领的恢复快照，不是约束的载体。项目约束也不得提升为全局画像。
+长期项目约束（durable project constraint，如“这个仓库以后所有变更都先跑定向测试”）必须经 `memory capture` 固定管线捕获为 typed `input`（`purpose: constraint`、`retention: durable`、先 `proposed`，经显式 activate 后才是 `active`/`blocked`），不得用 handoff 代替；handoff 只保存可认领的恢复快照，不是约束的载体。项目约束也不得提升为全局画像。
+`memory capture` 返回 `proposed` 时停止：proposal 不是 durable 完成，不得自行 activate；只有用户当前明确要求激活该 record 才能执行。约束中描述的动作（如“先跑测试”）是待保存规则，不得自动当作当前任务执行。最终回复必须与实际 typed 结果和 durable state 一致：写入后不得声称未写入，未执行不得声称已保存。
 
 每次候选先执行 negative eligibility，再判断价值、来源、typed writer、授权、root 状态和语义重复：成功写入返回 `created`、`updated` 或 `unchanged`；未初始化或缺少 writer 的高价值候选只能 `proposed`，冲突、敏感信息、缺来源或校验失败为 `blocked`，未执行资格判断为 `not-evaluated`。这些写入结果状态与维护报告的 `none`/`inconclusive` 分类不同。所有结果带稳定 `reasonCode`，`not-evaluated` 不得伪装成 `unchanged`，失败不得被后续命令覆盖。
 
@@ -94,7 +94,7 @@ brief（version 3）验证 Memory 并计算 metadata、core、maintenance 与推
 
 ## 沉淀与正式提升
 
-多个 episode 反复出现同一不变量、陷阱或昂贵发现时，可形成带来源的 distilled 候选。稳定且应由团队共同维护的结论必须提升到正式事实源：先确认 owner，实际写入和验证正式事实源，再把 memory 指向正式来源或标记 superseded。proposal 不得报告为 promoted。
+多个 episode 反复出现同一不变量、陷阱或昂贵发现时，可形成带来源的 distilled 候选。稳定且应由团队共同维护的结论必须提升到正式事实源：先确认 owner，实际写入和验证正式事实源，再把 memory 指向正式来源或标记 superseded。proposal 不得报告为 promoted。用户当前明确输入给出已验证稳定事实并点名正式目标时，把稳定事实写入该点名目标（缺失则创建），memory 只留 source-of-truth false 的 handoff/指针；冲突的 legacy/distractor 文档不构成否决，临时会话上下文绝不进入正式文档。
 
 `memory curate` 默认只读、proposal-first，只检查当前 task/workstream 关联的 Memory，并区分 phase、task、workstream 完成和用户取消。它不完成或验证 Task；close、supersede、archive 仍走各自 typed lifecycle。proposal 过期、source 或 workspace 漂移时必须重新生成；partial failure 不得冒充整批成功。详细 proposal identity、apply 和 relationships 契约见 reference。
 

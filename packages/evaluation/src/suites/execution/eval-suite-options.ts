@@ -99,3 +99,12 @@ export function requireSuiteCandidate(options: HostSuiteOptions) {
   }
   return fingerprint;
 }
+
+/**
+ * Advisory repeated-trial count. `1` (default) keeps the single canonical
+ * `executeHostSuite` path unchanged; N>1 runs N independent suites and writes
+ * an advisory `trial-report.json`, never a root canonical summary.
+ */
+export function validateHostSuiteTrials(value: string | undefined): number {
+  return boundedInteger('Host Eval trials', value ?? '1', 1, 10);
+}

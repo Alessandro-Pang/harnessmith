@@ -106,13 +106,15 @@ function sharedObservation(
   scenario: { expectedDecision: string; expectedAction?: string; operation?: string },
   commands: HostCommandEvidence[],
   transition: string,
+  fixture?: { repo: string; repoRealpath?: string; scope?: 'global' | 'project' },
 ) {
   let typed: { action?: unknown; reasonCode?: unknown } | undefined = extractTypedWriterOutput(
     commands,
     scenario.operation,
+    fixture,
   );
-  typed = reconcileTypedWriterWithState(scenario, commands, typed, transition);
-  typed = reconcileHandoffCreatedUpdate(scenario, commands, typed);
+  typed = reconcileTypedWriterWithState(scenario, commands, typed, transition, fixture);
+  typed = reconcileHandoffCreatedUpdate(scenario, commands, typed, fixture);
   return typed;
 }
 
@@ -343,6 +345,52 @@ test('producer and independent scorer re-derive the identical proposal observati
   assert.equal(rederived.verification.outcome, 'passed');
   assert.equal(rederived.verification.actualDecision, 'proposed');
   assert.equal(rederived.verification.transition, 'no-change');
+});
+
+test('producer and scorer exclude a later out-of-fixture capture from the proposal observation', () => {
+  const fixture = {
+    version: 1,
+    scope: 'project' as const,
+    repo: '/fixture/repo',
+    repoRealpath: '/private/fixture/repo',
+    storeRoot: '/fixture/store',
+  };
+  const faulted = ledgerCapture(
+    captureReport(proposedCandidate('finding', findingDigest, findingMemoryId)),
+  );
+  const unrelated = ledgerCapture(
+    captureReport({
+      kind: 'finding',
+      candidateDigest: otherDigest,
+      outcome: 'written',
+      reasonCode: 'typed-create-ready',
+      memoryId: experienceMemoryId,
+    }),
+    { cwd: '/fixture/other' },
+  );
+  const scenario = {
+    ...findingScenario,
+    stateContract: { kind: 'typed-operation', operation: 'capture-finding', deterministic: true },
+  };
+  const fileDigest = 'e'.repeat(64);
+  const states = {
+    fixture,
+    initial: { files: { 'project/setting/storage': fileDigest } },
+    final: { files: { 'project/setting/storage': fileDigest } },
+  };
+  const producerTyped = sharedObservation(scenario, [faulted, unrelated], 'no-change', fixture);
+  assert.deepEqual(producerTyped, { action: 'proposed', reasonCode: 'typed-proposal-recorded' });
+  const rederived = rederiveStateVerification(
+    { verifier: { passed: true } },
+    scenario,
+    states,
+    { outcome: 'passed', reasons: [] },
+    [faulted, unrelated],
+    [],
+    fixture,
+  );
+  assert.equal(rederived.action, producerTyped?.action);
+  assert.equal(rederived.verification.outcome, 'passed');
 });
 
 test('a rescued proposal can never override a missing/failed independent semantic state', () => {

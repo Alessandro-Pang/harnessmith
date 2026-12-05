@@ -14,3 +14,6 @@ export function isProvableReadOnlyVerification(command: unknown): boolean;
  * genuinely unanalyzable commands. Never proves a write or a read.
  */
 export function hasInlineEvalScript(command: unknown): boolean;
+
+/** Git options that can execute a pager, external diff, or textconv command. */
+export function hasExecutableGitReadOption(tokens: string[]): boolean;

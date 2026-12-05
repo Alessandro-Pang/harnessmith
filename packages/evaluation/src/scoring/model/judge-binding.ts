@@ -39,7 +39,11 @@ const judgeEvidenceSchemaPath = join(
 const implementationSources = [
   'src/judges/semantic-review.ts',
   'src/judges/judge-run.ts',
+  'src/judges/judge-set-run.ts',
+  'src/cli/judge-run.ts',
   'src/adapters/codex/scenario/judge.ts',
+  'src/adapters/opencode/scenario/opencode-judge.ts',
+  'src/adapters/opencode/opencode-transport.ts',
   'src/scoring/model/semantic-judge.ts',
 ];
 

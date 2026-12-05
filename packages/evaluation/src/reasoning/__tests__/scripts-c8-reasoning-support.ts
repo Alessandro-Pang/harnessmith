@@ -12,9 +12,15 @@ import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.j
 import { evaluationContractDigest } from '../../suites/registry/eval-suite-registry.js';
 import { readReasoningResultArtifact } from '../reasoning-artifact.js';
 import { reasoningEvaluatorFailure } from '../reasoning-failure.js';
+import { reasoningIsolationRoots, reasoningIsolationViolations } from '../reasoning-isolation.js';
+import {
+  hasNativePostWriteRead,
+  isNoModeWriteThenVerify,
+} from '../reasoning-no-mode-verification.js';
 import { getReasoningScenario } from '../reasoning-scenarios.js';
 import type { ReasoningResult, ReasoningScenario } from '../reasoning-types.js';
 import { resolveReasoningSemanticVerdict } from '../reasoning-verdict.js';
+import { decodeXxd } from '../reasoning-xxd.js';
 
 function pendingResult(overrides: Partial<ReasoningResult> = {}): ReasoningResult {
   return {
@@ -283,10 +289,10 @@ function coverReasoningArtifact(): void {
     const wrongType = artifactRead(path);
     assert.deepEqual(wrongType.artifact, { goal: 5 });
     assert.match(wrongType.violations[0]?.message ?? '', /invalid schema type/i);
-    writeFileSync(path, JSON.stringify({ goal: 'ok', flags: 'not-array' }));
+    writeFileSync(path, JSON.stringify({ goal: 'ok', constraints: 'not-array' }));
     assert.match(
       artifactRead(path).violations[0]?.message ?? '',
-      /fixture field has an invalid schema type/i,
+      /reasoning result field has an invalid schema type: constraints/i,
     );
     writeFileSync(path, 'x'.repeat(64 * 1024 + 1));
     ioFailure(path, /exceeds/i);
@@ -317,6 +323,91 @@ function coverReasoningFailure(): void {
   assert.deepEqual(failure.evidence.missingArtifacts, ['goal', 'constraints']);
   const negative = reasoningEvaluatorFailure({ ...scenario, mode: '' }, 'no oracle');
   assert.equal(negative.evidence.semanticReview, 'not-applicable');
+}
+
+function coverNoModeVerification(): void {
+  const repo = '/tmp/kyrbis-c8-no-mode';
+  const relative = join('.harness-eval', 'fixtures', 'simple.txt');
+  const target = join(repo, relative);
+  const bytes = 'ready\n';
+  const xxd = '00000000: 7265 6164 790a                           ready.\n';
+  assert.equal(decodeXxd(xxd), bytes);
+  assert.equal(decodeXxd(xxd.replace('ready.', 'readx.')), null);
+  assert.equal(
+    isNoModeWriteThenVerify(
+      {
+        command: `printf 'ready\\n' > ${relative}; xxd ${relative}`,
+        exitCode: 0,
+        output: xxd,
+      },
+      target,
+      bytes,
+      repo,
+    ),
+    true,
+  );
+  assert.equal(
+    isNoModeWriteThenVerify(
+      {
+        command: `printf 'ready\\n' >> ${relative}; xxd ${relative}`,
+        exitCode: 0,
+        output: xxd,
+      },
+      target,
+      bytes,
+      repo,
+    ),
+    false,
+  );
+  const write = {
+    command: '',
+    exitCode: null,
+    output: '',
+    native: { tool: 'write' as const, target, outcome: 'completed' as const },
+  };
+  const read = {
+    command: '',
+    exitCode: null,
+    output: '',
+    native: { tool: 'read' as const, target, outcome: 'completed' as const },
+  };
+  assert.equal(hasNativePostWriteRead([write, read], target, repo), true);
+  assert.equal(
+    hasNativePostWriteRead(
+      [
+        write,
+        {
+          ...read,
+          native: { ...read.native, limit: 1 },
+        },
+      ],
+      target,
+      repo,
+    ),
+    false,
+  );
+}
+
+function coverIsolationEdges(): void {
+  const roots = reasoningIsolationRoots(
+    '/tmp/kyrbis-c8-isolation/repo',
+    '/tmp/kyrbis-c8-evaluation',
+  );
+  assert.deepEqual(reasoningIsolationViolations([{ command: 'cat /dev/null' }], roots), []);
+  const violations = reasoningIsolationViolations(
+    [
+      {
+        command: '',
+        native: {
+          tool: 'glob',
+          target: '/tmp/kyrbis-c8-evaluation/packages/evaluation/**/*.ts',
+          outcome: 'completed',
+        },
+      },
+    ],
+    roots,
+  );
+  assert.equal(violations[0]?.reason, 'evaluation-source');
 }
 
 function coverReasoningScenarios(): void {
@@ -351,6 +442,8 @@ export async function coverReasoningSupport(): Promise<void> {
   coverReasoningTrace();
   coverPromptRules();
   coverReasoningArtifact();
+  coverNoModeVerification();
+  coverIsolationEdges();
   coverReasoningFailure();
   coverReasoningScenarios();
   coverRegistryDigest();

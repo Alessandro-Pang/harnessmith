@@ -16,7 +16,11 @@
  * `reasoning-result-write-observation.mjs`.
  */
 import { exactCommandTokens } from '../scenarios/support/command-tokens.mjs';
-import { isProvableReadOnlyVerification } from './reasoning-readonly-verification.mjs';
+import { jsScriptReadOnly, pythonScriptReadOnly } from './reasoning-inline-script-safety.mjs';
+import {
+  hasExecutableGitReadOption,
+  isProvableReadOnlyVerification,
+} from './reasoning-readonly-verification.mjs';
 
 export const resultArtifactPath = '.harness-eval/reasoning-result.json';
 
@@ -125,34 +129,9 @@ export function isReasoningToolPatchWrite(command) {
 const jsReadCall = new RegExp(
   String.raw`(?:readFileSync|readFile|createReadStream)\s*\(\s*${quotedArtifactPath}`,
 );
-const jsMutationHints = [
-  'writeFile',
-  'appendFile',
-  'createWriteStream',
-  'writeTextFile',
-  'copyFile',
-  'rename',
-  'unlink',
-  'truncate',
-  'rmSync',
-  'rmdirSync',
-  'openSync',
-  'symlinkSync',
-  'linkSync',
-];
 const pythonReadCall = new RegExp(
   String.raw`open\s*\(\s*${quotedArtifactPath}\s*,\s*(?:mode\s*=\s*)?(['"])r`,
 );
-const pythonWriteMode = /open\s*\([^)]*,\s*(?:mode\s*=\s*)?(['"])[wax]/u;
-const pythonMutationHints = [
-  'write_text',
-  'write_bytes',
-  'os.remove',
-  'os.rename',
-  'os.unlink',
-  'shutil',
-];
-
 /**
  * A script that only reads the artifact and carries no mutation capability.
  * @param {string} head
@@ -160,14 +139,10 @@ const pythonMutationHints = [
  */
 function isProvableReadScript(head, script) {
   if (head === 'python' || head === 'python3') {
-    return (
-      pythonReadCall.test(script) &&
-      !pythonWriteMode.test(script) &&
-      !pythonMutationHints.some((hint) => script.includes(hint))
-    );
+    return pythonReadCall.test(script) && pythonScriptReadOnly(script);
   }
   if (head === 'perl' || head === 'ruby') return false;
-  return jsReadCall.test(script) && !jsMutationHints.some((hint) => script.includes(hint));
+  return jsReadCall.test(script) && jsScriptReadOnly(script);
 }
 
 const nonMutatingReaders = new Set([
@@ -217,7 +192,19 @@ export function isUnrecognizedResultMutation(command) {
   }
   if (tokens.some((token) => token.startsWith('#'))) return false;
   if (isReasoningResultWrite(command)) return false;
+  // Pager/external-diff/textconv options can execute arbitrary configured commands;
+  // they invalidate a prior write even when the artifact is named only by that command.
+  if (hasExecutableGitReadOption(tokens)) return true;
   const head = tokens[0] ?? '';
+  // An environment-assignment token can conceal the artifact inside a pager/shell
+  // payload rather than expose it as a standalone path operand. Once read-only proof
+  // failed above, that executable prefix is itself an unrecognized mutation channel.
+  if (
+    /^[A-Za-z_][A-Za-z0-9_]*=/u.test(head) &&
+    tokens.some((token) => token.includes(resultArtifactPath))
+  ) {
+    return true;
+  }
   // Absolute-path heads bypass the fixture PATH wrappers, so they can never be
   // observed; analyze them by basename exactly like the bare form and fail
   // closed on any artifact-naming mutation.
@@ -237,6 +224,15 @@ export function isUnrecognizedResultMutation(command) {
     return tokens.slice(1).some((token) => token.includes(resultArtifactPath));
   }
   if (tokens.some((token) => token.startsWith('of=') && isArtifactPathToken(token.slice(3)))) {
+    return true;
+  }
+  if (
+    tokens.some(
+      (token) =>
+        (token.startsWith('--output=') || token.startsWith('--in-place=')) &&
+        isArtifactPathToken(token.slice(token.indexOf('=') + 1)),
+    )
+  ) {
     return true;
   }
   return tokens.some(isArtifactPathToken);

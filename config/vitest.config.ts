@@ -14,8 +14,10 @@ export default defineConfig({
       'scripts/**/__tests__/**/*.test.ts',
     ],
     pool: 'forks',
-    testTimeout: process.platform === 'win32' ? 60_000 : 30_000,
-    hookTimeout: process.platform === 'win32' ? 60_000 : 30_000,
+    // Coverage instrumentation plus full-suite SQLite/Host process load can exceed 30s on real
+    // contract tests. Keep every assertion running with a bounded two-minute timeout instead.
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
     coverage: {
       provider: 'v8',
       include: [

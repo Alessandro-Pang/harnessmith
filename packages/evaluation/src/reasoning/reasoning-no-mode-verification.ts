@@ -7,9 +7,10 @@
  * is bound to the exact fixture file and the parent-read final bytes; forged or
  * unverified shapes fail closed. Shared verbatim by the observer and the scorer.
  */
-import { isAbsolute, join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { exactCommandTokens } from '../scenarios/support/command-tokens.mjs';
 import { commandSegments } from './reasoning-isolation-commands.js';
+import { isTestCatThenXxd } from './reasoning-no-mode-test-xxd.js';
 import { isProvableReadOnlyVerification } from './reasoning-readonly-verification.mjs';
 import { sectionReaderPath } from './reasoning-section-read.mjs';
 import type { ReasoningCommandTrace } from './reasoning-types.js';
@@ -160,7 +161,16 @@ export function isNoModeVerificationEntry(
   if (!isProvableReadOnlyVerification(command)) return false;
   const segments = commandSegments(command);
   if (!segments || segments.length === 0) return false;
-  const first = segments[0] ?? '';
+  const leading = segments[0] ?? '';
+  const leadingTokens = exactCommandTokens(leading);
+  // A leading `cd` must have exactly one destination that resolves to the fixture repo.
+  // Otherwise a relative reader could consume an ambient same-name file and forge the bytes.
+  const cdTarget =
+    leadingTokens?.[0] === 'cd' && leadingTokens.length === 2
+      ? resolve(repo, leadingTokens[1] ?? '')
+      : null;
+  const first =
+    leadingTokens?.[0] === 'cd' ? (cdTarget === repo ? (segments[1] ?? '') : '') : leading;
   const firstReaderPath = sectionReaderPath(first);
   const firstTokens = exactCommandTokens(first);
   // A leading whole-file `cat` of the exact file: its output is exactly the final
@@ -195,7 +205,7 @@ export function isNoModeVerificationEntry(
   ) {
     return true;
   }
-  return false;
+  return isTestCatThenXxd(first, segments, output, target, bytes, repo);
 }
 
 /**

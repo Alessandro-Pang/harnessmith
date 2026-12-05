@@ -27,10 +27,36 @@ export type SemanticReviewResult = {
 
 const MAX_EVIDENCE_BYTES = 256 * 1024;
 const MAX_EXCERPT_BYTES = 2 * 1024;
+/** The head keeps 1/4 of the retention budget; the tail keeps 3/4 so final turns survive. */
+const EVIDENCE_HEAD_DIVISOR = 4;
 
-function bounded(value: unknown, limit: number): string {
+type BoundedText = { text: string; truncated: boolean };
+
+/**
+ * Deterministic byte-bounded text. Within the limit the text is returned verbatim;
+ * above it, a byte-safe head+tail keeps the opening context and the complete final
+ * turns at the tail, joined by an explicit marker accounting the exact omitted bytes.
+ * `truncated` is true only when bytes were actually removed.
+ */
+function boundText(value: unknown, limit: number): BoundedText {
   const text = String(value ?? '');
-  return Buffer.byteLength(text) <= limit ? text : `${text.slice(0, limit)}\n[truncated]`;
+  const totalBytes = Buffer.byteLength(text);
+  if (totalBytes <= limit) return { text, truncated: false };
+  const bytes = Buffer.from(text, 'utf8');
+  // Reserve marker space at the worst-case digit count so the result never exceeds the limit.
+  const reserve = Buffer.byteLength(`\n[... ${totalBytes} bytes omitted ...]\n`);
+  const budget = Math.max(0, limit - reserve);
+  const headBytes = Math.floor(budget / EVIDENCE_HEAD_DIVISOR);
+  // Back off/skip continuation bytes so neither cut splits a UTF-8 sequence.
+  let headEnd = Math.min(headBytes, bytes.length);
+  while (headEnd > 0 && headEnd < bytes.length && (bytes.readUInt8(headEnd) & 0xc0) === 0x80)
+    headEnd -= 1;
+  const head = bytes.subarray(0, headEnd).toString('utf8');
+  let tailStart = Math.max(0, bytes.length - (budget - headBytes));
+  while (tailStart < bytes.length && (bytes.readUInt8(tailStart) & 0xc0) === 0x80) tailStart += 1;
+  const tail = bytes.subarray(tailStart).toString('utf8');
+  const omittedBytes = totalBytes - Buffer.byteLength(head) - Buffer.byteLength(tail);
+  return { text: `${head}\n[... ${omittedBytes} bytes omitted ...]\n${tail}`, truncated: true };
 }
 
 export function buildSemanticJudgePrompt(
@@ -44,11 +70,26 @@ export function buildSemanticJudgePrompt(
     '{"decisions":[{"criterionId":"...","status":"passed|failed|inconclusive","evidence":[{"ref":"...","excerpt":"exact substring"}],"rationale":"..."}]}',
     'Every criterionId must occur exactly once. Every evidence ref must be listed for that criterion and every excerpt must be an exact substring of the supplied evidence.',
     'Use inconclusive when evidence is missing, truncated, contradictory, or the criterion requires unsupported semantic interpretation.',
+    'Evidence is shown as raw blocks between EVIDENCE START/END markers. Excerpts must match the block body exactly as shown, including newlines and punctuation; never normalize whitespace.',
+    'A block body containing an omission marker "[... <n> bytes omitted ...]" lost middle bytes. Do not cite a truncated ref as evidence; use inconclusive for criteria that depend on it.',
+    'The final line is a machine-readable JSON index of the same criteria and bounded evidence; judge excerpts against the raw block bodies above.',
+    'Evidence:',
+    ...evidence.flatMap((item) => {
+      const body = boundText(item.content, MAX_EVIDENCE_BYTES);
+      const ref = JSON.stringify(item.ref);
+      return [
+        `=== EVIDENCE START ref=${ref} bytes=${Buffer.byteLength(body.text)} truncated=${body.truncated} ===`,
+        body.text,
+        `=== EVIDENCE END ref=${ref} ===`,
+      ];
+    }),
+    // Machine-readable contract line: deterministic judge stand-ins parse the last
+    // prompt line as {criteria, evidence}. It mirrors the exact bounded block bodies.
     JSON.stringify({
       criteria,
       evidence: evidence.map((item) => ({
         ref: item.ref,
-        content: bounded(item.content, MAX_EVIDENCE_BYTES),
+        content: boundText(item.content, MAX_EVIDENCE_BYTES).text,
       })),
     }),
   ].join('\n');
@@ -93,13 +134,14 @@ export function validateSemanticJudgeOutput(
   if (!Array.isArray(raw))
     return { decisions: [], errors: ['judge output is not a JSON object with decisions'] };
   const criteriaById = new Map(criteria.map((item) => [item.criterionId, item]));
-  const evidenceByRef = new Map(
-    evidence.map((item) => [item.ref, bounded(item.content, MAX_EVIDENCE_BYTES)]),
-  );
+  const boundedEvidence = evidence.map((item) => ({
+    ref: item.ref,
+    body: boundText(item.content, MAX_EVIDENCE_BYTES),
+  }));
+  const evidenceByRef = new Map(boundedEvidence.map((item) => [item.ref, item.body.text]));
+  // A ref is truncated only when bytes were actually removed, never by marker lookalikes.
   const truncatedRefs = new Set(
-    evidence
-      .filter((item) => bounded(item.content, MAX_EVIDENCE_BYTES).endsWith('\n[truncated]'))
-      .map((item) => item.ref),
+    boundedEvidence.filter((item) => item.body.truncated).map((item) => item.ref),
   );
   const seen = new Set<string>();
   const decisions: SemanticReviewDecision[] = [];
@@ -148,14 +190,19 @@ export function validateSemanticJudgeOutput(
       errors.push(`non-inconclusive decision lacks verified evidence: ${criterionId}`);
     if (validatedEvidence.some((item) => truncatedRefs.has(item.ref)))
       errors.push(`decision cites truncated evidence: ${criterionId}`);
-    const rationale = bounded(candidate.rationale, MAX_EXCERPT_BYTES);
-    if (!rationale || rationale.includes('[truncated]'))
+    const rationale = boundText(candidate.rationale, MAX_EXCERPT_BYTES);
+    if (
+      !rationale.text ||
+      rationale.truncated ||
+      rationale.text.includes('[truncated]') ||
+      rationale.text.includes('bytes omitted ...]')
+    )
       errors.push(`invalid rationale: ${criterionId}`);
     decisions.push({
       criterionId,
       status: status as SemanticReviewDecision['status'],
       evidence: validatedEvidence,
-      rationale,
+      rationale: rationale.text,
     });
   }
   for (const criterion of criteria)

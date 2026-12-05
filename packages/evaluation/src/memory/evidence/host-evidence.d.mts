@@ -92,6 +92,7 @@ export function projectScopeFlag(args: readonly string[]): string | null | undef
 export function extractTypedWriterOutput(
   commands: readonly HostCommandEvidence[],
   operation?: string,
+  fixture?: MemoryOperationFixture,
 ): TypedWriterOutput | undefined;
 
 /**
@@ -106,6 +107,7 @@ export function reconcileTypedWriterWithState(
   commands: readonly HostCommandEvidence[],
   typed: { action?: unknown; reasonCode?: unknown } | undefined,
   transition: string,
+  fixture?: MemoryOperationFixture,
 ): { action?: unknown; reasonCode?: unknown } | undefined;
 
 /**
@@ -117,6 +119,7 @@ export function reconcileHandoffCreatedUpdate(
   scenario: MemoryOperationScenario,
   commands: readonly HostCommandEvidence[],
   typed: { action?: unknown; reasonCode?: unknown } | undefined,
+  fixture?: MemoryOperationFixture,
 ): { action?: unknown; reasonCode?: unknown } | undefined;
 
 /** Normalize one typed writer payload (top-level action or schema-2 capture candidates). */

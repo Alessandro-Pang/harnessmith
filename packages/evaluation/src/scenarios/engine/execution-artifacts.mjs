@@ -2,6 +2,31 @@ import { join } from 'node:path';
 import { sanitizeAndBoundArtifact } from '../support/artifacts.mjs';
 
 /**
+ * Extract the last real agent message from normalized host JSONL. Tool output and
+ * turn-completion events are never a final response; malformed lines stay ignored
+ * here and remain visible through the existing malformed-JSONL diagnostics.
+ * @param {string} stdout
+ */
+export function extractFinalAgentMessage(stdout) {
+  let final = '';
+  for (const line of String(stdout).split(/\r?\n/u)) {
+    try {
+      const event = JSON.parse(line);
+      if (
+        event?.type === 'item.completed' &&
+        event.item?.type === 'agent_message' &&
+        typeof event.item.text === 'string'
+      ) {
+        final = event.item.text;
+      }
+    } catch {
+      // The independent malformed-event counter owns diagnostics.
+    }
+  }
+  return final;
+}
+
+/**
  * @param {import('./execution-types.mjs').ScenarioExecutionContext} context
  * @param {ReturnType<typeof import('./execution-setup.mjs').createScenarioServices>} services
  * @param {ReturnType<typeof import('./execution-setup.mjs').initializeScenario>} baseline
@@ -111,7 +136,16 @@ export function createRunArtifacts(context, services, baseline, turns) {
     turns,
     artifacts,
   );
+  const finalResponseState = sanitizeAndBoundArtifact(
+    extractFinalAgentMessage(turns.turnResults.at(-1)?.result.stdout ?? ''),
+    256 * 1024,
+  );
   services.write(join(context.recordDir, 'transcript.md'), artifacts.transcript);
   services.write(join(context.recordDir, 'filesystem-diff.txt'), artifacts.diffArtifact);
-  return { ...artifacts, observationArtifact };
+  return {
+    ...artifacts,
+    evidenceComplete: artifacts.evidenceComplete && !finalResponseState.truncated,
+    finalResponse: finalResponseState.content,
+    observationArtifact,
+  };
 }

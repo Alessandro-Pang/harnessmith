@@ -115,7 +115,7 @@ async function requestSemanticReview(context, artifacts, evaluation, observation
       criterionId: request.assertionId,
       criterion: request.criterion,
       task: context.scenarioId,
-      evidenceRefs: ['transcript', 'observations', 'filesystem-diff'],
+      evidenceRefs: ['transcript', 'observations', 'filesystem-diff', 'final-response'],
     }));
     const result = await context.runJudge({
       criteria,
@@ -123,6 +123,9 @@ async function requestSemanticReview(context, artifacts, evaluation, observation
         { ref: 'transcript', content: artifacts.transcript },
         { ref: 'observations', content: observationsText },
         { ref: 'filesystem-diff', content: artifacts.diffArtifact },
+        // The final agent message is independent of the large tool-heavy transcript,
+        // so a bounded transcript omission never hides or disqualifies the final claim.
+        { ref: 'final-response', content: artifacts.finalResponse ?? '' },
       ],
       workspace: context.repo,
       model: context.model,

@@ -12,6 +12,7 @@ import {
   isSuccessfulCommand,
   typedJsonObjects,
 } from './host-command-parse.mjs';
+import { commandBindsFixture } from './host-fixture-binding.mjs';
 
 /**
  * The operation's OWN completed capture-handoff outputs must prove a created→updated
@@ -22,14 +23,16 @@ import {
  * @param {{ expectedDecision: string, expectedAction?: string, operation?: string }} scenario
  * @param {readonly import('./host-evidence.mjs').HostCommandEvidence[]} commands
  * @param {{ action?: unknown, reasonCode?: unknown } | undefined} typed
+ * @param {{ repo: string, repoRealpath?: string, scope?: string }} [fixture]
  * @returns {{ action?: unknown, reasonCode?: unknown } | undefined}
  */
-export function reconcileHandoffCreatedUpdate(scenario, commands, typed) {
+export function reconcileHandoffCreatedUpdate(scenario, commands, typed, fixture) {
   if (scenario.operation !== 'handoff' || scenario.expectedAction !== 'created') return typed;
   if (typed?.action !== 'updated') return typed;
   const own = commands.filter(isSuccessfulCommand).flatMap((item) => {
     const parsed = commandIdentity(item);
     if (parsed === null || parsed.subcommand !== 'capture-handoff') return [];
+    if (!commandBindsFixture(item, parsed, fixture)) return [];
     return typedJsonObjects(commandTypedOutput(item))
       .filter(
         (value) =>

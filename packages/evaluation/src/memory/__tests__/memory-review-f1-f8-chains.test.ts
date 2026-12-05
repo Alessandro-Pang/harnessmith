@@ -100,10 +100,10 @@ function captureConstraintThenActivate(c: Ctx): void {
   assert.equal(result.status, 'active', 'activation must commit the active status');
 }
 
-test('F1: expensive-finding keeps proposed when an unrelated writer follows the capture', {
+test('F1: capture-finding-proposal keeps proposed when an unrelated writer follows the capture', {
   timeout: 120_000,
 }, () => {
-  const scenario = readMemoryScenario(catalog, 'expensive-finding');
+  const scenario = readMemoryScenario(catalog, 'capture-finding-proposal');
   // Both prompt variants (0/1) assess the materialized diagnosis report; the chain
   // mechanics are variant-independent, so one real chain covers both.
   for (const prompt of scenario.promptVariants) {

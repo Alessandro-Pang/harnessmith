@@ -16,7 +16,7 @@ import {
   type ResultWriteRecord,
   type ResultWriteSnapshot,
   reasoningToolWriteCandidate,
-  strictResultWriteEvalInvocation,
+  strictResultWriteEvalInvocations,
 } from '../reasoning-result-write.mjs';
 import type { ReasoningCommandTrace } from '../reasoning-types.js';
 import {
@@ -108,19 +108,23 @@ export function syntheticObservationRecords(
       toolAfter = current;
       return;
     }
-    const invocation = strictResultWriteEvalInvocation(entry.command);
-    if (!invocation) return;
-    const before = current;
-    const after = writes.includes(index) ? final : current;
-    records.push({
-      seq: records.length + 1,
-      interpreter: invocation.interpreter,
-      scriptSha256: sha256(invocation.script),
-      exitCode: entry.exitCode,
-      before,
-      after,
+    const invocations = strictResultWriteEvalInvocations(entry.command);
+    invocations.forEach((invocation, invocationIndex) => {
+      const before = current;
+      // Only the last strict segment of a write-index compound transitions to the
+      // final bytes; earlier segments are no-op reads, exactly as journaled.
+      const isLast = invocationIndex === invocations.length - 1;
+      const after = writes.includes(index) && isLast ? final : current;
+      records.push({
+        seq: records.length + 1,
+        interpreter: invocation.interpreter,
+        scriptSha256: sha256(invocation.script),
+        exitCode: entry.exitCode,
+        before,
+        after,
+      });
+      current = after;
     });
-    current = after;
   });
   return { records, initial, final, toolBefore, toolAfter };
 }
