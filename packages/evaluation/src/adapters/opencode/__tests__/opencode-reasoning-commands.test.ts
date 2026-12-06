@@ -107,7 +107,7 @@ test('non-string commands and empty canonical paths never count', () => {
   assert.equal(isCanonicalSectionRead(`cat ${canonical}`, null as unknown as string), false);
 });
 
-const artifact = '.harness-eval/reasoning-result.json';
+const artifact = '.work/reasoning-result.json';
 const absoluteArtifact = `/fixture/repo/${artifact}`;
 
 /**
@@ -186,7 +186,7 @@ const rejectedWrites: Array<{ name: string; command: string }> = [
   },
   {
     name: 'write to a different file',
-    command: `node -e 'writeFileSync(".harness-eval/other.json","{}")'`,
+    command: `node -e 'writeFileSync(".work/other.json","{}")'`,
   },
   {
     name: 'unrecognizable write through a variable',
@@ -321,7 +321,7 @@ const nonMutations: Array<{ name: string; command: string }> = [
     name: 'python3 provable read-only verification',
     command: `python3 -c 'print(open("${artifact}", "r").read())'`,
   },
-  { name: 'unrelated command', command: 'cat .harness-eval/fixtures/simple.txt' },
+  { name: 'unrelated command', command: 'cat .work/fixtures/simple.txt' },
 ];
 
 test.for(nonMutations)('no unrecognized mutation: $name', ({ command }) => {

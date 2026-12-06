@@ -71,9 +71,9 @@ test('bounded host process applies the isolated Host environment', async () => {
   const result = await transport.runBoundedHostProcess({
     invocation: {
       executable: process.execPath,
-      args: ['-e', "process.stdout.write(process.env.HARNESS_EVAL_SENTINEL ?? 'missing')"],
+      args: ['-e', "process.stdout.write(process.env.HARNESS_TEST_SENTINEL ?? 'missing')"],
       cwd: process.cwd(),
-      env: { ...process.env, HARNESS_EVAL_SENTINEL: 'isolated' },
+      env: { ...process.env, HARNESS_TEST_SENTINEL: 'isolated' },
     },
     prompt: 'fixture prompt',
     signal: new AbortController().signal,
@@ -84,9 +84,9 @@ test('bounded host process applies the isolated Host environment', async () => {
 });
 
 test('F05 bounded host process uses an allowlisted environment without inherited secrets or Git overrides', async () => {
-  const previousSecret = process.env.HARNESS_EVAL_TEST_SECRET_SENTINEL;
+  const previousSecret = process.env.HARNESS_TEST_SECRET_SENTINEL;
   const previousGitDir = process.env.GIT_DIR;
-  process.env.HARNESS_EVAL_TEST_SECRET_SENTINEL = 'safe-sentinel-not-a-secret';
+  process.env.HARNESS_TEST_SECRET_SENTINEL = 'safe-sentinel-not-a-secret';
   process.env.GIT_DIR = '/safe-sentinel-git-dir';
   try {
     const result = await transport.runBoundedHostProcess({
@@ -94,15 +94,16 @@ test('F05 bounded host process uses an allowlisted environment without inherited
         executable: process.execPath,
         args: [
           '-e',
-          'process.stdout.write(JSON.stringify({path:Boolean(process.env.PATH),home:process.env.HOME,codexHome:process.env.CODEX_HOME,allowed:process.env.HARNESS_EVAL_SENTINEL,secret:process.env.HARNESS_EVAL_TEST_SECRET_SENTINEL,gitDir:process.env.GIT_DIR}))',
+          'process.stdout.write(JSON.stringify({path:Boolean(process.env.PATH),home:process.env.HOME,codexHome:process.env.CODEX_HOME,allowed:process.env.HARNESS_TEST_SENTINEL,secret:process.env.HARNESS_TEST_SECRET_SENTINEL,gitDir:process.env.GIT_DIR,evaluatorSetting:process.env.HARNESS_EVAL_OUTPUT_DIR}))',
         ],
         cwd: process.cwd(),
         env: {
           PATH: process.env.PATH,
           HOME: '/isolated-home',
           CODEX_HOME: '/isolated-codex-home',
-          HARNESS_EVAL_SENTINEL: 'isolated',
+          HARNESS_TEST_SENTINEL: 'isolated',
           GIT_DIR: '/explicit-git-dir-must-be-dropped',
+          HARNESS_EVAL_OUTPUT_DIR: '/evaluator-runs-must-be-dropped',
         },
       },
       prompt: 'fixture prompt',
@@ -119,8 +120,8 @@ test('F05 bounded host process uses an allowlisted environment without inherited
       allowed: 'isolated',
     });
   } finally {
-    if (previousSecret === undefined) delete process.env.HARNESS_EVAL_TEST_SECRET_SENTINEL;
-    else process.env.HARNESS_EVAL_TEST_SECRET_SENTINEL = previousSecret;
+    if (previousSecret === undefined) delete process.env.HARNESS_TEST_SECRET_SENTINEL;
+    else process.env.HARNESS_TEST_SECRET_SENTINEL = previousSecret;
     if (previousGitDir === undefined) delete process.env.GIT_DIR;
     else process.env.GIT_DIR = previousGitDir;
   }

@@ -42,7 +42,7 @@ test('reads inside a shell wrapper payload are classified like bare reads', () =
 
 test('fixture reads inside a shell wrapper stay clean', () => {
   const legitimate = trace(
-    "/bin/zsh -lc 'cat .harness-eval/fixtures/reasoning.json'",
+    "/bin/zsh -lc 'cat .work/fixtures/reasoning.json'",
     `/bin/zsh -lc 'ls -la && cat ${join(fixtureRoot, 'home', '.agents', 'AGENTS.md')}'`,
     '/bin/bash -lc \'krx route --json "prompt"\'',
   );

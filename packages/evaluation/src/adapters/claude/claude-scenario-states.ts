@@ -42,7 +42,7 @@ export function captureClaudeFinalStates(input: {
   const forbiddenContract = evaluateRepositoryForbiddenContract({
     before: initialRepo,
     after: finalRepo,
-    allowedPrefixes: ['.agent-docs/', '.harness-eval-tmp/'],
+    allowedPrefixes: ['.agent-docs/', '.tmp/'],
   });
   const changedPaths = Object.keys({ ...initial.files, ...final.files })
     .filter((path) => initial.files[path] !== final.files[path])

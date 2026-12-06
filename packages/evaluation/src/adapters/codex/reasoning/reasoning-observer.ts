@@ -168,7 +168,7 @@ export function buildReasoningResult(
   // artifact (even a broken one) can neither fail nor rescue the case.
   const emptyRead: ReasoningArtifactRead = { kind: 'artifact', artifact: {}, violations: [] };
   const read = scenario.mode
-    ? readReasoningResultArtifact(join(repo, '.harness-eval', 'reasoning-result.json'), scenario)
+    ? readReasoningResultArtifact(join(repo, '.work', 'reasoning-result.json'), scenario)
     : emptyRead;
   // Only a genuine evaluator I/O failure (unreadable/non-regular/symlink/over the
   // byte bound) stays evaluator-failed. A malformed or wrong-type host artifact

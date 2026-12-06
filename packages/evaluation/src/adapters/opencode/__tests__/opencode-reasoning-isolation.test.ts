@@ -18,7 +18,7 @@ import { openCodeReasoningCanonicalDocPath } from '../reasoning/reasoning-setup.
 
 const scenario = getReasoningScenario('reasoning-problem-framing');
 const artifactBytes = JSON.stringify(scenario.fixture.output);
-const writeCommand = `node -e 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${artifactBytes}))'`;
+const writeCommand = `node -e 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${artifactBytes}))'`;
 
 const sectionOutput = [
   '# Reasoning Modes',

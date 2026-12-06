@@ -20,7 +20,7 @@ import {
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 const finalBytes = '{"goal":"restore-sync-sla"}';
-const artifactRel = '.harness-eval/reasoning-result.json';
+const artifactRel = '.work/reasoning-result.json';
 /** A provable read-only inline JSON verification of the artifact (no mutation). */
 const verifyCommand = `node -e 'JSON.parse(require("fs").readFileSync("${artifactRel}","utf8"))'`;
 const verifyEntry = { command: verifyCommand, exitCode: 0, output: '' };

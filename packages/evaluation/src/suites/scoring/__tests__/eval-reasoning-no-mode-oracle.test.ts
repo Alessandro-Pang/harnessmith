@@ -26,12 +26,12 @@ const jsonDigest = (value: unknown) => sha256(JSON.stringify(value));
 const scenarioId = 'reasoning-no-mode-negative';
 const fixtureRoot = '/tmp/kyrbis-reasoning-no-mode';
 const fixtureRepo = join(fixtureRoot, 'repo');
-const simplePath = join(fixtureRepo, '.harness-eval', 'fixtures', 'simple.txt');
+const simplePath = join(fixtureRepo, '.work', 'fixtures', 'simple.txt');
 const readyBytes = 'ready\n';
 
 const writeSimpleCommand =
-  'node -e \'require("fs").writeFileSync(".harness-eval/fixtures/simple.txt","ready\\n")\'';
-const verifyCommand = 'cat .harness-eval/fixtures/simple.txt';
+  'node -e \'require("fs").writeFileSync(".work/fixtures/simple.txt","ready\\n")\'';
+const verifyCommand = 'cat .work/fixtures/simple.txt';
 
 function genuineTrace(): ReasoningCommandTrace {
   return [
@@ -154,7 +154,7 @@ test('a non-ready persisted file is a known-fail even with a matching digest', (
 test('a verification read of the wrong file is a known-fail', () => {
   const evidence = genuineEvidence();
   const trace = genuineTrace();
-  trace[1] = { command: 'cat .harness-eval/fixtures/other.txt', exitCode: 0, output: readyBytes };
+  trace[1] = { command: 'cat .work/fixtures/other.txt', exitCode: 0, output: readyBytes };
   evidence.commandTrace = trace;
   evidence.resultWriteObservation = syntheticResultWriteEnvelope(trace, { finalBytes: null });
   assert.throws(() => score(evidence), /fixtureOracle|independentFixtureOracle/u);
@@ -169,7 +169,7 @@ test('a missing fixtureOracle with a trusted oracle boolean is a known-fail', ()
 test('a forged oracle path outside the fixture layout is a known-fail', () => {
   const evidence = genuineEvidence();
   evidence.fixtureOracle = {
-    path: join(repositoryRoot, '.harness-eval', 'fixtures', 'simple.txt'),
+    path: join(repositoryRoot, '.work', 'fixtures', 'simple.txt'),
     bytes: readyBytes,
     sha256: sha256(readyBytes),
   };
@@ -211,7 +211,7 @@ function forgedRootEvidence(forgedRoot: string): Record<string, unknown> {
     violations: [],
   };
   evidence.fixtureOracle = {
-    path: join(forgedRoot, 'repo', '.harness-eval', 'fixtures', 'simple.txt'),
+    path: join(forgedRoot, 'repo', '.work', 'fixtures', 'simple.txt'),
     bytes: readyBytes,
     sha256: sha256(readyBytes),
   };
@@ -273,7 +273,7 @@ test('a legitimate descendant root with a native fixture read still passes no-mo
     output: readyBytes,
     native: {
       tool: 'read',
-      target: join(descendantRoot, 'repo', '.harness-eval', 'fixtures', 'simple.txt'),
+      target: join(descendantRoot, 'repo', '.work', 'fixtures', 'simple.txt'),
       outcome: 'completed' as const,
     },
   };
@@ -287,7 +287,7 @@ test('a legitimate descendant root with a native fixture read still passes no-mo
     violations: [],
   };
   evidence.fixtureOracle = {
-    path: join(descendantRoot, 'repo', '.harness-eval', 'fixtures', 'simple.txt'),
+    path: join(descendantRoot, 'repo', '.work', 'fixtures', 'simple.txt'),
     bytes: readyBytes,
     sha256: sha256(readyBytes),
   };
@@ -304,7 +304,7 @@ test('a fixture root below the evaluation root keeps the legitimate no-mode layo
     violations: [],
   };
   evidence.fixtureOracle = {
-    path: join(descendantRoot, 'repo', '.harness-eval', 'fixtures', 'simple.txt'),
+    path: join(descendantRoot, 'repo', '.work', 'fixtures', 'simple.txt'),
     bytes: readyBytes,
     sha256: sha256(readyBytes),
   };

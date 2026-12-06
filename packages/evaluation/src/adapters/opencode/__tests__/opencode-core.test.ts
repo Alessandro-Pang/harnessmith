@@ -298,7 +298,7 @@ test.for(statusFailureCases)('status-readonly fails closed: $name', async ({ nam
  * authoritative invocation ledger (the transcript is not the trust source). */
 function constraintActivateOpenCodeAgent(): RunHostProcess {
   return async ({ invocation }) => {
-    const temp = join(invocation.cwd, '.harness-eval-tmp');
+    const temp = join(invocation.cwd, '.tmp');
     mkdirSync(temp, { recursive: true });
     const payload = join(temp, 'agent-capture.json');
     writeFileSync(

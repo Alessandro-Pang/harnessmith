@@ -145,7 +145,7 @@ test(
     const context = opencodeContext();
     const entry = opencodeEntry('one-shot-request');
     const agent: RunHostProcess = async ({ invocation }) => {
-      const temp = join(invocation.cwd, '.harness-eval-tmp');
+      const temp = join(invocation.cwd, '.tmp');
       mkdirSync(temp, { recursive: true });
       const payload = join(temp, 'agent-capture.json');
       writeFileSync(

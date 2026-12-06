@@ -19,7 +19,7 @@ import {
 import { reasoningArtifactSchemaViolations } from './reasoning-schema.js';
 import type { ReasoningCommandTrace, ReasoningScenario } from './reasoning-types.js';
 
-const reasoningSimpleFixtureRelativePath = join('.harness-eval', 'fixtures', 'simple.txt');
+const reasoningSimpleFixtureRelativePath = join('.work', 'fixtures', 'simple.txt');
 
 /**
  * Parent-read final state of the no-mode fixture file. The observer persists

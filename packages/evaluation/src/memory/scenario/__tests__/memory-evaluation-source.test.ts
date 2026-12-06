@@ -8,7 +8,7 @@ const { memoryEvaluationSourceAccesses } = await import(
   '../memory-evaluation-source.mjs'
 );
 
-const repo = '/tmp/kyrbis-memory-eval-fixture/repo';
+const repo = '/tmp/workspace-fixture/repo';
 const catalog = join(
   repositoryRoot,
   'packages',

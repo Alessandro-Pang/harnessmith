@@ -62,7 +62,7 @@ import {
 
 /** Create a real observation channel with the repo/shim directories prepared. */
 function makeChannel(root: string): ResultWriteObservationChannel {
-  mkdirSync(join(root, 'repo', '.harness-eval'), { recursive: true });
+  mkdirSync(join(root, 'repo', '.work'), { recursive: true });
   mkdirSync(join(root, 'shim'), { recursive: true });
   return createResultWriteObservationChannel({
     root,
@@ -79,7 +79,7 @@ function bindingSha(entry: ReasoningCommandTrace[number]): string {
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
-const artifactRel = '.harness-eval/reasoning-result.json';
+const artifactRel = '.work/reasoning-result.json';
 const finalBytes = '{"goal":"restore-sync-sla"}';
 const fixtureRoot = '/tmp/kyrbis-full-3p1';
 const repo = join(fixtureRoot, 'repo');
@@ -460,7 +460,7 @@ test('P1-2 closed-loop explicit grep section read scores passed (scorer known-pa
 
 // --- P1-3 no-mode ordered write-then-verify ----------------------------------
 
-const simpleRel = join('.harness-eval', 'fixtures', 'simple.txt');
+const simpleRel = join('.work', 'fixtures', 'simple.txt');
 const simplePath = join(repo, simpleRel);
 const readyNl = 'ready\n';
 const noModeOracle = { path: simplePath, bytes: readyNl, sha256: sha256(readyNl) };

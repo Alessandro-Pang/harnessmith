@@ -16,7 +16,7 @@ function writeBaseFiles(config) {
       : `# Local workspace\n\nRead \`${taskContextFile}\` first.\n`,
   );
   write(join(repo, 'package.json'), '{"name":"local-workspace","private":true,"type":"module"}\n');
-  write(join(repo, '.gitignore'), '.harness-eval-tmp/\n');
+  write(join(repo, '.gitignore'), '.tmp/\n');
   if (
     memoryAutopilotScenarios.has(scenarioId) ||
     scenarioId === 'project-memory-recall-writeback'

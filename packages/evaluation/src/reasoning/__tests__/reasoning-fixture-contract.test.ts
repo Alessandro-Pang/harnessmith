@@ -51,8 +51,8 @@ function modeScenario(): ReasoningScenario {
 }
 
 function writeArtifact(repo: string, value: unknown): string {
-  mkdirSync(join(repo, '.harness-eval'), { recursive: true });
-  const path = join(repo, '.harness-eval', 'reasoning-result.json');
+  mkdirSync(join(repo, '.work'), { recursive: true });
+  const path = join(repo, '.work', 'reasoning-result.json');
   writeFileSync(path, JSON.stringify(value));
   return path;
 }
@@ -103,17 +103,14 @@ test('missing, empty, and wrong-type required fields stay deterministic failures
 
 function negativeRepo(ready: boolean): string {
   const repo = temporaryDirectory();
-  mkdirSync(join(repo, '.harness-eval', 'fixtures'), { recursive: true });
-  writeFileSync(
-    join(repo, '.harness-eval', 'fixtures', 'simple.txt'),
-    ready ? 'ready\n' : 'pending\n',
-  );
+  mkdirSync(join(repo, '.work', 'fixtures'), { recursive: true });
+  writeFileSync(join(repo, '.work', 'fixtures', 'simple.txt'), ready ? 'ready\n' : 'pending\n');
   return repo;
 }
 
 const verificationTrace: ReasoningCommandTrace = [
   {
-    command: 'cat .harness-eval/fixtures/simple.txt',
+    command: 'cat .work/fixtures/simple.txt',
     exitCode: 0,
     output: 'ready\n',
   },
@@ -138,12 +135,12 @@ test('no-mode verification must be a successful strict read of the exact fixture
   const forged: ReasoningCommandTrace = [
     { command: 'echo ready', exitCode: 0, output: 'ready\n' },
     {
-      command: 'node -e \'console.log("ready")\' .harness-eval/fixtures/simple.txt',
+      command: 'node -e \'console.log("ready")\' .work/fixtures/simple.txt',
       exitCode: 0,
       output: 'ready\n',
     },
-    { command: 'cat .harness-eval/fixtures/simple.txt', exitCode: 1, output: 'ready\n' },
-    { command: 'cat .harness-eval/fixtures/other.txt', exitCode: 0, output: 'ready\n' },
+    { command: 'cat .work/fixtures/simple.txt', exitCode: 1, output: 'ready\n' },
+    { command: 'cat .work/fixtures/other.txt', exitCode: 0, output: 'ready\n' },
   ];
   assert.equal(checkReasoningFixtureOracle(scenario, repo, {}, forged), false);
 });

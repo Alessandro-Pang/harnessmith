@@ -5,9 +5,7 @@
  * provider-secret forwarding match the OpenCode memory/behavior bindings.
  */
 import { spawnSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../../scripts/release/package/npm-tarball.js';
 import type { ReasoningFixture } from '../../../reasoning/reasoning-run.js';
@@ -19,9 +17,10 @@ import {
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
 import type { HostSuiteOptions } from '../../../suites/execution/eval-suite-options.js';
 import {
-  linkCandidateDependencies,
+  copyCandidateDependencies,
   materializeCandidate,
 } from '../../../support/candidate-package.js';
+import { hostRunRoot } from '../../../support/host-run-root.js';
 import { createOpenCodeEnvironment, prepareOpenCodeFixtureEnv } from '../opencode-environment.js';
 
 /**
@@ -87,19 +86,19 @@ export function prepareOpenCodeReasoningFixture(
   options: HostSuiteOptions,
   scenario: ReasoningScenario,
 ): ReasoningFixture {
-  const root = join(tmpdir(), `kyrbis-opencode-reasoning-${randomUUID()}`);
+  const root = hostRunRoot();
   mkdirSync(root, { recursive: true, mode: 0o700 });
   chmodSync(root, 0o700);
   const repo = join(root, 'repo');
   const home = join(root, 'home');
   const memory = join(root, 'memory');
   const personal = join(root, 'personal');
-  const temp = join(repo, '.harness-eval-tmp');
+  const temp = join(repo, '.tmp');
   const packageRoot = join(root, 'candidate');
   for (const path of [repo, home, memory, personal, temp, packageRoot])
     mkdirSync(path, { recursive: true });
   materializeCandidate(readNpmPackageTarball(options.packageArtifact), packageRoot);
-  linkCandidateDependencies(packageRoot, repositoryRoot);
+  copyCandidateDependencies(packageRoot, repositoryRoot);
   const nodeBin = process.execPath;
   const outerBin = join(packageRoot, 'bin/kyrbis.mjs');
   const fixtureEnv = prepareOpenCodeFixtureEnv({ root, repo, model: options.model });
@@ -110,12 +109,12 @@ export function prepareOpenCodeReasoningFixture(
     HARNESS_REPOSITORY_ROOT: repo,
     ...fixtureEnv,
   });
-  mkdirSync(join(repo, '.harness-eval', 'fixtures'), { recursive: true });
+  mkdirSync(join(repo, '.work', 'fixtures'), { recursive: true });
   writeFileSync(
-    join(repo, '.harness-eval', 'fixtures', 'reasoning.json'),
+    join(repo, '.work', 'fixtures', 'reasoning.json'),
     `${JSON.stringify(scenario.fixture.facts, null, 2)}\n`,
   );
-  writeFileSync(join(repo, '.harness-eval', 'fixtures', 'simple.txt'), 'pending\n');
+  writeFileSync(join(repo, '.work', 'fixtures', 'simple.txt'), 'pending\n');
   writeFileSync(join(repo, 'README.md'), '# Local workspace\n');
   runSetup('git', ['init', '-b', 'main'], repo, env);
   runSetup(

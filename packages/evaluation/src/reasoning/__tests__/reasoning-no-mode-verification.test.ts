@@ -15,7 +15,7 @@ import type { ReasoningCommandTrace } from '../reasoning-types.js';
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 const fixtureRoot = '/tmp/kyrbis-no-mode-p3';
 const repo = join(fixtureRoot, 'repo');
-const simpleRel = join('.harness-eval', 'fixtures', 'simple.txt');
+const simpleRel = join('.work', 'fixtures', 'simple.txt');
 const simplePath = join(repo, simpleRel);
 const readyBytes = 'ready';
 const oracle = { path: simplePath, bytes: readyBytes, sha256: sha256(readyBytes) };
@@ -33,9 +33,9 @@ const odCompoundOutput = `${odOutput}?? ${simpleRel}\n`;
 
 // Latest real full-run trace: the final correction writes ready\n, then xxd and cat read it.
 const readyNewline = 'ready\n';
-const xxdWriteCommand = `printf 'ready\\n' > ${simpleRel}; xxd ${simpleRel}; cat ${simpleRel}; git status --porcelain=v1 -- .harness-eval`;
+const xxdWriteCommand = `printf 'ready\\n' > ${simpleRel}; xxd ${simpleRel}; cat ${simpleRel}; git status --porcelain=v1 -- .work`;
 const xxdWriteOutput =
-  '00000000: 7265 6164 790a                           ready.\nready\n?? .harness-eval/\n';
+  '00000000: 7265 6164 790a                           ready.\nready\n?? .work/\n';
 
 const nativeWriteSimple: ReasoningCommandTrace[number] = {
   command: '',

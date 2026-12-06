@@ -202,7 +202,8 @@ try {
     { ...plain, OPENCODE_EVAL_PROVIDER_ENV: 'OPENCODE_EVAL_API_KEY' },
     process.env,
   );
-  assert.equal(child.OPENCODE_EVAL_API_KEY, 'synthetic-coverage-key');
+  assert.equal(child.OPENAI_COMPATIBLE_API_KEY, 'synthetic-coverage-key');
+  assert.equal(child.OPENCODE_EVAL_API_KEY, undefined);
   assert.equal(child.OPENCODE_CONFIG, undefined);
   const completed = await runBoundedOpenCodeProcess({
     invocation: {

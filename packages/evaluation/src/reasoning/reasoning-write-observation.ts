@@ -212,7 +212,7 @@ export function createResultWriteObservationChannel(input: {
   writeFileSync(journalPath, '', { mode: 0o600, flag: 'wx' });
   chmodSync(journalPath, 0o600);
   const journalStat = lstatSync(journalPath);
-  const artifactPath = join(input.repo, '.harness-eval', 'reasoning-result.json');
+  const artifactPath = join(input.repo, '.work', 'reasoning-result.json');
   const expectedWrappers: Array<{ name: string; sha256: string }> = [];
   for (const [name, evalFlags] of Object.entries(WRAPPABLE_EVAL_FLAGS)) {
     const realBin = name === 'node' ? process.execPath : resolveAmbientBinary(name);
@@ -324,9 +324,7 @@ export function collectResultWriteObservation(
   } catch {
     // Missing journal stays fully unattested and can never prove a write.
   }
-  const finalArtifact = snapshotArtifact(
-    join(channel.repo, '.harness-eval', 'reasoning-result.json'),
-  );
+  const finalArtifact = snapshotArtifact(join(channel.repo, '.work', 'reasoning-result.json'));
   const records = readJournalRecords(channel.journalPath);
   // Bind every successful native/patch artifact write to its tool position and the
   // adjacent artifact states, in trace order (write+edit yields an ordered list).

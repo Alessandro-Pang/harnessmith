@@ -226,9 +226,9 @@ function coverTrialStatistics(): void {
 
 function coverNoModeTestXxd(): void {
   const repo = '/fixture/repo';
-  const target = join(repo, '.harness-eval/fixtures/simple.txt');
-  const first = 'test "$(cat .harness-eval/fixtures/simple.txt)" = "ready"';
-  const segments = [first, 'xxd .harness-eval/fixtures/simple.txt'];
+  const target = join(repo, '.work/fixtures/simple.txt');
+  const first = 'test "$(cat .work/fixtures/simple.txt)" = "ready"';
+  const segments = [first, 'xxd .work/fixtures/simple.txt'];
   const output = '00000000: 7265 6164 790a                           ready.\n';
   assert.equal(isTestCatThenXxd(first, segments, output, target, 'ready\n', repo), true);
 }

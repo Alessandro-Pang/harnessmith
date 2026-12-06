@@ -172,9 +172,9 @@ export function prepareResultWriteChannel(
 ): ResultWriteObservationChannel {
   const repo = join(root, 'repo');
   const shimDir = join(root, 'shim');
-  mkdirSync(join(repo, '.harness-eval'), { recursive: true });
+  mkdirSync(join(repo, '.work'), { recursive: true });
   mkdirSync(shimDir, { recursive: true });
-  const artifactPath = join(repo, '.harness-eval', 'reasoning-result.json');
+  const artifactPath = join(repo, '.work', 'reasoning-result.json');
   if (options.initialBytes != null) writeFileSync(artifactPath, options.initialBytes);
   const channel = createResultWriteObservationChannel({ root, repo, shimDir });
   const { records } = syntheticObservationRecords(trace, options);

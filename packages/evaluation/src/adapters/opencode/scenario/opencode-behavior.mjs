@@ -9,10 +9,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../../scripts/release/package/npm-tarball.ts';
 import { runHostScenario } from '../../../scenarios/engine/execution.mjs';
+import { hostRunRoot } from '../../../support/host-run-root.ts';
 import { sanitizeAndBoundOpenCodeArtifact } from '../opencode-artifacts.mjs';
 import { openCodeTempDir } from '../opencode-environment.ts';
 import { classifyOpenCodeAttempt } from '../opencode-outcome.ts';
@@ -60,12 +60,12 @@ function prepareBehaviorRun(input) {
     .replaceAll(/[-:.TZ]/g, '')
     .slice(0, 14);
   const runId = `opencode-${scenarioId}-${stamp}-${randomUUID().slice(0, 8)}`;
-  const runRoot = join(tmpdir(), `kyrbis-opencode-scenario-${randomUUID()}`);
+  const runRoot = hostRunRoot();
   const repo = join(runRoot, 'repo');
   const home = join(runRoot, 'home');
   const memory = join(runRoot, 'global-memory', 'memory');
   const personal = join(runRoot, 'personal-data', 'personal');
-  const temp = join(repo, '.harness-eval-tmp');
+  const temp = join(repo, '.tmp');
   const packageRoot = join(runRoot, 'candidate');
   const recordDir = join(outputRoot, runId);
   mkdirSync(recordDir, { recursive: true });

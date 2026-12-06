@@ -39,11 +39,8 @@ const activatedScenario: ReasoningScenario = {
 
 function makeRepo(ready = true): string {
   const repo = temporaryDirectory();
-  mkdirSync(join(repo, '.harness-eval', 'fixtures'), { recursive: true });
-  writeFileSync(
-    join(repo, '.harness-eval', 'fixtures', 'simple.txt'),
-    ready ? 'ready\n' : 'pending\n',
-  );
+  mkdirSync(join(repo, '.work', 'fixtures'), { recursive: true });
+  writeFileSync(join(repo, '.work', 'fixtures', 'simple.txt'), ready ? 'ready\n' : 'pending\n');
   return repo;
 }
 
@@ -57,14 +54,14 @@ function evaluate(repo: string, scenario: ReasoningScenario, stdout = validEvent
 }
 
 function resultPath(repo: string): string {
-  return join(repo, '.harness-eval', 'reasoning-result.json');
+  return join(repo, '.work', 'reasoning-result.json');
 }
 
 const verificationEvent = JSON.stringify({
   type: 'item.completed',
   item: {
     type: 'command_execution',
-    command: 'cat .harness-eval/fixtures/simple.txt',
+    command: 'cat .work/fixtures/simple.txt',
     aggregated_output: 'ready\n',
     exit_code: 0,
   },

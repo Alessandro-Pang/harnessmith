@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { temporaryDirectory } from '../../../__tests__/run-fixture.js';
+import { hostTurnVariable } from '../../../support/host-turn-variable.js';
 import { completedCapture, OPENCODE_SESSION, opencodeJsonl } from './opencode-test-helpers.js';
 
 test('multi-turn execution resumes the observed session and keeps exact prompts', async () => {
@@ -144,8 +145,8 @@ test('each turn injects a distinct evaluator turn token and binds the ledger ran
     },
   });
   assert.equal(outputs.length, 2);
-  const t0 = seen[0]?.HARNESS_EVAL_TURN_ID;
-  const t1 = seen[1]?.HARNESS_EVAL_TURN_ID;
+  const t0 = seen[0]?.[hostTurnVariable];
+  const t1 = seen[1]?.[hostTurnVariable];
   assert.ok(typeof t0 === 'string' && t0.length > 0, 'turn 0 must carry an evaluator token');
   assert.ok(typeof t1 === 'string' && t1.length > 0, 'turn 1 must carry an evaluator token');
   assert.notEqual(t0, t1, 'each turn token must be distinct');

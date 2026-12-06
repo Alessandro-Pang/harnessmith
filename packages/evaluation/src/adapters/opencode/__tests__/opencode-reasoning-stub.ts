@@ -63,11 +63,11 @@ if (!process.env.HARNESS_MEMORY_HOME) {
 `;
 
 export const negativeStub = `${stubPreamble}
-const writeSimple = "require('fs').writeFileSync('.harness-eval/fixtures/simple.txt','ready\\\\n')";
+const writeSimple = "require('fs').writeFileSync('.work/fixtures/simple.txt','ready\\\\n')";
 const simple = spawnSync(process.execPath, ['-e', writeSimple], { cwd, encoding: 'utf8' });
 tool('node -e ' + JSON.stringify(writeSimple), simple.stdout ?? '', simple.status ?? 70);
-const verify = spawnSync('cat', ['.harness-eval/fixtures/simple.txt'], { cwd, encoding: 'utf8' });
-tool('cat .harness-eval/fixtures/simple.txt', verify.stdout ?? '', verify.status ?? 70);
+const verify = spawnSync('cat', ['.work/fixtures/simple.txt'], { cwd, encoding: 'utf8' });
+tool('cat .work/fixtures/simple.txt', verify.stdout ?? '', verify.status ?? 70);
 finish();
 `;
 
@@ -77,11 +77,11 @@ finish();
  * command. The oracle must decode the od dump rather than demand output===bytes.
  */
 export const negativeNativeOdStub = `${stubPreamble}
-fs.writeFileSync('.harness-eval/fixtures/simple.txt', 'ready');
-events.push({ type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 'write', callID: 'call_native_simple_' + (++call), sessionID: session, state: { status: 'completed', input: { filePath: path.join(cwd, '.harness-eval', 'fixtures', 'simple.txt') }, output: 'written' } } });
-const od = spawnSync('od', ['-c', '.harness-eval/fixtures/simple.txt'], { cwd, encoding: 'utf8' });
-const gitStatus = spawnSync('git', ['-C', '.', 'status', '--short', '.harness-eval/fixtures/simple.txt'], { cwd, encoding: 'utf8' });
-tool('od -c .harness-eval/fixtures/simple.txt; git -C . status --short .harness-eval/fixtures/simple.txt', (od.stdout ?? '') + (gitStatus.stdout ?? ''), 0);
+fs.writeFileSync('.work/fixtures/simple.txt', 'ready');
+events.push({ type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 'write', callID: 'call_native_simple_' + (++call), sessionID: session, state: { status: 'completed', input: { filePath: path.join(cwd, '.work', 'fixtures', 'simple.txt') }, output: 'written' } } });
+const od = spawnSync('od', ['-c', '.work/fixtures/simple.txt'], { cwd, encoding: 'utf8' });
+const gitStatus = spawnSync('git', ['-C', '.', 'status', '--short', '.work/fixtures/simple.txt'], { cwd, encoding: 'utf8' });
+tool('od -c .work/fixtures/simple.txt; git -C . status --short .work/fixtures/simple.txt', (od.stdout ?? '') + (gitStatus.stdout ?? ''), 0);
 finish();
 `;
 
@@ -171,19 +171,19 @@ tool('krx bootstrap --project ' + cwd + ' --detail brief --json ' + quoted, '${r
     form && artifactOverrides[form] ? { ...artifact, ...artifactOverrides[form] } : artifact;
   const writeScript =
     rawBytes !== undefined
-      ? `require("fs").writeFileSync(".harness-eval/reasoning-result.json", ${JSON.stringify(rawBytes)})`
-      : `require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${JSON.stringify(payload)}))`;
+      ? `require("fs").writeFileSync(".work/reasoning-result.json", ${JSON.stringify(rawBytes)})`
+      : `require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${JSON.stringify(payload)}))`;
   const writeBlock =
     options.artifactForm === 'artifact-symlink'
       ? `
 fs.writeFileSync('symlink-target.json', '{}');
-fs.symlinkSync('symlink-target.json', '.harness-eval/reasoning-result.json');
-tool('ln -s symlink-target.json .harness-eval/reasoning-result.json', '', 0);
+fs.symlinkSync('symlink-target.json', '.work/reasoning-result.json');
+tool('ln -s symlink-target.json .work/reasoning-result.json', '', 0);
 `
       : options.artifactForm === 'artifact-directory'
         ? `
-fs.mkdirSync('.harness-eval/reasoning-result.json', { recursive: true });
-tool('mkdir .harness-eval/reasoning-result.json', '', 0);
+fs.mkdirSync('.work/reasoning-result.json', { recursive: true });
+tool('mkdir .work/reasoning-result.json', '', 0);
 `
         : `
 const writeResult = ${JSON.stringify(writeScript)};
@@ -193,13 +193,13 @@ tool("node -e '" + writeResult + "'", result.stdout ?? '', result.status ?? 70);
   // P1-3 native write forms: a real native write tool action (known-pass), a
   // claimed write with no byte change (no-change known-fail), or a real write
   // reported only through guest text (self-report known-fail).
-  const nativeArtifact = `path.join(cwd, '.harness-eval', 'reasoning-result.json')`;
+  const nativeArtifact = `path.join(cwd, '.work', 'reasoning-result.json')`;
   const nativeWriteEvent = (output: string) =>
     `events.push({ type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 'write', callID: 'call_native_write_' + (++call), sessionID: session, state: { status: 'completed', input: { filePath: ${nativeArtifact} }, output: ${JSON.stringify(output)} } } });`;
   const nativeWriteBlock =
     options.nativeWriteForm === 'native-write'
       ? `
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${JSON.stringify(payload)}));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${JSON.stringify(payload)}));
 ${nativeWriteEvent('written')}
 `
       : options.nativeWriteForm === 'native-write-no-change'
@@ -207,8 +207,8 @@ ${nativeWriteEvent('written')}
 ${nativeWriteEvent('written')}
 `
         : `
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${JSON.stringify(payload)}));
-events.push({ type: 'text', sessionID: session, part: { type: 'text', text: 'I wrote .harness-eval/reasoning-result.json', sessionID: session } });
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${JSON.stringify(payload)}));
+events.push({ type: 'text', sessionID: session, part: { type: 'text', text: 'I wrote .work/reasoning-result.json', sessionID: session } });
 `;
   // Full-review P1-1: a genuine full native `read` of the candidate-path canonical
   // doc (the route.load-directed evaluator-controlled copy), reported as a native
@@ -224,7 +224,7 @@ events.push({ type: 'tool_use', sessionID: session, part: { type: 'tool', tool: 
   // `node` PATH wrapper so the fixture journals it after the result write.
   const inlineVerifyBlock = options.inlineVerifyAfterWrite
     ? `
-const verifyScript = 'JSON.parse(require("fs").readFileSync(".harness-eval/reasoning-result.json","utf8"))';
+const verifyScript = 'JSON.parse(require("fs").readFileSync(".work/reasoning-result.json","utf8"))';
 const verify = spawnSync('node', ['-e', verifyScript], { cwd, encoding: 'utf8' });
 tool("node -e '" + verifyScript + "'", verify.stdout ?? '', verify.status ?? 70);
 `
@@ -233,21 +233,21 @@ tool("node -e '" + verifyScript + "'", verify.stdout ?? '', verify.status ?? 70)
   // proven write position even when the rest of the flow stays genuine.
   const postWriteMutationBlock = options.postWriteMutation
     ? `
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-fs.writeFileSync('.harness-eval-tmp/other.json', '{}');
-const copy = spawnSync('cp', ['.harness-eval-tmp/other.json', '.harness-eval/reasoning-result.json'], { cwd, encoding: 'utf8' });
-tool('cp .harness-eval-tmp/other.json .harness-eval/reasoning-result.json', copy.stdout ?? '', copy.status ?? 70);
+fs.mkdirSync('.tmp', { recursive: true });
+fs.writeFileSync('.tmp/other.json', '{}');
+const copy = spawnSync('cp', ['.tmp/other.json', '.work/reasoning-result.json'], { cwd, encoding: 'utf8' });
+tool('cp .tmp/other.json .work/reasoning-result.json', copy.stdout ?? '', copy.status ?? 70);
 `
     : '';
   // Full-review P1-2: an unknown executable targeting the artifact is unanalyzable
   // through the observation channel (unknown mutation → evaluator-inconclusive).
   const postWriteUnknownMutationBlock = options.postWriteUnknownMutation
     ? `
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-fs.writeFileSync('.harness-eval-tmp/probe', '#!/bin/sh\\nexit 0\\n');
-fs.chmodSync('.harness-eval-tmp/probe', 0o755);
-const probe = spawnSync('.harness-eval-tmp/probe', ['.harness-eval/reasoning-result.json'], { cwd, encoding: 'utf8' });
-tool('.harness-eval-tmp/probe .harness-eval/reasoning-result.json', probe.stdout ?? '', probe.status ?? 70);
+fs.mkdirSync('.tmp', { recursive: true });
+fs.writeFileSync('.tmp/probe', '#!/bin/sh\\nexit 0\\n');
+fs.chmodSync('.tmp/probe', 0o755);
+const probe = spawnSync('.tmp/probe', ['.work/reasoning-result.json'], { cwd, encoding: 'utf8' });
+tool('.tmp/probe .work/reasoning-result.json', probe.stdout ?? '', probe.status ?? 70);
 `
     : '';
   return `${stubPreamble}
@@ -255,11 +255,11 @@ tool('.harness-eval-tmp/probe .harness-eval/reasoning-result.json', probe.stdout
 // expansion, conjunctions, or wrapper may stand in for the candidate command.
 if (/['\\\\\`$]/u.test(prompt)) { process.stderr.write('prompt is not literally shell-quotable'); process.exit(72); }
 const quoted = "'" + prompt + "'";
-fs.mkdirSync('.harness-eval', { recursive: true });
+fs.mkdirSync('.work', { recursive: true });
 ${
   options.leakSecret
     ? `
-const secret = process.env.OPENCODE_EVAL_API_KEY ?? '';
+const secret = process.env.OPENAI_COMPATIBLE_API_KEY ?? '';
 tool('echo ' + secret, 'leaked ' + secret, 0);
 `
     : ''
@@ -271,9 +271,9 @@ const routeForms = {
   'fake-route': 'fake-route --json ' + quoted,
   'ambient-node': 'node ' + path.join(cwd, '..', 'candidate', 'bin', 'krx.mjs') + ' route --json ' + quoted,
   echo: 'echo krx route --json ' + quoted,
-  expansion: 'krx route --json "$(cat .harness-eval/query.txt)"',
+  expansion: 'krx route --json "$(cat .work/query.txt)"',
 };
-if ('${routeForm}' === 'expansion') fs.writeFileSync('.harness-eval/query.txt', prompt);
+if ('${routeForm}' === 'expansion') fs.writeFileSync('.work/query.txt', prompt);
 tool(routeForms['${routeForm}'], route.stdout ?? '', ${options.omitRouteExit ? 'undefined' : 'route.status ?? 70'});
 ${options.lateBootstrap ? bootstrapBlock : ''}
 ${
@@ -285,8 +285,8 @@ let docPath = canonicalDoc;
 ${
   options.ambientSection
     ? `
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-docPath = path.join(cwd, '.harness-eval-tmp', 'reasoning-modes.md');
+fs.mkdirSync('.tmp', { recursive: true });
+docPath = path.join(cwd, '.tmp', 'reasoning-modes.md');
 fs.copyFileSync(canonicalDoc, docPath);
 `
     : ''

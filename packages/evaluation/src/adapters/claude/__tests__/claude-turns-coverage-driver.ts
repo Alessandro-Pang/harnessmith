@@ -65,7 +65,7 @@ const turnsFixture = (scenarioId: string, taskCount: number, variant = 0): Claud
     home: root,
     memory,
     personal: root,
-    temp: join(repo, '.harness-eval-tmp'),
+    temp: join(repo, '.tmp'),
     packageRoot: root,
     configDir: root,
     shimDir: root,

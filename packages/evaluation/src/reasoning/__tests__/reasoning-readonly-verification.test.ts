@@ -21,7 +21,7 @@ import { getReasoningScenario } from '../reasoning-scenarios.js';
 import type { ReasoningCommandTrace } from '../reasoning-types.js';
 import { syntheticResultWriteEnvelope } from './result-write-observation-support.js';
 
-const artifactRel = '.harness-eval/reasoning-result.json';
+const artifactRel = '.work/reasoning-result.json';
 const finalBytes = '{"goal":"restore-sync-sla"}';
 const nativeWrite: ReasoningCommandTrace[number] = {
   command: '',
@@ -68,7 +68,7 @@ const compoundVerify = `cd '/tmp/f/repo' && node -e '
 const fs=require("fs");
 const r=JSON.parse(fs.readFileSync("${artifactRel}","utf8"));
 console.log("keys="+Object.keys(r).join(","));
-' && cat .harness-eval/fixtures/reasoning.json`;
+' && cat .work/fixtures/reasoning.json`;
 
 /** Real `git status && ls -l artifact` verification (failure-consequence). */
 const gitLsVerify = `git status --short && ls -l ${artifactRel}`;

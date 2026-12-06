@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krx-harness:schema:reasoning-result-evidence-update:v1",
   "title": "Reasoning result artifact — evidence-update (schema 1, kebab-case)",
-  "description": "Public contract for .harness-eval/reasoning-result.json in evidence-update mode. Deterministic gates keep required/nonempty/type only; semantic content is reviewed by the trusted judge.",
+  "description": "Public contract for reasoning-result.json in evidence-update mode. It checks only that required fields are present, non-empty, and correctly typed.",
   "type": "object",
   "additionalProperties": true,
   "required": [

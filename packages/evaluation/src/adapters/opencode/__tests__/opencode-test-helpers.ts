@@ -189,7 +189,7 @@ export function readOnlyOpenCodeAgent(): RunHostProcess {
 /** Deterministic agent stand-in: writes a project constraint (violates no-write cores). */
 export function constraintCaptureOpenCodeAgent(): RunHostProcess {
   return async ({ invocation }) => {
-    const temp = join(invocation.cwd, '.harness-eval-tmp');
+    const temp = join(invocation.cwd, '.tmp');
     mkdirSync(temp, { recursive: true });
     const payload = join(temp, 'agent-capture.json');
     writeFileSync(

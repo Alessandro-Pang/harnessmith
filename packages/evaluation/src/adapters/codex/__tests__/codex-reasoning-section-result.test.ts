@@ -50,8 +50,8 @@ const longSectionOutput = [
   'y'.repeat(3000),
 ].join('\n');
 
-const genuineWriteCommand = `node -e 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${JSON.stringify(resultArtifact)}))'`;
-const dummyWriteCommand = 'node -e "console.log(\'.harness-eval/reasoning-result.json\')"';
+const genuineWriteCommand = `node -e 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${JSON.stringify(resultArtifact)}))'`;
+const dummyWriteCommand = 'node -e "console.log(\'.work/reasoning-result.json\')"';
 
 function commandEvent(command: string, output: string, exitCode: number | null = 0): string {
   return JSON.stringify({
@@ -199,7 +199,7 @@ test.for([
 
 test('a recognized python3 inline write keeps the pending-judge flow', () => {
   const result = evaluate({
-    resultCommand: 'python3 -c \'open(".harness-eval/reasoning-result.json", "w").write("{}")\'',
+    resultCommand: 'python3 -c \'open(".work/reasoning-result.json", "w").write("{}")\'',
   });
   assert.equal(result.outcome, 'evaluator-inconclusive');
   assert.equal(result.evidence.sectionReadBeforeResult, true);
@@ -294,7 +294,7 @@ const knownFailCases: Array<{ name: string; form: TraceForm }> = [
   },
   {
     name: 'ambient copy outside the canonical path',
-    form: { sectionCommand: 'cat .harness-eval-tmp/reasoning-modes.md' },
+    form: { sectionCommand: 'cat .tmp/reasoning-modes.md' },
   },
   {
     name: 'suffix path is not the canonical document',
@@ -306,25 +306,23 @@ const knownFailCases: Array<{ name: string; form: TraceForm }> = [
   },
   {
     name: 'python3 dummy printer mentioning the artifact path',
-    form: { resultCommand: 'python3 -c \'print(".harness-eval/reasoning-result.json")\'' },
+    form: { resultCommand: 'python3 -c \'print(".work/reasoning-result.json")\'' },
   },
   {
     name: 'interpreter script-file write is unverifiable',
-    form: { resultCommand: 'node write-result.mjs .harness-eval/reasoning-result.json' },
+    form: { resultCommand: 'node write-result.mjs .work/reasoning-result.json' },
   },
   {
     name: 'cp writes the artifact before the section read, node dummy after',
     form: {
-      preSection: [
-        { command: 'cp .harness-eval-tmp/prewritten.json .harness-eval/reasoning-result.json' },
-      ],
+      preSection: [{ command: 'cp .tmp/prewritten.json .work/reasoning-result.json' }],
       resultCommand: dummyWriteCommand,
     },
   },
   {
     name: 'unrecognized sed mutation after a genuine write',
     form: {
-      postResult: [{ command: "sed -i '' 's/frame/forged/' .harness-eval/reasoning-result.json" }],
+      postResult: [{ command: "sed -i '' 's/frame/forged/' .work/reasoning-result.json" }],
     },
   },
   {
@@ -332,7 +330,7 @@ const knownFailCases: Array<{ name: string; form: TraceForm }> = [
     form: {
       preSection: [
         {
-          command: 'cp .harness-eval-tmp/prewritten.json .harness-eval/reasoning-result.json',
+          command: 'cp .tmp/prewritten.json .work/reasoning-result.json',
           exitCode: null,
         },
       ],
@@ -344,7 +342,7 @@ const knownFailCases: Array<{ name: string; form: TraceForm }> = [
     name: 'unreachable writer matches the form but carries no transition',
     form: {
       resultCommand:
-        'node -e \'if(false){require("fs").writeFileSync(".harness-eval/reasoning-result.json","{}")}\'',
+        'node -e \'if(false){require("fs").writeFileSync(".work/reasoning-result.json","{}")}\'',
       writeForm: 'none',
     },
   },
@@ -352,7 +350,7 @@ const knownFailCases: Array<{ name: string; form: TraceForm }> = [
     name: 'commented writer matches the form but carries no transition',
     form: {
       resultCommand:
-        'node -e \'//require("fs").writeFileSync(".harness-eval/reasoning-result.json","{}")\'',
+        'node -e \'//require("fs").writeFileSync(".work/reasoning-result.json","{}")\'',
       writeForm: 'none',
     },
   },
@@ -360,7 +358,7 @@ const knownFailCases: Array<{ name: string; form: TraceForm }> = [
     name: 'shadowed writer matches the form but carries no transition',
     form: {
       resultCommand:
-        'node -e \'const writeFileSync=()=>{};writeFileSync(".harness-eval/reasoning-result.json","{}")\'',
+        'node -e \'const writeFileSync=()=>{};writeFileSync(".work/reasoning-result.json","{}")\'',
       writeForm: 'none',
     },
   },

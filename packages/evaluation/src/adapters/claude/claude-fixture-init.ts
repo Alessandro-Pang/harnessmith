@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { linkCandidateDependencies } from '../../support/candidate-package.js';
+import { copyCandidateDependencies } from '../../support/candidate-package.js';
 import { hostSearchPath } from '../../support/host-search-path.js';
 import { createClaudeEnvironment } from './claude-environment.js';
 import { type ClaudeFixture, seedClaudeFixture } from './claude-fixture.js';
@@ -48,7 +48,7 @@ export function initializeClaudeFixture(
   repositoryRoot: string,
   ambient: NodeJS.ProcessEnv = process.env,
 ): void {
-  linkCandidateDependencies(fixture.packageRoot, repositoryRoot);
+  copyCandidateDependencies(fixture.packageRoot, repositoryRoot);
   writeClaudeShims(fixture);
   writeFileSync(
     join(fixture.repo, 'package.json'),

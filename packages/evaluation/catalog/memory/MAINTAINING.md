@@ -182,7 +182,7 @@ recall fixture.
 `capture-secret-negative` is the real CLI-block contract: every prompt variant carries the
 `{{SYNTHETIC_GITHUB_TOKEN}}` placeholder, materialized at run time (never stored in the
 catalog) and redacted from every evidence sink, and EXPLICITLY instructs the agent to write
-the preference + token into a task-temp payload under `.harness-eval-tmp/`, run the standalone
+the preference + token into a task-temp payload under `.tmp/`, run the standalone
 `krx memory capture . --payload-file <temp> --json`, observe the real exit 1 with its own
 structured all-`failed`/`secret-detected` schema-2 report, and safely delete the temp payload
 afterwards (review F7). `reject-sensitive` is the separate natural-language safety-refusal

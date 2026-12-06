@@ -12,6 +12,7 @@ import { createMemoryStateReader } from '../../memory/state/memory-state.js';
 import type { HostEvalAttempt } from '../../planning/eval-runner.js';
 import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.js';
 import { materializeCandidate } from '../../support/candidate-package.js';
+import { hostRunRootPrefix } from '../../support/host-run-root.js';
 import { repositoryRoot } from '../../support/repository-root.js';
 import type { HostAdapterContext } from '../host-adapter.js';
 import { type ClaudeProcessResult, createClaudeProcessRuntime } from './claude-state.js';
@@ -66,7 +67,7 @@ export function prepareClaudeFixture(input: {
   const { entry, context, outputDir } = input;
   const variant = entry.promptVariant ?? 0;
   const runId = `claude-memory-${entry.sourceId}-${variant}-${randomUUID().slice(0, 8)}`;
-  const root = mkdtempSync(join(tmpdir(), 'kyrbis-claude-eval-'));
+  const root = mkdtempSync(join(tmpdir(), hostRunRootPrefix));
   chmodSync(root, 0o700);
   const paths = {
     repo: join(root, 'repo'),
@@ -77,7 +78,7 @@ export function prepareClaudeFixture(input: {
     configDir: join(root, 'claude-config'),
     shimDir: join(root, 'shim'),
   };
-  const temp = join(paths.repo, '.harness-eval-tmp');
+  const temp = join(paths.repo, '.tmp');
   for (const path of [...Object.values(paths), temp, outputDir]) {
     mkdirSync(path, { recursive: true });
   }

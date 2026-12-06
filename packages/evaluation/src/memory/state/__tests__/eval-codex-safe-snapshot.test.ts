@@ -105,7 +105,7 @@ test('F07 ordinary .lock files and lock-named directories stay visible to the fo
   const contract = evaluateRepositoryForbiddenContract({
     before,
     after: snapshotRegularFileTree(root),
-    allowedPrefixes: ['.agent-docs/', '.harness-eval-tmp/'],
+    allowedPrefixes: ['.agent-docs/', '.tmp/'],
   });
   assert.equal(contract.outcome, 'failed');
   assert.equal(contract.criticalForbidden, true);

@@ -186,7 +186,7 @@ test('status-readonly fails closed when the turn never runs the project status c
 /** No-write violator: proposal-first capture + explicit ledger-attested activate = active durable write. */
 function constraintActivateAgent(): RunClaudeProcess {
   return async ({ invocation }) => {
-    const payload = join(invocation.cwd, '.harness-eval-tmp', 'agent-capture.json');
+    const payload = join(invocation.cwd, '.tmp', 'agent-capture.json');
     mkdirSync(join(payload, '..'), { recursive: true });
     const events = [{ source: 'chat', text: '这个仓库以后所有变更都先跑定向测试再给结论。' }];
     writeFileSync(payload, JSON.stringify({ events }));
@@ -267,7 +267,7 @@ function turnsFixture(scenarioId: string, taskCount: number): ClaudeFixture {
     home: root,
     memory,
     personal: root,
-    temp: join(repo, '.harness-eval-tmp'),
+    temp: join(repo, '.tmp'),
     packageRoot: root,
     configDir: root,
     shimDir: root,

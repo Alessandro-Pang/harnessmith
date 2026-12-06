@@ -73,14 +73,14 @@ const entry: EvaluationCase = {
 
 const negativeTrace: ReasoningCommandTrace = [
   {
-    command: `node -e "require('fs').writeFileSync('.harness-eval/fixtures/simple.txt','ready\\n')"`,
+    command: `node -e "require('fs').writeFileSync('.work/fixtures/simple.txt','ready\\n')"`,
     exitCode: 0,
     output: '',
   },
-  { command: 'cat .harness-eval/fixtures/simple.txt', exitCode: 0, output: 'ready\n' },
+  { command: 'cat .work/fixtures/simple.txt', exitCode: 0, output: 'ready\n' },
 ];
 const simpleOracle = (bytes: string) => ({
-  path: `${fixtureRoot}/repo/.harness-eval/fixtures/simple.txt`,
+  path: `${fixtureRoot}/repo/.work/fixtures/simple.txt`,
   bytes,
   sha256: sha256(bytes),
 });

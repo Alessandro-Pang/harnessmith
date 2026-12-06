@@ -44,10 +44,10 @@ export function genuineFinalBytesFor(scenarioId: string): string {
 }
 
 function genuineWriteCommandFor(scenarioId: string): string {
-  return `node -e 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${genuineFinalBytesFor(scenarioId)}))'`;
+  return `node -e 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${genuineFinalBytesFor(scenarioId)}))'`;
 }
 
-export const dummyWriteCommand = 'node -e "console.log(\'.harness-eval/reasoning-result.json\')"';
+export const dummyWriteCommand = 'node -e "console.log(\'.work/reasoning-result.json\')"';
 
 /** A consistent parent-observation envelope for the genuine trace. */
 export function genuineEnvelope(host: Host, scenarioId: string): ResultWriteObservationEnvelope {

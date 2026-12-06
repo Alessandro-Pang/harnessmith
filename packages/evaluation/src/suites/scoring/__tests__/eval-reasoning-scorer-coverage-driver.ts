@@ -77,7 +77,7 @@ function genuineReasoningTrace(host: ReasoningHost): ReasoningCommandTrace {
       output: reasoningSectionOutput(scenario.mode),
     },
     {
-      command: `node -e 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${writePayload}))'`,
+      command: `node -e 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${writePayload}))'`,
       exitCode: 0,
       output: '',
     },

@@ -25,7 +25,7 @@ import {
   resultWriteSnapshot,
 } from './result-write-observation-support.js';
 
-const artifactRel = '.harness-eval/reasoning-result.json';
+const artifactRel = '.work/reasoning-result.json';
 const finalBytes = '{"goal":"restore-sync-sla"}';
 const verifyCommand = `node -e 'JSON.parse(require("fs").readFileSync("${artifactRel}","utf8"))'`;
 const verifyEntry = { command: verifyCommand, exitCode: 0, output: '' };

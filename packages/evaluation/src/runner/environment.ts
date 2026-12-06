@@ -1,3 +1,5 @@
+import { hostTurnVariable } from '../support/host-turn-variable.js';
+
 const inheritedEnvironmentKeys = new Set([
   'PATH',
   'HOME',
@@ -22,15 +24,19 @@ const harnessEnvironmentKeys = new Set([
   'HARNESS_RELEASE_ARTIFACT',
   'HARNESS_EXPECTED_PACKAGE_SHA256',
   'HARNESS_TEST_CODEX_CAPTURE',
+  hostTurnVariable,
 ]);
 
 function allowedEnvironmentKey(key: string): boolean {
   if (inheritedEnvironmentKeys.has(key) || harnessEnvironmentKeys.has(key)) return true;
-  if (!/^HARNESS_(?:EVAL|TEST)_[A-Z0-9_]+$/u.test(key)) return false;
+  if (!/^HARNESS_TEST_[A-Z0-9_]+$/u.test(key)) return false;
   return !/(?:SECRET|TOKEN|PASSWORD|CREDENTIAL|COOKIE|PRIVATE|AUTH|API_KEY)/u.test(key);
 }
 
-/** Build the complete child environment; never merge the ambient process environment implicitly. */
+/**
+ * Build the complete child environment; never merge the ambient process environment implicitly.
+ * Evaluator settings (`HARNESS_EVAL_*`) configure the evaluator and never reach the Host.
+ */
 export function createEvalEnvironment(
   overrides: NodeJS.ProcessEnv = {},
   ambient: NodeJS.ProcessEnv = process.env,

@@ -29,8 +29,7 @@ const sectionOutput = [
   'x'.repeat(300),
 ].join('\n');
 
-const writeCommand =
-  'node -e \'require("fs").writeFileSync(".harness-eval/reasoning-result.json", "{}")\'';
+const writeCommand = 'node -e \'require("fs").writeFileSync(".work/reasoning-result.json", "{}")\'';
 
 const nestedModes = [{ mode: 'problem-framing', activation: 'inferred' }];
 

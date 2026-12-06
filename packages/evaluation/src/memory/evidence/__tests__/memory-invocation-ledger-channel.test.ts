@@ -14,6 +14,7 @@ import { extractTypedWriterOutput, type HostCommandEvidence } from '../host-evid
 import {
   collectHarnessInvocations,
   deriveLedgerCommandEvidence,
+  INVOCATION_TURN_ENV,
   installHarnessInvocationLedger,
   readInvocationJournalCount,
 } from '../host-invocation-ledger.mjs';
@@ -47,7 +48,7 @@ console.error('noise-stderr');
     const env = {
       ...process.env,
       PATH: `${shimDir}:${process.env.PATH ?? ''}`,
-      HARNESS_EVAL_TURN_ID: 'turn-0-token',
+      [INVOCATION_TURN_ENV]: 'turn-0-token',
     };
     const shell = (command: string, cwd = repo) =>
       spawnSync('/bin/sh', ['-c', command], { cwd, env, encoding: 'utf8', timeout: 30_000 });

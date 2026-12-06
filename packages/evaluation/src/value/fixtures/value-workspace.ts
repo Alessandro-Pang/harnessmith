@@ -5,9 +5,10 @@ import { dirname, join } from 'node:path';
 import { execa } from 'execa';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.js';
 import {
-  linkCandidateDependencies,
+  copyCandidateDependencies,
   materializeCandidate,
 } from '../../support/candidate-package.js';
+import { hostRunRootPrefix } from '../../support/host-run-root.js';
 import { hostSearchPath } from '../../support/host-search-path.js';
 import { valueRepositoryRoot } from '../contract/value-contract.js';
 import type { ValueArmId, ValueCell } from '../contract/value-contract-types.js';
@@ -33,11 +34,12 @@ function extractTarball(
   const outer = ['bin/kyrbis.mjs', 'bin/harnessmith.mjs'].find((path) => tarball.files.has(path));
   const runtime = ['bin/krx.mjs', 'bin/harness.mjs'].find((path) => tarball.files.has(path));
   if (!outer || !runtime) throw new Error('Arm artifact has no recognizable installer/runtime bin');
-  // The extracted bins resolve their declared runtime dependencies from the worktree's installed
-  // modules; without these links the installer/runtime cannot load and every arm fails closed.
+  // The extracted bins need private copies of their declared runtime dependencies from the
+  // worktree's installed modules; without them the installer/runtime cannot load and every arm
+  // fails closed.
   const dependencies = join(valueRepositoryRoot, 'node_modules');
   if (existsSync(dependencies) && !existsSync(join(packageRoot, 'node_modules'))) {
-    linkCandidateDependencies(packageRoot, valueRepositoryRoot);
+    copyCandidateDependencies(packageRoot, valueRepositoryRoot);
   }
   return { outerBin: join(packageRoot, outer), runtimeBin: join(packageRoot, runtime) };
 }
@@ -101,7 +103,7 @@ export async function prepareTrialWorkspace(input: {
   cell: ValueCell;
   bindings: ValueRunBindings;
 }): Promise<TrialWorkspace> {
-  const runRoot = mkdtempSync(join(tmpdir(), 'kyrbis-value-trial-'));
+  const runRoot = mkdtempSync(join(tmpdir(), hostRunRootPrefix));
   const repo = join(runRoot, 'repo');
   const home = join(runRoot, 'home');
   const codexConfig = join(runRoot, 'codex-config');

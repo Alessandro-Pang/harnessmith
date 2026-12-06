@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { repositoryRoot } from '../../../records/eval-fingerprint.ts';
 import { runHostScenario } from '../../../scenarios/engine/execution.mjs';
+import { hostRunRoot } from '../../../support/host-run-root.ts';
 import { installCodexHarness } from '../transport/codex-auth.mjs';
 import { createScenarioEvidence } from './codex-evidence.mjs';
 import { createScenarioObservation } from './codex-observation.mjs';
@@ -71,12 +71,12 @@ const stamp = new Date()
   .replaceAll(/[-:.TZ]/g, '')
   .slice(0, 14);
 const runId = `${host}-${scenarioId}-${stamp}-${randomUUID().slice(0, 8)}`;
-const runRoot = join(tmpdir(), `kyrbis-codex-scenario-${randomUUID()}`);
+const runRoot = hostRunRoot();
 const repo = join(runRoot, 'repo');
 const home = join(runRoot, 'home');
 const memory = join(runRoot, 'global-memory', 'memory');
 const personal = join(runRoot, 'personal-data', 'personal');
-const temp = join(repo, '.harness-eval-tmp');
+const temp = join(repo, '.tmp');
 const packageRoot = join(runRoot, 'candidate');
 const outerBin = join(packageRoot, 'bin', 'kyrbis.mjs');
 const runtimeBin = join(packageRoot, 'bin', 'krx.mjs');

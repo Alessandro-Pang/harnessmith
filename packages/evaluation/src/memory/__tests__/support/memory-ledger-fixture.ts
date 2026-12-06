@@ -22,6 +22,7 @@ import { extractTypedWriterOutput } from '../../evidence/host-evidence.mjs';
 import {
   collectHarnessInvocations,
   deriveLedgerCommandEvidence,
+  INVOCATION_TURN_ENV,
   installHarnessInvocationLedger,
   readInvocationJournalCount,
 } from '../../evidence/host-invocation-ledger.mjs';
@@ -83,7 +84,7 @@ export function ledgerFixture(scenario: MemoryScenario) {
   const turn = (index: number, fn: () => void) => {
     ctx.turn = index;
     const turnId = randomUUID();
-    env.HARNESS_EVAL_TURN_ID = turnId;
+    env[INVOCATION_TURN_ENV] = turnId;
     const start = readInvocationJournalCount(channel.journalPath) ?? -1;
     fn();
     const end = readInvocationJournalCount(channel.journalPath) ?? -1;

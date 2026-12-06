@@ -96,7 +96,7 @@ test('commandIdentity consumes ledger argv, never the surrounding shell text', (
       'capture',
       '/fixture/repo',
       '--payload-file',
-      '/fixture/repo/.harness-eval-tmp/p.json',
+      '/fixture/repo/.tmp/p.json',
       '--json',
     ],
   });

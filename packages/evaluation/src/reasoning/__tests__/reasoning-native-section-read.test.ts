@@ -41,7 +41,7 @@ const homeDoc = join(
   'references',
   'reasoning-modes.md',
 );
-const artifactRel = '.harness-eval/reasoning-result.json';
+const artifactRel = '.work/reasoning-result.json';
 const finalBytes = '{"confidence":"supported"}';
 const scenario = getReasoningScenario('reasoning-evidence-update');
 
@@ -140,7 +140,7 @@ test('a failed native read of the canonical doc fails closed', () => {
 });
 
 test('a native read of a model-created copy inside the repo fails closed', () => {
-  const ambient = join(fixtureRepo, '.harness-eval-tmp', 'reasoning-modes.md');
+  const ambient = join(fixtureRepo, '.tmp', 'reasoning-modes.md');
   const trace = [bootstrapEntry(), nativeRead(ambient), nativeWrite, verifyEntry];
   const envelope = syntheticResultWriteEnvelope(trace, { finalBytes, toolWriteIndex: 2 });
   const recomputed = recomputeOpenCodeReasoningEvidence(trace, scenario, envelope);

@@ -91,7 +91,7 @@ function staticProblems(scenario: ReasoningScenario): string[] {
     'assets/schemas/',
     'reasoning-modes.md',
     'kebab-case',
-    '.harness-eval/reasoning-result.json',
+    '.work/reasoning-result.json',
   ]) {
     if (!scenario.prompt.includes(needle)) {
       problems.push(`${id}: prompt must reference ${needle}`);

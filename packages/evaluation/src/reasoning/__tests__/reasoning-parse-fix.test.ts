@@ -52,7 +52,7 @@ import {
 import { resultWriteSnapshot } from './result-write-observation-support.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
-const artifactRel = '.harness-eval/reasoning-result.json';
+const artifactRel = '.work/reasoning-result.json';
 const finalBytes = '{"goal":"restore-sync-sla"}';
 const fixtureRoot = '/tmp/kyrbis-parse-fix';
 const repo = join(fixtureRoot, 'repo');
@@ -70,7 +70,7 @@ const nativeWrite: ReasoningCommandTrace[number] = {
 
 /** Create a real observation channel with the repo/shim directories prepared. */
 function makeChannel(root: string): ResultWriteObservationChannel {
-  mkdirSync(join(root, 'repo', '.harness-eval'), { recursive: true });
+  mkdirSync(join(root, 'repo', '.work'), { recursive: true });
   mkdirSync(join(root, 'shim'), { recursive: true });
   return createResultWriteObservationChannel({
     root,

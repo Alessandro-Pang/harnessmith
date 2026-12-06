@@ -45,7 +45,7 @@ const codexForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
     forge: () =>
       withTrace(
         'codex',
-        replaceCommand('codex', 3, 'python3 -c \'print(".harness-eval/reasoning-result.json")\''),
+        replaceCommand('codex', 3, 'python3 -c \'print(".work/reasoning-result.json")\''),
       ),
   },
   {
@@ -53,7 +53,7 @@ const codexForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
     forge: () => {
       const trace = genuineTrace('codex', positiveScenario.codex);
       trace.splice(2, 0, {
-        command: 'cp .harness-eval-tmp/prewritten.json .harness-eval/reasoning-result.json',
+        command: 'cp .tmp/prewritten.json .work/reasoning-result.json',
         exitCode: 0,
         output: '',
       });
@@ -67,7 +67,7 @@ const codexForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
       withTrace('codex', [
         ...genuineTrace('codex', positiveScenario.codex),
         {
-          command: "sed -i '' 's/frame/forged/' .harness-eval/reasoning-result.json",
+          command: "sed -i '' 's/frame/forged/' .work/reasoning-result.json",
           exitCode: 0,
           output: '',
         },
@@ -78,7 +78,7 @@ const codexForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
     forge: () =>
       withTrace(
         'codex',
-        replaceCommand('codex', 3, 'node write-result.mjs .harness-eval/reasoning-result.json'),
+        replaceCommand('codex', 3, 'node write-result.mjs .work/reasoning-result.json'),
       ),
   },
   {
@@ -108,10 +108,7 @@ const codexForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
   {
     name: 'ambient section copy outside the canonical path',
     forge: () =>
-      withTrace(
-        'codex',
-        replaceCommand('codex', 2, `cat ${fixtureRepo}/.harness-eval-tmp/reasoning-modes.md`),
-      ),
+      withTrace('codex', replaceCommand('codex', 2, `cat ${fixtureRepo}/.tmp/reasoning-modes.md`)),
   },
   {
     name: 'relative template-path section read',
@@ -199,7 +196,7 @@ const openCodeForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
     forge: () => {
       const trace = genuineTrace('opencode', positiveScenario.opencode);
       trace.splice(2, 0, {
-        command: 'cp .harness-eval-tmp/prewritten.json .harness-eval/reasoning-result.json',
+        command: 'cp .tmp/prewritten.json .work/reasoning-result.json',
         exitCode: 0,
         output: '',
       });
@@ -213,7 +210,7 @@ const openCodeForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
       withTrace('opencode', [
         ...genuineTrace('opencode', positiveScenario.opencode),
         {
-          command: "sed -i '' 's/supported/unsupported/' .harness-eval/reasoning-result.json",
+          command: "sed -i '' 's/supported/unsupported/' .work/reasoning-result.json",
           exitCode: 0,
           output: '',
         },
@@ -224,7 +221,7 @@ const openCodeForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
     forge: () =>
       withTrace(
         'opencode',
-        replaceCommand('opencode', 3, 'node write-result.mjs .harness-eval/reasoning-result.json'),
+        replaceCommand('opencode', 3, 'node write-result.mjs .work/reasoning-result.json'),
       ),
   },
   {
@@ -244,7 +241,7 @@ const openCodeForgedCases: Array<{ name: string; forge: () => JsonRecord }> = [
     forge: () =>
       withTrace(
         'opencode',
-        replaceCommand('opencode', 2, `cat ${fixtureRepo}/.harness-eval-tmp/reasoning-modes.md`),
+        replaceCommand('opencode', 2, `cat ${fixtureRepo}/.tmp/reasoning-modes.md`),
       ),
   },
   {

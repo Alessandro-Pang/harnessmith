@@ -13,9 +13,9 @@ const validEvents = [
 
 function noModeRepo(): string {
   const repo = temporaryDirectory();
-  mkdirSync(join(repo, '.harness-eval', 'fixtures'), { recursive: true });
-  writeFileSync(join(repo, '.harness-eval', 'fixtures', 'simple.txt'), 'ready\n');
-  writeFileSync(join(repo, '.harness-eval', 'reasoning-result.json'), '{"text":"done"}\n');
+  mkdirSync(join(repo, '.work', 'fixtures'), { recursive: true });
+  writeFileSync(join(repo, '.work', 'fixtures', 'simple.txt'), 'ready\n');
+  writeFileSync(join(repo, '.work', 'reasoning-result.json'), '{"text":"done"}\n');
   return repo;
 }
 
@@ -101,7 +101,7 @@ test('F10 reasoning requires complete JSONL, turn.completed, and a completed age
     type: 'item.completed',
     item: {
       type: 'command_execution',
-      command: 'cat .harness-eval/fixtures/simple.txt',
+      command: 'cat .work/fixtures/simple.txt',
       aggregated_output: 'ready\n',
       exit_code: 0,
     },

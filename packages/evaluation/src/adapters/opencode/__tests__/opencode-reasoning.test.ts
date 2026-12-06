@@ -463,17 +463,24 @@ test('failure records stay redacted when host error text carries a forwarded sec
   const previousValue = process.env.OPENCODE_EVAL_API_KEY;
   process.env.OPENCODE_EVAL_PROVIDER_ENV = 'OPENCODE_EVAL_API_KEY';
   process.env.OPENCODE_EVAL_API_KEY = BARE_SECRET;
+  const context = opencodeContext();
+  const proof = join(context.outputDir, 'host-received-secret');
   const stub = stubOpenCode(`${stubPreamble}
-const secret = process.env.OPENCODE_EVAL_API_KEY ?? '';
+const secret = process.env.OPENAI_COMPATIBLE_API_KEY ?? '';
+fs.writeFileSync(${JSON.stringify(proof)}, secret === '' ? 'missing' : 'received');
 tool('echo ' + secret, 'leaked ' + secret, 0);
 events.push({ type: 'error', sessionID: session, part: { type: 'error', message: 'model unavailable ' + secret } });
 finish();
 `);
   try {
-    const context = opencodeContext();
     const entry = reasoningEntry('reasoning-no-mode-negative');
     const result = await createOpenCodeAdapter().execute(entry, opencodeAttempt(entry), context);
     assert.deepEqual(result, { outcome: 'evaluator-failed', termination: 'evaluator-failure' });
+    assert.equal(
+      readFileSync(proof, 'utf8'),
+      'received',
+      'the Host must receive the forwarded secret',
+    );
     const directory = reasoningAttemptDirectory(context, entry);
     for (const name of ['reasoning-no-mode-negative.json', 'result.json']) {
       const content = readFileSync(join(directory, name), 'utf8');

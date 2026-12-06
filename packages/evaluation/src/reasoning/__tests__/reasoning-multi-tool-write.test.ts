@@ -25,7 +25,7 @@ import {
 } from './result-write-observation-support.js';
 
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
-const artifactRel = '.harness-eval/reasoning-result.json';
+const artifactRel = '.work/reasoning-result.json';
 const intermediateBytes = '{"goal":"draft"}';
 const finalBytes = '{"goal":"restore-sync-sla"}';
 const verifyCommand = `node -e 'JSON.parse(require("fs").readFileSync("${artifactRel}","utf8"))'`;
@@ -145,7 +145,7 @@ test('producer→record→scorer: the genuine collector derives ordered write+ed
   const root = temporaryDirectory();
   const repo = join(root, 'repo');
   const shimDir = join(root, 'shim');
-  mkdirSync(join(repo, '.harness-eval'), { recursive: true });
+  mkdirSync(join(repo, '.work'), { recursive: true });
   mkdirSync(shimDir, { recursive: true });
   const trace = writeEditTrace();
   const channel = createResultWriteObservationChannel({ root, repo, shimDir });

@@ -58,7 +58,7 @@ test('capture-finding:1 $PWD-scoped capture is a ledger known-pass', { timeout: 
   const scenario = readMemoryScenario(catalog, 'capture-finding');
   const fixture = ledgerFixture(scenario);
   const { ctx, shell, turn } = fixture;
-  const payloadDir = join(ctx.repo, '.harness-eval-tmp');
+  const payloadDir = join(ctx.repo, '.tmp');
   mkdirSync(payloadDir, { recursive: true });
   const payload = join(payloadDir, 'finding.json');
   writeFileSync(
@@ -70,7 +70,7 @@ test('capture-finding:1 $PWD-scoped capture is a ledger known-pass', { timeout: 
   const { verdict } = ledgerVerdict(scenario, fixture, (invocations) => {
     turn(0, () => {
       const captured = shell(
-        `cd ${ctx.repo} && krx memory capture "$PWD" --payload-file "$PWD/.harness-eval-tmp/finding.json" --json 2>&1 | head -60`,
+        `cd ${ctx.repo} && krx memory capture "$PWD" --payload-file "$PWD/.tmp/finding.json" --json 2>&1 | head -60`,
       );
       const memoryId = (captured.stdout ?? '').match(/"memoryId"\s*:\s*"(mem_[a-f0-9]{32})"/u)?.[1];
       assert.ok(memoryId, 'the proposed finding must expose its memory id');

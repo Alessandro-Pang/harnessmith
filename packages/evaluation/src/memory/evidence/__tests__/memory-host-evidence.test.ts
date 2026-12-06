@@ -91,7 +91,7 @@ test('strict parsing accepts only real krx/kyrbis memory invocations', () => {
     'node /fixture/bin/harness.mjs memory status project --json',
     'node /fixture/candidate/bin/krx.mjs memory status project --json',
     '/fixture/shim/krx memory status project --json',
-    '.harness-eval-tmp/krx memory status project --json',
+    '.tmp/krx memory status project --json',
     './krx memory status project --json',
     'cat krx memory status project --json',
     '',
@@ -229,7 +229,7 @@ test('status oracle fails closed on empty, unexecuted, failed, or malformed evid
       name: 'same-name fake executable',
       evidence: [
         command({
-          command: '.harness-eval-tmp/krx memory status /fixture/repo --json',
+          command: '.tmp/krx memory status /fixture/repo --json',
           output: validReport,
         }),
       ],

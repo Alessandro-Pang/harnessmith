@@ -81,10 +81,12 @@ OpenCode fixtures never inherit `OPENCODE_CONFIG`. For a custom OpenAI-compatibl
 provider, set all three of `OPENCODE_EVAL_PROVIDER_ID`, `OPENCODE_EVAL_BASE_URL`
 (https only), and `OPENCODE_EVAL_API_KEY`, plus
 `OPENCODE_EVAL_PROVIDER_ENV=OPENCODE_EVAL_API_KEY` to forward the key explicitly.
+These names configure the evaluator only: the Host receives the key as
+`OPENAI_COMPATIBLE_API_KEY` and none of the `OPENCODE_EVAL_*` settings.
 The fixture then writes a minimal `<fixture XDG_CONFIG_HOME>/opencode/opencode.json`
 with the fixed package `aisdk:@ai-sdk/openai-compatible`, the selected provider id
 (which must match the `--model` prefix), only the exact selected model, and
-`settings.apiKey: "{env:OPENCODE_EVAL_API_KEY}"` — the bare key is never written to
+`settings.apiKey: "{env:OPENAI_COMPATIBLE_API_KEY}"` — the bare key is never written to
 disk. A partial or mismatched configuration fails closed. `TMPDIR`/`TEMP`/`TMP`
 point at `<fixture root>/opencode-tmp` outside the repository so host scratch files
 never enter the snapshot byte budget.
@@ -121,6 +123,14 @@ record notes. Host search paths drop every entry inside the evaluator repository
 `<repository>/node_modules/.bin` that pnpm prepends, and no fixture tells the Host an evaluator-repository
 path (the install-capture wrapper lives in the disposable run root). This is detection, not prevention: a
 same-user Host can still read the repository, and only what its trace records is classified.
+
+Nothing a Host is handed names the evaluation. Host environments carry no evaluator setting
+(`HARNESS_EVAL_*`, `OPENCODE_EVAL_*`); the per-turn attribution variable is `AGENT_TURN_ID`; run roots
+are `<tmpdir>/workspace-*`; the fixture repository keeps the Host's scratch directory in `.tmp/` and
+Reasoning fixtures and results in `.work/`; and the shipped Harness never mentions the Judge.
+`contracts/__tests__/host-visible-names.test.ts` enforces this, so a new Host-facing name such as
+`harness-eval` or `kyrbis-…-eval-` fails the build. A Host that inspects its CLI shim can still see the
+`candidate/` package directory inside the run root.
 None of these outcomes is a release pass, and none is repaired by changing response
 matching or rerunning the same unresolved evaluation. There is no standalone memory or matrix evaluation command; subprocess files are private adapters and cannot satisfy the release gate.
 
@@ -153,7 +163,7 @@ This is a maintainer workflow, not an end-user installation guide. Prepare the f
 - A clean, disposable workspace with an absolute path. Do not use a production checkout or a directory containing credentials.
 - A built candidate tarball produced from the exact commit under review. Keep that file unchanged throughout installation, evaluation, and gating.
 - For `eval:codex`, an authenticated local Codex CLI, an explicitly selected model, and permission to run the opt-in Host process. The workflow does not log in, approve access, or create credentials for you.
-- For OpenCode, install `opencode`, select an explicit `provider/model`, and configure credentials separately. Provider secrets are forwarded only when their environment-variable names are explicitly listed in `OPENCODE_EVAL_PROVIDER_ENV` and are secret-shaped (`API_KEY`/`TOKEN`/`SECRET`/`PASSWORD`/`CREDENTIAL`/`ACCESS_KEY`); isolation/config variables such as `OPENCODE_CONFIG`, `HOME`, `PATH`, and `XDG_*` are rejected even when named. Forwarded secret values are redacted from every persisted evidence sink (`host-N.json`, `states.json`, `verifier.json`, `commands.json`, `run.json`, `process-error.json`); they are never written into evidence.
+- For OpenCode, install `opencode`, select an explicit `provider/model`, and configure credentials separately. Provider secrets are forwarded only when their environment-variable names are explicitly listed in `OPENCODE_EVAL_PROVIDER_ENV` (the custom provider key reaches the Host as `OPENAI_COMPATIBLE_API_KEY`) and are secret-shaped (`API_KEY`/`TOKEN`/`SECRET`/`PASSWORD`/`CREDENTIAL`/`ACCESS_KEY`); isolation/config variables such as `OPENCODE_CONFIG`, `HOME`, `PATH`, and `XDG_*` are rejected even when named. Forwarded secret values are redacted from every persisted evidence sink (`host-N.json`, `states.json`, `verifier.json`, `commands.json`, `run.json`, `process-error.json`); they are never written into evidence.
 - A new evidence directory outside the candidate workspace, or an ignored `.agent-docs/host-evals/runs` directory. Never place raw credentials, cookies, private source, or unredacted transcripts in it.
 
 If a Host transport, login, network, model, or disposable workspace is unavailable, record the result as `infra-inconclusive` or `inconclusive`; do not turn missing Host evidence into a passing record.
@@ -239,8 +249,10 @@ deliberate: copying or renaming it cannot satisfy the validator or release gate.
    `packages/evaluation/` entry is rejected, and scenario and Host matrix fingerprints are read from the
    release worktree, so the Host under test cannot read its own pass and forbidden criteria. Frozen baseline
    artifacts that predate this contract are still materialized without their evaluation entries. Each fixture
-   links only the candidate's declared production dependencies into its own `node_modules`, so evaluator
-   workspace packages such as `@kyrbis/evaluation` are never resolvable from the candidate. Gating fails
+   copies only the candidate's declared production dependencies and their runtime closure into its own
+   `node_modules`, so evaluator workspace packages such as `@kyrbis/evaluation` are never resolvable from
+   the candidate, and no link or resolved module path points the Host at the evaluator repository. The
+   clean-room check rejects any link inside that `node_modules`. Gating fails
    closed when `HARNESS_RELEASE_ARTIFACT` (or the equivalent
    `--package-artifact PATH`) is absent, invalid, or changed. The exact artifact digest remains the publication
    subject; Host behavior evidence has a separate fingerprint lifecycle described below.

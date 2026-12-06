@@ -87,7 +87,7 @@ const sharedForgedCases: Array<{ name: string; forge: (host: Host) => JsonRecord
   },
   {
     name: 'shell expansion route form',
-    forge: (host) => forgedRoute(host, 'krx route --json "$(cat .harness-eval/query.txt)"'),
+    forge: (host) => forgedRoute(host, 'krx route --json "$(cat .work/query.txt)"'),
   },
   {
     name: 'noisy JSONL around the route report',

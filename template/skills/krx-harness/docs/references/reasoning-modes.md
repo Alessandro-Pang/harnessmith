@@ -28,7 +28,7 @@ owner: operating-model
 
 ## 结果产物契约
 
-当任务要求把模式产物写入 `.harness-eval/reasoning-result.json` 时，字段名一律使用 kebab-case，
+当任务要求把模式产物写入 `reasoning-result.json` 时，字段名一律使用 kebab-case，
 字段集合与类型以已安装 skill 内发布的版本化 JSON Schema 为准（schema 1）：
 `assets/schemas/reasoning-result-<mode>.schema.json`（相对本 skill 根目录，`$id` 形如
 `urn:krx-harness:schema:reasoning-result-<mode>:v1`）。每个 schema 的 `examples[0]` 是最小合法示例，

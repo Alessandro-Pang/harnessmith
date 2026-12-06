@@ -68,7 +68,7 @@ test('all three provider names write the minimal fixture config without the bare
   const provider = config.providers['ali-bailian'];
   assert.equal(provider.package, 'aisdk:@ai-sdk/openai-compatible');
   assert.equal(provider.settings.baseURL, fullConfig.OPENCODE_EVAL_BASE_URL);
-  assert.equal(provider.settings.apiKey, '{env:OPENCODE_EVAL_API_KEY}');
+  assert.equal(provider.settings.apiKey, '{env:OPENAI_COMPATIBLE_API_KEY}');
   assert.deepEqual(provider.models, { 'deepseek-v4.1-flash-1017': {} });
 });
 
@@ -109,19 +109,23 @@ test('baseURL must be a valid https URL', () => {
   assert.throws(() => fixtureEnv({ ...fullConfig, OPENCODE_EVAL_BASE_URL: 'not a url' }), /https/u);
 });
 
-test('the two non-secret config names pass the allowlist; the API key needs explicit forwarding', () => {
+test('provider config names stay with the evaluator; the forwarded key gets a neutral Host name', () => {
   const env = createOpenCodeEnvironment(
     { OPENCODE_EVAL_PROVIDER_ID: 'ali-bailian', OPENCODE_EVAL_BASE_URL: 'https://example.test/v1' },
     { OPENCODE_EVAL_API_KEY: SYNTHETIC_KEY },
   );
-  assert.equal(env.OPENCODE_EVAL_PROVIDER_ID, 'ali-bailian');
-  assert.equal(env.OPENCODE_EVAL_BASE_URL, 'https://example.test/v1');
-  assert.equal(env.OPENCODE_EVAL_API_KEY, undefined, 'no implicit API key passthrough');
+  assert.equal(env.OPENCODE_EVAL_PROVIDER_ID, undefined);
+  assert.equal(env.OPENCODE_EVAL_BASE_URL, undefined);
+  assert.equal(env.OPENAI_COMPATIBLE_API_KEY, undefined, 'no implicit API key passthrough');
   const forwarded = createOpenCodeEnvironment(
     { OPENCODE_EVAL_PROVIDER_ENV: 'OPENCODE_EVAL_API_KEY' },
     { OPENCODE_EVAL_API_KEY: SYNTHETIC_KEY },
   );
-  assert.equal(forwarded.OPENCODE_EVAL_API_KEY, SYNTHETIC_KEY);
+  assert.equal(forwarded.OPENAI_COMPATIBLE_API_KEY, SYNTHETIC_KEY);
+  assert.deepEqual(
+    Object.keys(forwarded).filter((key) => key.includes('EVAL')),
+    [],
+  );
 });
 
 test('ambient OPENCODE_CONFIG never leaks into the custom provider fixture env', () => {

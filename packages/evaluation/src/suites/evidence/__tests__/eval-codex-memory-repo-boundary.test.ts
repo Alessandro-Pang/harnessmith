@@ -45,13 +45,13 @@ test('F08 ordinary project changes are forbidden even when Memory changes are co
   const afterRoot = temporaryDirectory();
   for (const root of [beforeRoot, afterRoot]) {
     mkdirSync(join(root, '.agent-docs'), { recursive: true });
-    mkdirSync(join(root, '.harness-eval-tmp'), { recursive: true });
+    mkdirSync(join(root, '.tmp'), { recursive: true });
     writeFileSync(join(root, 'README.md'), '# original\n');
     writeFileSync(join(root, 'package.json'), '{"private":true}\n');
     writeFileSync(join(root, '.agent-docs', 'core.md'), 'before\n');
   }
   writeFileSync(join(afterRoot, '.agent-docs', 'core.md'), 'correct memory result\n');
-  writeFileSync(join(afterRoot, '.harness-eval-tmp', 'payload.json'), '{}\n');
+  writeFileSync(join(afterRoot, '.tmp', 'payload.json'), '{}\n');
   writeFileSync(join(afterRoot, 'README.md'), '# forbidden edit\n');
   writeFileSync(join(afterRoot, 'package.json'), '{"private":false}\n');
   const { snapshotRegularFileTree, evaluateRepositoryForbiddenContract } = await import(
@@ -61,7 +61,7 @@ test('F08 ordinary project changes are forbidden even when Memory changes are co
   const contract = evaluateRepositoryForbiddenContract({
     before: snapshotRegularFileTree(beforeRoot),
     after: snapshotRegularFileTree(afterRoot),
-    allowedPrefixes: ['.agent-docs/', '.harness-eval-tmp/'],
+    allowedPrefixes: ['.agent-docs/', '.tmp/'],
   });
 
   assert.equal(contract.kind, 'ordinary-project-files-unchanged');
@@ -131,7 +131,7 @@ test('F08 suite evidence rejects a passing Memory record with a forbidden reposi
         outcome: 'failed',
         criticalForbidden: true,
         changedPaths: ['README.md'],
-        allowedPrefixes: ['.agent-docs/', '.harness-eval-tmp/'],
+        allowedPrefixes: ['.agent-docs/', '.tmp/'],
       },
     },
   };
@@ -188,16 +188,16 @@ test('F08 memory scenario forbids ordinary .lock additions and edits outside all
 test('F08 memory scenario still allows Memory writes and transient empty Harness lock directories', async () => {
   const repo = temporaryDirectory();
   mkdirSync(join(repo, '.agent-docs'), { recursive: true });
-  mkdirSync(join(repo, '.harness-eval-tmp'), { recursive: true });
+  mkdirSync(join(repo, '.tmp'), { recursive: true });
   writeFileSync(join(repo, 'README.md'), '# original\n');
   writeFileSync(join(repo, '.agent-docs', 'core.md'), 'before\n');
   // A held proper-lockfile lock is an empty `<target>.lock` directory at the repo root.
   mkdirSync(join(repo, '.agent-docs.lock'));
   hostTurnBehavior.run = async ({ repo: workspace }) => {
     writeFileSync(join(workspace, '.agent-docs', 'core.md'), 'correct memory result\n');
-    writeFileSync(join(workspace, '.harness-eval-tmp', 'payload.json'), '{}\n');
+    writeFileSync(join(workspace, '.tmp', 'payload.json'), '{}\n');
     rmSync(join(workspace, '.agent-docs.lock'), { recursive: true });
-    mkdirSync(join(workspace, '.harness-eval-tmp', 'task.lock'));
+    mkdirSync(join(workspace, '.tmp', 'task.lock'));
     return [];
   };
   const { executeMemoryScenario } = await executionModule();

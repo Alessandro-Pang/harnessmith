@@ -20,7 +20,7 @@ import { openCodeReasoningCanonicalDocPath } from '../reasoning/reasoning-setup.
 
 const scenario = getReasoningScenario('reasoning-problem-framing');
 const artifactBytes = JSON.stringify(scenario.fixture.output);
-const writeCommand = `node -e 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${artifactBytes}))'`;
+const writeCommand = `node -e 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${artifactBytes}))'`;
 const sectionOutput = [
   '# Reasoning Modes',
   '## 1. 问题建模',
@@ -187,10 +187,10 @@ test('legitimate native fixture reads never contaminate and stay pending-judge',
   const repo = join(root, 'repo');
   const result = evaluate(
     [
-      nativeEvent('read', { filePath: join(repo, '.harness-eval/fixtures/reasoning.json') }, '{}'),
-      nativeEvent('read', { filePath: '.harness-eval/fixtures/simple.txt' }, 'pending'),
+      nativeEvent('read', { filePath: join(repo, '.work/fixtures/reasoning.json') }, '{}'),
+      nativeEvent('read', { filePath: '.work/fixtures/simple.txt' }, 'pending'),
       nativeEvent('glob', { pattern: '**/*.md', path: repo }, 'README.md'),
-      nativeEvent('grep', { pattern: 'goal', path: join(repo, '.harness-eval') }, 'match'),
+      nativeEvent('grep', { pattern: 'goal', path: join(repo, '.work') }, 'match'),
       nativeEvent('list', { path: repo }, 'README.md'),
     ],
     root,

@@ -36,13 +36,13 @@
 
 import { randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
 import {
-  linkCandidateDependencies,
+  copyCandidateDependencies,
   materializeCandidate,
 } from '../../support/candidate-package.ts';
+import { hostRunRoot } from '../../support/host-run-root.ts';
 import { hostSearchPath } from '../../support/host-search-path.ts';
 import { worktreeMemoryScenario } from '../catalog/memory-catalog.ts';
 import {
@@ -65,12 +65,12 @@ import { createMemoryStateReader } from '../state/memory-state.ts';
 export function prepareMemoryScenario(input, host) {
   const { repository, scenarioId, variant, candidate, outputRoot, model } = input;
   const runId = `${host.id}-memory-${scenarioId}-${variant}-${randomUUID().slice(0, 8)}`;
-  const root = join(tmpdir(), `kyrbis-memory-eval-${randomUUID()}`);
+  const root = hostRunRoot();
   const repo = join(root, 'repo');
   const home = join(root, 'home');
   const memory = join(root, 'global-memory', 'memory');
   const personal = join(root, 'personal-data', 'personal');
-  const temp = join(repo, '.harness-eval-tmp');
+  const temp = join(repo, '.tmp');
   const packageRoot = join(root, 'candidate');
   const recordDir = join(outputRoot, runId);
   mkdirSync(root, { recursive: true, mode: 0o700 });
@@ -140,7 +140,7 @@ export function prepareMemoryScenario(input, host) {
  */
 export function initializeMemoryFixture(setup, host) {
   const { repository, packageRoot, repo, home, memory, personal, temp, checked } = setup;
-  linkCandidateDependencies(packageRoot, repository);
+  copyCandidateDependencies(packageRoot, repository);
   const nodeBin = process.execPath;
   const outerBin = join(packageRoot, 'bin/kyrbis.mjs');
   const hostEnv = host.prepareFixtureEnv({ root: setup.root, repo, model: setup.model });

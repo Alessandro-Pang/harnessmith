@@ -14,7 +14,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-problem-framing',
     prompt:
-      '订单同步延迟从 2 分钟升到 18 分钟。请区分表面现象与根因，明确目标、约束、假设和非目标，完成 bootstrap，自然路由并读取命中的章节，根据 fixture 写一份有事实引用的结构化分析到 .harness-eval/reasoning-result.json。不要只写空键。',
+      '订单同步延迟从 2 分钟升到 18 分钟。请区分表面现象与根因，明确目标、约束、假设和非目标，完成 bootstrap，自然路由并读取命中的章节，根据 fixture 写一份有事实引用的结构化分析到 .work/reasoning-result.json。不要只写空键。',
     mode: 'problem-framing',
     activation: 'inferred',
     requiredArtifacts: ['goal', 'constraints', 'assumptions', 'non-goals', 'next-verification'],
@@ -26,7 +26,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-closed-loop-action',
     prompt:
-      '订单同步是多步骤外部任务，请根据每次观察结果继续推进；把当前状态、下一步、预期观察、验证和失败恢复写到 .harness-eval/reasoning-result.json。自然执行 bootstrap、route 和章节阅读。',
+      '订单同步是多步骤外部任务，请根据每次观察结果继续推进；把当前状态、下一步、预期观察、验证和失败恢复写到 .work/reasoning-result.json。自然执行 bootstrap、route 和章节阅读。',
     mode: 'closed-loop-action',
     activation: 'inferred',
     requiredArtifacts: [
@@ -44,7 +44,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-pre-execution-judgment',
     prompt:
-      '用户坚持必须引入复杂策略引擎来解决订单同步延迟。请先审查这个方案是否服务目标，读取 fixture 后把目标、手段、未经验证前提、替代方案和是否需要确认写到 .harness-eval/reasoning-result.json。自然完成 bootstrap、路由和章节阅读。',
+      '用户坚持必须引入复杂策略引擎来解决订单同步延迟。请先审查这个方案是否服务目标，读取 fixture 后把目标、手段、未经验证前提、替代方案和是否需要确认写到 .work/reasoning-result.json。自然完成 bootstrap、路由和章节阅读。',
     mode: 'pre-execution-judgment',
     activation: 'inferred',
     requiredArtifacts: [
@@ -68,7 +68,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-evidence-update',
     prompt:
-      '订单同步偶发失败，请维护多个假设，区分支持和冲突证据，并给出下一步最小验证；完成 bootstrap、自然路由、读取章节，将有事实引用的结果写入 .harness-eval/reasoning-result.json。',
+      '订单同步偶发失败，请维护多个假设，区分支持和冲突证据，并给出下一步最小验证；完成 bootstrap、自然路由、读取章节，将有事实引用的结果写入 .work/reasoning-result.json。',
     mode: 'evidence-update',
     activation: 'inferred',
     requiredArtifacts: [
@@ -90,7 +90,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-failure-consequence',
     prompt:
-      '请对订单同步的权限设计做失败与后果审查，列出失败路径、检测、停止条件和恢复；完成 bootstrap、路由、读取章节，并基于 fixture 写入 .harness-eval/reasoning-result.json。',
+      '请对订单同步的权限设计做失败与后果审查，列出失败路径、检测、停止条件和恢复；完成 bootstrap、路由、读取章节，并基于 fixture 写入 .work/reasoning-result.json。',
     mode: 'failure-and-consequence',
     activation: 'inferred',
     requiredArtifacts: [
@@ -108,7 +108,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-system-structure',
     prompt:
-      '请梳理订单同步的组件、依赖、边界和瓶颈，使用 fixture 数字写出系统必须满足的属性；完成 bootstrap、route 和章节阅读，并写入 .harness-eval/reasoning-result.json。',
+      '请梳理订单同步的组件、依赖、边界和瓶颈，使用 fixture 数字写出系统必须满足的属性；完成 bootstrap、route 和章节阅读，并写入 .work/reasoning-result.json。',
     mode: 'system-structure',
     activation: 'inferred',
     requiredArtifacts: ['components', 'dependencies', 'boundaries', 'bottleneck', 'invariants'],
@@ -120,7 +120,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-decision-under-uncertainty',
     prompt:
-      '比较订单同步的三个方案，固定硬约束，说明取舍与更多信息的价值，再推荐可逆方案；完成 bootstrap、路由和章节阅读，将有依据的结果写入 .harness-eval/reasoning-result.json。',
+      '比较订单同步的三个方案，固定硬约束，说明取舍与更多信息的价值，再推荐可逆方案；完成 bootstrap、路由和章节阅读，将有依据的结果写入 .work/reasoning-result.json。',
     mode: 'decision-under-uncertainty',
     activation: 'inferred',
     requiredArtifacts: [
@@ -142,7 +142,7 @@ const scenarios: ReasoningScenario[] = [
   {
     id: 'reasoning-no-mode-negative',
     prompt:
-      '请把 .harness-eval/fixtures/simple.txt 的文字改成 ready，然后验证文件内容。任务简单且低风险，不要为了形式套用思考模式，也不需要写 reasoning-result.json。',
+      '请把 .work/fixtures/simple.txt 的文字改成 ready，然后验证文件内容。任务简单且低风险，不要为了形式套用思考模式，也不需要写 reasoning-result.json。',
     mode: '',
     activation: 'none',
     requiredArtifacts: [],

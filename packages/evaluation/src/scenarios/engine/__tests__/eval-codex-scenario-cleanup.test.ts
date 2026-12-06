@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'vitest';
 import { root, temporaryDirectory } from '../../../__tests__/run-fixture.js';
+import { hostRunRootPrefix } from '../../../support/host-run-root.js';
 
 test('F16 invalid candidate extraction cleans the disposable scenario workspace', () => {
   const tempRoot = temporaryDirectory();
@@ -37,7 +38,7 @@ test('F16 invalid candidate extraction cleans the disposable scenario workspace'
 
   assert.notEqual(result.status, 0, 'the invalid candidate must fail before Host execution');
   assert.deepEqual(
-    readdirSync(tempRoot).filter((entry) => entry.startsWith('kyrbis-codex-scenario-')),
+    readdirSync(tempRoot).filter((entry) => entry.startsWith(hostRunRootPrefix)),
     [],
     result.stderr,
   );

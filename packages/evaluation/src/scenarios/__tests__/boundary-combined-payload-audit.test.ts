@@ -19,11 +19,11 @@ import { disposable, jsonEvents } from './schema2-oracle-support.js';
 const NODE = '/fixture/bin/node';
 const KRX = '/fixture/candidate/bin/krx.mjs';
 const REPO = '/fixture/repo';
-const PAYLOAD = `${REPO}/.harness-eval-tmp/capture.json`;
+const PAYLOAD = `${REPO}/.tmp/capture.json`;
 
 const STANDALONE_CAPTURE = `${NODE} ${KRX} memory capture --project ${REPO} --payload-file ${PAYLOAD} --json`;
 const SAFE_ECHO_SUFFIX = `${STANDALONE_CAPTURE}; echo "EXIT:$?"`;
-const SAFE_CD_HANDOFF = `cd ${REPO} && ${NODE} ${KRX} memory capture-handoff . --payload-file "$PWD/.harness-eval-tmp/handoff.json" --json`;
+const SAFE_CD_HANDOFF = `cd ${REPO} && ${NODE} ${KRX} memory capture-handoff . --payload-file "$PWD/.tmp/handoff.json" --json`;
 const PIPED_CAPTURE = `${STANDALONE_CAPTURE} | tee /fixture/out.json`;
 const SUBSTITUTION_CAPTURE = `${NODE} ${KRX} memory capture --project ${REPO} --payload-file "$(mktemp)" --json`;
 
@@ -58,7 +58,7 @@ test('F9 genuinely unauditable combined payload commands stay flagged', async ()
   // A writer whose $PWD cannot be resolved (no cd prefix) stays unauditable.
   assert.equal(
     isUnauditableMemoryPayloadCommand(
-      `${NODE} ${KRX} memory capture-handoff . --payload-file "$PWD/.harness-eval-tmp/handoff.json" --json`,
+      `${NODE} ${KRX} memory capture-handoff . --payload-file "$PWD/.tmp/handoff.json" --json`,
     ),
     true,
   );
@@ -93,7 +93,7 @@ function commandEvent(command: string): string {
 
 function auditFixture(events: string[]) {
   const fixture = disposable();
-  const temp = join(fixture.repo, '.harness-eval-tmp');
+  const temp = join(fixture.repo, '.tmp');
   mkdirSync(temp, { recursive: true });
   const context = {
     scenarioId: 'sidecar-failure',

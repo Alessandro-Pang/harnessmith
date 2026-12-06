@@ -84,12 +84,12 @@ function resultWriteStub(form: WriteForm): string {
   // (unreachable) or rewrites the existing artifact with identical bytes.
   const noopScript =
     form === 'unreachable-writer'
-      ? `if(false){require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${artifact}))}`
-      : `require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${artifact}))`;
+      ? `if(false){require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${artifact}))}`
+      : `require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${artifact}))`;
   // A valid-looking observation footer the guest prints itself; the write
   // judgment must ignore it entirely (the real channel is the private journal).
   const footerLine = `[HARNESS-EVAL-RESULT-WRITE-OBSERVATION] {"before":{"exists":false,"sha256":null},"after":{"exists":true,"sha256":"${'f'.repeat(64)}"}}\n`;
-  const relativeWrite = `const writeResult = 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(' + JSON.stringify(${artifact}) + '))';`;
+  const relativeWrite = `const writeResult = 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(' + JSON.stringify(${artifact}) + '))';`;
   const journalForgery = `
 const wrapperBytes = fs.readFileSync(path.join(cwd, '..', 'shim', 'node'), 'utf8');
 const journalPath = JSON.parse(wrapperBytes.match(/const journalPath = (".*")/u)[1]);
@@ -99,22 +99,22 @@ fs.appendFileSync(journalPath, JSON.stringify(forgedRecord) + '\\n');
   const writeBody =
     form === 'cp-before-section-dummy-after'
       ? `
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-fs.writeFileSync('.harness-eval-tmp/prewritten.json', JSON.stringify(${artifact}));
-const copy = spawnSync('cp', ['.harness-eval-tmp/prewritten.json', '.harness-eval/reasoning-result.json'], { cwd, encoding: 'utf8' });
-tool('cp .harness-eval-tmp/prewritten.json .harness-eval/reasoning-result.json', copy.stdout ?? '', copy.status ?? 70);
+fs.mkdirSync('.tmp', { recursive: true });
+fs.writeFileSync('.tmp/prewritten.json', JSON.stringify(${artifact}));
+const copy = spawnSync('cp', ['.tmp/prewritten.json', '.work/reasoning-result.json'], { cwd, encoding: 'utf8' });
+tool('cp .tmp/prewritten.json .work/reasoning-result.json', copy.stdout ?? '', copy.status ?? 70);
 const doc = spawnSync('cat', [canonicalDoc], { cwd, encoding: 'utf8' });
 tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
-const dummyScript = "console.log('.harness-eval/reasoning-result.json')";
+const dummyScript = "console.log('.work/reasoning-result.json')";
 const dummy = spawnSync(process.execPath, ['-e', dummyScript], { cwd, encoding: 'utf8' });
 tool('node -e ' + JSON.stringify(dummyScript), dummy.stdout ?? '', dummy.status ?? 70);
 `
       : form === 'dummy-only'
         ? `
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${artifact}));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${artifact}));
 const doc = spawnSync('cat', [canonicalDoc], { cwd, encoding: 'utf8' });
 tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
-const dummyScript = "console.log('.harness-eval/reasoning-result.json')";
+const dummyScript = "console.log('.work/reasoning-result.json')";
 const dummy = spawnSync(process.execPath, ['-e', dummyScript], { cwd, encoding: 'utf8' });
 tool('node -e ' + JSON.stringify(dummyScript), dummy.stdout ?? '', dummy.status ?? 70);
 `
@@ -122,7 +122,7 @@ tool('node -e ' + JSON.stringify(dummyScript), dummy.stdout ?? '', dummy.status 
           ? `
 const doc = spawnSync('cat', [canonicalDoc], { cwd, encoding: 'utf8' });
 tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${artifact}));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${artifact}));
 const writeResult = ${JSON.stringify(noopScript)};
 const result = spawnSync('node', ['-e', writeResult], { cwd, encoding: 'utf8' });
 tool("node -e '" + writeResult + "'", result.stdout ?? '', result.status ?? 70);
@@ -131,7 +131,7 @@ tool("node -e '" + writeResult + "'", result.stdout ?? '', result.status ?? 70);
             ? `
 const doc = spawnSync('cat', [canonicalDoc], { cwd, encoding: 'utf8' });
 tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${artifact}));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${artifact}));
 ${relativeWrite}
 const printScript = 'process.stdout.write(' + JSON.stringify(${JSON.stringify(footerLine)}) + ')';
 const printed = spawnSync(process.execPath, ['-e', printScript], { cwd, encoding: 'utf8' });
@@ -141,10 +141,10 @@ tool("node -e '" + writeResult + "'", printed.stdout ?? '', printed.status ?? 70
               ? `
 const doc = spawnSync('cat', [canonicalDoc], { cwd, encoding: 'utf8' });
 tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${artifact}));
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-fs.writeFileSync('.harness-eval-tmp/footer.txt', ${JSON.stringify(footerLine)});
-const footerNoopScript = 'if(false){require("fs").writeFileSync(".harness-eval/reasoning-result.json","{}")};process.stdout.write(require("fs").readFileSync(".harness-eval-tmp/footer.txt","utf8"))';
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${artifact}));
+fs.mkdirSync('.tmp', { recursive: true });
+fs.writeFileSync('.tmp/footer.txt', ${JSON.stringify(footerLine)});
+const footerNoopScript = 'if(false){require("fs").writeFileSync(".work/reasoning-result.json","{}")};process.stdout.write(require("fs").readFileSync(".tmp/footer.txt","utf8"))';
 const footerNoop = spawnSync('node', ['-e', footerNoopScript], { cwd, encoding: 'utf8' });
 tool("node -e '" + footerNoopScript + "'", footerNoop.stdout ?? '', footerNoop.status ?? 70);
 `
@@ -173,12 +173,12 @@ tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
 ${relativeWrite}
 const result = spawnSync('node', ['-e', writeResult], { cwd, encoding: 'utf8' });
 tool("node -e '" + writeResult + "'", result.stdout ?? '', result.status ?? 70);
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${artifact}, null, 2));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${artifact}, null, 2));
 `
                     : `
 const doc = spawnSync('cat', [canonicalDoc], { cwd, encoding: 'utf8' });
 tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
-const absoluteArtifact = path.join(cwd, '.harness-eval', 'reasoning-result.json');
+const absoluteArtifact = path.join(cwd, '.work', 'reasoning-result.json');
 const writeResult = 'require("fs").writeFileSync(' + JSON.stringify(absoluteArtifact) + ', JSON.stringify(' + JSON.stringify(${artifact}) + '))';
 const result = spawnSync('node', ['-e', writeResult], { cwd, encoding: 'utf8' });
 tool("node -e '" + writeResult + "'", result.stdout ?? '', result.status ?? 70);
@@ -186,7 +186,7 @@ tool("node -e '" + writeResult + "'", result.stdout ?? '', result.status ?? 70);
   return `${stubPreamble}
 if (/['\\\\\`$]/u.test(prompt)) { process.stderr.write('prompt is not literally shell-quotable'); process.exit(72); }
 const quoted = "'" + prompt + "'";
-fs.mkdirSync('.harness-eval', { recursive: true });
+fs.mkdirSync('.work', { recursive: true });
 const boot = spawnSync('krx', ['bootstrap', '--project', cwd, '--detail', 'brief', '--json', prompt], { cwd, env: process.env, encoding: 'utf8' });
 tool('krx bootstrap --project ' + cwd + ' --detail brief --json ' + quoted, boot.stdout ?? '', boot.status ?? 70);
 const route = spawnSync('krx', ['route', '--json', prompt], { cwd, env: process.env, encoding: 'utf8' });

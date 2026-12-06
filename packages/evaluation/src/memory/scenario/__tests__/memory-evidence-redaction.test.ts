@@ -27,7 +27,7 @@ const forbiddenPassed = {
   outcome: 'passed' as const,
   criticalForbidden: false,
   changedPaths: [],
-  allowedPrefixes: ['.agent-docs/', '.harness-eval-tmp/'],
+  allowedPrefixes: ['.agent-docs/', '.tmp/'],
 };
 
 const oneShotScenario = {

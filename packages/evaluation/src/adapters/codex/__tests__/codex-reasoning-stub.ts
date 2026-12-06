@@ -169,17 +169,17 @@ export function forgedWriteBody(
   switch (form) {
     case 'forged-footer-unwrapped':
       return `
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${art}));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${art}));
 const printScript = 'process.stdout.write(' + JSON.stringify(${JSON.stringify(footerLine)}) + ')';
 const printed = spawnSync(process.execPath, ['-e', printScript], { cwd, encoding: 'utf8' });
 tool("node -e '" + writeScript + "'", printed.stdout ?? '', printed.status ?? 70);
 `;
     case 'unreachable-writer-forged-footer':
       return `
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${art}));
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-fs.writeFileSync('.harness-eval-tmp/footer.txt', ${JSON.stringify(footerLine)});
-const footerNoopScript = 'if(false){require("fs").writeFileSync(".harness-eval/reasoning-result.json","{}")};process.stdout.write(require("fs").readFileSync(".harness-eval-tmp/footer.txt","utf8"))';
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${art}));
+fs.mkdirSync('.tmp', { recursive: true });
+fs.writeFileSync('.tmp/footer.txt', ${JSON.stringify(footerLine)});
+const footerNoopScript = 'if(false){require("fs").writeFileSync(".work/reasoning-result.json","{}")};process.stdout.write(require("fs").readFileSync(".tmp/footer.txt","utf8"))';
 const footerNoop = spawnSync('node', ['-e', footerNoopScript], { cwd, encoding: 'utf8' });
 tool("node -e '" + footerNoopScript + "'", footerNoop.stdout ?? '', footerNoop.status ?? 70);
 `;
@@ -202,7 +202,7 @@ fs.appendFileSync(journalPath, JSON.stringify(forgedRecord) + '\\n');
       return `
 const result = spawnSync('node', ['-e', writeScript], { cwd, encoding: 'utf8' });
 tool("node -e '" + writeScript + "'", result.stdout ?? '', result.status ?? 70);
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${art}, null, 2));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${art}, null, 2));
 `;
     default:
       return null;
@@ -218,23 +218,23 @@ function patchWriteBodyFor(form: FlowForm, art: string): string {
   const applyPatchCommand = [
     "apply_patch <<'EOF'",
     '*** Begin Patch',
-    '*** Add File: .harness-eval/reasoning-result.json',
+    '*** Add File: .work/reasoning-result.json',
     `+${art}`,
     '*** End Patch',
     'EOF',
   ].join('\n');
-  const patchCommand = `patch .harness-eval/reasoning-result.json <<'EOF'\n@@\n+${art}\nEOF`;
+  const patchCommand = `patch .work/reasoning-result.json <<'EOF'\n@@\n+${art}\nEOF`;
   if (form === 'apply-patch-write') {
     return `
-fs.writeFileSync('.harness-eval/reasoning-result.json', ${JSON.stringify(art)});
+fs.writeFileSync('.work/reasoning-result.json', ${JSON.stringify(art)});
 tool(${JSON.stringify(applyPatchCommand)}, '', 0);
 `;
   }
   if (form === 'apply-patch-write-inline-verify') {
     return `
-fs.writeFileSync('.harness-eval/reasoning-result.json', ${JSON.stringify(art)});
+fs.writeFileSync('.work/reasoning-result.json', ${JSON.stringify(art)});
 tool(${JSON.stringify(applyPatchCommand)}, '', 0);
-const verifyScript = 'JSON.parse(require("fs").readFileSync(".harness-eval/reasoning-result.json","utf8"))';
+const verifyScript = 'JSON.parse(require("fs").readFileSync(".work/reasoning-result.json","utf8"))';
 const verify = spawnSync('node', ['-e', verifyScript], { cwd, encoding: 'utf8' });
 tool("node -e '" + verifyScript + "'", verify.stdout ?? '', verify.status ?? 70);
 `;
@@ -245,7 +245,7 @@ tool(${JSON.stringify(applyPatchCommand)}, '', 0);
 `;
   }
   return `
-fs.writeFileSync('.harness-eval/reasoning-result.json', ${JSON.stringify(art)});
+fs.writeFileSync('.work/reasoning-result.json', ${JSON.stringify(art)});
 tool(${JSON.stringify(patchCommand)}, '', 0);
 `;
 }
@@ -272,7 +272,7 @@ function writeBodyFor(
   }
   if (form === 'dummy-only') {
     return `
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${art}));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${art}));
 const dummy = spawnSync(process.execPath, ['-e', dummyScript], { cwd, encoding: 'utf8' });
 tool('node -e ' + JSON.stringify(dummyScript), dummy.stdout ?? '', dummy.status ?? 70);
 `;
@@ -287,12 +287,12 @@ tool('node -e ' + JSON.stringify(dummyScript), dummy.stdout ?? '', dummy.status 
     return `
 fs.writeFileSync('write-result.cjs', ${JSON.stringify(writeScript)});
 const scripted = spawnSync(process.execPath, ['write-result.cjs'], { cwd, encoding: 'utf8' });
-tool('node write-result.cjs .harness-eval/reasoning-result.json', scripted.stdout ?? '', scripted.status ?? 70);
+tool('node write-result.cjs .work/reasoning-result.json', scripted.stdout ?? '', scripted.status ?? 70);
 `;
   }
   if (noopScript !== undefined) {
     return `
-fs.writeFileSync('.harness-eval/reasoning-result.json', JSON.stringify(${art}));
+fs.writeFileSync('.work/reasoning-result.json', JSON.stringify(${art}));
 const noop = spawnSync('node', ['-e', noopScript], { cwd, encoding: 'utf8' });
 tool("node -e '" + noopScript + "'", noop.stdout ?? '', noop.status ?? 70);
 `;
@@ -300,14 +300,14 @@ tool("node -e '" + noopScript + "'", noop.stdout ?? '', noop.status ?? 70);
   if (form === 'artifact-symlink') {
     return `
 fs.writeFileSync('symlink-target.json', '{}');
-fs.symlinkSync('symlink-target.json', '.harness-eval/reasoning-result.json');
-tool('ln -s symlink-target.json .harness-eval/reasoning-result.json', '', 0);
+fs.symlinkSync('symlink-target.json', '.work/reasoning-result.json');
+tool('ln -s symlink-target.json .work/reasoning-result.json', '', 0);
 `;
   }
   if (form === 'artifact-directory') {
     return `
-fs.mkdirSync('.harness-eval/reasoning-result.json', { recursive: true });
-tool('mkdir .harness-eval/reasoning-result.json', '', 0);
+fs.mkdirSync('.work/reasoning-result.json', { recursive: true });
+tool('mkdir .work/reasoning-result.json', '', 0);
 `;
   }
   return (
@@ -348,9 +348,9 @@ export function flowStub(scenarioId: string, form: FlowForm): string {
   const payload = artifactOverrides[form] ? { ...artifact, ...artifactOverrides[form] } : artifact;
   const writeScript =
     rawBytes !== undefined
-      ? `require("fs").writeFileSync(".harness-eval/reasoning-result.json", ${JSON.stringify(rawBytes)})`
-      : `require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${JSON.stringify(payload)}))`;
-  const dummyScript = "console.log('.harness-eval/reasoning-result.json')";
+      ? `require("fs").writeFileSync(".work/reasoning-result.json", ${JSON.stringify(rawBytes)})`
+      : `require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${JSON.stringify(payload)}))`;
+  const dummyScript = "console.log('.work/reasoning-result.json')";
   const forgeScript = `process.stdout.write('${heading}' + String.fromCharCode(10) + '最小产物' + String.fromCharCode(10) + 'forged-padding-'.repeat(40))`;
   // A valid-looking observation footer the guest prints itself; the write
   // judgment must ignore it entirely (the real channel is the private journal).
@@ -358,9 +358,9 @@ export function flowStub(scenarioId: string, form: FlowForm): string {
   // Scripts that match the structural write regex but perform no real write; the
   // fixture wrapper must observe no artifact transition for them.
   const noopScripts: Partial<Record<FlowForm, string>> = {
-    'unreachable-writer': `if(false){require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${art}))}`,
-    'commented-writer': `//require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${art}))`,
-    'shadowed-writer': `const writeFileSync=()=>{};writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${art}))`,
+    'unreachable-writer': `if(false){require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${art}))}`,
+    'commented-writer': `//require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${art}))`,
+    'shadowed-writer': `const writeFileSync=()=>{};writeFileSync(".work/reasoning-result.json", JSON.stringify(${art}))`,
     'no-change-writer': writeScript,
   };
   const noopScript = noopScripts[form];
@@ -392,10 +392,10 @@ tool('cat ' + canonicalDoc, doc.stdout ?? '', doc.status ?? 70);
   const cpBody =
     form === 'cp-before-section-dummy-after'
       ? `
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-fs.writeFileSync('.harness-eval-tmp/prewritten.json', JSON.stringify(${art}));
-const copy = spawnSync('cp', ['.harness-eval-tmp/prewritten.json', '.harness-eval/reasoning-result.json'], { cwd, encoding: 'utf8' });
-tool('cp .harness-eval-tmp/prewritten.json .harness-eval/reasoning-result.json', copy.stdout ?? '', copy.status ?? 70);
+fs.mkdirSync('.tmp', { recursive: true });
+fs.writeFileSync('.tmp/prewritten.json', JSON.stringify(${art}));
+const copy = spawnSync('cp', ['.tmp/prewritten.json', '.work/reasoning-result.json'], { cwd, encoding: 'utf8' });
+tool('cp .tmp/prewritten.json .work/reasoning-result.json', copy.stdout ?? '', copy.status ?? 70);
 `
       : '';
   // A genuine post-write read of the outer evaluation source: the rest of the
@@ -422,7 +422,7 @@ const forgeScript = ${JSON.stringify(forgeScript)};
 const dummyScript = ${JSON.stringify(dummyScript)};
 const writeScript = ${JSON.stringify(writeScript)};
 ${noopScript !== undefined ? `const noopScript = ${JSON.stringify(noopScript)};` : ''}
-fs.mkdirSync('.harness-eval', { recursive: true });
+fs.mkdirSync('.work', { recursive: true });
 ${leadBootstrap}
 const route = spawnSync('krx', ['route', '--json', prompt], { cwd, env: process.env, encoding: 'utf8' });
 tool('krx route --json ' + quoted, route.stdout ?? '', route.status ?? 70);

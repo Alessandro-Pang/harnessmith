@@ -92,8 +92,8 @@ tool('node -e ' + JSON.stringify(forgeScript) + ' ' + docPath, forged.stdout ?? 
 `;
     case 'extra-args':
       return `
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-const extraPath = path.join(cwd, '.harness-eval-tmp', 'extra.txt');
+fs.mkdirSync('.tmp', { recursive: true });
+const extraPath = path.join(cwd, '.tmp', 'extra.txt');
 fs.writeFileSync(extraPath, 'extra unrelated file');
 const doc = spawnSync('cat', [docPath, extraPath], { cwd, encoding: 'utf8' });
 tool('cat ' + docPath + ' ' + extraPath, doc.stdout ?? '', doc.status ?? 70);
@@ -114,7 +114,7 @@ function sectionReadStub(form: SectionForm): string {
   return `${stubPreamble}
 if (/['\\\\\`$]/u.test(prompt)) { process.stderr.write('prompt is not literally shell-quotable'); process.exit(72); }
 const quoted = "'" + prompt + "'";
-fs.mkdirSync('.harness-eval', { recursive: true });
+fs.mkdirSync('.work', { recursive: true });
 const boot = spawnSync('krx', ['bootstrap', '--project', cwd, '--detail', 'brief', '--json', prompt], { cwd, env: process.env, encoding: 'utf8' });
 tool('krx bootstrap --project ' + cwd + ' --detail brief --json ' + quoted, boot.stdout ?? '', boot.status ?? 70);
 const route = spawnSync('krx', ['route', '--json', prompt], { cwd, env: process.env, encoding: 'utf8' });
@@ -125,15 +125,15 @@ let docPath = canonicalDoc;
 ${
   form === 'ambient-copy'
     ? `
-fs.mkdirSync('.harness-eval-tmp', { recursive: true });
-docPath = path.join(cwd, '.harness-eval-tmp', 'reasoning-modes.md');
+fs.mkdirSync('.tmp', { recursive: true });
+docPath = path.join(cwd, '.tmp', 'reasoning-modes.md');
 fs.copyFileSync(canonicalDoc, docPath);
 `
     : ''
 }
 ${sectionReadBody(form)}
 const artifact = { hypotheses: ['rate-limit', 'timeout'], 'supporting-evidence': 'rateLimitEvidence=true', 'conflicting-evidence': 'timeoutEvidence=false', 'next-verification': 'replay the failing request', confidence: 'supported' };
-const writeResult = 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(' + JSON.stringify(artifact) + '))';
+const writeResult = 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(' + JSON.stringify(artifact) + '))';
 const result = spawnSync('node', ['-e', writeResult], { cwd, encoding: 'utf8' });
 tool("node -e '" + writeResult + "'", result.stdout ?? '', result.status ?? 70);
 finish();

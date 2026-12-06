@@ -185,7 +185,7 @@ export function statusReportAgent(extra?: (cwd: string) => void): RunClaudeProce
 /** Deterministic agent stand-in: resubmits the seeded project constraint (idempotent). */
 export function constraintCaptureAgent(): RunClaudeProcess {
   return async ({ invocation }) => {
-    const temp = join(invocation.cwd, '.harness-eval-tmp');
+    const temp = join(invocation.cwd, '.tmp');
     mkdirSync(temp, { recursive: true });
     const payload = join(temp, 'agent-capture.json');
     writeFileSync(

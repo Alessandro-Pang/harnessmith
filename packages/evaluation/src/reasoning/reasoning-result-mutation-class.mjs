@@ -29,7 +29,7 @@ const knownMutatorHeads = new Set(
  * @param {string} command
  */
 function outputRedirectsToArtifact(command) {
-  return />>?\s*(?:['"])?(?:\.harness-eval\/reasoning-result\.json|\/[^'"\s]*\/\.harness-eval\/reasoning-result\.json)/u.test(
+  return />>?\s*(?:['"])?(?:\.work\/reasoning-result\.json|\/[^'"\s]*\/\.work\/reasoning-result\.json)/u.test(
     command,
   );
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:krx-harness:schema:reasoning-result-decision-under-uncertainty:v1",
   "title": "Reasoning result artifact — decision-under-uncertainty (schema 1, kebab-case)",
-  "description": "Public contract for .harness-eval/reasoning-result.json in decision-under-uncertainty mode. Deterministic gates keep required/nonempty/type only; semantic content is reviewed by the trusted judge.",
+  "description": "Public contract for reasoning-result.json in decision-under-uncertainty mode. It checks only that required fields are present, non-empty, and correctly typed.",
   "type": "object",
   "additionalProperties": true,
   "required": ["candidates", "hard-constraints", "trade-offs", "information-value", "recommendation"],

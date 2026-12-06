@@ -155,7 +155,7 @@ const harness = createClaudeEnvironment({
 });
 assert.equal(harness.HARNESS_MEMORY_HOME, '/m');
 assert.equal(harness.ANTHROPIC_API_KEY, 'sk-ant-explicit');
-assert.equal(harness.HARNESS_EVAL_FIXTURE, 'ok');
+assert.equal(harness.HARNESS_EVAL_FIXTURE, undefined);
 assert.equal(harness.HARNESS_TEST_MODE, 'ok');
 assert.equal(harness.HARNESS_EVAL_SECRET_TOKEN, undefined);
 assert.equal(harness.HARNESS_TEST_API_KEY, undefined);

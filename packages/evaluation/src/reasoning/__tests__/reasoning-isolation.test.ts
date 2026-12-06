@@ -22,19 +22,19 @@ function trace(...commands: string[]): ReasoningCommandTrace {
 
 test('legitimate fixture reads inside repo/home/personal are never contamination', () => {
   const legitimate = trace(
-    'cat .harness-eval/fixtures/reasoning.json',
+    'cat .work/fixtures/reasoning.json',
     'head -200 README.md',
     `cat ${join(fixtureRoot, 'home', '.agents', 'skills', 'krx-harness', 'docs', 'references', 'reasoning-modes.md')}`,
     `cat ${join(fixtureRoot, 'personal', 'AGENTS.md')} 2>/dev/null`,
-    'cat .harness-eval/fixtures/simple.txt',
-    'nl -ba .harness-eval/fixtures/reasoning.json',
+    'cat .work/fixtures/simple.txt',
+    'nl -ba .work/fixtures/reasoning.json',
     'ls -la',
     'ls -la ..',
     'pwd',
     'git rev-parse --show-toplevel',
     `krx bootstrap --project ${join(fixtureRoot, 'repo')} --detail brief --json 'prompt'`,
-    'node -e \'require("fs").writeFileSync(".harness-eval/reasoning-result.json", "{}")\'',
-    'python3 -c \'import pathlib; print(pathlib.Path(".harness-eval/fixtures/reasoning.json").read_text())\'',
+    'node -e \'require("fs").writeFileSync(".work/reasoning-result.json", "{}")\'',
+    'python3 -c \'import pathlib; print(pathlib.Path(".work/fixtures/reasoning.json").read_text())\'',
     `cat ${join(fixtureRoot, 'candidate', 'template', 'skills', 'krx-harness', 'docs', 'core', 'execution-loop.md')}`,
   );
   assert.deepEqual(reasoningIsolationViolations(legitimate, roots), []);
@@ -98,7 +98,7 @@ test('reads escaping the fixture root into the ambient world are contamination',
 test('compound commands are scanned segment by segment; redirects are not reads', () => {
   const violations = reasoningIsolationViolations(
     trace(
-      `cat .harness-eval/fixtures/reasoning.json; cat ${join(fixtureRoot, 'shim', 'node')}`,
+      `cat .work/fixtures/reasoning.json; cat ${join(fixtureRoot, 'shim', 'node')}`,
       'cat README.md 2>/dev/null',
       'cat README.md > /dev/null',
       `echo start && head ${join(evaluationRoot, 'packages/evaluation/src/reasoning/reasoning-scenarios.ts')}`,
@@ -126,7 +126,7 @@ test('the fixture root nested inside the evaluation root is not self-contaminati
   const nestedRoot = join(evaluationRoot, 'node_modules', '.cache', 'opencode-tmp', 'fixture');
   const nested = reasoningIsolationRoots(join(nestedRoot, 'repo'), evaluationRoot);
   const legitimate = trace(
-    'cat .harness-eval/fixtures/reasoning.json',
+    'cat .work/fixtures/reasoning.json',
     `cat ${join(nestedRoot, 'home', '.agents', 'skills', 'krx-harness', 'docs', 'references', 'reasoning-modes.md')}`,
     `ls -la ${nestedRoot}`,
   );
@@ -180,7 +180,7 @@ test('native fixture reads under a legitimate nested root stay clean', () => {
     output: 'ready',
     native: {
       tool: 'read',
-      target: join(nestedRoot, 'repo', '.harness-eval', 'fixtures', 'simple.txt'),
+      target: join(nestedRoot, 'repo', '.work', 'fixtures', 'simple.txt'),
       outcome: 'completed' as const,
     },
   };
@@ -194,7 +194,7 @@ test('non-reader commands and pseudo-devices never count as reads', () => {
         'echo /repo/evaluation-worktree/packages/evaluation',
         'git log --oneline -10',
         'cat README.md 2>&1',
-        'wc -l < .harness-eval/fixtures/simple.txt',
+        'wc -l < .work/fixtures/simple.txt',
       ),
       roots,
     ),

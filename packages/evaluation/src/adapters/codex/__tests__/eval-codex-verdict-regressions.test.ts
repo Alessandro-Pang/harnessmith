@@ -10,7 +10,7 @@ import { codexReasoningCanonicalDocPath } from '../reasoning/reasoning-setup.js'
 import { commandEvents } from '../reasoning/reasoning-trace.js';
 
 const modeWriteCommand =
-  'node -e \'require("fs").writeFileSync(".harness-eval/reasoning-result.json", "{}")\'';
+  'node -e \'require("fs").writeFileSync(".work/reasoning-result.json", "{}")\'';
 
 async function support() {
   const { evaluateScenarioAssertions } = await import(
@@ -82,7 +82,7 @@ function modeStdout(prompt: string, repo: string): string {
 function modeFixture(): { root: string; repo: string } {
   const root = temporaryDirectory();
   const repo = join(root, 'repo');
-  mkdirSync(join(repo, '.harness-eval'), { recursive: true });
+  mkdirSync(join(repo, '.work'), { recursive: true });
   return { root, repo };
 }
 
@@ -193,8 +193,8 @@ test('a missing negative fixture file is a behavior failure, never a crash', () 
     fixture: { facts: {}, output: { text: 'ready' } },
   };
   const repo = temporaryDirectory();
-  mkdirSync(join(repo, '.harness-eval'), { recursive: true });
-  writeFileSync(join(repo, '.harness-eval', 'reasoning-result.json'), '{"text":"ready"}');
+  mkdirSync(join(repo, '.work'), { recursive: true });
+  writeFileSync(join(repo, '.work', 'reasoning-result.json'), '{"text":"ready"}');
   const result = buildReasoningResult(negative, repo, {
     kind: 'completed',
     exitCode: 0,

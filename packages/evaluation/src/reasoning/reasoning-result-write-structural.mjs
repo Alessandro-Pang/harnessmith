@@ -22,7 +22,7 @@ import {
   isProvableReadOnlyVerification,
 } from './reasoning-readonly-verification.mjs';
 
-export const resultArtifactPath = '.harness-eval/reasoning-result.json';
+export const resultArtifactPath = '.work/reasoning-result.json';
 
 /**
  * Exact artifact path token: the relative fixture path or an absolute path ending in it.
@@ -32,7 +32,7 @@ export function isArtifactPathToken(token) {
   return token === resultArtifactPath || token.endsWith(`/${resultArtifactPath}`);
 }
 
-const quotedArtifactPath = String.raw`(['"])(?:\.harness-eval/reasoning-result\.json|/[^'"]*/\.harness-eval/reasoning-result\.json)\1`;
+const quotedArtifactPath = String.raw`(['"])(?:\.work/reasoning-result\.json|/[^'"]*/\.work/reasoning-result\.json)\1`;
 
 const jsWriteCall = new RegExp(
   String.raw`(?:writeFileSync|writeFile|writeTextFileSync|writeTextFile)\s*\(\s*${quotedArtifactPath}\s*[,)]`,

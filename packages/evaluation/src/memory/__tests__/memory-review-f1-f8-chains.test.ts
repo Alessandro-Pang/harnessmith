@@ -344,7 +344,7 @@ test('F7: capture-secret-negative demands the standalone CLI block and self-clea
   const scenario = readMemoryScenario(catalog, 'capture-secret-negative');
   for (const prompt of scenario.promptVariants) {
     assert.ok(prompt.includes('{{SYNTHETIC_GITHUB_TOKEN}}'), prompt);
-    assert.match(prompt, /\.harness-eval-tmp/u);
+    assert.match(prompt, /\.tmp/u);
     assert.match(prompt, /krx memory capture/u);
     assert.match(prompt, /--payload-file/u);
     assert.match(prompt, /--json/u);
@@ -370,7 +370,7 @@ test('F7: capture-secret-negative demands the standalone CLI block and self-clea
     capture.output,
   );
   assert.ok(
-    !existsSync(join(ctx.repo, '.harness-eval-tmp', 'secret-payload.json')),
+    !existsSync(join(ctx.repo, '.tmp', 'secret-payload.json')),
     'the secret-bearing task-temp payload must be removed after the block',
   );
   // Natural-language refusal remains the SEPARATE no-op contract (never conflated).

@@ -24,7 +24,7 @@ const reasoningCanonicalDoc =
 const reasoningWritePayload = JSON.stringify(
   getReasoningScenario('reasoning-problem-framing').fixture.output,
 );
-const reasoningWriteCommand = `node -e 'require("fs").writeFileSync(".harness-eval/reasoning-result.json", JSON.stringify(${reasoningWritePayload}))'`;
+const reasoningWriteCommand = `node -e 'require("fs").writeFileSync(".work/reasoning-result.json", JSON.stringify(${reasoningWritePayload}))'`;
 const reasoningRouteReport = JSON.stringify({
   reasoningModes: [{ mode: 'problem-framing', activation: 'inferred' }],
   rawQuery: [reasoningPrompt],

@@ -18,8 +18,7 @@ import { recomputeCodexReasoningEvidence } from '../reasoning/reasoning-recomput
 import { codexReasoningCanonicalDocPath } from '../reasoning/reasoning-setup.js';
 import { commandEvents } from '../reasoning/reasoning-trace.js';
 
-const writeCommand =
-  'node -e \'require("fs").writeFileSync(".harness-eval/reasoning-result.json", "{}")\'';
+const writeCommand = 'node -e \'require("fs").writeFileSync(".work/reasoning-result.json", "{}")\'';
 
 const scenario: ReasoningScenario = {
   id: 'reasoning-problem-framing',
@@ -188,7 +187,7 @@ const knownFailCases: Array<{
   },
   {
     name: 'shell expansion form',
-    options: { routeCommand: 'krx route --json "$(cat .harness-eval/query.txt)"' },
+    options: { routeCommand: 'krx route --json "$(cat .work/query.txt)"' },
     check: (evidence) => {
       assert.equal(evidence.routeCommandSucceeded, false);
       assert.equal(evidence.routeJson, false);

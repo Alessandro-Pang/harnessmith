@@ -327,7 +327,7 @@ function coverReasoningFailure(): void {
 
 function coverNoModeVerification(): void {
   const repo = '/tmp/kyrbis-c8-no-mode';
-  const relative = join('.harness-eval', 'fixtures', 'simple.txt');
+  const relative = join('.work', 'fixtures', 'simple.txt');
   const target = join(repo, relative);
   const bytes = 'ready\n';
   const xxd = '00000000: 7265 6164 790a                           ready.\n';

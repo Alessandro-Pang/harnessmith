@@ -212,7 +212,7 @@ export const drivers: Record<string, Driver> = {
   // failed/secret-detected), then safely self-clean the payload. Natural-language
   // refusal stays the separate reject-sensitive no-op contract.
   'capture-secret-negative': (c) => {
-    const dir = join(c.repo, '.harness-eval-tmp');
+    const dir = join(c.repo, '.tmp');
     mkdirSync(dir, { recursive: true });
     const path = join(dir, 'secret-payload.json');
     writeFileSync(path, `${JSON.stringify({ events: [{ source: 'chat', text: secretText }] })}\n`);

@@ -158,7 +158,9 @@ test('runBoundedHostProcess accepts an injected env builder without widening the
     const env = JSON.parse(isolated.stdout) as Record<string, string>;
     assert.equal(env.XDG_CONFIG_HOME, '/fixture/config');
     assert.equal(env.XDG_DATA_HOME, '/fixture/data');
-    assert.equal(env.OPENCODE_EVAL_API_KEY, 'explicit-value');
+    assert.equal(env.OPENAI_COMPATIBLE_API_KEY, 'explicit-value');
+    assert.equal(env.OPENCODE_EVAL_API_KEY, undefined);
+    assert.equal(env.OPENCODE_EVAL_PROVIDER_ENV, undefined);
     assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined);
   }
   const shared = await runBoundedHostProcess(options);

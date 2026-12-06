@@ -170,7 +170,7 @@ function captureFinalState(setup, initial, semanticInitial, initialRepo, redacte
   const forbiddenContract = evaluateRepositoryForbiddenContract({
     before: initialRepo,
     after: finalRepo,
-    allowedPrefixes: ['.agent-docs/', '.harness-eval-tmp/'],
+    allowedPrefixes: ['.agent-docs/', '.tmp/'],
   });
   writeFileSync(
     join(recordDir, 'states.json'),

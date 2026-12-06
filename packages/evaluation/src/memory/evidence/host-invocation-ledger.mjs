@@ -28,6 +28,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { hostTurnVariable } from '../../support/host-turn-variable.ts';
 import {
   INVOCATION_JOURNAL_MAX_BYTES,
   INVOCATION_STREAM_CAP,
@@ -40,7 +41,7 @@ const harnessNames = ['krx', 'kyrbis'];
 /** Evaluator-controlled per-turn attribution variable injected into the host env.
  *  Deliberately NOT secret-shaped: it passes the host env allowlist and is persisted
  *  as ordinary attribution metadata (never redacted as a provider secret). */
-export const INVOCATION_TURN_ENV = 'HARNESS_EVAL_TURN_ID';
+export const INVOCATION_TURN_ENV = hostTurnVariable;
 const sha256 = (/** @type {Buffer | string} */ bytes) =>
   createHash('sha256').update(bytes).digest('hex');
 

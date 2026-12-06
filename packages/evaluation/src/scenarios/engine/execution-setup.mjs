@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
 import {
-  linkCandidateDependencies,
+  copyCandidateDependencies,
   materializeCandidate,
 } from '../../support/candidate-package.ts';
 import { createScenarioFixture } from '../fixtures/fixture.mjs';
@@ -17,7 +17,7 @@ function unpackCandidate(context) {
     mkdirSync(directory, { recursive: true });
   }
   materializeCandidate(readNpmPackageTarball(context.candidate), packageRoot);
-  linkCandidateDependencies(packageRoot, context.repository);
+  copyCandidateDependencies(packageRoot, context.repository);
   for (const requiredPath of [
     context.nodeBin,
     context.candidate,
