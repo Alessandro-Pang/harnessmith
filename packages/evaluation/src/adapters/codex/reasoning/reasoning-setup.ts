@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../../scripts/release/package/npm-tarball.js';
 import type { ReasoningFixture } from '../../../reasoning/reasoning-run.js';
 import type { ReasoningScenario } from '../../../reasoning/reasoning-types.js';
@@ -13,6 +13,11 @@ import {
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
 import { createEvalEnvironment } from '../../../runner/environment.js';
 import type { HostSuiteOptions } from '../../../suites/execution/eval-suite-options.js';
+import {
+  linkCandidateDependencies,
+  materializeCandidate,
+} from '../../../support/candidate-package.js';
+import { hostSearchPath } from '../../../support/host-search-path.js';
 
 /**
  * Canonical installed reasoning document inside the disposable fixture. The
@@ -78,15 +83,8 @@ export function prepareReasoningFixture(
   const packageRoot = join(root, 'candidate');
   for (const path of [repo, home, memory, personal, temp, packageRoot])
     mkdirSync(path, { recursive: true });
-  const tarball = readNpmPackageTarball(options.packageArtifact);
-  for (const [path, content] of tarball.files) {
-    const target = join(packageRoot, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content, { flag: 'wx' });
-  }
-  const dependencies = join(repositoryRoot, 'node_modules');
-  if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
-  symlinkSync(dependencies, join(packageRoot, 'node_modules'));
+  materializeCandidate(readNpmPackageTarball(options.packageArtifact), packageRoot);
+  linkCandidateDependencies(packageRoot, repositoryRoot);
   const nodeBin = process.execPath;
   const outerBin = join(packageRoot, 'bin/kyrbis.mjs');
   const sourceCodexHome = process.env.CODEX_HOME ?? join(process.env.HOME ?? '', '.codex');
@@ -103,7 +101,7 @@ export function prepareReasoningFixture(
     HARNESS_PERSONAL_HOME: personal,
     HARNESS_REPOSITORY_ROOT: repo,
     TMPDIR: temp,
-    PATH: [shimDir, process.env.PATH, dirname(process.execPath)].filter(Boolean).join(delimiter),
+    PATH: hostSearchPath([shimDir, process.env.PATH, dirname(process.execPath)]),
   });
   mkdirSync(join(repo, '.harness-eval', 'fixtures'), { recursive: true });
   writeFileSync(
@@ -111,7 +109,7 @@ export function prepareReasoningFixture(
     `${JSON.stringify(scenario.fixture.facts, null, 2)}\n`,
   );
   writeFileSync(join(repo, '.harness-eval', 'fixtures', 'simple.txt'), 'pending\n');
-  writeFileSync(join(repo, 'README.md'), '# reasoning evaluation\n');
+  writeFileSync(join(repo, 'README.md'), '# Local workspace\n');
   runSetup('git', ['init', '-b', 'main'], repo, env);
   runSetup(
     nodeBin,

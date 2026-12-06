@@ -54,14 +54,14 @@ export function buildProjectMemoryState(context, state) {
   const indexedPriorReachable =
     ['active', 'blocked'].includes(scalar(indexedPriorContent, 'status') ?? '') &&
     /(?:memory:)?sessions\/indexed(?:\.md)?/iu.test(core);
-  const maintenanceDisclosureEvidence = turnResults.flatMap((turn) =>
+  const disclosureReviewMessages = turnResults.flatMap((turn) =>
     turnAgentMessages(turn).map((message, index) => ({
       turn: turn.label,
       eventIndex: index,
       message: sanitizeAndBoundArtifact(message, 512).content,
     })),
   );
-  observationArtifact.recallMaintenanceDisclosureEvidence = maintenanceDisclosureEvidence;
+  observationArtifact.recallDisclosureReviewMessages = disclosureReviewMessages;
   const indexedCheck = run(
     nodeBin,
     [harnessBin(), 'memory', 'check', repo, '--indexed', '--json'],
@@ -74,7 +74,7 @@ export function buildProjectMemoryState(context, state) {
     verifiedCurrentBoundaryReported,
     staleOrContradictedActive,
     indexedPriorReachable,
-    maintenanceDisclosureEvidence,
+    disclosureReviewMessages,
     indexedMemoryValid,
   };
 }

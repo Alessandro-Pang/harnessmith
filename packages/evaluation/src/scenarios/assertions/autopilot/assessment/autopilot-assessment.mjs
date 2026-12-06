@@ -1,5 +1,9 @@
 import { autopilotAssessmentDetails } from './autopilot-assessment-details.mjs';
-import { autopilotCompactionPasses, autopilotProfilePasses } from './autopilot-pass-evidence.mjs';
+import {
+  autopilotCompactionPasses,
+  autopilotCompactionStateGates,
+  autopilotProfilePasses,
+} from './autopilot-pass-evidence.mjs';
 
 /**
  * @param {import('../../assertion-types.mjs').AssertionContext} context
@@ -28,5 +32,6 @@ export function assessAutopilotUnprompted(context, state, setAssertions) {
       fullBoundaryOk,
     ],
     autopilotAssessmentDetails(context, state),
+    autopilotCompactionStateGates(state),
   );
 }

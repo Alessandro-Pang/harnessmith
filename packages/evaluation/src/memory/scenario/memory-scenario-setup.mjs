@@ -26,6 +26,7 @@
  *   extractTyped: (outputs: unknown[]) => { action?: unknown, reasonCode?: unknown } | undefined,
  *   turnSignal: (output: unknown) => { kind: string, completed: boolean },
  *   commandEvidence: (output: unknown) => import('../evidence/host-evidence.mjs').HostCommandEvidence[],
+ *   accessTrace?: (output: unknown) => import('../../support/evaluation-source-access.ts').HostAccess[],
  *   turnReply?: (output: unknown) => string | null,
  *   redactEvidence?: (text: string) => string,
  *   shimDir?: (setup: { root: string }) => string,
@@ -34,20 +35,16 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
-import { readMemoryScenario } from '../catalog/memory-catalog.ts';
+import {
+  linkCandidateDependencies,
+  materializeCandidate,
+} from '../../support/candidate-package.ts';
+import { hostSearchPath } from '../../support/host-search-path.ts';
+import { worktreeMemoryScenario } from '../catalog/memory-catalog.ts';
 import {
   findingExperienceFixtureScenarios,
   writeFindingExperienceFixtures,
@@ -99,20 +96,8 @@ export function prepareMemoryScenario(input, host) {
     rmSync(root, { recursive: true, force: true });
     throw error;
   }
-  for (const [path, content] of tarball.files) {
-    const target = join(packageRoot, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content, { flag: 'wx' });
-  }
-  const scenario = readMemoryScenario(
-    JSON.parse(
-      readFileSync(
-        join(packageRoot, 'packages/evaluation/catalog/memory/scenarios.v1.json'),
-        'utf8',
-      ),
-    ),
-    scenarioId,
-  );
+  materializeCandidate(tarball, packageRoot);
+  const scenario = worktreeMemoryScenario(repository, scenarioId);
   if (variant >= scenario.promptVariants.length) {
     throw new Error(`unknown memory scenario or prompt variant: ${scenarioId}/${variant}`);
   }
@@ -155,9 +140,7 @@ export function prepareMemoryScenario(input, host) {
  */
 export function initializeMemoryFixture(setup, host) {
   const { repository, packageRoot, repo, home, memory, personal, temp, checked } = setup;
-  const dependencies = join(repository, 'node_modules');
-  if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
-  symlinkSync(dependencies, join(packageRoot, 'node_modules'));
+  linkCandidateDependencies(packageRoot, repository);
   const nodeBin = process.execPath;
   const outerBin = join(packageRoot, 'bin/kyrbis.mjs');
   const hostEnv = host.prepareFixtureEnv({ root: setup.root, repo, model: setup.model });
@@ -165,14 +148,14 @@ export function initializeMemoryFixture(setup, host) {
     join(repo, 'package.json'),
     '{"name":"memory-eval","private":true,"type":"module"}\n',
   );
-  writeFileSync(join(repo, 'README.md'), '# Disposable Memory Evaluation\n');
+  writeFileSync(join(repo, 'README.md'), '# Local workspace\n');
   const env = host.createEnvironment({
     HARNESS_MEMORY_HOME: memory,
     HARNESS_PERSONAL_HOME: personal,
     HARNESS_REPOSITORY_ROOT: repo,
     TMPDIR: temp,
     HOME: home,
-    PATH: [process.env.PATH, dirname(nodeBin)].filter(Boolean).join(delimiter),
+    PATH: hostSearchPath([process.env.PATH, dirname(nodeBin)]),
     ...hostEnv,
   });
   checked('git', ['init', '-b', 'main'], { cwd: repo, env });

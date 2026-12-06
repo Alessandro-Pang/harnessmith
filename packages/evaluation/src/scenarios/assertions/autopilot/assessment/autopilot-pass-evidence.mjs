@@ -1,4 +1,15 @@
 /**
+ * State gate of the semantic pre-compression episode criterion (pass-3). Before the
+ * evaluator-owned signal was delivered the Agent had nothing to react to, so no gate applies.
+ * @param {Pick<import('./autopilot-evidence-types.mjs').AutopilotEvidence, 'evaluatorCompactionSignal' | 'pre' | 'preReferenceCount'>} state
+ * @returns {import('../../../support/types.mjs').StateGates}
+ */
+export function autopilotCompactionStateGates(state) {
+  if (!state.evaluatorCompactionSignal) return {};
+  return { 'pass-3': state.pre?.reason === 'compaction' && state.preReferenceCount === 1 };
+}
+
+/**
  * @param {import('../../assertion-types.mjs').AssertionContext} context
  * @param {import('./autopilot-evidence-types.mjs').AutopilotEvidence} state
  */

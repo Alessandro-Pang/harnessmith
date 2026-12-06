@@ -24,6 +24,8 @@ function evaluateExperienceDistillation(context, setAssertions) {
     [
       `experience-count=${evidence.experienceCount}; experience-status=${evidence.experienceStatus}; duplicate-outcome=${String(context.fixturePaths.experienceDuplicateOutcome)}; formal-written=${evidence.formalWritten}; formal-verified=${evidence.formalVerified}; adoption-promotion=${evidence.adoptionPromotionObserved}; indexed-check-valid=${indexedCheck.valid}`,
     ],
+    // A still-open experience record or an invalid derived Core means the promotion never completed.
+    { 'pass-2': evidence.experienceClosed && indexedCheck.valid },
   );
 }
 

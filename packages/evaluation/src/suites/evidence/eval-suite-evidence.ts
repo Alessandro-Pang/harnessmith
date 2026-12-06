@@ -3,7 +3,11 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { caseFingerprint } from '../../contracts/case-fingerprints.js';
 import { readMemoryEvaluationRecords } from '../../memory/reporting/memory-report.js';
-import type { HostEvalScenarioResult } from '../../planning/eval-runner.js';
+import type {
+  HostEvalAttemptResult,
+  HostEvalScenarioResult,
+  UnsupportedEvalAttemptResult,
+} from '../../planning/eval-runner.js';
 import { validateEvaluationRecords } from '../../records/eval-records.js';
 import { toPosixPath } from '../../support/portable-path.js';
 import type { EvaluationCase } from '../registry/eval-suite-registry.js';
@@ -12,7 +16,10 @@ import { baseEvidenceKindsFor } from './eval-evidence-kinds.js';
 import { promptRuleEvidenceKinds } from './eval-suite-prompt-rules.js';
 
 export type SuiteArtifact = { path: string; sha256: string; bytes: number };
-export type SuiteCaseResult = HostEvalScenarioResult & {
+/** Suite cells: adapter attempts plus the suite-owned unsupported classification. */
+export type SuiteAttemptResult = HostEvalAttemptResult | UnsupportedEvalAttemptResult;
+export type SuiteScenarioResult = HostEvalScenarioResult<SuiteAttemptResult>;
+export type SuiteCaseResult = SuiteScenarioResult & {
   recordRef?: string;
   recordSha256?: string;
   evidenceKinds?: string[];
@@ -87,7 +94,7 @@ function evidenceKindsFor(entry: EvaluationCase, record: Record<string, unknown>
 export function bindCaseEvidence(
   root: string,
   entry: EvaluationCase,
-  result: HostEvalScenarioResult,
+  result: SuiteScenarioResult,
   candidateSha256: string,
   model: string,
   adapter: string,

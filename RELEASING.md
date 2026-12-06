@@ -55,7 +55,9 @@ Publishing is a maintainer-authorized external write. Never publish only because
    `run.json` records with `recordType: host-evaluation`, and produces the schema 3 `suite-summary.json` required
    by the release gate. Each record binds the candidate tarball and complete scenario fingerprints printed by
    `pnpm run eval:fingerprint`, with one evidence-backed `pass-N` and `forbidden-N` assertion for every ordered
-   condition. `eval:host --host <id>` is the generic equivalent; Core subsets from optional hosts cannot satisfy
+   condition. Evaluation catalogs are not part of the npm package; the fingerprint reads them from the release
+   worktree, so generate and gate evidence from the commit that produced the candidate. `eval:host --host <id>`
+   is the generic equivalent; Core subsets from optional hosts cannot satisfy
    the Codex release gate. Point the diagnostic validator and gate at the resulting evidence:
 
    ```bash

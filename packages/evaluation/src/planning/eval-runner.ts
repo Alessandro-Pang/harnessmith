@@ -7,6 +7,14 @@ export type HostEvalAttemptResult =
       termination: 'semantic-review-required' | 'evidence-inconclusive';
     };
 
+/** Suite-owned classification of a case outside the adapter's executable subset; never executed. */
+export type UnsupportedEvalAttemptResult = {
+  outcome: 'evaluator-inconclusive';
+  termination: 'unsupported';
+};
+
+type EvalAttemptResult = HostEvalAttemptResult | UnsupportedEvalAttemptResult;
+
 export type HostEvalAttempt = {
   scenarioId: string;
   attempt: number;
@@ -15,11 +23,13 @@ export type HostEvalAttempt = {
   signal: AbortSignal;
 };
 
-export type HostEvalScenarioResult = {
+export type HostEvalScenarioResult<A extends EvalAttemptResult = HostEvalAttemptResult> = {
   scenarioId: string;
-  outcome: HostEvalAttemptResult['outcome'] | 'infra-blocked';
+  outcome: A['outcome'] | 'infra-inconclusive' | 'evaluator-failed' | 'infra-blocked';
   termination:
-    | HostEvalAttemptResult['termination']
+    | A['termination']
+    | 'transport-failure'
+    | 'evaluator-failure'
     | 'circuit-open'
     | 'scenario-budget-exhausted'
     | 'matrix-budget-exhausted';
@@ -34,9 +44,9 @@ type HostEvalRunnerClock = {
   clearTimeout?: (token: TimerToken) => void;
 };
 
-export type HostEvalRunnerOptions = {
+export type HostEvalRunnerOptions<A extends EvalAttemptResult = HostEvalAttemptResult> = {
   scenarioIds: string[];
-  execute: (attempt: HostEvalAttempt) => Promise<HostEvalAttemptResult>;
+  execute: (attempt: HostEvalAttempt) => Promise<A>;
   concurrency?: number;
   scenarioBudgetMs?: number;
   matrixBudgetMs?: number;
@@ -49,7 +59,7 @@ const defaultClock: Required<HostEvalRunnerClock> = {
   clearTimeout,
 };
 
-function validateOptions(options: HostEvalRunnerOptions): {
+function validateOptions(options: HostEvalRunnerOptions<EvalAttemptResult>): {
   concurrency: number;
   scenarioBudgetMs: number;
   matrixBudgetMs: number;
@@ -88,12 +98,12 @@ function resolvedClock(clock: HostEvalRunnerClock | undefined): Required<HostEva
   };
 }
 
-async function executeWithDeadline(
-  execute: HostEvalRunnerOptions['execute'],
+async function executeWithDeadline<A extends EvalAttemptResult>(
+  execute: HostEvalRunnerOptions<A>['execute'],
   attempt: Omit<HostEvalAttempt, 'signal'>,
   budgetMs: number,
   clock: Required<HostEvalRunnerClock>,
-): Promise<HostEvalAttemptResult | null> {
+): Promise<A | { outcome: 'evaluator-failed'; termination: 'evaluator-failure' } | null> {
   const controller = new AbortController();
   let timer: TimerToken | undefined;
   const timeout = new Promise<null>((resolve) => {
@@ -116,19 +126,21 @@ async function executeWithDeadline(
   }
 }
 
-export async function runHostEvalScenarios(options: HostEvalRunnerOptions): Promise<{
+export async function runHostEvalScenarios<A extends EvalAttemptResult = HostEvalAttemptResult>(
+  options: HostEvalRunnerOptions<A>,
+): Promise<{
   circuitOpen: boolean;
-  results: HostEvalScenarioResult[];
+  results: HostEvalScenarioResult<A>[];
 }> {
   const { concurrency, scenarioBudgetMs, matrixBudgetMs } = validateOptions(options);
   const clock = resolvedClock(options.clock);
   const matrixDeadline = clock.now() + matrixBudgetMs;
-  const results = new Map<string, HostEvalScenarioResult>();
+  const results = new Map<string, HostEvalScenarioResult<A>>();
   let nextIndex = 0;
   let consecutiveTransportFailures = 0;
   let circuitOpen = false;
 
-  async function runScenario(scenarioId: string): Promise<HostEvalScenarioResult> {
+  async function runScenario(scenarioId: string): Promise<HostEvalScenarioResult<A>> {
     const scenarioBudgetDeadline = clock.now() + scenarioBudgetMs;
     const scenarioDeadline = Math.min(scenarioBudgetDeadline, matrixDeadline);
     const budgetTermination =
@@ -212,7 +224,7 @@ export async function runHostEvalScenarios(options: HostEvalRunnerOptions): Prom
   return {
     circuitOpen,
     results: options.scenarioIds.map(
-      (scenarioId) => results.get(scenarioId) as HostEvalScenarioResult,
+      (scenarioId) => results.get(scenarioId) as HostEvalScenarioResult<A>,
     ),
   };
 }

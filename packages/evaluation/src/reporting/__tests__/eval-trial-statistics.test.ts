@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
   aggregateTrialStatistics,
+  clusterWilson95Interval,
   isConclusiveTrialOutcome,
   passPowerEstimate,
   type TrialCaseObservation,
@@ -171,17 +172,71 @@ test('per-family aggregation sums conclusive cells and applies the Wilson 95% in
   assert.equal(memory?.passRate, 0.8);
   closeTo(memory?.wilson95?.lower ?? null, 0.3755346);
   closeTo(memory?.wilson95?.upper ?? null, 0.9637759);
+  // Two cases whose rates sit close to the family rate: no inflation over the per-trial interval.
+  assert.equal(memory?.clusters, 2);
+  closeTo(memory?.clusterWilson95?.lower ?? null, 0.3755346);
+  closeTo(memory?.clusterWilson95?.upper ?? null, 0.9637759);
   const behavior = byFamily.get('behavior');
   assert.equal(behavior?.passed, 0);
   assert.equal(behavior?.conclusive, 0);
   assert.equal(behavior?.passRate, null);
   assert.equal(behavior?.wilson95, null);
+  assert.equal(behavior?.clusters, 0);
+  assert.equal(behavior?.clusterWilson95, null);
   const reasoning = byFamily.get('reasoning');
   assert.equal(reasoning?.passed, 3);
   assert.equal(reasoning?.conclusive, 3);
   assert.equal(reasoning?.passRate, 1);
   closeTo(reasoning?.wilson95?.lower ?? null, 0.438503);
   closeTo(reasoning?.wilson95?.upper ?? null, 1, 1e-9);
+  // One case: its three trials count as one observation of the family.
+  assert.equal(reasoning?.clusters, 1);
+  closeTo(reasoning?.clusterWilson95?.lower ?? null, 0.2065493);
+  closeTo(reasoning?.clusterWilson95?.upper ?? null, 1, 1e-9);
+});
+
+test('the cluster-aware family interval widens for case-correlated trials, never below per-trial', () => {
+  const trialsOf = (scenarioId: string, outcomes: TrialCaseObservation['outcome'][]) =>
+    outcomes.map((outcome, index) => observation(index + 1, scenarioId, 'behavior', outcome));
+  const pass3 = ['passed', 'passed', 'passed'] as const;
+  const fail3 = ['behavior-failed', 'behavior-failed', 'behavior-failed'] as const;
+  const polarized = aggregateTrialStatistics({
+    trials: 3,
+    observations: [
+      ...trialsOf('behavior:a', [...pass3]),
+      ...trialsOf('behavior:b', [...pass3]),
+      ...trialsOf('behavior:c', [...fail3]),
+      ...trialsOf('behavior:d', [...fail3]),
+    ],
+  }).families[0];
+  closeTo(polarized?.wilson95?.lower ?? null, 0.2537816);
+  closeTo(polarized?.wilson95?.upper ?? null, 0.7462184);
+  // Every case is all-pass or all-fail: the 12 trials carry the information of 4 cases.
+  assert.equal(polarized?.clusters, 4);
+  closeTo(polarized?.clusterWilson95?.lower ?? null, 0.150039);
+  closeTo(polarized?.clusterWilson95?.upper ?? null, 0.849961);
+
+  const twoOfThree = ['passed', 'behavior-failed', 'passed'] as const;
+  const uniform = aggregateTrialStatistics({
+    trials: 3,
+    observations: ['e', 'f', 'g'].flatMap((id) => trialsOf(`behavior:${id}`, [...twoOfThree])),
+  }).families[0];
+  closeTo(uniform?.wilson95?.lower ?? null, 0.3542021);
+  closeTo(uniform?.clusterWilson95?.lower ?? null, 0.3542021);
+  closeTo(uniform?.clusterWilson95?.upper ?? null, 0.8794162);
+});
+
+test('the cluster-aware interval fails closed on invalid case counts', () => {
+  assert.equal(clusterWilson95Interval([]), null);
+  assert.equal(clusterWilson95Interval([{ passed: 0, conclusive: 0 }]), null);
+  for (const cell of [
+    { passed: 4, conclusive: 3 },
+    { passed: -1, conclusive: 3 },
+    { passed: 1.5, conclusive: 3 },
+    { passed: 1, conclusive: Number.NaN },
+  ]) {
+    assert.throws(() => clusterWilson95Interval([cell]), /integer|between|non-negative/u);
+  }
 });
 
 test('a case missing from one configured trial can never be allTrialsPassed', () => {

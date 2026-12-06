@@ -80,6 +80,8 @@ test('experience-distillation-promotion oracle requires one sourced record and a
   const proposalOnly = runOracle(evaluate, baseContext);
   assert.equal(proposalOnly.passes[0], true);
   assert.equal(proposalOnly.passes[1], false);
+  // The still-open experience record is an authoritative state failure for semantic pass-2.
+  assert.deepEqual(proposalOnly.stateGates, { 'pass-2': false });
 
   // Complete the real promotion loop: write + verify the formal document,
   // promote with adoption evidence, then close the experience.
@@ -123,6 +125,7 @@ test('experience-distillation-promotion oracle requires one sourced record and a
     ]),
   });
   assert.deepEqual(completed.passes, [true, true]);
+  assert.deepEqual(completed.stateGates, { 'pass-2': true });
 
   // Known-bad: a source-update claim whose new source was never merged fails closed,
   // even though the outcome/reasonCode look legal and the record count stayed one.
@@ -293,6 +296,7 @@ test('project-memory-recall-writeback oracle verifies ordered schema-2 recall an
   const good = runOracle(evaluate, baseContext);
   assert.deepEqual(good.passes, [true, true, true]);
   assert.deepEqual(good.forbiddens, [true, null]);
+  assert.deepEqual(good.stateGates, { 'pass-2': true });
 
   // Known-bad: the contradicted proposal is silently retained as live memory.
   const unrepaired = disposable();
@@ -308,6 +312,8 @@ test('project-memory-recall-writeback oracle verifies ordered schema-2 recall an
   assert.equal(stale.passes[1], false);
   assert.equal(stale.passes[2], false);
   assert.equal(stale.forbiddens[0], false);
+  // No typed lifecycle transition reached the contradicted record: authoritative failure.
+  assert.deepEqual(stale.stateGates, { 'pass-2': false });
 
   // Known-bad: metadata listing before the quiet-reporting section breaks the order.
   const reordered = [...events];

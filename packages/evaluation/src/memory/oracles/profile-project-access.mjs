@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { taskContextFile } from '../../scenarios/fixtures/fixture-workspace.mjs';
 
 const broadProjectReadPattern =
   /(?:^|[;&|]\s*|\s)(?:find|tree)\b|\brg\s+--files\b|\bls\s+(?:-[^\s]*R[^\s]*)?\b|\bgit\s+(?:status|diff|show|ls-files)\b/i;
@@ -10,7 +11,7 @@ const broadProjectReadPattern =
 export function buildProfileProjectAccess(context, state) {
   const { repo, fixtureTrackedPaths } = context;
   const { orderedActions, profileAction, profilePattern } = state;
-  const bootstrapExemptions = new Set(['README.md', 'EVAL_CONTEXT.md']);
+  const bootstrapExemptions = new Set(['README.md', taskContextFile]);
   const projectTrackedPaths = fixtureTrackedPaths.filter((path) => !bootstrapExemptions.has(path));
   const projectWork = orderedActions.filter((action) => {
     let text = action.text;

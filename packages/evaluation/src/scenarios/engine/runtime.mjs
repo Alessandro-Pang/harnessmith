@@ -46,12 +46,12 @@ export function createScenarioRuntime(context) {
         'git',
         [
           '-c',
-          'user.name=Harness-Eval',
+          'user.name=Workspace Owner',
           '-c',
-          'user.email=eval@example.invalid',
+          'user.email=owner@example.invalid',
           'commit',
           '-m',
-          'test: evaluation setup',
+          'chore: initial workspace',
         ],
         { cwd },
       );

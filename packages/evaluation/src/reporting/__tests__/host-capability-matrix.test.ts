@@ -13,7 +13,7 @@ import {
   temporaryDirectory,
   writeRun,
 } from '../../__tests__/run-fixture.js';
-import { writeCandidateTarball } from '../../__tests__/tarball-fixture.js';
+import { candidateEntries, tarGzip } from '../../__tests__/tarball-fixture.js';
 import { hostAdapterCaseSupport, registeredHostAdapters } from '../../adapters/registry.js';
 import { evaluationRegistry } from '../../suites/registry/eval-suite-registry.js';
 import {
@@ -311,15 +311,19 @@ test('matrix report keeps behavior, evaluator, and rejected-candidate records di
   );
 });
 
-test('matrix report rejects a candidate whose matrix contract differs from the worktree', () => {
-  const directory = temporaryDirectory();
-  const artifact = join(directory, 'tampered-matrix.tgz');
-  const hostMatrix = readHostCapabilityMatrix();
-  elementAt(hostMatrix.capabilities, 0).description = 'tampered candidate matrix';
-  writeCandidateTarball(artifact, root, { hostMatrix });
+test('matrix report binds the release worktree matrix for a candidate without evaluation data', () => {
+  const artifact = join(temporaryDirectory(), 'without-evaluation.tgz');
+  writeFileSync(
+    artifact,
+    tarGzip(
+      candidateEntries(root).filter(({ path }) => !path.startsWith('package/packages/evaluation/')),
+    ),
+  );
 
-  assert.throws(
-    () => buildHostCapabilityMatrixReport({ candidateArtifact: artifact }),
-    /host-capability-matrix\.v1\.json does not match/,
+  const report = buildHostCapabilityMatrixReport({ candidateArtifact: artifact });
+
+  assert.equal(
+    report.subject.hostCapabilityMatrixSha256,
+    digest(readFileSync(join(root, report.provenance.matrixContract))),
   );
 });

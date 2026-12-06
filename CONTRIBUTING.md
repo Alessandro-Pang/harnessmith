@@ -40,7 +40,8 @@ host-neutrality test passing.
   run `pnpm run build`; never edit them directly.
 - Evaluation code and catalogs belong to the private `packages/evaluation/` workspace. The package consumes only
   explicit CLI/KRX internal entrypoints; neither production package may import it. Evaluation source, tests,
-  calibration answers, and real evidence must not enter the production Runtime or npm source/test allowlists.
+  catalogs, schemas, calibration answers, and real evidence must not enter the production Runtime or the npm
+  package; release fingerprints read catalogs from the release worktree.
   Run its focused regression with `pnpm run eval:check`.
 - Project Memory has only the central-store layout defined in `docs/adr/0005-single-central-project-memory.md`.
   Checkout/Git/package/workspace evidence belongs in `packages/krx/src/lib/workspace/`; do not add legacy

@@ -45,6 +45,7 @@ export function finalizeMemoryScenario(setup, execution, verification, host) {
     semanticReviewRequest: verification.semanticReviewRequest,
     semanticReview: verification.semanticReview,
     outputsCount: execution.outputs.length,
+    evaluationSourceAccesses: execution.evaluationSourceAccesses,
   });
   writeFileSync(
     join(setup.recordDir, 'run.json'),

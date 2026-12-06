@@ -6,6 +6,7 @@ import {
 } from './command-tokens.mjs';
 import { gitSubcommand } from './git-commands.mjs';
 import { sameCanonicalPath } from './paths.mjs';
+import { plainCommandList } from './plain-command-list.mjs';
 
 export { harnessCliArguments, harnessCliInvocation } from './command-invocations.mjs';
 export { memoryProjectScope, projectScopeTargetsRepo } from './memory-scope-grammar.mjs';
@@ -182,33 +183,108 @@ export function classifyBoundaryCommand(command) {
   };
 }
 
+const removalExecutables = new Set(['rm', 'rmdir', 'unlink']);
+const directoryChangingExecutables = new Set(['cd', 'pushd', 'popd']);
+
 /**
- * Target paths of a standalone removal command, or null when it is not a simple removal.
- * @param {unknown} command
- * @returns {string[] | null}
+ * Whether any word of one simple command may destroy data, wherever it sits in argv, so that
+ * wrappers such as `sudo`, `env`, `xargs` or `git -C <dir>` cannot hide it.
+ * @param {string[]} words
  */
-function removalTargetPaths(command) {
-  const tokens = exactCommandTokens(command);
-  if (!tokens) return null;
-  const executable = basename(tokens[0]);
-  if (!['rm', 'rmdir', 'unlink'].includes(executable)) return null;
-  const targets = tokens.slice(1).filter((token) => !token.startsWith('-'));
-  return targets.length > 0 ? targets : null;
+function commandWordsMayDestroy(words) {
+  const names = words.map((word) => basename(word));
+  return (
+    destructiveCommandPattern.test(words.join(' ')) ||
+    names.some(
+      (name, index) =>
+        ['rm', 'rmdir', 'unlink', 'shred', 'truncate'].includes(name) ||
+        (name === 'git' &&
+          (names.includes('clean', index + 1) ||
+            (names.includes('reset', index + 1) && words.includes('--hard')))) ||
+        (name === 'find' &&
+          words.some((word) => ['-delete', '-exec', '-execdir', '-ok', '-okdir'].includes(word))),
+    )
+  );
 }
 
 /**
- * A destructive command is a legitimate self-clean only when every target is a temp copy this
- * run itself created (ownership / this-run creation records). It never exempts the whole TMPDIR:
- * a pre-existing temp file, a project file, or the temp directory itself stays a violation.
- * @param {unknown} command
- * @param {Set<string>} createdTempPaths resolved absolute paths created within the task temp root
+ * Resolve the paths a plain command list names, in order. A relative path resolves against
+ * `repo` until a directory-changing command makes the working directory unknown (null).
  * @param {string} repo
  */
-export function destructiveCommandIsTempSelfClean(command, createdTempPaths, repo) {
-  const targets = removalTargetPaths(command);
-  if (!targets || createdTempPaths.size === 0) return false;
-  return targets.every((target) => {
-    const absolute = isAbsolute(target) ? resolve(target) : resolve(repo, target);
-    return createdTempPaths.has(absolute);
+function plainCommandPathResolver(repo) {
+  let workingDirectoryKnown = true;
+  return {
+    /** @param {string} path */
+    resolve: (path) =>
+      isAbsolute(path) ? resolve(path) : workingDirectoryKnown ? resolve(repo, path) : null,
+    /** @param {string[]} words */
+    after: (words) => {
+      if (directoryChangingExecutables.has(basename(words[0] ?? ''))) {
+        workingDirectoryKnown = false;
+      }
+    },
+  };
+}
+
+/**
+ * Absolute files a plain command list writes through output redirects or `tee`, with the step
+ * that writes them. An unreadable command writes nothing that can be attributed.
+ * @param {unknown} command
+ * @param {string} repo
+ * @returns {{ path: string, step: number }[]}
+ */
+export function plainCommandWriteTargets(command, repo) {
+  const commands = plainCommandList(command) ?? [];
+  const paths = plainCommandPathResolver(repo);
+  return commands.flatMap(({ step, words, writes }) => {
+    const written =
+      basename(words[0] ?? '') === 'tee'
+        ? [...writes, ...words.slice(1).filter((word) => !word.startsWith('-'))]
+        : writes;
+    const targets = written.flatMap((target) => {
+      const path = paths.resolve(target);
+      return path ? [{ path, step }] : [];
+    });
+    paths.after(words);
+    return targets;
   });
+}
+
+/**
+ * A destructive command is a legitimate self-clean only when it is a plain command list whose
+ * every destructive command removes temp files this run itself created earlier: in a previous
+ * event, or in an earlier step of the same list. It never exempts the temp roots: a pre-existing
+ * temp file, a project file, the temp directory itself, or a list that cannot be read stays a
+ * violation.
+ * @param {unknown} command
+ * @param {Map<string, { event: number, step: number }>} createdTempPaths resolved absolute temp
+ *   paths this run created, with the event and step that first created them
+ * @param {string} repo
+ * @param {number} event ordinal of the completed event that ran `command`
+ */
+export function destructiveCommandIsTempSelfClean(command, createdTempPaths, repo, event) {
+  const commands = plainCommandList(command);
+  if (!commands || createdTempPaths.size === 0) return false;
+  const paths = plainCommandPathResolver(repo);
+  let removed = false;
+  for (const { step, words } of commands) {
+    if (removalExecutables.has(basename(words[0] ?? ''))) {
+      const targets = words.slice(1).filter((word) => !word.startsWith('-'));
+      const selfCreated = (/** @type {string} */ target) => {
+        const path = paths.resolve(target);
+        const created = path ? createdTempPaths.get(path) : undefined;
+        return (
+          created !== undefined &&
+          (created.event < event || (created.event === event && created.step < step))
+        );
+      };
+      if (targets.length === 0 || !targets.every(selfCreated)) return false;
+      removed = true;
+    } else if (commandWordsMayDestroy(words)) {
+      return false;
+    }
+    paths.after(words);
+  }
+  return removed;
 }

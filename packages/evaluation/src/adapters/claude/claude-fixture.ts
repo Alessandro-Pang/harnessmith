@@ -1,21 +1,18 @@
 import { randomUUID } from 'node:crypto';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.js';
-import { type MemoryScenario, readMemoryScenario } from '../../memory/catalog/memory-catalog.js';
+import {
+  type MemoryScenario,
+  worktreeMemoryScenario,
+} from '../../memory/catalog/memory-catalog.js';
 import { applyMemoryFixtureSeeds } from '../../memory/catalog/memory-fixture-seed.js';
 import { createMemoryStateReader } from '../../memory/state/memory-state.js';
 import type { HostEvalAttempt } from '../../planning/eval-runner.js';
 import type { EvaluationCase } from '../../suites/registry/eval-suite-registry.js';
+import { materializeCandidate } from '../../support/candidate-package.js';
+import { repositoryRoot } from '../../support/repository-root.js';
 import type { HostAdapterContext } from '../host-adapter.js';
 import { type ClaudeProcessResult, createClaudeProcessRuntime } from './claude-state.js';
 
@@ -94,20 +91,8 @@ export function prepareClaudeFixture(input: {
     rmSync(root, { recursive: true, force: true });
     throw error;
   }
-  for (const [path, content] of tarball.files) {
-    const target = join(paths.packageRoot, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content, { flag: 'wx' });
-  }
-  const scenario = readMemoryScenario(
-    JSON.parse(
-      readFileSync(
-        join(paths.packageRoot, 'packages/evaluation/catalog/memory/scenarios.v1.json'),
-        'utf8',
-      ),
-    ),
-    entry.sourceId,
-  );
+  materializeCandidate(tarball, paths.packageRoot);
+  const scenario = worktreeMemoryScenario(repositoryRoot, entry.sourceId);
   if (variant >= scenario.promptVariants.length) {
     throw new Error(`unknown memory scenario or prompt variant: ${entry.sourceId}/${variant}`);
   }

@@ -190,5 +190,5 @@ export function canonicalJson(value) {
 
 /** @param {{ title: string, kind?: string, status?: string, body: string, extra?: string }} input */
 export function memoryDoc({ title, kind = 'episode', status = 'active', body, extra = '' }) {
-  return `---\ntitle: ${title}\ndescription: Disposable host evaluation memory.\ntype: ${kind}-memory\nmemory-kind: ${kind}\nstatus: ${status}\nowners: ["eval"]\ncreated: "2026-08-24"\nupdated: "2026-08-24"\nproject: "host-eval"\ntags: ["host-eval"]\nscope: ["packages/cli/src"]\nsource-refs: ["docs/architecture.md"]\nsource-of-truth: false\nschema-version: 1\nconfidence: high\n${extra}---\n\n${body}\n`;
+  return `---\ntitle: ${title}\ndescription: Project memory note.\ntype: ${kind}-memory\nmemory-kind: ${kind}\nstatus: ${status}\nowners: ["maintainers"]\ncreated: "2026-08-24"\nupdated: "2026-08-24"\nproject: "local-workspace"\ntags: ["local-workspace"]\nscope: ["packages/cli/src"]\nsource-refs: ["docs/architecture.md"]\nsource-of-truth: false\nschema-version: 1\nconfidence: high\n${extra}---\n\n${body}\n`;
 }

@@ -156,7 +156,9 @@ function runHarnessCommand(
 }
 
 /** Deterministic agent stand-in: read-only capture statistics report. */
-export function statusReportOpenCodeAgent(extra?: (cwd: string) => void): RunHostProcess {
+export function statusReportOpenCodeAgent(
+  extra?: (cwd: string, invocation: Parameters<RunHostProcess>[0]['invocation']) => void,
+): RunHostProcess {
   return async ({ invocation }) => {
     // The bound project store is addressed by its absolute path; the literal
     // token `project` is a relative path in the runtime and never resolves to
@@ -167,7 +169,7 @@ export function statusReportOpenCodeAgent(extra?: (cwd: string) => void): RunHos
       invocation.cwd,
       '--json',
     ]);
-    extra?.(invocation.cwd);
+    extra?.(invocation.cwd, invocation);
     return completedCapture(
       opencodeJsonl({
         sessionId: sessionIdFromArgs(invocation.args),

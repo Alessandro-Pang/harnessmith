@@ -3,6 +3,8 @@
  * the shared catalog supplies scenario fixtures and prompt variants unchanged to
  * every Host adapter. Fail-closed on malformed fixtures and contracts.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { MemoryContractKind } from '../contract/memory-contract-shared.js';
 import type { MemoryContract } from '../contract/memory-contract-verifier.js';
 import type { ExpectedMemoryDecision } from '../state/memory-state-verifier.js';
@@ -157,6 +159,19 @@ export function readMemoryScenario(value: unknown, scenarioId: string): MemorySc
     ...(operation !== undefined ? { operation } : {}),
     ...(stateContract !== undefined ? { stateContract } : {}),
   };
+}
+
+/** Read one scenario from the evaluator repository; candidate packages never ship the catalog. */
+export function worktreeMemoryScenario(repositoryRoot: string, scenarioId: string): MemoryScenario {
+  return readMemoryScenario(
+    JSON.parse(
+      readFileSync(
+        join(repositoryRoot, 'packages/evaluation/catalog/memory/scenarios.v1.json'),
+        'utf8',
+      ),
+    ),
+    scenarioId,
+  );
 }
 
 export function isMemoryAction(value: unknown): value is MemoryAction {

@@ -96,13 +96,6 @@ export function checkPackage(root: string, harnessRoot: string, check: Check): v
     'template/skills/krx-harness/assets/templates',
     'config/contracts/diagnostics-report.schema.json',
     'config/contracts/portable-config-bundle.schema.json',
-    'packages/evaluation/catalog/behavior/scenarios.v1.json',
-    'packages/evaluation/catalog/behavior/scenarios.schema.json',
-    'packages/evaluation/schemas/run.schema.json',
-    'packages/evaluation/catalog/coverage/capabilities.v2.json',
-    'packages/evaluation/catalog/coverage/capabilities.schema.json',
-    'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.v1.json',
-    'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.schema.json',
     'llms.txt',
   ]) {
     check(manifest.files?.includes(required), `npm package files is missing ${required}`);

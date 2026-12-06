@@ -51,7 +51,8 @@ pnpm run eval:host -- \
 
 Claude Code and OpenCode have explicitly bounded Core subsets. `--selection core` executes only the declared
 subset; the default `full` selection still emits every registry case and marks unsupported cases
-`evaluator-inconclusive` without invoking the adapter. Neither selection can satisfy the current Codex
+`evaluator-inconclusive` with termination `unsupported` and zero attempts, without invoking the adapter.
+They never enter conclusive pass-rate denominators. Neither selection can satisfy the current Codex
 release gate:
 
 ```bash
@@ -102,11 +103,24 @@ evidence. Shared scorers recompute passing outcomes from persisted assertions, s
 output, and reasoning review evidence; an Adapter's own `passed` return value is never sufficient. A stage with non-passing scenario results fails the suite; it cannot be hidden by a
 successful process exit. A missing fixture or independent oracle is `evaluator-inconclusive`; an executed
 scenario that fails its observable contract is `behavior-failed`; a transport circuit stop can produce
-`infra-blocked`. A Reasoning case whose persisted command trace shows an out-of-bounds read (the
+`infra-blocked`. A registered semantic assertion waits for the calibrated Judge whatever its response
+pre-check says, unless its branch declares a durable-state gate (a necessary condition read from
+evaluator-observed state, such as a record status or the evaluator's own indexed check) that is false:
+that assertion then fails without a Judge request. A Reasoning case whose persisted command trace shows an out-of-bounds read (the
 oracle/expected outputs, the outer evaluation source, or a parent-controlled channel) is contaminated:
 the evidence channel is polluted, so the case is an immutable `evaluator-inconclusive` — never a Host
 `behavior-failed`, never a pass, never infra — and no semantic Judge review overturns it. The independent
 scorer recomputes the contamination flag from the same trace bytes; a forged clean flag fails closed.
+Shell wrappers (`sh|bash|zsh -c`, the form in which Codex reports every command) are unwrapped before
+classification, and an evaluator path named through `cd`, a Host-reported cwd, or a native tool target
+counts as an access. Behavior and Memory Hosts may read the ambient world, but any access to the evaluator
+repository makes the case `evaluator-inconclusive` with termination `evidence-inconclusive`, overriding
+the Host verdict (only transport and evaluator failures outrank it), and the Judge is not invoked. The
+accessed paths are kept in Behavior `observations.json` (`evaluationSourceAccesses`) and in the Memory
+record notes. Host search paths drop every entry inside the evaluator repository, such as the
+`<repository>/node_modules/.bin` that pnpm prepends, and no fixture tells the Host an evaluator-repository
+path (the install-capture wrapper lives in the disposable run root). This is detection, not prevention: a
+same-user Host can still read the repository, and only what its trace records is classified.
 None of these outcomes is a release pass, and none is repaired by changing response
 matching or rerunning the same unresolved evaluation. There is no standalone memory or matrix evaluation command; subprocess files are private adapters and cannot satisfy the release gate.
 
@@ -219,9 +233,15 @@ deliberate: copying or renaming it cannot satisfy the validator or release gate.
    ```
 
    Fingerprinting opens the npm `.tgz`, validates its tar headers, safe `package/` paths, entry types and
-   resource limits, and reads package/Harness versions, distributed rules, and scenario contracts from the
-   archive itself. It also rejects a stale or spliced candidate when those packaged release contracts differ
-   from the current release worktree. Gating fails closed when `HARNESS_RELEASE_ARTIFACT` (or the equivalent
+   resource limits, and reads package/Harness versions and distributed rules from the archive itself. It
+   rejects a stale or spliced candidate when those packaged release contracts differ from the current release
+   worktree. Evaluation catalogs and schemas are never published: a candidate that ships any
+   `packages/evaluation/` entry is rejected, and scenario and Host matrix fingerprints are read from the
+   release worktree, so the Host under test cannot read its own pass and forbidden criteria. Frozen baseline
+   artifacts that predate this contract are still materialized without their evaluation entries. Each fixture
+   links only the candidate's declared production dependencies into its own `node_modules`, so evaluator
+   workspace packages such as `@kyrbis/evaluation` are never resolvable from the candidate. Gating fails
+   closed when `HARNESS_RELEASE_ARTIFACT` (or the equivalent
    `--package-artifact PATH`) is absent, invalid, or changed. The exact artifact digest remains the publication
    subject; Host behavior evidence has a separate fingerprint lifecycle described below.
 3. Prepare the authenticated Codex CLI and select the model. The suite installs the candidate into
@@ -481,8 +501,12 @@ Statistics (`reporting/eval-trial-statistics.ts`) are pure and fail closed. Only
 case the report records `passed`, `conclusive`, `passRate` (null without conclusive evidence),
 `allTrialsPassed` (true only when every configured trial passed), and `passPower`, the unbiased
 pass^k estimator `C(passed,k)/C(conclusive,k)` with k equal to the configured trial count; it is
-null when fewer than k conclusive trials exist. Per family it records the summed conclusive cells
-and a Wilson 95% score interval. Duplicate (trial, case) observations, out-of-range trial indexes,
+null when fewer than k conclusive trials exist. Per family it records the summed conclusive cells,
+a Wilson 95% score interval over those cells (`wilson95`, which treats repeated trials as
+independent), the number of cases with conclusive evidence (`clusters`), and `clusterWilson95`,
+the same interval at a design-effect-adjusted sample size from the cluster-robust variance across
+cases, clamped between the per-trial interval and one observation per case. Read family-level
+uncertainty from `clusterWilson95`. Duplicate (trial, case) observations, out-of-range trial indexes,
 and unknown outcomes are rejected instead of silently skewing denominators.
 
 Failure semantics stay fail closed: the report result is `passed` only when every trial suite

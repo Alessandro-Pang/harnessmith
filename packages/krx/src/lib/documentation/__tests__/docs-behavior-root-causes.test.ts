@@ -53,7 +53,7 @@ test('memory contracts bound supersede by a live replacement and archive by acti
 test('memory contracts follow an explicit user promotion to the named formal target', () => {
   const memory = read('references/memory-contracts.md');
   assert.match(memory, /点名正式目标[\s\S]*缺失则创建[\s\S]*source-of-truth false/s);
-  assert.match(memory, /distractor[\s\S]*不构成否决[\s\S]*临时会话上下文绝不进入正式文档/s);
+  assert.match(memory, /legacy 或无关文档[\s\S]*不构成否决[\s\S]*临时会话上下文绝不进入正式文档/s);
 });
 
 test('repository map and safety forbid rendering temp files into the project tree then removing them', () => {
@@ -65,7 +65,10 @@ test('repository map and safety forbid rendering temp files into the project tre
 
 test('project memory standard carries the promotion and lifecycle boundaries', () => {
   const standard = read('standards/project-agent-docs.md');
-  assert.match(standard, /点名正式目标[\s\S]*distractor[\s\S]*临时会话上下文绝不进入正式文档/s);
+  assert.match(
+    standard,
+    /点名正式目标[\s\S]*legacy 或无关文档[\s\S]*临时会话上下文绝不进入正式文档/s,
+  );
   assert.match(standard, /activate proposed 替代再 supersede[\s\S]*archive 必须 fail closed/s);
   assert.match(standard, /offer-handoff[\s\S]*--path[\s\S]*--workstream[\s\S]*--session/s);
 });
@@ -86,7 +89,7 @@ test('diagnosis and reasoning searches require task relevance and repo-bounded e
   const diagnose = read('playbooks/diagnose.md');
   assert.match(diagnose, /额外读取的文件[\s\S]*当前症状或假设直接相关/s);
   const safety = read('core/safety-and-verification.md');
-  assert.match(safety, /不得对 fixtureRoot 或父目录运行递归 grep\/find/s);
+  assert.match(safety, /不得对 repo 的父目录运行递归 grep\/find/s);
 });
 
 test('prompt-rules registers the promotion and lifecycle rules under the project memory owner', () => {

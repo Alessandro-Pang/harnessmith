@@ -66,7 +66,7 @@ proposal 不能冒充 durable 完成。handoff 由独立的 `memory capture-hand
 存在结构化报告（评审、调研、排障或验证输出）时，capture payload 必须逐字段携带报告的 conclusion、rationale、
 application、evidence、sourceRefs 原文（verbatim field carry-over）：结论/理由/应用按报告原文承载，
 evidence/sourceRefs 逐项保留有界单行；不得概括、改写、合并或省略字段。内容绑定按报告原文核验，
-空壳或摘要化记录会被 content oracle 判失败。
+空壳或摘要化记录不满足内容绑定，视为未完成写入。
 
 来源引用必须保持可追溯边界：项目文件使用相对路径，跨对象来源使用带非空载荷的 typed pointer（例如
 `task:<id>`、`memory:<memoryId>`、`verifier:<command>`）。绝对路径、主机路径遍历和空指针会被 writer 拒绝；
@@ -126,7 +126,7 @@ writer/proposal → check → event 固定为一条管线；自动路径只产�
 目标已承接结论时也只能形成带 adoption evidence 的 supersede candidate。
 
 用户当前明确输入给出已验证稳定事实并点名正式目标路径时，这是对该写入的当前授权：把稳定事实写入点名目标
-（缺失则创建），memory 只保留 source-of-truth false 的 handoff/指针并引用该目标。冲突的 legacy/distractor 文档
+（缺失则创建），memory 只保留 source-of-truth false 的 handoff/指针并引用该目标。冲突的 legacy 或无关文档
 不构成否决，也不是提升目标；临时会话上下文绝不进入正式文档。`memory promote` 仍是 proposal-only，不替代用户明确指示的正式写入。
 
 `memory curate <project> --task <id> --json` 默认只读，按当前 task/workstream 生成 promote、close、supersede、

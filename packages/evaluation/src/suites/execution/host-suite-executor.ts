@@ -10,6 +10,7 @@ import {
   attemptDirectory,
   bindCaseEvidence,
   collectSuiteArtifacts,
+  type SuiteAttemptResult,
 } from '../evidence/eval-suite-evidence.js';
 import {
   type EvaluationCase,
@@ -51,7 +52,7 @@ type AttemptContext = {
 async function executeHostAttempt(
   scope: AttemptContext,
   attempt: Parameters<HostAdapter['execute']>[1],
-): Promise<HostEvalAttemptResult> {
+): Promise<SuiteAttemptResult> {
   const entry = scope.byId.get(attempt.scenarioId);
   if (!entry) throw new Error(`Unknown evaluation case ${attempt.scenarioId}`);
   if (!scope.supported(entry)) {
@@ -73,7 +74,7 @@ async function executeHostAttempt(
       )}\n`,
       { flag: 'wx' },
     );
-    return { outcome: 'evaluator-inconclusive', termination: 'semantic-review-required' };
+    return { outcome: 'evaluator-inconclusive', termination: 'unsupported' };
   }
   const raw = await scope.adapter.execute(entry, attempt, scope.context);
   // Keep only the attempt classification: an adapter can never smuggle evidence

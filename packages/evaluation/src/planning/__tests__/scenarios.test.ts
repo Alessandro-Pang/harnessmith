@@ -4,8 +4,24 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { test } from 'vitest';
+import { readScenarioCatalog } from '../eval-scenarios.js';
 
 const root = fileURLToPath(new URL('../../../../..', import.meta.url));
+
+test('the scenario reader rejects a catalog that violates its schema', () => {
+  const catalog = JSON.parse(
+    readFileSync(join(root, 'packages/evaluation/catalog/behavior', 'scenarios.v1.json'), 'utf8'),
+  );
+  catalog.schemaVersion = 1;
+  assert.throws(
+    () =>
+      readScenarioCatalog(
+        Buffer.from(JSON.stringify(catalog)),
+        readFileSync(join(root, 'packages/evaluation/catalog/behavior', 'scenarios.schema.json')),
+      ),
+    /Evaluation scenarios violate schema: .*schemaVersion/,
+  );
+});
 
 test('behavior evaluation catalog has unique, observable scenarios', () => {
   const catalog = JSON.parse(

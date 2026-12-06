@@ -8,7 +8,7 @@ Kyrbis 是向 48 个默认 Host（公开名与固定版本 skills 注册表 ID �
 - `packages/cli/src/` 只负责宿主 Adapter、安装事务、备份、恢复与发布边界；通用 Harness 能力放在
   `packages/krx/src/`。
 - `packages/evaluation/` 是私有、Dev-only 的评测包，统一承载 Catalog、HostAdapter、Runner、Scorer、Evidence 与 Eval Gate；它可消费
-  CLI/KRX 的显式 internal entrypoints，CLI、KRX、Shared 不得反向依赖它，评测源码与测试不得进入生产 Runtime。
+  CLI/KRX 的显式 internal entrypoints，CLI、KRX、Shared 不得反向依赖它，评测源码、测试、catalog 与 schema 不得进入生产 Runtime 或 npm 包。
 - `packages/shared/src/` 只放 CLI 与 Harness 共用的宿主中立叶级原语，不得反向依赖任一调用包；它保持私有，
   构建时必须内联进根 `dist/`，不能成为发布包的运行时 workspace 依赖。按职责分目录，调用方直接引用具体
   子路径，不在 CLI/Harness 保留 re-export 或共享实现的单测。

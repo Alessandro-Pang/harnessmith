@@ -63,9 +63,10 @@ export function createScenarioExecutor(
       }
       if (
         summary.outcome === 'evaluator-inconclusive' &&
-        summary.termination === 'semantic-review-required'
+        (summary.termination === 'semantic-review-required' ||
+          summary.termination === 'evidence-inconclusive')
       ) {
-        return { outcome: 'evaluator-inconclusive', termination: 'semantic-review-required' };
+        return { outcome: 'evaluator-inconclusive', termination: summary.termination };
       }
       return { outcome: 'evaluator-failed', termination: 'evaluator-failure' };
     } catch {

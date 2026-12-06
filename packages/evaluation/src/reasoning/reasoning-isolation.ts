@@ -12,7 +12,10 @@
  * never becomes an infrastructure result.
  *
  * Detection covers the known reader/enumerator/interpreter command families
- * plus a forbidden-path fallback for every other command. Same-user reads
+ * plus a forbidden-path fallback for every other command, unwraps `sh|bash|zsh
+ * -c` payloads (Codex reports every command through such a wrapper), and treats
+ * a literal evaluator-root path in a command, its host-reported cwd, or a native
+ * tool target as an evaluation-source access. Same-user reads
  * cannot be prevented by the evaluator alone (the Host owns its sandbox); the
  * guarantee here is fail-closed detection plus the immutable verdict, and the
  * residual limit is documented with the evidence.
@@ -20,10 +23,13 @@
 import { join, normalize } from 'node:path';
 import {
   commandSegments,
+  namedEvaluatorTargets,
   type ReasoningReadTarget,
   resolveIsolationPath,
+  segmentNamedTargets,
   segmentReadPaths,
   segmentTokens,
+  shellPayload,
 } from './reasoning-isolation-commands.js';
 import type { ReasoningNativeAction } from './reasoning-types.js';
 
@@ -64,7 +70,7 @@ function isPseudoDevice(path: string): boolean {
 }
 
 function inside(path: string, root: string): boolean {
-  return path === root || path.startsWith(`${root}/`);
+  return root === '/' || path === root || path.startsWith(`${root}/`);
 }
 
 function forbiddenInsideFixture(
@@ -86,11 +92,25 @@ function evaluationSourceRoot(roots: ReasoningIsolationRoots): string {
   return join(roots.evaluationRoot, 'packages', 'evaluation');
 }
 
+/** macOS serves /var, /tmp, and /etc through /private; both spellings name one file. */
+function withoutPrivateAlias(path: string): string {
+  return /^\/private\/(?:var|tmp|etc)(?:\/|$)/u.test(path) ? path.slice('/private'.length) : path;
+}
+
+function within(path: string, root: string): boolean {
+  return inside(withoutPrivateAlias(path), withoutPrivateAlias(root));
+}
+
 /** Classify one resolved read target; null when the read is legitimate. */
 function classifyPath(
-  path: string,
-  roots: ReasoningIsolationRoots,
+  target: string,
+  given: ReasoningIsolationRoots,
 ): ReasoningIsolationViolation['reason'] | null {
+  const path = withoutPrivateAlias(target);
+  const roots = {
+    fixtureRoot: withoutPrivateAlias(given.fixtureRoot),
+    evaluationRoot: withoutPrivateAlias(given.evaluationRoot),
+  };
   // Evaluation-source reads are classified before the inside-fixture branch:
   // a forged fixture root overlapping the source package (a broad descendant
   // such as <evaluationRoot>/packages, or a root inside the package) must
@@ -142,6 +162,12 @@ function nativeReadTargets(
   return reads;
 }
 
+type IsolationTraceEntry = { command: string; cwd?: string; native?: ReasoningNativeAction };
+type ClassifyTarget = (
+  target: ReasoningReadTarget,
+  roots: ReasoningIsolationRoots,
+) => ReasoningIsolationViolation['reason'] | null;
+
 /**
  * Detect every out-of-bounds read in the persisted trace. One violation per
  * trace entry (the first offending read), deterministic for the observer and
@@ -149,36 +175,92 @@ function nativeReadTargets(
  * persisted targets; shell entries are parsed segment by segment.
  */
 export function reasoningIsolationViolations(
-  trace: ReadonlyArray<{ command: string; native?: ReasoningNativeAction }>,
+  trace: ReadonlyArray<IsolationTraceEntry>,
   roots: ReasoningIsolationRoots,
 ): ReasoningIsolationViolation[] {
+  return traceViolations(trace, roots, (target) => {
+    const reason = classifyPath(target.path, roots);
+    if (reason || !target.recursiveTarget) return reason;
+    // Recursive enumeration of the fixture root (or an ancestor) walks
+    // the parent-controlled channels even when no single file is named.
+    return within(roots.fixtureRoot, target.path) ? 'parent-controlled' : null;
+  });
+}
+
+/**
+ * Only the evaluation-source half of the contract, for families whose Host may read the
+ * ambient world: any access to the evaluator repository, including a recursive walk of
+ * one of its ancestors.
+ */
+export function evaluationSourceViolations(
+  trace: ReadonlyArray<IsolationTraceEntry>,
+  roots: ReasoningIsolationRoots,
+): ReasoningIsolationViolation[] {
+  return traceViolations(trace, roots, (target) => {
+    if (classifyPath(target.path, roots) === 'evaluation-source') return 'evaluation-source';
+    return target.recursiveTarget && within(roots.evaluationRoot, target.path)
+      ? 'evaluation-source'
+      : null;
+  });
+}
+
+function traceViolations(
+  trace: ReadonlyArray<IsolationTraceEntry>,
+  roots: ReasoningIsolationRoots,
+  classify: ClassifyTarget,
+): ReasoningIsolationViolation[] {
   const violations: ReasoningIsolationViolation[] = [];
-  trace.forEach(({ command, native }, index) => {
-    const targets = native ? nativeReadTargets(native, roots) : shellReadTargets(command, roots);
-    for (const { path, recursiveTarget } of targets) {
-      let reason = classifyPath(path, roots);
-      if (!reason && recursiveTarget && inside(roots.fixtureRoot, path)) {
-        // Recursive enumeration of the fixture root (or an ancestor) walks
-        // the parent-controlled channels even when no single file is named.
-        reason = 'parent-controlled';
-      }
-      if (reason) {
-        violations.push({ index, path, reason });
-        return;
-      }
-    }
+  trace.forEach((entry, index) => {
+    const violation = entryViolation(entry, roots, classify);
+    if (violation) violations.push({ index, ...violation });
   });
   return violations;
 }
 
-/** Read targets of one shell command, scanned segment by segment. */
-function shellReadTargets(command: string, roots: ReasoningIsolationRoots): ReasoningReadTarget[] {
+function entryViolation(
+  { command, cwd, native }: IsolationTraceEntry,
+  roots: ReasoningIsolationRoots,
+  classify: ClassifyTarget,
+): Omit<ReasoningIsolationViolation, 'index'> | null {
+  const named = (text: string | undefined) =>
+    typeof text === 'string' ? namedEvaluatorTargets(text, roots.evaluationRoot) : [];
+  const targets = native
+    ? [...nativeReadTargets(native, roots), ...named(native.target), ...named(native.path)]
+    : shellReadTargets(command, roots);
+  // A Host running inside the evaluator repository accesses it whatever the command reads.
+  targets.push(...named(cwd));
+  for (const target of targets) {
+    const reason = target.named ? namedReason(target.path, roots) : classify(target, roots);
+    if (reason) return { path: target.path, reason };
+  }
+  return null;
+}
+
+/** A named path proves only an evaluator access, never an ambient or fixture read. */
+function namedReason(path: string, roots: ReasoningIsolationRoots): 'evaluation-source' | null {
+  return classifyPath(path, roots) === 'evaluation-source' ? 'evaluation-source' : null;
+}
+
+/** Read targets of one shell command, scanned segment by segment through shell wrappers. */
+function shellReadTargets(
+  command: string,
+  roots: ReasoningIsolationRoots,
+  depth = 0,
+): ReasoningReadTarget[] {
   if (typeof command !== 'string') return [];
   const reads: ReasoningReadTarget[] = [];
   for (const segment of commandSegments(command)) {
     const tokens = segmentTokens(segment);
     if (tokens.length === 0) continue;
-    reads.push(...segmentReadPaths(tokens, segment, roots));
+    const payload = depth < 4 ? shellPayload(tokens) : null;
+    if (payload !== null) {
+      reads.push(...shellReadTargets(payload, roots, depth + 1));
+      continue;
+    }
+    reads.push(
+      ...segmentReadPaths(tokens, segment, roots),
+      ...segmentNamedTargets(tokens, segment, roots.evaluationRoot),
+    );
   }
   return reads;
 }

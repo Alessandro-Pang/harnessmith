@@ -125,8 +125,8 @@ The repository uses a pnpm workspace to manage apps and internal packages: `apps
 `packages/cli` owns Host Adapters and the installation lifecycle; `packages/krx` owns the host-neutral Harness Runtime;
 `packages/shared` contains only host-neutral leaf primitives shared by CLI and Runtime; and `packages/evaluation` is a
 private, Dev-only workspace for catalogs, HostAdapters, runners, scorers, evidence, and Eval Gates. The npm release is
-still owned by the root `kyrbis` package. Shared is inlined at build time, while evaluation source, tests, and
-calibration answers must stay out of the production Runtime and npm source/test allowlists.
+still owned by the root `kyrbis` package. Shared is inlined at build time, while evaluation source, tests, catalogs,
+schemas, and calibration answers must stay out of the production Runtime and the npm package.
 
 Workspace boundaries express ownership and dependency direction first; they do not automatically change the npm release
 topology. Runtime must not depend on the outer CLI or a specific Host Adapter, and Shared must not depend on either

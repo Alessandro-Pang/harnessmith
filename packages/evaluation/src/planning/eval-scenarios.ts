@@ -21,7 +21,7 @@ function parseJson<T>(content: Buffer, name: string): T {
     return JSON.parse(content.toString('utf8')) as T;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new Error(`Invalid JSON in candidate npm package ${name}: ${message}`);
+    throw new Error(`Invalid JSON in ${name}: ${message}`);
   }
 }
 
@@ -36,14 +36,12 @@ export function readScenarioCatalog(content: Buffer, schemaContent: Buffer): Sce
     'packages/evaluation/catalog/behavior/scenarios.v1.json',
   );
   if (!validate(catalog)) {
-    throw new Error(
-      `Candidate evaluation scenarios violate schema: ${JSON.stringify(validate.errors)}`,
-    );
+    throw new Error(`Evaluation scenarios violate schema: ${JSON.stringify(validate.errors)}`);
   }
   const typedCatalog = catalog as ScenarioCatalog;
   const ids = typedCatalog.scenarios.map(({ id }) => id);
   if (new Set(ids).size !== ids.length) {
-    throw new Error('Candidate evaluation scenario ids must be unique');
+    throw new Error('Evaluation scenario ids must be unique');
   }
   return typedCatalog;
 }

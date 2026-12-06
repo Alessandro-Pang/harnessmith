@@ -22,6 +22,7 @@ function compactObservations(artifact, state) {
     treeErrors: artifact.treeErrors,
     boundaryViolations: artifact.boundaryViolations,
     boundaryAuditUncertainties: artifact.boundaryAuditUncertainties,
+    evaluationSourceAccesses: artifact.evaluationSourceAccesses ?? [],
     installCapture: artifact.installCapture,
     idempotency: artifact.idempotency ?? null,
     memoryPayloadInvocations: artifact.memoryPayloadInvocations ?? [],

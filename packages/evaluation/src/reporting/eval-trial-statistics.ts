@@ -28,20 +28,59 @@ export function isConclusiveTrialOutcome(outcome: TrialOutcome): boolean {
   return outcome === 'passed' || outcome === 'behavior-failed';
 }
 
+/** Wilson score 95% interval for a rate observed over a possibly fractional effective sample. */
+function wilsonInterval(rate: number, sample: number): WilsonInterval {
+  const z = WILSON_Z_95;
+  const denominator = 1 + (z * z) / sample;
+  const center = (rate + (z * z) / (2 * sample)) / denominator;
+  const spread =
+    (z * Math.sqrt((rate * (1 - rate)) / sample + (z * z) / (4 * sample * sample))) / denominator;
+  return { lower: Math.max(0, center - spread), upper: Math.min(1, center + spread) };
+}
+
 /** Wilson score 95% interval over conclusive trials; null without conclusive evidence. */
 export function wilson95Interval(passed: number, conclusive: number): WilsonInterval | null {
   requireCount('Wilson passed count', passed);
   requireCount('Wilson conclusive count', conclusive);
   if (passed > conclusive) throw new Error('Wilson passed count must be between 0 and conclusive');
   if (conclusive === 0) return null;
-  const z = WILSON_Z_95;
-  const rate = passed / conclusive;
-  const denominator = 1 + (z * z) / conclusive;
-  const center = (rate + (z * z) / (2 * conclusive)) / denominator;
-  const spread =
-    (z * Math.sqrt((rate * (1 - rate)) / conclusive + (z * z) / (4 * conclusive * conclusive))) /
-    denominator;
-  return { lower: Math.max(0, center - spread), upper: Math.min(1, center + spread) };
+  return wilsonInterval(passed / conclusive, conclusive);
+}
+
+/**
+ * Wilson 95% interval for a family whose trials cluster by case. Repeated trials of one case are
+ * correlated, so a cluster-robust variance (with the C/(C-1) small-sample factor) sets the design
+ * effect, clamped to [1, conclusive/cases]: never narrower than the per-trial interval and never
+ * wider than one observation per case. Without an estimable variance (one case, or a pass rate
+ * of 0 or 1) the conservative one-observation-per-case bound applies.
+ */
+export function clusterWilson95Interval(
+  cases: ReadonlyArray<{ passed: number; conclusive: number }>,
+): WilsonInterval | null {
+  for (const cell of cases) {
+    requireCount('Cluster passed count', cell.passed);
+    requireCount('Cluster conclusive count', cell.conclusive);
+    if (cell.passed > cell.conclusive) {
+      throw new Error('Cluster passed count must be between 0 and conclusive');
+    }
+  }
+  const clusters = cases.filter((cell) => cell.conclusive > 0);
+  const conclusive = clusters.reduce((total, cell) => total + cell.conclusive, 0);
+  if (conclusive === 0) return null;
+  const rate = clusters.reduce((total, cell) => total + cell.passed, 0) / conclusive;
+  const maximumDesignEffect = conclusive / clusters.length;
+  const trialVariance = (rate * (1 - rate)) / conclusive;
+  let designEffect = maximumDesignEffect;
+  if (clusters.length > 1 && trialVariance > 0) {
+    const residuals = clusters.reduce(
+      (total, cell) => total + (cell.passed - cell.conclusive * rate) ** 2,
+      0,
+    );
+    const clusterVariance =
+      ((clusters.length / (clusters.length - 1)) * residuals) / (conclusive * conclusive);
+    designEffect = Math.min(maximumDesignEffect, Math.max(1, clusterVariance / trialVariance));
+  }
+  return wilsonInterval(rate, conclusive / designEffect);
 }
 
 /**
@@ -84,7 +123,11 @@ type TrialFamilyStatistics = {
   passed: number;
   conclusive: number;
   passRate: number | null;
+  /** Treats every conclusive (trial, case) cell as independent; optimistic for repeated trials. */
   wilson95: WilsonInterval | null;
+  /** Cases with at least one conclusive trial. */
+  clusters: number;
+  clusterWilson95: WilsonInterval | null;
 };
 
 export type TrialStatistics = {
@@ -173,12 +216,17 @@ export function aggregateTrialStatistics(input: {
     }));
   const families = [...familyCells.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
-    .map(([family, cell]) => ({
-      family,
-      passed: cell.passed,
-      conclusive: cell.conclusive,
-      passRate: rate(cell),
-      wilson95: wilson95Interval(cell.passed, cell.conclusive),
-    }));
+    .map(([family, cell]) => {
+      const familyCases = [...caseCells.values()].filter((entry) => entry.family === family);
+      return {
+        family,
+        passed: cell.passed,
+        conclusive: cell.conclusive,
+        passRate: rate(cell),
+        wilson95: wilson95Interval(cell.passed, cell.conclusive),
+        clusters: familyCases.filter((entry) => entry.conclusive > 0).length,
+        clusterWilson95: clusterWilson95Interval(familyCases),
+      };
+    });
   return { trials, cases, families };
 }

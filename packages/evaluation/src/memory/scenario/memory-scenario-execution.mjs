@@ -26,6 +26,7 @@ import {
   evaluateRepositoryForbiddenContract,
   snapshotRegularFileTree,
 } from '../state/memory-snapshot.mjs';
+import { memoryEvaluationSourceAccesses } from './memory-evaluation-source.mjs';
 
 /**
  * Resolve the in-process limit overrides against the shared `HARNESS_EVAL_*`
@@ -281,6 +282,7 @@ export async function executeMemoryScenario(setup, fixture, host, limits = {}) {
   return {
     startedAt,
     outputs,
+    evaluationSourceAccesses: memoryEvaluationSourceAccesses(host, outputs, repo),
     initial,
     final,
     semanticInitial,

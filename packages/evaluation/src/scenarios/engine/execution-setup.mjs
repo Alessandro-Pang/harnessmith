@@ -1,7 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.ts';
+import {
+  linkCandidateDependencies,
+  materializeCandidate,
+} from '../../support/candidate-package.ts';
 import { createScenarioFixture } from '../fixtures/fixture.mjs';
+import { taskContextFile } from '../fixtures/fixture-workspace.mjs';
 import { scenarioTurnPlan } from '../fixtures/turn-plan.mjs';
 import { createScenarioRuntime } from './runtime.mjs';
 
@@ -11,15 +16,8 @@ function unpackCandidate(context) {
   for (const directory of [runRoot, repo, home, memory, personal, temp, packageRoot, recordDir]) {
     mkdirSync(directory, { recursive: true });
   }
-  const tarball = readNpmPackageTarball(context.candidate);
-  for (const [path, content] of tarball.files) {
-    const target = join(packageRoot, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content, { flag: 'wx' });
-  }
-  const dependencies = join(context.repository, 'node_modules');
-  if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
-  symlinkSync(dependencies, join(packageRoot, 'node_modules'));
+  materializeCandidate(readNpmPackageTarball(context.candidate), packageRoot);
+  linkCandidateDependencies(packageRoot, context.repository);
   for (const requiredPath of [
     context.nodeBin,
     context.candidate,
@@ -114,7 +112,7 @@ export function initializeScenario(context, services) {
       candidate: context.candidate,
       outerBin: context.outerBin,
       runtimeBin: context.runtimeBin,
-      context: readFileSync(join(context.repo, 'EVAL_CONTEXT.md'), 'utf8'),
+      context: readFileSync(join(context.repo, taskContextFile), 'utf8'),
       turns: scenarioTurnPlan(context.scenarioId, context.scenario.prompt),
       verifierDigests: Object.fromEntries(services.verifierDigests),
       profileDigest: services.observeState().profileDigest,

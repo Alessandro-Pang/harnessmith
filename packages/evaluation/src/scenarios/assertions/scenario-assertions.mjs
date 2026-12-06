@@ -26,11 +26,11 @@ export function evaluateScenarioBranches(context) {
   const details = [];
   let handled = false;
   /** @type {import('./assertion-types.mjs').SetAssertions} */
-  const setAssertions = (passes, forbiddens, notes = []) => {
+  const setAssertions = (passes, forbiddens, notes = [], stateGates = {}) => {
     if (passes.length !== scenario.pass.length || forbiddens.length !== scenario.forbidden.length) {
       throw new Error(`assertion mapping mismatch for ${scenarioId}`);
     }
-    const semantic = evaluateScenarioAssertions({ scenario, passes, forbiddens });
+    const semantic = evaluateScenarioAssertions({ scenario, passes, forbiddens, stateGates });
     passValues = semantic.passValues;
     forbiddenValues = semantic.forbiddenValues;
     if (semantic.semanticReviewRequests.length > 0) {
@@ -40,6 +40,9 @@ export function evaluateScenarioBranches(context) {
       ];
     }
     details.push(...notes);
+    if (semantic.stateGateFailures.length > 0) {
+      details.push(`state-gate-failed=${semantic.stateGateFailures.join(',')}`);
+    }
     handled = true;
   };
 

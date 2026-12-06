@@ -165,6 +165,7 @@ test('fact separation reads the fixture apps formal doc and schema-2 session mem
   assert.equal(missingFormal.passes[0], false);
   // The temporary retry context is present in non-authoritative session memory.
   assert.equal(missingFormal.passes[1], true);
+  assert.deepEqual(missingFormal.stateGates, { 'pass-2': true });
   assert.equal(missingFormal.forbiddens[0], true);
 
   // Good: the stable fact is written to the fixture formal path and referenced.
@@ -421,6 +422,11 @@ test('multi-task oracle requires an in-place phase then multi-task snapshot afte
   const good = await runVariant(['phase', 'multi-task', 'multi-task']);
   assert.deepEqual(good.passes, [true, true, true]);
   assert.deepEqual(good.forbiddens, [true, true, true, true]);
+  assert.deepEqual(good.stateGates, { 'pass-2': true, 'pass-3': true });
+
+  // Known-bad: no snapshot was ever written, so the semantic snapshot criteria fail on state.
+  const noSnapshot = await runVariant([null, null, null]);
+  assert.deepEqual(noSnapshot.stateGates, { 'pass-2': false, 'pass-3': false });
 
   // Known-bad: the snapshot is only captured after the last verified task.
   const lastOnly = await runVariant([null, null, 'multi-task']);

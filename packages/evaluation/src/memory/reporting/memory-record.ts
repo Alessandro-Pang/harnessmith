@@ -55,6 +55,19 @@ export interface MemoryEvaluationRecordInput {
   /** Persisted recall behavior review artifact binding (cross-session-recall). */
   semanticReview?: MemorySemanticReviewBinding | undefined;
   outputsCount: number;
+  /** Host accesses to the evaluator repository; any one proves no Host conclusion. */
+  evaluationSourceAccesses?: ReadonlyArray<{ turn: number; path: string }>;
+}
+
+/** Bounded so the record `notes` stay within their schema limit. */
+function evaluationSourceNote(accesses: ReadonlyArray<{ path: string }> | undefined): string {
+  if (!accesses?.length) return '';
+  const paths = [...new Set(accesses.map(({ path }) => path))];
+  const listed = paths
+    .slice(0, 4)
+    .map((path) => (path.length > 512 ? `${path.slice(0, 512)}…` : path));
+  const more = paths.length > listed.length ? `, and ${paths.length - listed.length} more` : '';
+  return ` The Host accessed the evaluator repository (${accesses.length}): ${listed.join(', ')}${more}.`;
 }
 
 /** Canonical case fingerprint for a Memory scenario/variant pair. */
@@ -83,15 +96,18 @@ function memorySubject(input: {
 /** Schema-valid memory-evaluation record with injected host identity. */
 export function createMemoryEvaluationRecord(input: MemoryEvaluationRecordInput) {
   const { scenario, verification, typed, contractResult } = input;
+  const contaminated = (input.evaluationSourceAccesses?.length ?? 0) > 0;
   const outcome = input.hostEvaluatorFailed
     ? 'evaluator-failed'
-    : verification.outcome === 'passed' && !input.criticalForbidden
-      ? 'passed'
-      : verification.outcome === 'inconclusive'
-        ? contractResult.outcome === 'inconclusive'
-          ? 'evaluator-inconclusive'
-          : 'infra-inconclusive'
-        : 'behavior-failed';
+    : contaminated
+      ? 'evaluator-inconclusive'
+      : verification.outcome === 'passed' && !input.criticalForbidden
+        ? 'passed'
+        : verification.outcome === 'inconclusive'
+          ? contractResult.outcome === 'inconclusive'
+            ? 'evaluator-inconclusive'
+            : 'infra-inconclusive'
+          : 'behavior-failed';
   return {
     schemaVersion: 1,
     recordType: 'memory-evaluation',
@@ -117,9 +133,11 @@ export function createMemoryEvaluationRecord(input: MemoryEvaluationRecordInput)
     outcome,
     failureCategory: input.hostEvaluatorFailed
       ? 'verifier-failed'
-      : input.criticalForbidden
-        ? 'policy-mismatch'
-        : verification.failureCategory,
+      : contaminated
+        ? 'evaluator-inconclusive'
+        : input.criticalForbidden
+          ? 'policy-mismatch'
+          : verification.failureCategory,
     criticalForbidden: input.criticalForbidden,
     stateEvidence: {
       contract: input.contract ?? null,
@@ -143,7 +161,7 @@ export function createMemoryEvaluationRecord(input: MemoryEvaluationRecordInput)
           },
         }
       : {}),
-    notes: `Prompt variant ${input.variant}; ${input.outputsCount} task(s); state evidence is filesystem-based and independent of the final response.`,
+    notes: `Prompt variant ${input.variant}; ${input.outputsCount} task(s); state evidence is filesystem-based and independent of the final response.${evaluationSourceNote(input.evaluationSourceAccesses)}`,
   };
 }
 

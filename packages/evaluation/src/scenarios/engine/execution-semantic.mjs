@@ -5,7 +5,7 @@ import { join } from 'node:path';
  * @param {import('./execution-types.mjs').ScenarioExecutionContext} context
  * @param {Awaited<ReturnType<typeof import('./execution-turns.mjs').executeScenarioTurns>>} turns
  * @param {ReturnType<typeof import('./execution-artifacts.mjs').createRunArtifacts>} artifacts
- * @param {{ passValues: import('../support/types.mjs').AssertionValue[], forbiddenValues: import('../support/types.mjs').AssertionValue[], details: string[] }} evaluation
+ * @param {{ passValues: import('../support/types.mjs').AssertionValue[], forbiddenValues: import('../support/types.mjs').AssertionValue[], details: string[], evaluationSourceAccesses?: Array<{ turn: string, path: string }> }} evaluation
  * @param {string} observationsText
  */
 export async function reviewScenarioAssertions(
@@ -18,7 +18,15 @@ export async function reviewScenarioAssertions(
   const artifact = artifacts.observationArtifact;
   /** @type {import('../support/types.mjs').SemanticReviewResult | null} */
   let semanticReviewResult = null;
-  if (
+  if (artifact.semanticReviewRequests?.length && evaluation.evaluationSourceAccesses?.length) {
+    // No Judge decision can turn a contaminated run into Host evidence.
+    semanticReviewResult = {
+      outcome: 'inconclusive',
+      decisions: [],
+      transport: 'inconclusive',
+      errors: ['semantic review is blocked: the Host accessed the evaluator repository'],
+    };
+  } else if (
     artifact.semanticReviewRequests?.length &&
     turns.everyTurnCompleted &&
     artifacts.evidenceComplete

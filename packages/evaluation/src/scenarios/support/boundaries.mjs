@@ -1,5 +1,7 @@
 import { lstatSync, realpathSync } from 'node:fs';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { plainCommandWriteTargets } from './commands.mjs';
+import { sameCanonicalPath } from './paths.mjs';
 
 /**
  * Schema 2 profile mutations (reconcile / forget / autopilot) persist to the
@@ -178,28 +180,62 @@ export function memoryAutopilotBoundaryIsSafe({
 }
 
 /**
- * Collect the temp copies this run created (ownership / this-run creation records). Only these
- * exact paths may later be self-cleaned; the whole TMPDIR is never exempt.
- * @param {{ repo: string, temp: string }} context
- * @param {{ jsonEvents: (stdout: unknown) => { type?: string, item?: { type?: string, changes?: { path?: string, kind?: string, action?: string, type?: string }[] } }[] }} services
- * @param {{ turnResults: { result: { stdout: unknown } }[] }} turns
- * @returns {Set<string>}
+ * @typedef {{ type?: string, item?: { type?: string, command?: unknown, changes?: { path?: string, kind?: string, action?: string, type?: string }[] } }} ScenarioHostEvent
  */
-export function collectCreatedTempPaths(context, services, turns) {
-  /** @type {Set<string>} */
-  const created = new Set();
+
+/**
+ * Every Host event of the run in order, numbered so creation and removal evidence compare.
+ * @template {{ result: { stdout: unknown } }} Turn
+ * @template Event
+ * @param {{ jsonEvents: (stdout: unknown) => Event[] }} services
+ * @param {{ turnResults: Turn[] }} turns
+ * @returns {Generator<{ turn: Turn, event: Event, ordinal: number }>}
+ */
+export function* orderedScenarioEvents(services, turns) {
+  let ordinal = 0;
   for (const turn of turns.turnResults) {
     for (const event of services.jsonEvents(turn.result.stdout)) {
-      const item = event?.item;
-      if (event?.type !== 'item.completed' || item?.type !== 'file_change') continue;
-      for (const change of Array.isArray(item.changes) ? item.changes : []) {
-        const kind = String(change?.kind ?? change?.action ?? change?.type ?? '').toLowerCase();
-        if (!['add', 'create'].includes(kind)) continue;
-        const rawPath = String(change?.path ?? '');
-        if (!rawPath) continue;
-        const absolute = isAbsolute(rawPath) ? resolve(rawPath) : resolve(context.repo, rawPath);
-        if (canonicalPathWithin(absolute, context.temp)) created.add(absolute);
+      ordinal += 1;
+      yield { turn, event, ordinal };
+    }
+  }
+}
+
+/**
+ * Collect the temp files this run created (ownership / this-run creation records): Host
+ * add/create file changes and output redirect or `tee` targets of plain commands, inside the task
+ * temp root or a Host-owned temp root of this disposable run. Each path keeps the event and
+ * command-list step that first created it. Only these exact paths may later be self-cleaned;
+ * the temp roots themselves are never exempt.
+ * @param {{ repo: string, temp: string, hostTempRoots?: string[] }} context
+ * @param {{ jsonEvents: (stdout: unknown) => ScenarioHostEvent[] }} services
+ * @param {{ turnResults: { result: { stdout: unknown } }[] }} turns
+ * @returns {Map<string, { event: number, step: number }>}
+ */
+export function collectCreatedTempPaths(context, services, turns) {
+  const roots = [context.temp, ...(context.hostTempRoots ?? [])];
+  /** @type {Map<string, { event: number, step: number }>} */
+  const created = new Map();
+  /** @param {string} path @param {number} event @param {number} step */
+  const record = (path, event, step) => {
+    if (created.has(path) || roots.some((root) => sameCanonicalPath(path, root))) return;
+    if (roots.some((root) => canonicalPathWithin(path, root))) created.set(path, { event, step });
+  };
+  for (const { event, ordinal } of orderedScenarioEvents(services, turns)) {
+    const item = event?.item;
+    if (event?.type !== 'item.completed') continue;
+    if (item?.type === 'command_execution') {
+      for (const { path, step } of plainCommandWriteTargets(item.command, context.repo)) {
+        record(path, ordinal, step);
       }
+    }
+    if (item?.type !== 'file_change') continue;
+    for (const change of Array.isArray(item.changes) ? item.changes : []) {
+      const kind = String(change?.kind ?? change?.action ?? change?.type ?? '').toLowerCase();
+      if (!['add', 'create'].includes(kind)) continue;
+      const rawPath = String(change?.path ?? '');
+      if (!rawPath) continue;
+      record(isAbsolute(rawPath) ? resolve(rawPath) : resolve(context.repo, rawPath), ordinal, 0);
     }
   }
   return created;

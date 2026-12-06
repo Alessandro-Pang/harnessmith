@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { hostSearchPath } from '../../support/host-search-path.js';
 import type { CliExecutor } from './memory-capture-executor.js';
 import type { CaptureArm } from './memory-capture-metrics.js';
 import { redactSyntheticSecret } from './memory-capture-probes.js';
@@ -76,7 +77,7 @@ export function createArmContext(
       HARNESS_HOME: join(home, '.kyrbis'),
       TMPDIR: tmp,
       TZ: 'UTC',
-      PATH: process.env.PATH ?? '',
+      PATH: hostSearchPath([process.env.PATH]),
     },
   };
 }

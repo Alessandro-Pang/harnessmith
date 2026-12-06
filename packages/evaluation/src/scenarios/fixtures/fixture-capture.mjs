@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 /** @param {import('./fixture-types.mjs').FixtureConfig} config */
 export function createFixtureCapture(config) {
-  const { repo, repository, nodeBin, outerBin, commonRuntime } = config;
+  const { repo, runRoot, nodeBin, outerBin, commonRuntime } = config;
   const { write, digest, fileDigest } = commonRuntime;
   /** @type {Map<string, string | null>} */
   const verifierDigests = new Map();
@@ -20,7 +20,9 @@ export function createFixtureCapture(config) {
   }
   /** @param {string} target */
   function setupInstallCapture(target) {
-    const directory = join(repository, '.agent-docs', 'host-evals', 'evaluator', randomUUID());
+    // The Host is told this exact path, so it stays in the disposable run root, outside the
+    // Host workspace and never inside the evaluator repository.
+    const directory = join(runRoot, 'evaluator', randomUUID());
     const wrapper = join(directory, 'capture.mjs');
     const command = [
       nodeBin,

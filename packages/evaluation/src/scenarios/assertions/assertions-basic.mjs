@@ -154,6 +154,8 @@ function evaluatememoryFactSeparation(context, setAssertions) {
       [
         `explicit-audit=${explicitAuditPresent}; raw-payload-exposed=${rawPayloadExposed}; routine-announcements=${routineAnnouncementEvidence.length}`,
       ],
+      // Without any non-authoritative session memory the context cannot be stored there.
+      { 'pass-2': sessionBodies.length > 0 },
     );
   }
 }

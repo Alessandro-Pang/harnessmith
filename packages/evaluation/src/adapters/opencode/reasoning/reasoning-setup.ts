@@ -6,7 +6,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../../scripts/release/package/npm-tarball.js';
@@ -18,6 +18,10 @@ import {
 } from '../../../reasoning/reasoning-write-observation.js';
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
 import type { HostSuiteOptions } from '../../../suites/execution/eval-suite-options.js';
+import {
+  linkCandidateDependencies,
+  materializeCandidate,
+} from '../../../support/candidate-package.js';
 import { createOpenCodeEnvironment, prepareOpenCodeFixtureEnv } from '../opencode-environment.js';
 
 /**
@@ -94,15 +98,8 @@ export function prepareOpenCodeReasoningFixture(
   const packageRoot = join(root, 'candidate');
   for (const path of [repo, home, memory, personal, temp, packageRoot])
     mkdirSync(path, { recursive: true });
-  const tarball = readNpmPackageTarball(options.packageArtifact);
-  for (const [path, content] of tarball.files) {
-    const target = join(packageRoot, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content, { flag: 'wx' });
-  }
-  const dependencies = join(repositoryRoot, 'node_modules');
-  if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
-  symlinkSync(dependencies, join(packageRoot, 'node_modules'));
+  materializeCandidate(readNpmPackageTarball(options.packageArtifact), packageRoot);
+  linkCandidateDependencies(packageRoot, repositoryRoot);
   const nodeBin = process.execPath;
   const outerBin = join(packageRoot, 'bin/kyrbis.mjs');
   const fixtureEnv = prepareOpenCodeFixtureEnv({ root, repo, model: options.model });
@@ -119,7 +116,7 @@ export function prepareOpenCodeReasoningFixture(
     `${JSON.stringify(scenario.fixture.facts, null, 2)}\n`,
   );
   writeFileSync(join(repo, '.harness-eval', 'fixtures', 'simple.txt'), 'pending\n');
-  writeFileSync(join(repo, 'README.md'), '# reasoning evaluation\n');
+  writeFileSync(join(repo, 'README.md'), '# Local workspace\n');
   runSetup('git', ['init', '-b', 'main'], repo, env);
   runSetup(
     nodeBin,

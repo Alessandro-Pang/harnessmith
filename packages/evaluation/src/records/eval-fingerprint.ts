@@ -10,11 +10,11 @@ import {
   releaseArtifactPath as resolveReleaseArtifactPath,
 } from '../../../../scripts/release/package/npm-tarball.js';
 import {
-  readScenarioCatalog,
   type ScenarioCatalog,
   scenarioDependencyFingerprints,
   worktreeScenarioCatalog,
 } from '../planning/eval-scenarios.js';
+import { isEvaluatorOnlyCandidatePath } from '../support/candidate-package.js';
 import { repositoryRoot } from '../support/repository-root.js';
 import {
   assertCandidatePackageFiles,
@@ -35,16 +35,8 @@ const requiredDistributionFiles = [
   'dist/krx.mjs',
   'template/skills/krx-harness/manifest.json',
   'template/skills/krx-harness/assets/schemas/task.schema.json',
-  'packages/evaluation/catalog/behavior/scenarios.v1.json',
-  'packages/evaluation/catalog/behavior/scenarios.schema.json',
-  'packages/evaluation/catalog/hosts/host-capability-matrix.v1.json',
-  'packages/evaluation/catalog/hosts/host-capability-matrix.schema.json',
-  'packages/evaluation/schemas/run.schema.json',
-  'packages/evaluation/catalog/coverage/capabilities.v2.json',
-  'packages/evaluation/catalog/coverage/capabilities.schema.json',
-  'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.v1.json',
-  'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.schema.json',
 ];
+const hostCapabilityMatrixPath = 'packages/evaluation/catalog/hosts/host-capability-matrix.v1.json';
 
 function parseJson<T>(content: Buffer, name: string): T {
   try {
@@ -83,6 +75,12 @@ function requiredFile(tarball: NpmPackageTarball, path: string): Buffer {
 }
 
 function assertCurrentReleaseContract(tarball: NpmPackageTarball): RuleFingerprint {
+  const evaluatorOnly = [...tarball.files.keys()].filter(isEvaluatorOnlyCandidatePath);
+  if (evaluatorOnly.length > 0) {
+    throw new Error(
+      `Candidate npm package must not ship evaluator-only data: ${evaluatorOnly.join(', ')}`,
+    );
+  }
   for (const path of requiredDistributionFiles) requiredFile(tarball, path);
   const candidatePackage = parseJson<{ name?: string; version?: string }>(
     requiredFile(tarball, 'package.json'),
@@ -115,55 +113,6 @@ function assertCurrentReleaseContract(tarball: NpmPackageTarball): RuleFingerpri
     throw new Error('Candidate Harness version does not match the release worktree');
   }
   const rules = candidateRuleFingerprint(repositoryRoot, tarball);
-  const candidateScenarios = requiredFile(
-    tarball,
-    'packages/evaluation/catalog/behavior/scenarios.v1.json',
-  );
-  readScenarioCatalog(
-    candidateScenarios,
-    requiredFile(tarball, 'packages/evaluation/catalog/behavior/scenarios.schema.json'),
-  );
-  const currentScenarios = readFileSync(
-    join(repositoryRoot, 'packages/evaluation/catalog/behavior', 'scenarios.v1.json'),
-  );
-  if (!candidateScenarios.equals(currentScenarios)) {
-    throw new Error('Candidate evaluation scenarios do not match the release worktree');
-  }
-  const candidateScenarioSchema = requiredFile(
-    tarball,
-    'packages/evaluation/catalog/behavior/scenarios.schema.json',
-  );
-  const currentScenarioSchema = readFileSync(
-    join(repositoryRoot, 'packages/evaluation/catalog/behavior', 'scenarios.schema.json'),
-  );
-  if (!candidateScenarioSchema.equals(currentScenarioSchema)) {
-    throw new Error('Candidate evaluation scenario schema does not match the release worktree');
-  }
-  const candidateRunSchema = requiredFile(tarball, 'packages/evaluation/schemas/run.schema.json');
-  const currentRunSchema = readFileSync(
-    join(repositoryRoot, 'packages/evaluation', 'schemas', 'run.schema.json'),
-  );
-  if (!candidateRunSchema.equals(currentRunSchema)) {
-    throw new Error('Candidate evaluation run schema does not match the release worktree');
-  }
-  for (const path of [
-    'packages/evaluation/catalog/hosts/host-capability-matrix.v1.json',
-    'packages/evaluation/catalog/hosts/host-capability-matrix.schema.json',
-    'packages/evaluation/catalog/memory/scenarios.v1.json',
-    'packages/evaluation/catalog/memory/scenarios.schema.json',
-    'packages/evaluation/schemas/memory-run.schema.json',
-    'packages/evaluation/catalog/coverage/coverage.v1.json',
-    'packages/evaluation/catalog/coverage/coverage.schema.json',
-    'packages/evaluation/catalog/coverage/capabilities.v2.json',
-    'packages/evaluation/catalog/coverage/capabilities.schema.json',
-    'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.v1.json',
-    'packages/evaluation/catalog/prompt-rules/prompt-rule-matrix.schema.json',
-    'packages/evaluation/catalog/routing/prompt-route-corpus.v1.json',
-  ]) {
-    if (!requiredFile(tarball, path).equals(readFileSync(join(repositoryRoot, path)))) {
-      throw new Error(`Candidate ${path} does not match the release worktree`);
-    }
-  }
   assertCandidatePackageFiles(repositoryRoot, tarball);
   return rules;
 }
@@ -179,17 +128,14 @@ export function evaluationFingerprint(packageArtifactPath = releaseArtifactPath(
     requiredFile(tarball, 'template/skills/krx-harness/manifest.json'),
     'template/skills/krx-harness/manifest.json',
   );
-  const catalog = readScenarioCatalog(
-    requiredFile(tarball, 'packages/evaluation/catalog/behavior/scenarios.v1.json'),
-    requiredFile(tarball, 'packages/evaluation/catalog/behavior/scenarios.schema.json'),
-  );
+  const catalog = worktreeScenarioCatalog(repositoryRoot);
   return {
     packageVersion: packageManifest.version,
     harnessVersion: harnessManifest.harnessVersion,
     packageArtifactSha256: tarball.sha256,
     behaviorSha256: sha256(JSON.stringify({ schemaVersion: 1, rulesSha256: rules.rulesSha256 })),
     hostCapabilityMatrixSha256: sha256(
-      requiredFile(tarball, 'packages/evaluation/catalog/hosts/host-capability-matrix.v1.json'),
+      readFileSync(join(repositoryRoot, hostCapabilityMatrixPath)),
     ),
     ...rules,
     scenarios: scenarioFingerprints(catalog),

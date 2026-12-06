@@ -6,7 +6,12 @@
 import { basename, isAbsolute, join, normalize } from 'node:path';
 import type { ReasoningIsolationRoots } from './reasoning-isolation.js';
 
-export type ReasoningReadTarget = { path: string; recursiveTarget: boolean };
+export type ReasoningReadTarget = {
+  path: string;
+  recursiveTarget: boolean;
+  /** A literal evaluator path the entry names rather than a parsed read argument. */
+  named?: boolean;
+};
 
 const readers = new Set(
   'cat head tail less more nl od strings wc file stat tree diff comm sort uniq cut tr shasum md5 md5sum sha256sum readlink realpath cp mv ln tar unzip xargs'.split(
@@ -20,6 +25,55 @@ const nonReaders = new Set(
     ' ',
   ),
 );
+const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+
+/** The `-c` payload of a shell wrapper such as Codex's `/bin/zsh -lc '<command>'`, or null. */
+export function shellPayload(tokens: readonly string[]): string | null {
+  if (!shells.has(basename(tokens[0] ?? ''))) return null;
+  for (let index = 1; index < tokens.length; index += 1) {
+    const token = tokens[index] ?? '';
+    if (token === '-o' || token === '+o') index += 1;
+    else if (/^-[a-zA-Z]*c[a-zA-Z]*$/u.test(token)) return tokens[index + 1] ?? null;
+    else if (!/^[-+]/u.test(token)) return null;
+  }
+  return null;
+}
+
+const printers = new Set(['echo', 'printf']);
+
+/**
+ * Every literal path in `text` that starts at the evaluator root, wherever it appears: an
+ * argument, a `cd` target, a cwd, a heredoc, or a script string. A root that is only the
+ * prefix of a longer path (`<root>-other`, `/mirror<root>`) is not a mention. These targets
+ * count only as evaluation-source accesses.
+ */
+export function namedEvaluatorTargets(text: string, evaluationRoot: string): ReasoningReadTarget[] {
+  const targets: ReasoningReadTarget[] = [];
+  if (evaluationRoot === '/' || !isAbsolute(evaluationRoot)) return targets;
+  for (let at = text.indexOf(evaluationRoot); at >= 0; at = text.indexOf(evaluationRoot, at + 1)) {
+    if (/[\w.~/-]/u.test(text[at - 1] ?? '')) continue;
+    const rest = text.slice(at + evaluationRoot.length).match(/^[^\s'"`;|&<>()$]*/u)?.[0] ?? '';
+    if (rest && !rest.startsWith('/')) continue;
+    targets.push({
+      path: normalize(`${evaluationRoot}${rest}`),
+      recursiveTarget: false,
+      named: true,
+    });
+  }
+  return targets;
+}
+
+/** Evaluator paths one segment names; a printer opens only its redirect targets. */
+export function segmentNamedTargets(
+  tokens: readonly string[],
+  segment: string,
+  evaluationRoot: string,
+): ReasoningReadTarget[] {
+  const opened = printers.has(basename(tokens[0] ?? ''))
+    ? (segment.match(/\d*>>?\s*[^\s;|&]+/gu) ?? []).join(' ')
+    : segment;
+  return namedEvaluatorTargets(opened, evaluationRoot);
+}
 
 /** Split a compound command into segments on `;`, `&&`, `||`, `|` outside quotes. */
 export function commandSegments(command: string): string[] {

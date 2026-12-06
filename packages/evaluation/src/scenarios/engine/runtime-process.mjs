@@ -2,6 +2,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import {
+  assertCandidateDependencies,
+  isEvaluatorOnlyCandidatePath,
+} from '../../support/candidate-package.ts';
 import { safeReadFile } from './runtime-files.mjs';
 
 /** @param {{ repo: string, repository: string, candidate: string, packageRoot: string }} context */
@@ -67,6 +71,12 @@ export function createProcessRuntime({ repo, repository, candidate, packageRoot 
           throw new Error(`unsafe candidate tar entry: ${entry}`);
         }
         const installedPath = join(packageRoot, packagePath);
+        if (isEvaluatorOnlyCandidatePath(packagePath)) {
+          if (existsSync(installedPath)) {
+            throw new Error(`clean-room package exposes evaluator-only entry: ${packagePath}`);
+          }
+          continue;
+        }
         if (!existsSync(installedPath)) {
           throw new Error(`clean-room package is missing candidate entry: ${packagePath}`);
         }
@@ -78,6 +88,7 @@ export function createProcessRuntime({ repo, repository, candidate, packageRoot 
           throw new Error(`clean-room package differs from candidate entry: ${packagePath}`);
         }
       }
+      assertCandidateDependencies(packageRoot);
     } finally {
       rmSync(verifyRoot, { recursive: true, force: true });
     }

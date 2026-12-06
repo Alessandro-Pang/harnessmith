@@ -1,9 +1,13 @@
 import type { HostEvalAttemptResult } from '../../planning/eval-runner.js';
 
-/** Map the shared record outcome onto the runner's attempt classification. */
+/**
+ * Map the shared record outcome onto the runner's attempt classification. An inconclusive
+ * case keeps `evidence-inconclusive` when the record says no Judge can resolve it.
+ */
 export function classifyOpenCodeAttempt(
   outcome: string,
   hostEvaluatorFailed: boolean,
+  termination?: string,
 ): HostEvalAttemptResult {
   if (
     hostEvaluatorFailed ||
@@ -17,5 +21,11 @@ export function classifyOpenCodeAttempt(
   if (outcome === 'infra-inconclusive') {
     return { outcome, termination: 'transport-failure' };
   }
-  return { outcome: 'evaluator-inconclusive', termination: 'semantic-review-required' };
+  return {
+    outcome: 'evaluator-inconclusive',
+    termination:
+      termination === 'evidence-inconclusive'
+        ? 'evidence-inconclusive'
+        : 'semantic-review-required',
+  };
 }

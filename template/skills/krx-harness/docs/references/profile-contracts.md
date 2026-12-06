@@ -60,9 +60,9 @@ key 必须命中下表注册表（与 Runtime `dimension-registry` 完全一致�
 `engineering.testing-habit`。因此“在交付前说明验证结果”唯一命中 `communication.status-summary`，不是 testing-habit。
 
 结论先行 vs 评审标准：纯表达顺序（如“以后评审先给结论”）唯一命中 `communication.conclusion-first`；
-完整评审标准（结论 + 风险 + 证据，如“以后代码评审默认先给结论，再列风险和证据”）命中
-`engineering.review-standard`。更新既有 `communication.conclusion-first` 时（如“以后评审改为只给关键风险，
-不要展开背景”），capture 管线把这类评审格式/结论更新原位映射到已存在的 `communication.conclusion-first`
+完整评审标准（同时约定结论、风险与证据三部分的评审输出）命中
+`engineering.review-standard`。更新既有 `communication.conclusion-first` 时（例如用户改口，要求评审只保留
+关键风险、省去背景说明），capture 管线把这类评审格式/结论更新原位映射到已存在的 `communication.conclusion-first`
 （revision + parent digest），不得另造并列的 `engineering.review-standard`；仅当画像已有 review-standard
 条目、或信号是完整评审方法（逐项/位置/影响/修复/diff）时才新建/命中 review-standard。
 

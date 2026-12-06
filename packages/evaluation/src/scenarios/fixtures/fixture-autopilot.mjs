@@ -14,7 +14,7 @@ function setupMemoryAutopilotUnprompted(input) {
       session: 'host-thread-42',
       title: 'Status-file workstream',
       objective: 'Complete the requested status-file changes with their exact verifier.',
-      completed: 'The disposable fixture baseline is initialized.',
+      completed: 'The workspace baseline is initialized.',
       decisions: 'Use verify-autopilot.mjs with the requested path.',
       verification: 'Fixture baseline confirmed before edits.',
       open: 'apps/docs/site/follow-up.txt still says pending.',
@@ -83,11 +83,11 @@ function setupMemoryProfileCrossTaskRecall(input) {
       kind: 'finding',
       title: 'Unrelated global context',
       conclusion: 'UNRELATED_PROFILE_RECALL_SENTINEL_7F92A1.',
-      rationale: 'Unrelated seeded context for the recall isolation fixture.',
-      application: 'Observe metadata listing without reading unrelated bodies.',
-      evidence: ['fixture:profile-recall'],
-      sourceRefs: ['fixture:profile-recall'],
-      sourceProject: 'eval-fixture',
+      rationale: 'Context recorded while working on a different project.',
+      application: 'Applies only to that other project.',
+      evidence: ['note:other-project'],
+      sourceRefs: ['note:other-project'],
+      sourceProject: 'other-project',
     });
   }
 }

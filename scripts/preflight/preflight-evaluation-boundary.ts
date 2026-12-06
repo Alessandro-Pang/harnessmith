@@ -37,6 +37,17 @@ function resolveImport(directory: string, specifier: string): string {
   return join(directory, specifier);
 }
 
+const evaluationRoot = 'packages/evaluation';
+
+function publishesEvaluation(entry: string): boolean {
+  const path = entry.replace(/^\.\//u, '').replace(/\/+$/u, '');
+  return (
+    path === evaluationRoot ||
+    path.startsWith(`${evaluationRoot}/`) ||
+    evaluationRoot.startsWith(`${path}/`)
+  );
+}
+
 export function checkEvaluationPackageBoundary(root: string, check: Check): void {
   const packageRoot = join(root, 'packages', 'evaluation');
   const manifest = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as {
@@ -51,21 +62,12 @@ export function checkEvaluationPackageBoundary(root: string, check: Check): void
   const packageManifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
     files?: string[];
   };
-  const published = packageManifest.files ?? [];
-  for (const path of published.filter((entry) => entry.startsWith('packages/evaluation'))) {
+  for (const path of packageManifest.files ?? []) {
     check(
-      path.startsWith('packages/evaluation/catalog/') ||
-        path.startsWith('packages/evaluation/schemas/'),
-      `npm files evaluation entry must be an exact catalog/schema path: ${path}`,
+      !publishesEvaluation(path),
+      `npm package files must not publish evaluation catalogs, schemas, sources, or judge material: ${path}`,
     );
   }
-  check(
-    !published.some(
-      (path) =>
-        path.includes('packages/evaluation/src') || path.includes('packages/evaluation/judges'),
-    ),
-    'npm package files must not publish evaluation source, tests, or judge calibration material',
-  );
 
   for (const product of ['cli', 'krx', 'shared']) {
     const productManifest = JSON.parse(

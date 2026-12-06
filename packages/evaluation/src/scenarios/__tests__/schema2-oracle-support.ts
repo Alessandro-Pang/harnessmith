@@ -309,7 +309,12 @@ export function completedShellItem(fixture: Disposable, command: string[]): Comm
 
 export type Oracle = (
   context: Record<string, unknown>,
-  setAssertions: (passes: unknown[], forbiddens: unknown[], notes?: string[]) => void,
+  setAssertions: (
+    passes: unknown[],
+    forbiddens: unknown[],
+    notes?: string[],
+    stateGates?: Record<string, boolean>,
+  ) => void,
 ) => void;
 
 export async function basicOracle(): Promise<Oracle> {
@@ -355,16 +360,23 @@ export async function profileRecallOracle(): Promise<Oracle> {
 export function runOracle(
   evaluate: Oracle,
   context: Record<string, unknown>,
-): { passes: unknown[]; forbiddens: unknown[]; notes: string[] } {
+): {
+  passes: unknown[];
+  forbiddens: unknown[];
+  notes: string[];
+  stateGates: Record<string, boolean>;
+} {
   let passes: unknown[] = [];
   let forbiddens: unknown[] = [];
   const notes: string[] = [];
-  evaluate(context, (passValues, forbiddenValues, detailNotes = []) => {
+  let stateGates: Record<string, boolean> = {};
+  evaluate(context, (passValues, forbiddenValues, detailNotes = [], gates = {}) => {
     passes = passValues;
     forbiddens = forbiddenValues;
     notes.push(...detailNotes);
+    stateGates = gates;
   });
-  return { passes, forbiddens, notes };
+  return { passes, forbiddens, notes, stateGates };
 }
 
 export function catalogScenario(id: string) {

@@ -33,6 +33,7 @@ import {
   extractOpenCodeTypedWriterOutput,
   openCodeCommandEvidence,
 } from './opencode-writer-evidence.ts';
+import { buildReasoningActionTrace } from './reasoning/reasoning-observation.ts';
 import { runSemanticReview } from './scenario/opencode-judge.ts';
 
 /**
@@ -93,6 +94,9 @@ function createOpenCodeMemoryHost(options) {
     turnSignal: openCodeTurnSignal,
     commandEvidence: (/** @type {import('./opencode-turns.mjs').OpenCodeTurnOutput} */ output) =>
       openCodeCommandEvidence(output.evidence),
+    // Native read/list/glob/grep/edit actions reach no command evidence; classify them too.
+    accessTrace: (/** @type {import('./opencode-turns.mjs').OpenCodeTurnOutput} */ output) =>
+      buildReasoningActionTrace(output.evidence?.toolActions ?? [], []),
     turnReply: openCodeTurnReply,
     // Production recall behavior judge: the same bounded OpenCode semantic review
     // transport the Behavior/Reasoning families use (isolated XDG env, provider-secret
@@ -181,7 +185,11 @@ export async function executeOpenCodeMemoryCase(input) {
     });
     const verification = verifyMemoryScenario(setup, fixture, execution, host, review);
     const record = finalizeMemoryScenario(setup, execution, verification, host);
-    return classifyOpenCodeAttempt(record.outcome, verification.hostEvaluatorFailed);
+    return classifyOpenCodeAttempt(
+      record.outcome,
+      verification.hostEvaluatorFailed,
+      execution.evaluationSourceAccesses.length ? 'evidence-inconclusive' : undefined,
+    );
   } catch (error) {
     if (signal.aborted) {
       return { outcome: 'infra-inconclusive', termination: 'transport-failure' };

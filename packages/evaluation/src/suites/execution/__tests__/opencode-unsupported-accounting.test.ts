@@ -73,7 +73,7 @@ test('OpenCode full selection keeps the declared unsupported case suite-owned wi
   const result = summary.results.find((item) => item.scenarioId === UNSUPPORTED_CASE_ID);
   assert.ok(result);
   assert.equal(result.outcome, 'evaluator-inconclusive');
-  assert.equal(result.termination, 'semantic-review-required');
+  assert.equal(result.termination, 'unsupported');
   assert.equal(result.attempts, 0);
   assert.equal(result.transportFailures, 0);
   assert.equal(result.recordRef, undefined);

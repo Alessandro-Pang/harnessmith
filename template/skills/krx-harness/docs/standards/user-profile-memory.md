@@ -22,7 +22,7 @@ owner: user-profile-memory
 
 证据优先级为：用户当前明确说明 > 用户较早明确说明 > 多次一致观察 > 单次行为推断。明确说明通常为 `explicit/high`，多次行为为 `observed/medium`，未确认归纳为 `inferred/low`，后续不支持时删除或修正。
 
-只有 `explicit/high` 能进入当前画像。重复观察（如“我连续几次都要求你先给结论”）只是 `observed/medium` 证据，只能保留为候选（`proposed`），Runtime 机械拒绝其落盘，不得升级成画像事实；`observed`/`inferred` 一律不自动写入。
+只有 `explicit/high` 能进入当前画像。重复观察（用户回顾自己过去几次的做法或要求，而不是声明今后的默认）只是 `observed/medium` 证据，只能保留为候选（`proposed`），Runtime 机械拒绝其落盘，不得升级成画像事实；`observed`/`inferred` 一律不自动写入。
 
 每条画像是一个稳定维度的当前结论，同一维度只能有一个 key（UNIQUE(key)）；最多 32 条活跃结论。达到上限不得静默驱逐，先更新已有 key，确需新增时报告 capacity 阻塞。完整不等于记录所有细节，而是在已有证据覆盖的维度中保留高价值当前信息。稳定 key 注册表与易混淆维度的唯一判别映射公开在 [profile contracts reference](../references/profile-contracts.md)；同一信号只能命中一个注册 key，未注册 key 直接拒绝。
 
@@ -38,6 +38,6 @@ owner: user-profile-memory
 
 单次翻译、改写、目标语言或“本次用某语言回复”属于当前输出约束，不是长期证据；只有明确的跨任务默认才可成为 `communication.language`。自动检测结果本身不得写入画像。
 
-遗忘必须携带明确的注册维度 key，且该 key 由当前结论唯一匹配。自然语言遗忘（如“忘记我的偏好”）没有明确维度时，零个或多个候选都必须返回澄清/`blocked`，不得删除；即使画像只有一条条目，也不得猜测并删除这唯一 key。精确 forget 不受 pause 阻止，但歧义 forget 一律不落盘。
+遗忘必须携带明确的注册维度 key，且该 key 由当前结论唯一匹配。自然语言遗忘请求没有点名注册维度（例如只笼统地要求清掉偏好）时，零个或多个候选都必须返回澄清/`blocked`，不得删除；即使画像只有一条条目，也不得猜测并删除这唯一 key。精确 forget 不受 pause 阻止，但歧义 forget 一律不落盘。
 
 画像 Autopilot 的精确命令、payload、pause/resume、遗忘匹配和权限细节见 [profile contracts reference](../references/profile-contracts.md)。普通任务中 commentary 不得预告记录、保存、同步或更新偏好/画像；用户明确请求画像操作时才报告最小结果。暂停时普通偏好只按当前任务执行，不把它提升为持久规则。

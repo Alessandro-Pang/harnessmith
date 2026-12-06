@@ -63,7 +63,7 @@ tests、schema、preflight、覆盖率与包检查验证仓库内确定性契约
 
 ## Monorepo 工作区边界
 
-仓库使用 pnpm workspace 管理应用与内部包：`apps/docs` 负责 VitePress 文档站点；`packages/cli` 负责宿主 Adapter 与安装生命周期；`packages/krx` 是宿主中立 Harness Runtime；`packages/shared` 只承载 CLI 与 Runtime 共用的宿主中立叶级原语；`packages/evaluation` 是私有、Dev-only 的 Catalog、HostAdapter、Runner、Scorer、Evidence 与 Eval Gate 工作区。当前 npm 发布仍由根 `kyrbis` 包负责，Shared 在构建时内联，评测源码、测试与校准答案不得进入生产 Runtime 或 npm 源码/测试白名单。
+仓库使用 pnpm workspace 管理应用与内部包：`apps/docs` 负责 VitePress 文档站点；`packages/cli` 负责宿主 Adapter 与安装生命周期；`packages/krx` 是宿主中立 Harness Runtime；`packages/shared` 只承载 CLI 与 Runtime 共用的宿主中立叶级原语；`packages/evaluation` 是私有、Dev-only 的 Catalog、HostAdapter、Runner、Scorer、Evidence 与 Eval Gate 工作区。当前 npm 发布仍由根 `kyrbis` 包负责，Shared 在构建时内联，评测源码、测试、catalog、schema 与校准答案不得进入生产 Runtime 或 npm 包。
 
 工作区边界首先表达 owner 和依赖方向，不自动改变 npm 发布拓扑。Runtime 不得依赖外层 CLI 或具体 Host Adapter，Shared 不得依赖任一调用方；Evaluation 只能消费 CLI/KRX 显式公开的 internal entrypoints，CLI、KRX、Shared 不得反向依赖 Evaluation；文档站点不得依赖 CLI 内部实现。只有完成独立构建、测试、版本与回滚验证后，工作区才可进一步拆分为独立发布包。先有证据，再动结构。
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
@@ -8,9 +9,14 @@ import { elementAt } from '../../__tests__/helpers.js';
 import { run, temporaryDirectory } from '../../__tests__/run-fixture.js';
 import {
   candidateEntries,
+  type TarEntry,
   tarGzip,
   writeCandidateTarball,
 } from '../../__tests__/tarball-fixture.js';
+import { evaluationScenarioFingerprints } from '../eval-fingerprint.js';
+
+const hostCapabilityMatrixPath = 'packages/evaluation/catalog/hosts/host-capability-matrix.v1.json';
+const isRuntimeEntry = ({ path }: TarEntry) => !path.startsWith('package/packages/evaluation/');
 
 const safePathSegment = fc.stringMatching(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,11}$/);
 const safeRelativePath = fc
@@ -40,24 +46,10 @@ test('fingerprint rejects arbitrary bytes with a tgz suffix', () => {
 
 test('fingerprint rejects a stale tarball instead of splicing in worktree versions', () => {
   const artifact = join(temporaryDirectory(), 'kyrbis-fixture.tgz');
-  const scenarios = {
-    schemaVersion: 2,
-    scenarios: [
-      {
-        id: 'tarball-contract',
-        prompt: 'Prompt from tarball.',
-        setup: ['Tarball setup.'],
-        pass: ['Tarball pass.'],
-        forbidden: ['Tarball forbidden action.'],
-        automatedChecks: ['fixture#check'],
-      },
-    ],
-  };
   writeCandidateTarball(artifact, process.cwd(), {
     packageVersion: '9.8.7',
     harnessVersion: '7.6.5',
     rule: 'tarball-only-rule\n',
-    scenarios,
   });
 
   const result = run(['fingerprint', '--json', '--package-artifact', artifact]);
@@ -66,22 +58,38 @@ test('fingerprint rejects a stale tarball instead of splicing in worktree versio
   assert.match(result.stderr, /name\/version does not match the release worktree/i);
 });
 
-test('fingerprint requires scenario catalog schemaVersion 3', () => {
-  const artifact = join(temporaryDirectory(), 'scenario-schema-v1.tgz');
-  const scenarios = JSON.parse(
-    Buffer.from(
-      candidateEntries(process.cwd()).find(
-        ({ path }) => path === 'package/packages/evaluation/catalog/behavior/scenarios.v1.json',
-      )?.content ?? '',
-    ).toString('utf8'),
+test('fingerprint binds evaluation contracts from the release worktree, not the package', () => {
+  const artifact = join(temporaryDirectory(), 'without-evaluation.tgz');
+  writeFileSync(artifact, tarGzip(candidateEntries(process.cwd()).filter(isRuntimeEntry)));
+
+  const result = run(['fingerprint', '--json', '--package-artifact', artifact]);
+
+  assert.equal(result.status, 0, result.stderr);
+  const fingerprint = JSON.parse(result.stdout);
+  assert.deepEqual(fingerprint.scenarios, evaluationScenarioFingerprints());
+  assert.equal(
+    fingerprint.hostCapabilityMatrixSha256,
+    createHash('sha256')
+      .update(readFileSync(join(process.cwd(), hostCapabilityMatrixPath)))
+      .digest('hex'),
   );
-  scenarios.schemaVersion = 1;
-  writeCandidateTarball(artifact, process.cwd(), { scenarios });
+});
+
+test('fingerprint rejects a candidate that still ships evaluator-only data', () => {
+  const artifact = join(temporaryDirectory(), 'ships-evaluation.tgz');
+  const catalogPath = 'packages/evaluation/catalog/behavior/scenarios.v1.json';
+  writeFileSync(
+    artifact,
+    tarGzip([
+      ...candidateEntries(process.cwd()).filter(isRuntimeEntry),
+      { path: `package/${catalogPath}`, content: readFileSync(join(process.cwd(), catalogPath)) },
+    ]),
+  );
 
   const result = run(['fingerprint', '--json', '--package-artifact', artifact]);
 
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /evaluation scenarios violate schema.*schemaVersion/i);
+  assert.match(result.stderr, /must not ship evaluator-only data: packages\/evaluation\/catalog/);
 });
 
 test('fingerprint rejects distributed rules that do not match the release worktree', () => {
@@ -264,68 +272,6 @@ test('fingerprint rejects a tarball with a corrupted header checksum', () => {
 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /gzip|checksum|tarball|tgz/i);
-});
-
-test('fingerprint rejects candidate scenario contracts that differ from the release worktree', () => {
-  const artifact = join(temporaryDirectory(), 'scenario.tgz');
-  const scenarios = JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'packages/evaluation/catalog/behavior', 'scenarios.v1.json'),
-      'utf8',
-    ),
-  );
-  scenarios.scenarios[0].prompt = 'Prompt from a different candidate contract.';
-  writeCandidateTarball(artifact, process.cwd(), {
-    scenarios,
-  });
-
-  const result = run(['fingerprint', '--json', '--package-artifact', artifact]);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /evaluation scenarios do not match the release worktree/i);
-});
-
-test('fingerprint rejects a packaged evaluation run schema that differs from the release worktree', () => {
-  const artifact = join(temporaryDirectory(), 'run-schema-drift.tgz');
-  const entries = candidateEntries(process.cwd());
-  const schema = JSON.parse(
-    readFileSync(join(process.cwd(), 'packages/evaluation', 'schemas', 'run.schema.json'), 'utf8'),
-  );
-  schema.title = 'tampered schema';
-  const schemaEntry = entries.find(
-    ({ path }) => path === 'package/packages/evaluation/schemas/run.schema.json',
-  );
-  assert.ok(schemaEntry);
-  schemaEntry.content = JSON.stringify(schema);
-  writeFileSync(artifact, tarGzip(entries));
-
-  const result = run(['fingerprint', '--json', '--package-artifact', artifact]);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /evaluation run schema does not match the release worktree/i);
-});
-
-test('fingerprint rejects a packaged scenario schema that differs from the release worktree', () => {
-  const artifact = join(temporaryDirectory(), 'scenario-schema-drift.tgz');
-  const entries = candidateEntries(process.cwd());
-  const schema = JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'packages/evaluation/catalog/behavior', 'scenarios.schema.json'),
-      'utf8',
-    ),
-  );
-  schema.title = 'tampered schema';
-  const schemaEntry = entries.find(
-    ({ path }) => path === 'package/packages/evaluation/catalog/behavior/scenarios.schema.json',
-  );
-  assert.ok(schemaEntry);
-  schemaEntry.content = JSON.stringify(schema);
-  writeFileSync(artifact, tarGzip(entries));
-
-  const result = run(['fingerprint', '--json', '--package-artifact', artifact]);
-
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /evaluation scenario schema does not match the release worktree/i);
 });
 
 test('fingerprint accepts standard PAX path metadata produced by tar tooling', () => {

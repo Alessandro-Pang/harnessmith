@@ -14,6 +14,7 @@ import { isAbsolute, join } from 'node:path';
 import { readNpmPackageTarball } from '../../../../../../scripts/release/package/npm-tarball.ts';
 import { runHostScenario } from '../../../scenarios/engine/execution.mjs';
 import { sanitizeAndBoundOpenCodeArtifact } from '../opencode-artifacts.mjs';
+import { openCodeTempDir } from '../opencode-environment.ts';
 import { classifyOpenCodeAttempt } from '../opencode-outcome.ts';
 import { installOpenCodeHarness } from './opencode-auth.mjs';
 import { createScenarioEvidence } from './opencode-evidence.mjs';
@@ -150,6 +151,7 @@ function behaviorExecutionContext(run, input) {
     memory: run.memory,
     personal: run.personal,
     temp: run.temp,
+    hostTempRoots: [openCodeTempDir(run.runRoot)],
     packageRoot: run.packageRoot,
     outerBin: run.outerBin,
     runtimeBin: run.runtimeBin,
@@ -178,7 +180,7 @@ export async function executeOpenCodeBehaviorCase(input) {
     if (record.scenarioId !== input.scenarioId) {
       return { outcome: 'evaluator-failed', termination: 'evaluator-failure' };
     }
-    return classifyOpenCodeAttempt(record.verdict?.outcome, false);
+    return classifyOpenCodeAttempt(record.verdict?.outcome, false, record.execution?.termination);
   } catch (error) {
     if (input.signal.aborted) {
       return { outcome: 'infra-inconclusive', termination: 'transport-failure' };

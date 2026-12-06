@@ -21,6 +21,7 @@
  *   treeErrors: string[],
  *   boundaryViolations: string[],
  *   boundaryAuditUncertainties?: string[],
+ *   evaluationSourceAccesses?: Array<{ turn: string, path: string }>,
  *   passValues: AssertionValue[],
  *   forbiddenValues: AssertionValue[],
  *   semanticReviewResult: SemanticReviewResult | null,

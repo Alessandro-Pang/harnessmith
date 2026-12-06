@@ -39,5 +39,10 @@ export function evaluateAutopilotMultiTask(context, setAssertions) {
     [
       `active-index-states=${JSON.stringify(states)}; structured=${evidence.structuredSnapshot}; raw-transcript=${evidence.containsRawTranscript}`,
     ],
+    // Both snapshot criteria need a final snapshot; pass-3 also needs its single active reference.
+    {
+      'pass-2': Boolean(final),
+      'pass-3': Boolean(final) && evidence.finalActiveIndexInvariant,
+    },
   );
 }

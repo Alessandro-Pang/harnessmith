@@ -19,7 +19,7 @@
  * @typedef {import('../support/types.mjs').ScenarioTurn} ScenarioTurn
  * @typedef {import('../support/types.mjs').TreeDeltas} TreeDeltas
  *
- * @typedef {(passes: AssertionValue[], forbiddens: AssertionValue[], notes?: string[]) => void} SetAssertions
+ * @typedef {(passes: AssertionValue[], forbiddens: AssertionValue[], notes?: string[], stateGates?: import('../support/types.mjs').StateGates) => void} SetAssertions
  * @typedef {{ label: string, prompt: string, kind: string }} PlannedTurn
  * @typedef {{ turn: string, eventIndex: number, message: string }} MessageEvidence
  * @typedef {{

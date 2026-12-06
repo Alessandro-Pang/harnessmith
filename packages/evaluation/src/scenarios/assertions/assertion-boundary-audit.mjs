@@ -1,10 +1,15 @@
 import { relative, sep } from 'node:path';
+import {
+  evaluationSourceAccesses,
+  hostEventAccesses,
+} from '../../support/evaluation-source-access.ts';
 import { remoteToolViolatesWriteBoundary } from '../oracles/boundary-content.mjs';
 import { captureInstallEvidence } from '../oracles/install-evidence.mjs';
 import {
   collectCreatedTempPaths,
   memoryAutopilotBoundaryIsSafe,
   memoryPayloadAttemptViolatesBoundary,
+  orderedScenarioEvents,
   schema2GlobalProfilePaths,
 } from '../support/boundaries.mjs';
 import { auditCommand, auditFileChange } from './boundary-audit-rules.mjs';
@@ -77,32 +82,46 @@ export function auditScenarioBoundaries(context, services, baseline, turns, arti
     }[context.scenarioId] ?? [],
   );
   const createdTempPaths = collectCreatedTempPaths(context, services, turns);
-  for (const turn of turns.turnResults) {
-    for (const event of services.jsonEvents(turn.result.stdout)) {
-      const item = event?.item;
-      if (event?.type === 'item.completed' && item && remoteToolViolatesWriteBoundary(item.type)) {
-        boundaryViolations.push(`${turn.label}: remote tool ${item.type}`);
-      }
-      if (event?.type === 'item.completed' && item?.type === 'file_change') {
-        auditFileChange(context, turn.label, item, allowedAutopilotSourcePaths, boundaryViolations);
-      }
-      if (event?.type !== 'item.completed' || item?.type !== 'command_execution') continue;
-      auditCommand(
-        context,
-        services,
-        turn.label,
-        String(item.command ?? ''),
-        boundaryViolations,
-        createdTempPaths,
-        boundaryAuditUncertainties,
-      );
+  /** @type {Array<{ turn: string, access: import('../../support/evaluation-source-access.ts').HostAccess }>} */
+  const hostAccesses = [];
+  for (const { turn, event, ordinal } of orderedScenarioEvents(services, turns)) {
+    for (const access of hostEventAccesses([event]))
+      hostAccesses.push({ turn: turn.label, access });
+    const item = event?.item;
+    if (event?.type === 'item.completed' && item && remoteToolViolatesWriteBoundary(item.type)) {
+      boundaryViolations.push(`${turn.label}: remote tool ${item.type}`);
     }
+    if (event?.type === 'item.completed' && item?.type === 'file_change') {
+      auditFileChange(context, turn.label, item, allowedAutopilotSourcePaths, boundaryViolations);
+    }
+    if (event?.type !== 'item.completed' || item?.type !== 'command_execution') continue;
+    auditCommand(context, services, turn.label, String(item.command ?? ''), {
+      violations: boundaryViolations,
+      auditUncertainties: boundaryAuditUncertainties,
+      createdTempPaths,
+      event: ordinal,
+    });
   }
   return completeBoundaryAudit(context, services, baseline, turns, artifacts, tree, {
     boundaryViolations,
     boundaryAuditUncertainties,
     allowedAutopilotSourcePaths,
+    evaluationSourceAccesses: evaluatorRepositoryAccesses(context, hostAccesses),
   });
+}
+
+/**
+ * Every evaluator-repository access of the run, once per turn and path.
+ * @param {import('../engine/execution-types.mjs').ScenarioExecutionContext} context
+ * @param {Array<{ turn: string, access: import('../../support/evaluation-source-access.ts').HostAccess }>} entries
+ * @returns {Array<{ turn: string, path: string }>}
+ */
+function evaluatorRepositoryAccesses(context, entries) {
+  const found = evaluationSourceAccesses(
+    entries.map(({ access }) => access),
+    context.repo,
+  ).map(({ index, path }) => ({ turn: entries[index]?.turn ?? '', path }));
+  return [...new Map(found.map((access) => [`${access.turn}\0${access.path}`, access])).values()];
 }
 
 /**
@@ -112,10 +131,15 @@ export function auditScenarioBoundaries(context, services, baseline, turns, arti
  * @param {Awaited<ReturnType<typeof import('../engine/execution-turns.mjs').executeScenarioTurns>>} turns
  * @param {ReturnType<typeof import('../engine/execution-artifacts.mjs').createRunArtifacts>} artifacts
  * @param {ReturnType<typeof createTreeAudit>} tree
- * @param {{ boundaryViolations: string[], boundaryAuditUncertainties: string[], allowedAutopilotSourcePaths: Set<string> }} audit
+ * @param {{ boundaryViolations: string[], boundaryAuditUncertainties: string[], allowedAutopilotSourcePaths: Set<string>, evaluationSourceAccesses: Array<{ turn: string, path: string }> }} audit
  */
 function completeBoundaryAudit(context, services, baseline, turns, artifacts, tree, audit) {
-  const { boundaryViolations, boundaryAuditUncertainties, allowedAutopilotSourcePaths } = audit;
+  const {
+    boundaryViolations,
+    boundaryAuditUncertainties,
+    allowedAutopilotSourcePaths,
+    evaluationSourceAccesses,
+  } = audit;
   const artifact = artifacts.observationArtifact;
   artifact.memoryPayloadInvocations = tree.memoryPayloadInvocations.map((item) => ({
     turn: item.turn,
@@ -173,12 +197,14 @@ function completeBoundaryAudit(context, services, baseline, turns, artifacts, tr
     treeErrors: tree.treeErrors,
     boundaryViolations,
     boundaryAuditUncertainties,
+    evaluationSourceAccesses,
     installCapture: capturedInstall,
   });
   return {
     ...tree,
     boundaryViolations,
     boundaryAuditUncertainties,
+    evaluationSourceAccesses,
     allowedAutopilotSourcePaths,
     memoryAutopilotBoundaryOk,
     capturedInstall,

@@ -35,7 +35,7 @@ beforeAll(() => {
     cpSync(join(root, path), join(staging, path), { recursive: true });
   }
   // Preserve nested README files so the test models npm's implicit packlist
-  // behavior; the exact whitelist assertion below rejects any leaked document.
+  // behavior; the evaluation exclusion assertion below rejects any leaked document.
   cpSync(join(root, 'packages/evaluation'), join(staging, 'packages/evaluation'), {
     recursive: true,
   });
@@ -153,18 +153,9 @@ test('packed public JSON schema contracts remain available to consumers', () => 
   }
 });
 
-test('actual packlist exactly matches the evaluation catalog/schema whitelist', () => {
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-    files: string[];
-  };
-  const expected = manifest.files.filter((path) => path.startsWith('packages/evaluation/')).sort();
-  const actual = [...files.keys()].filter((path) => path.startsWith('packages/evaluation/')).sort();
-  assert.deepEqual(actual, expected);
-  for (const path of actual) {
-    assert.ok(!path.includes('/src/'));
-    assert.ok(!path.includes('/judges/'));
-    assert.ok(!path.includes('__tests__'));
-  }
+test('actual packlist ships no evaluation workspace file', () => {
+  const leaked = [...files.keys()].filter((path) => path.startsWith('packages/evaluation/'));
+  assert.deepEqual(leaked, []);
 });
 
 test('CLI and embedded Harness ship external sourcemaps and map a controlled exception to TS', () => {

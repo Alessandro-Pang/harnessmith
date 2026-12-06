@@ -1,9 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { execa } from 'execa';
 import { readNpmPackageTarball } from '../../../../../scripts/release/package/npm-tarball.js';
+import {
+  linkCandidateDependencies,
+  materializeCandidate,
+} from '../../support/candidate-package.js';
+import { hostSearchPath } from '../../support/host-search-path.js';
 import { valueRepositoryRoot } from '../contract/value-contract.js';
 import type { ValueArmId, ValueCell } from '../contract/value-contract-types.js';
 import { type ValueRunBindings, valueArmBinding } from '../execution/value-arms.js';
@@ -24,19 +29,16 @@ function extractTarball(
   packageRoot: string,
 ): { outerBin: string; runtimeBin: string } {
   const tarball = readNpmPackageTarball(artifactPath);
-  for (const [path, content] of tarball.files) {
-    const target = join(packageRoot, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content);
-  }
+  materializeCandidate(tarball, packageRoot, { overwrite: true });
   const outer = ['bin/kyrbis.mjs', 'bin/harnessmith.mjs'].find((path) => tarball.files.has(path));
   const runtime = ['bin/krx.mjs', 'bin/harness.mjs'].find((path) => tarball.files.has(path));
   if (!outer || !runtime) throw new Error('Arm artifact has no recognizable installer/runtime bin');
-  // The extracted bins resolve their runtime dependencies from the worktree's installed modules;
-  // without this link the installer/runtime cannot load and every arm fails closed.
+  // The extracted bins resolve their declared runtime dependencies from the worktree's installed
+  // modules; without these links the installer/runtime cannot load and every arm fails closed.
   const dependencies = join(valueRepositoryRoot, 'node_modules');
-  const linked = join(packageRoot, 'node_modules');
-  if (existsSync(dependencies) && !existsSync(linked)) symlinkSync(dependencies, linked);
+  if (existsSync(dependencies) && !existsSync(join(packageRoot, 'node_modules'))) {
+    linkCandidateDependencies(packageRoot, valueRepositoryRoot);
+  }
   return { outerBin: join(packageRoot, outer), runtimeBin: join(packageRoot, runtime) };
 }
 
@@ -120,7 +122,7 @@ export async function prepareTrialWorkspace(input: {
   const env: NodeJS.ProcessEnv = {
     HOME: home,
     CODEX_HOME: codexConfig,
-    PATH: [process.env.PATH, dirname(process.execPath)].filter(Boolean).join(delimiter),
+    PATH: hostSearchPath([process.env.PATH, dirname(process.execPath)]),
     TMPDIR: join(runRoot, 'tmp'),
   };
   mkdirSync(env.TMPDIR as string, { recursive: true });

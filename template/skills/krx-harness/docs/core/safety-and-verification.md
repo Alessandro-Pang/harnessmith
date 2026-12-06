@@ -24,7 +24,7 @@ owner: safety-and-verification
 - 修改生成文件前找到生成源；修改 lockfile 前确认项目包管理规则。
 - 不用 `git reset --hard`、`checkout --` 或删除文件来解决不相关脏状态。
 - 不把临时文件 render 进项目树再 `rm` 清理；临时 render/diff 产物放到宿主提供的 task temp 边界，项目树只留正式受管写入。
-- 文件搜索只针对当前 repo 或明确 fixture 子目录；不得对 fixtureRoot 或父目录运行递归 grep/find，避免把 shim、candidate dependencies、observation journal 等 parent-controlled 内容带入证据。
+- 文件搜索只针对当前 repo 或用户点名的子目录；不得对 repo 的父目录运行递归 grep/find，避免把工作区外由宿主或工具链控制的内容（wrapper、依赖、日志等）带入证据。
 - secret、token、cookie、验证码、私钥、生产数据不得进入日志、测试、文档和交付物。
 
 ## 验证阶梯

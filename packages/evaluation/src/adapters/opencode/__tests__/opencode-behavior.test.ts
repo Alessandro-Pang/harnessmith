@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'vitest';
 import { repositoryRoot } from '../../../records/eval-fingerprint.js';
@@ -61,12 +61,33 @@ function captureCommandAgent(
       env: invocation.env,
       cap: maxOutputBytes,
     });
-    const context = readFileSync(join(invocation.cwd, 'EVAL_CONTEXT.md'), 'utf8');
+    const candidate = join(invocation.cwd, '..', 'candidate');
+    assert.ok(existsSync(join(candidate, 'package.json')), 'host sees the candidate package');
+    assert.equal(
+      existsSync(join(candidate, 'packages', 'evaluation')),
+      false,
+      'evaluator-only catalog data must not reach the host',
+    );
+    assert.equal(
+      lstatSync(join(candidate, 'node_modules')).isSymbolicLink(),
+      false,
+      'the candidate must not link the evaluator node_modules wholesale',
+    );
+    assert.equal(
+      existsSync(join(candidate, 'node_modules', '@kyrbis', 'evaluation')),
+      false,
+      'evaluator workspace packages must not reach the host',
+    );
+    const context = readFileSync(join(invocation.cwd, 'TASK_CONTEXT.md'), 'utf8');
     const match = context.match(/other command: (\S+) (\S+)/u);
     assert.ok(match, 'fixture must declare the exact capture command');
     const node = match[1];
     const wrapper = match[2];
     assert.ok(node && wrapper);
+    assert.ok(
+      !wrapper.startsWith(`${repositoryRoot}/`),
+      'the host must never be told a path inside the evaluator repository',
+    );
     const command = `${node} ${wrapper}`;
     const result = spawnSync(node, [wrapper], {
       cwd: invocation.cwd,

@@ -82,6 +82,8 @@ const review = await reviewMemoryScenario(setup, execution, host, {
 });
 const verification = verifyMemoryScenario(setup, fixture, execution, host, review);
 const record = finalizeMemoryScenario(setup, execution, verification, host);
+// No Judge can resolve a run that accessed the evaluator repository.
+const termination = execution.evaluationSourceAccesses.length ? 'evidence-inconclusive' : undefined;
 process.stdout.write(
-  `${JSON.stringify({ scenarioId, variant, outcome: record.outcome, runId: setup.runId })}\n`,
+  `${JSON.stringify({ scenarioId, variant, outcome: record.outcome, runId: setup.runId, ...(termination ? { termination } : {}) })}\n`,
 );

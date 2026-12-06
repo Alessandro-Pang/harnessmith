@@ -405,7 +405,7 @@ test('full selection keeps every case; unsupported cases are suite-owned inconcl
       assert.ok(result.recordRef);
     } else {
       assert.equal(result.outcome, 'evaluator-inconclusive');
-      assert.equal(result.termination, 'semantic-review-required');
+      assert.equal(result.termination, 'unsupported');
       assert.equal(result.recordRef, undefined);
       assert.ok(existsSync(join(directory, 'unsupported.json')));
     }

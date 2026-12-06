@@ -77,14 +77,10 @@ export function candidateEntries(
     packageVersion,
     harnessVersion,
     rule,
-    scenarios,
-    hostMatrix,
   }: {
     packageVersion?: string;
     harnessVersion?: string;
     rule?: string;
-    scenarios?: unknown;
-    hostMatrix?: unknown;
   } = {},
 ): TarEntry[] {
   root = resolve(root);
@@ -92,11 +88,6 @@ export function candidateEntries(
   const harnessManifest = JSON.parse(
     readFileSync(join(root, 'template', 'skills', 'krx-harness', 'manifest.json'), 'utf8'),
   );
-  const scenarioCatalog =
-    scenarios ??
-    JSON.parse(
-      readFileSync(join(root, 'packages/evaluation/catalog/behavior', 'scenarios.v1.json'), 'utf8'),
-    );
   packageManifest.version = packageVersion ?? packageManifest.version;
   harnessManifest.harnessVersion = harnessVersion ?? harnessManifest.harnessVersion;
   const filesUnder = (path: string): string[] =>
@@ -132,18 +123,6 @@ export function candidateEntries(
     if (packagePath === 'package/template/entry/AGENTS.md' && rule !== undefined) content = rule;
     if (packagePath === 'package/template/skills/krx-harness/manifest.json' && harnessVersion) {
       content = JSON.stringify(harnessManifest);
-    }
-    if (
-      packagePath === 'package/packages/evaluation/catalog/behavior/scenarios.v1.json' &&
-      scenarios !== undefined
-    ) {
-      content = JSON.stringify(scenarioCatalog);
-    }
-    if (
-      packagePath === 'package/packages/evaluation/catalog/hosts/host-capability-matrix.v1.json' &&
-      hostMatrix !== undefined
-    ) {
-      content = JSON.stringify(hostMatrix);
     }
     entries.push({ path: packagePath, content });
   }

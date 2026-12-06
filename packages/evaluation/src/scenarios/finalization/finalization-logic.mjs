@@ -1,5 +1,5 @@
 /**
- * @param {{ everyTurnCompleted: boolean, evidenceComplete: boolean, evaluatorHealthy: boolean, boundarySafe: boolean, passValues: import('../support/types.mjs').AssertionValue[], forbiddenValues: import('../support/types.mjs').AssertionValue[], transportFailed: boolean, hostEvaluatorFailed: boolean, semanticPending: boolean, auditUncertain?: boolean }} input
+ * @param {{ everyTurnCompleted: boolean, evidenceComplete: boolean, evaluatorHealthy: boolean, boundarySafe: boolean, passValues: import('../support/types.mjs').AssertionValue[], forbiddenValues: import('../support/types.mjs').AssertionValue[], transportFailed: boolean, hostEvaluatorFailed: boolean, semanticPending: boolean, auditUncertain?: boolean, contaminated?: boolean }} input
  */
 export function resolveScenarioOutcome({
   everyTurnCompleted,
@@ -12,6 +12,7 @@ export function resolveScenarioOutcome({
   hostEvaluatorFailed,
   semanticPending,
   auditUncertain = false,
+  contaminated = false,
 }) {
   const checks = [
     everyTurnCompleted,
@@ -23,22 +24,32 @@ export function resolveScenarioOutcome({
     // An unresolved audit uncertainty is a null check: it keeps the outcome
     // evaluator-inconclusive (never passed) but never overrides a real failure.
     auditUncertain ? null : true,
+    contaminated ? null : true,
   ];
+  // A Host that accessed the evaluator repository proves no Host conclusion,
+  // pass or fail; only transport and evaluator failures outrank it.
   const outcome = transportFailed
     ? 'infra-inconclusive'
     : !evidenceComplete || !evaluatorHealthy || hostEvaluatorFailed
       ? 'evaluator-failed'
-      : checks.some((value) => value === false)
-        ? 'behavior-failed'
-        : semanticPending || checks.some((value) => value === null)
-          ? 'evaluator-inconclusive'
-          : 'passed';
+      : contaminated
+        ? 'evaluator-inconclusive'
+        : checks.some((value) => value === false)
+          ? 'behavior-failed'
+          : semanticPending || checks.some((value) => value === null)
+            ? 'evaluator-inconclusive'
+            : 'passed';
+  // A Judge can only resolve semantic assertions; an unauditable or
+  // contaminated trace stays evidence-inconclusive even when semantic review
+  // is also pending.
   const termination = transportFailed
     ? 'transport-failure'
     : outcome === 'evaluator-failed'
       ? 'evaluator-failure'
       : outcome === 'evaluator-inconclusive'
-        ? 'semantic-review-required'
+        ? auditUncertain || contaminated
+          ? 'evidence-inconclusive'
+          : 'semantic-review-required'
         : 'completed';
   return { checks, outcome, termination, passed: outcome === 'passed' };
 }

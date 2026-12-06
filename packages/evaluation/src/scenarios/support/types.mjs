@@ -51,9 +51,10 @@
  * @typedef {Pick<ScenarioTurn, 'label' | 'kind' | 'completion' | 'verifier' | 'handoffEvidence' | 'memoryPayloadEvidence' | 'observation'> & { hostProcess: { status?: number | null, signal?: string | null, error?: unknown } }} ObservationTurn
  * @typedef {{ [key: string]: unknown, artifactBounds: { transcript?: unknown, diff?: unknown, toolActions?: unknown, changedPaths?: unknown }, semanticReviewRequests?: SemanticReviewRequest[], semanticReviewResult?: SemanticReviewResult | null, turns: ObservationTurn[] }} ObservationArtifact
  * @typedef {{ version: 1, status: number, signal: string | null, stdout: string, stderr: string, error: string | null, commandSha256: string }} InstallCaptureEnvelope
- * @typedef {{ scenario: AssertionScenario, passes: AssertionValue[], forbiddens: AssertionValue[] }} AssertionEvaluationInput
+ * @typedef {Record<string, boolean>} StateGates Necessary durable-state conditions of registered semantic assertions, keyed by assertion id.
+ * @typedef {{ scenario: AssertionScenario, passes: AssertionValue[], forbiddens: AssertionValue[], stateGates?: StateGates }} AssertionEvaluationInput
  * @typedef {{ assertionId: string, criterion: string, reason: string }} SemanticReviewRequest
- * @typedef {{ passValues: AssertionValue[], forbiddenValues: AssertionValue[], semanticReviewRequests: SemanticReviewRequest[], mechanicalFailure: boolean }} AssertionEvaluation
+ * @typedef {{ passValues: AssertionValue[], forbiddenValues: AssertionValue[], semanticReviewRequests: SemanticReviewRequest[], stateGateFailures: string[], mechanicalFailure: boolean }} AssertionEvaluation
  */
 
 export {};

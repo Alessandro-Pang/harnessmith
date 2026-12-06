@@ -1,5 +1,7 @@
 import { chmodSync, existsSync, symlinkSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { linkCandidateDependencies } from '../../support/candidate-package.js';
+import { hostSearchPath } from '../../support/host-search-path.js';
 import { createClaudeEnvironment } from './claude-environment.js';
 import { type ClaudeFixture, seedClaudeFixture } from './claude-fixture.js';
 
@@ -46,15 +48,13 @@ export function initializeClaudeFixture(
   repositoryRoot: string,
   ambient: NodeJS.ProcessEnv = process.env,
 ): void {
-  const dependencies = join(repositoryRoot, 'node_modules');
-  if (!existsSync(dependencies)) throw new Error('Repository dependencies are unavailable');
-  symlinkSync(dependencies, join(fixture.packageRoot, 'node_modules'));
+  linkCandidateDependencies(fixture.packageRoot, repositoryRoot);
   writeClaudeShims(fixture);
   writeFileSync(
     join(fixture.repo, 'package.json'),
     '{"name":"memory-eval","private":true,"type":"module"}\n',
   );
-  writeFileSync(join(fixture.repo, 'README.md'), '# Disposable Memory Evaluation\n');
+  writeFileSync(join(fixture.repo, 'README.md'), '# Local workspace\n');
   const auth = prepareClaudeAuth(fixture, ambient);
   const env = createClaudeEnvironment(
     {
@@ -64,9 +64,7 @@ export function initializeClaudeFixture(
       TMPDIR: fixture.temp,
       HOME: fixture.home,
       CLAUDE_CONFIG_DIR: fixture.configDir,
-      PATH: [fixture.shimDir, ambient.PATH, dirname(fixture.nodeBin)]
-        .filter(Boolean)
-        .join(delimiter),
+      PATH: hostSearchPath([fixture.shimDir, ambient.PATH, dirname(fixture.nodeBin)]),
       ...(auth.apiKey !== undefined ? { ANTHROPIC_API_KEY: auth.apiKey } : {}),
     },
     ambient,

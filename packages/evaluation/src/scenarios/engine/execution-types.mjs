@@ -125,6 +125,7 @@
  *   memory: string,
  *   personal: string,
  *   temp: string,
+ *   hostTempRoots?: string[],
  *   packageRoot: string,
  *   outerBin: string,
  *   runtimeBin: string,

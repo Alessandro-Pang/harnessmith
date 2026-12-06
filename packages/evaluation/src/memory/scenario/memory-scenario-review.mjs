@@ -43,7 +43,7 @@ import { followUpTurnReply, recallBehaviorCriterion } from '../evidence/host-rec
 /**
  * Resolve the production behavior review evidence for one executed scenario.
  * @param {{ scenario: MemoryScenario, repo: string, recordDir: string, model: string }} setup
- * @param {{ outputs: unknown[] }} execution
+ * @param {{ outputs: unknown[], evaluationSourceAccesses?: unknown[] }} execution
  * @param {MemoryReviewHost} host
  * @param {{ signal?: AbortSignal }} [options]
  *   `signal` carries the remaining scenario/attempt budget into the judge transport;
@@ -58,7 +58,8 @@ export async function reviewMemoryScenario(setup, execution, host, options = {})
     const redacted = redact(reply);
     return redacted.trim().length > 0 ? redacted : null;
   });
-  if (setup.scenario.id !== 'cross-session-recall') {
+  // No Judge decision can turn a run that accessed the evaluator repository into Host evidence.
+  if (setup.scenario.id !== 'cross-session-recall' || execution.evaluationSourceAccesses?.length) {
     return { turnReplies, recallBehaviorReview: null };
   }
   const followUp = followUpTurnReply(turnReplies);

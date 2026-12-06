@@ -1,5 +1,6 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { hostSearchPath } from '../../support/host-search-path.js';
 
 const inheritedEnvironmentKeys = new Set([
   'PATH',
@@ -117,6 +118,11 @@ function writeOpenCodeShims(root: string): string {
   return shimDir;
 }
 
+/** Host TMPDIR of one disposable OpenCode run root, outside its repository. */
+export function openCodeTempDir(root: string): string {
+  return join(root, 'opencode-tmp');
+}
+
 /**
  * OpenCode fixture isolation: XDG config/data/state/cache all point inside the
  * disposable root, and TMPDIR/TEMP/TMP point at `<root>/opencode-tmp` outside the
@@ -132,7 +138,7 @@ export function prepareOpenCodeFixtureEnv(setup: {
   model: string;
 }): NodeJS.ProcessEnv {
   const configHome = join(setup.root, 'home', '.config');
-  const tempDir = join(setup.root, 'opencode-tmp');
+  const tempDir = openCodeTempDir(setup.root);
   const directories = {
     XDG_CONFIG_HOME: configHome,
     XDG_DATA_HOME: join(setup.root, 'opencode-data'),
@@ -149,7 +155,7 @@ export function prepareOpenCodeFixtureEnv(setup: {
     TMPDIR: tempDir,
     TEMP: tempDir,
     TMP: tempDir,
-    PATH: [shimDir, process.env.PATH, dirname(process.execPath)].filter(Boolean).join(delimiter),
+    PATH: hostSearchPath([shimDir, process.env.PATH, dirname(process.execPath)]),
   };
 }
 

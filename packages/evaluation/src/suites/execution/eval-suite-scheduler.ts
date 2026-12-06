@@ -1,14 +1,11 @@
-import {
-  type HostEvalRunnerOptions,
-  type HostEvalScenarioResult,
-  runHostEvalScenarios,
-} from '../../planning/eval-runner.js';
+import { type HostEvalRunnerOptions, runHostEvalScenarios } from '../../planning/eval-runner.js';
+import type { SuiteAttemptResult, SuiteScenarioResult } from '../evidence/eval-suite-evidence.js';
 
 export type SuiteStatus = 'passed' | 'failed' | 'inconclusive';
 
 export function summarizeSuiteResults(
   requiredIds: string[],
-  results: HostEvalScenarioResult[],
+  results: SuiteScenarioResult[],
 ): SuiteStatus {
   if (requiredIds.length === 0) return 'inconclusive';
   const ids = results.map((result) => result.scenarioId);
@@ -31,7 +28,7 @@ export function summarizeSuiteResults(
 }
 
 export async function runEvaluationSuite(
-  options: HostEvalRunnerOptions & { requiredIds: string[] },
+  options: HostEvalRunnerOptions<SuiteAttemptResult> & { requiredIds: string[] },
 ) {
   if (
     options.requiredIds.length === 0 ||

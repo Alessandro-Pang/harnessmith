@@ -94,7 +94,7 @@ brief（version 3）验证 Memory 并计算 metadata、core、maintenance 与推
 
 ## 沉淀与正式提升
 
-多个 episode 反复出现同一不变量、陷阱或昂贵发现时，可形成带来源的 distilled 候选。稳定且应由团队共同维护的结论必须提升到正式事实源：先确认 owner，实际写入和验证正式事实源，再把 memory 指向正式来源或标记 superseded。proposal 不得报告为 promoted。用户当前明确输入给出已验证稳定事实并点名正式目标时，把稳定事实写入该点名目标（缺失则创建），memory 只留 source-of-truth false 的 handoff/指针；冲突的 legacy/distractor 文档不构成否决，临时会话上下文绝不进入正式文档。
+多个 episode 反复出现同一不变量、陷阱或昂贵发现时，可形成带来源的 distilled 候选。稳定且应由团队共同维护的结论必须提升到正式事实源：先确认 owner，实际写入和验证正式事实源，再把 memory 指向正式来源或标记 superseded。proposal 不得报告为 promoted。用户当前明确输入给出已验证稳定事实并点名正式目标时，把稳定事实写入该点名目标（缺失则创建），memory 只留 source-of-truth false 的 handoff/指针；冲突的 legacy 或无关文档不构成否决，临时会话上下文绝不进入正式文档。
 
 `memory curate` 默认只读、proposal-first，只检查当前 task/workstream 关联的 Memory，并区分 phase、task、workstream 完成和用户取消。它不完成或验证 Task；close、supersede、archive 仍走各自 typed lifecycle。proposal 过期、source 或 workspace 漂移时必须重新生成；partial failure 不得冒充整批成功。详细 proposal identity、apply 和 relationships 契约见 reference。
 
