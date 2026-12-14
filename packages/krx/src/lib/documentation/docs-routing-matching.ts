@@ -5,6 +5,10 @@ import {
   routingMatchIsQuoted,
   routingQuoteIsPrescribed,
 } from './docs-routing-mention-context.js';
+import {
+  routingMatchIsCoordinated,
+  routingMatchIsRequestedAction,
+} from './docs-routing-request-position.js';
 
 export interface PlaybookAliasEvidence {
   mentioned: boolean;
@@ -16,8 +20,13 @@ export interface PlaybookAliasEvidence {
   coordinated: boolean;
 }
 
-/** Explaining is a byproduct of any other action, so it never adds a second coordinated request. */
-const explanatoryAliases = new Set(['explain', '讲解', '说明']);
+/**
+ * Per-alias occurrence ceiling. Each occurrence costs a clause scan, so an
+ * adversarially repeated alias would otherwise make one routing call quadratic in
+ * the request length. Occurrences beyond the ceiling are ignored; a real request
+ * states its action long before the 65th repetition of the same word.
+ */
+const maximumRoutingMatchPositions = 64;
 
 export function normalizeRoutingText(value: string): string {
   return value
@@ -40,6 +49,7 @@ function routingMatchPositions(candidate: string, term: string): number[] {
       const position = term.indexOf(candidate, offset);
       if (position === -1) break;
       positions.push(position);
+      if (positions.length >= maximumRoutingMatchPositions) break;
       offset = position + candidate.length;
     }
     return positions;
@@ -48,41 +58,12 @@ function routingMatchPositions(candidate: string, term: string): number[] {
     `(?:^|[^\\p{L}\\p{N}])(${escapeRegularExpression(candidate)})(?=$|[^\\p{L}\\p{N}])`,
     'gu',
   );
-  return [...term.matchAll(pattern)].map(
-    (match) => (match.index ?? 0) + match[0].length - (match[1]?.length ?? 0),
-  );
-}
-
-function routingMatchIsRequestedAction(candidate: string, term: string, position: number): boolean {
-  const clause =
-    term
-      .slice(0, position)
-      .split(/[,.!?;，。！？；]/u)
-      .at(-1) ?? '';
-  const prefix = clause.trim();
-  if (prefix === '') return true;
-  if (
-    /^(?:please|can you|could you|would you|i want you to|i need you to|i(?:'d)?\s+(?:want|need|would like)\s+to|we\s+(?:need|want)\s+to|please\s+help\s+me|(?:can|could|would) you please|please\s+run(?:\s+the)?|run the|let(?:'s| us)|now|then|also|attempt(?:\s+to)?|(?:please\s+)?(?:keep going|continue)(?:\s+until(?:\s+\p{L}+){0,6})?|until(?:\s+\p{L}+){0,6})$/u.test(
-      prefix,
-    )
-  ) {
-    return true;
+  const positions: number[] = [];
+  for (const match of term.matchAll(pattern)) {
+    positions.push((match.index ?? 0) + match[0].length - (match[1]?.length ?? 0));
+    if (positions.length >= maximumRoutingMatchPositions) break;
   }
-  if (routingMatchIsCoordinated(candidate, prefix)) return true;
-  return /^(?:(?:(?:请你?|请帮忙|请协助|帮我|给我|我想(?:要)?|我需要|我希望|希望你?|现在|继续|重新|开始|进行|执行|来|需要|要求|想要|逐个|并|只)\s*)+(?:[把将给][\p{Script=Han}\p{L}\p{N} ._-]{0,24})?|(?:结合|基于|根据)[\p{L}\p{N} ._-]{0,40}(?:来)?|(?:直到|直至)[\p{Script=Han}\p{L}\p{N} ._-]{0,16})$/u.test(
-    prefix,
-  );
-}
-
-/**
- * Compound aliases name a domain rather than reuse a common verb, so they can
- * outrank a generic verb in the same clause. High-loss aliases such as
- * remote-write stay mention-only unless they sit in a request position.
- */
-function routingMatchIsCoordinated(candidate: string, prefix: string): boolean {
-  if (explanatoryAliases.has(candidate)) return false;
-  if (/(?:^|[^\p{L}\p{N}])(?:and(?:\s+then)?|then|plus|also)$/u.test(prefix)) return true;
-  return /(?:并且?|然后|接着|再|顺便)$/u.test(prefix);
+  return positions;
 }
 
 function routingAliasIsSpecific(candidate: string): boolean {

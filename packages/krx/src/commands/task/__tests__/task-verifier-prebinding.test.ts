@@ -268,3 +268,58 @@ test('parseVerifier normalizes shapes and verifiersEqual compares identity exact
   assert.throws(() => parseVerifier({ kind: 'file' }), /non-empty string/);
   assert.throws(() => parseVerifier({ kind: 'bogus' }), /Unsupported verifier kind/);
 });
+
+test('binding a non-executing verifier requires explicit acknowledgment', () => {
+  const { project, runtime } = taskProjectFixture();
+  initTask(
+    runtime,
+    { project, id: 'ack-required', objective: 'Explicit acknowledgment', acceptance: ['Proof'] },
+    capturedIo(),
+  );
+
+  for (const verifier of [
+    { kind: 'file', file: 'result.txt' },
+    { kind: 'diff', scopes: ['.'] },
+  ] as const) {
+    assert.throws(
+      () =>
+        updateAcceptance(
+          {
+            project,
+            id: 'ack-required',
+            criterion: 'criterion-1',
+            verifier: JSON.stringify(verifier),
+          },
+          capturedIo(),
+          runtime,
+        ),
+      /explicit acknowledgment/u,
+    );
+  }
+
+  const bound = updateAcceptance(
+    {
+      project,
+      id: 'ack-required',
+      criterion: 'criterion-1',
+      verifier: JSON.stringify({ kind: 'diff', scopes: ['.'] }),
+      acknowledgeVerifier: true,
+    },
+    capturedIo(),
+    runtime,
+  );
+  assert.deepEqual(first(bound.acceptance).verifier, { kind: 'diff', scopes: ['.'] });
+
+  // A command/test verifier still binds without an acknowledgment.
+  const command = updateAcceptance(
+    {
+      project,
+      id: 'ack-required',
+      criterion: 'criterion-1',
+      verifier: JSON.stringify(exitZeroVerifier(['.'])),
+    },
+    capturedIo(),
+    runtime,
+  );
+  assert.equal(first(command.acceptance).verifier?.kind, 'test');
+});

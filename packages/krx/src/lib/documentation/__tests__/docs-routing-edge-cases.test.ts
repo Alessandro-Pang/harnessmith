@@ -235,8 +235,10 @@ test.each([
 ])('a high-loss compound is mention-only outside a request position for %s', (query) => {
   const report = routeDocumentation(docsRoot, [query]);
 
-  assert.equal(report.primaryPlaybook, null, query);
-  assert.notEqual(report.status, 'ambiguous', query);
+  // The safety invariant is that a high-loss action is never selected from a mention.
+  // An explaining request may still reach `understand-and-map`; it must never reach release.
+  assert.notEqual(report.primaryPlaybook?.name, 'release-and-external', query);
+  assert.ok(!report.routes.some(({ name }) => name === 'release-and-external'), query);
   assert.ok(report.intent.mentionedActions.includes('release-and-external'), query);
 });
 

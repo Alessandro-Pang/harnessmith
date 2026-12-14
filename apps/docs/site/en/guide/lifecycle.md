@@ -82,9 +82,10 @@ npx kyrbis setup --agent codex --dry-run
 npx kyrbis status --agent codex --json
 ```
 
-`setup --dry-run` shows targets without writing; `status` checks ownership and integrity. The root-command form
-`npx kyrbis --dry-run --agent codex` is equivalent to the explicit `setup`; new documentation consistently
-uses the explicit `setup`, so readers never have to guess the default action. A failure in a restricted
+`setup --dry-run` shows targets without writing; `status` checks ownership and integrity. The root command runs
+`install`, so `npx kyrbis --dry-run --agent codex` is `install --dry-run` (per-adapter install plans) and is **not**
+the same preview as `setup --dry-run`, which adds the shared plan, `willChange`/`willNotChange`, recovery and the
+minimal read-only example. New documentation consistently uses the explicit `setup`. A failure in a restricted
 environment can only mean this check is `inconclusive`; it doesn't automatically imply a broken install —
 telling the two apart saves a lot of misjudgment.
 

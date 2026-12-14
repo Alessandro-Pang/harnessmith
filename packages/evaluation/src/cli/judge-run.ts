@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
-import { runSemanticReview } from '../adapters/opencode/scenario/opencode-judge.js';
+import { runSemanticReview as runCodexSemanticReview } from '../adapters/codex/scenario/judge.js';
+import { runSemanticReview as runOpenCodeSemanticReview } from '../adapters/opencode/scenario/opencode-judge.js';
 import {
   type JudgeRunArtifact,
   type JudgeSetCaseRunner,
@@ -15,6 +16,15 @@ import {
   readCalibrationSet,
   readRubric,
 } from '../scoring/model/calibration.js';
+import { semanticJudgeModelParameters } from '../scoring/model/judge-binding.js';
+
+/**
+ * Judge adapters that actually apply a reasoning effort. Only these can record
+ * the shared medium parameters truthfully, which the release gate requires; the
+ * OpenCode judge exposes no effort flag and therefore stays advisory-only.
+ */
+export const judgeAdapters = ['codex', 'opencode'] as const;
+export type JudgeAdapter = (typeof judgeAdapters)[number];
 
 /** Injectable dependencies so unit tests never start a real model or host process. */
 export type JudgeRunCliDeps = {
@@ -35,20 +45,29 @@ export async function runJudgeRunCli(
     rubricPath?: string;
     model: string;
     outputPath: string;
+    judge?: JudgeAdapter;
   },
   deps: JudgeRunCliDeps = {},
 ): Promise<{ exitCode: number; artifact: JudgeRunArtifact }> {
   const set = readCalibrationSet(args.setPath ?? defaultHeldOutSetPath);
   const rubric = readRubric(args.rubricPath ?? defaultRubricPath);
   const workspace = mkdtempSync(join(tmpdir(), 'kyrbis-judge-run-'));
+  const judge = args.judge ?? 'opencode';
   try {
-    const runner: JudgeSetCaseRunner = deps.runner ?? ((input) => runSemanticReview(input));
+    const runner: JudgeSetCaseRunner =
+      deps.runner ??
+      (judge === 'codex'
+        ? (input) => runCodexSemanticReview(input)
+        : (input) => runOpenCodeSemanticReview(input));
     const artifact = await runJudgeSet({
       set,
       rubric,
       model: args.model,
       workspace,
       runner,
+      // Only the Codex judge applies the shared medium effort; recording it for an
+      // adapter that cannot apply it would be a false claim.
+      ...(judge === 'codex' ? { parameters: semanticJudgeModelParameters } : {}),
     });
     writeFileSync(args.outputPath, `${JSON.stringify(artifact, null, 2)}\n`, { flag: 'wx' });
     return { exitCode: 0, artifact };
@@ -63,6 +82,11 @@ export function createJudgeRunProgram(): Command {
     .description('Run the OpenCode semantic judge over a set and record verdict evidence')
     .option('--set <path>', 'calibration or held-out set', defaultHeldOutSetPath)
     .option('--rubric <path>', 'judge rubric', defaultRubricPath)
+    .option(
+      '--judge <adapter>',
+      `judge adapter (${judgeAdapters.join(', ')}); only codex applies the release-blocking medium effort`,
+      'opencode',
+    )
     .requiredOption('--model <provider/model>', 'explicit judge model identity')
     .requiredOption(
       '--output <path>',
@@ -77,6 +101,7 @@ if (fileURLToPath(import.meta.url) === process.argv[1]) {
     rubricPath: options.rubric,
     model: options.model,
     outputPath: options.output,
+    judge: options.judge as JudgeAdapter,
   })
     .then((result) => {
       process.exitCode = result.exitCode;

@@ -8,26 +8,27 @@ import { memoryHardBudgetPrefix } from '../memory/core/memory-core-budget.js';
 import type { MemoryMaintenanceReport } from '../memory/maintenance/memory-maintenance.js';
 import { resolveProjectMemoryContext } from '../memory/project/project-memory-context.js';
 import type { SqliteConnection } from '../memory/storage/driver/contracts.js';
-import { documentReference, type MemoryNamespace } from '../memory/storage/memory-identity.js';
-import { storageBodyConsistency } from '../memory/storage/storage-body.js';
-import { countRows, openStorageDb, storageQueryRowLimit } from '../memory/storage/storage-db.js';
+import { openStorageDb } from '../memory/storage/storage-db.js';
 import { detectStorageLayout } from '../memory/storage/storage-layout.js';
-import {
-  filterByRelevance,
-  queryDocumentRows,
-  type RelevanceContext,
-} from '../memory/storage/storage-query.js';
-import { type DocumentRow, readDocumentRow } from '../memory/storage/storage-rows.js';
+import type { RelevanceContext } from '../memory/storage/storage-query.js';
 import { pendingStorageOperations } from '../memory/storage/write/write-validated.js';
 import {
-  authorizedNamespaces,
+  applyBodyConsistency,
+  bootstrapMemoryBodyByteLimit,
+  selectMetadataCandidates,
+} from './bootstrap-memory-consistency.js';
+import {
   type BootstrapCoreProjection,
   classifyManagedReadFailure,
   coreIdentities,
   coreProjection,
-  metadataFromRow,
 } from './bootstrap-memory-core.js';
 
+export {
+  bootstrapMemoryBodyByteLimit,
+  bootstrapMemoryCandidateRowLimit,
+  bootstrapMetadataLimit,
+} from './bootstrap-memory-consistency.js';
 export type { BootstrapCoreIdentity } from './bootstrap-memory-core.js';
 export {
   type BootstrapRecommendation,
@@ -35,12 +36,6 @@ export {
   bootstrapRecommendationLimit,
   recommendedBootstrapReads,
 } from './bootstrap-recommendations.js';
-
-export const bootstrapMetadataLimit = 64;
-/** Bounded SQL metadata candidate budget (design §4.1): 256 rows max. */
-export const bootstrapMemoryCandidateRowLimit = storageQueryRowLimit;
-/** Only selected bodies may be read, and their total is capped at 4 MiB. */
-export const bootstrapMemoryBodyByteLimit = 4 * 1024 * 1024;
 
 export type BootstrapState = 'uninitialized' | 'partial' | 'valid' | 'invalid' | 'inconclusive';
 
@@ -62,78 +57,19 @@ export interface BootstrapMemoryRead {
   core: BootstrapCoreProjection | null;
   maintenance: MemoryMaintenanceReport | null;
   discoveredMetadata: number;
+  /** Bytes actually read from Memory bodies; bounded by `bootstrapMemoryBodyByteLimit`. */
+  bodyBytesRead: number;
 }
 
 function emptyRead(state: BootstrapState, discoveredMetadata = 0): BootstrapMemoryRead {
-  return { state, metadata: [], core: null, maintenance: null, discoveredMetadata };
-}
-
-/** Relevance-filtered metadata candidates with the bounded budget reasons. */
-function selectMetadataCandidates(
-  db: SqliteConnection,
-  relevance: RelevanceContext,
-  reasons: string[],
-): { namespaces: MemoryNamespace[]; relevantRows: DocumentRow[]; total: number } {
-  const total = countRows(db, 'memory_documents');
-  const namespaces = authorizedNamespaces(db);
-  const rows = queryDocumentRows(db, {
-    namespaces,
-    disclosures: ['project', 'shared'],
-    limit: bootstrapMemoryCandidateRowLimit,
-  });
-  const relevantRows = filterByRelevance(rows, relevance);
-  if (relevantRows.length < rows.length) {
-    reasons.push(
-      `Memory relevance filtered: ${rows.length - relevantRows.length} of ${rows.length} candidates excluded by context`,
-    );
-  }
-  if (total > bootstrapMemoryCandidateRowLimit) {
-    reasons.push(
-      `Memory metadata budget-exhausted: ${total} documents, ${bootstrapMemoryCandidateRowLimit} row budget`,
-    );
-  }
-  if (total > bootstrapMetadataLimit) {
-    reasons.push(
-      `Memory metadata truncated: ${total} discovered, ${bootstrapMetadataLimit} returned`,
-    );
-  }
-  return { namespaces, relevantRows, total };
-}
-
-/** Whole-store DB↔body consistency, shared with `memory check`/`memory status`. Drift
- * fails closed; an exhausted budget recommends nothing (candidates may be unexamined). */
-function applyBodyConsistency(
-  db: SqliteConnection,
-  root: string,
-  core: BootstrapCoreProjection,
-  relevantRows: DocumentRow[],
-): { metadata: BootstrapMetadata[]; consistency: ReturnType<typeof storageBodyConsistency> } {
-  const consistency = storageBodyConsistency(db, root);
-  const inconsistent = new Set(consistency.inconsistentMemoryIds);
-  const metadata = consistency.complete
-    ? relevantRows
-        .filter((row) => !inconsistent.has(row.memory_id))
-        .slice(0, bootstrapMetadataLimit)
-        .map(metadataFromRow)
-    : [];
-  if (!consistency.complete) {
-    // Unexamined documents are never recommended: Core identity/references drop entirely.
-    core.identities = [];
-    core.references = [];
-  } else if (inconsistent.size > 0) {
-    // Drifted documents lose Core identity/reference so recommendations never resurrect them.
-    const inconsistentReferences = new Set(
-      consistency.inconsistentMemoryIds.flatMap((memoryId) => {
-        const row = readDocumentRow(db, memoryId);
-        return row ? [documentReference(row.body_path)] : [];
-      }),
-    );
-    core.identities = (core.identities ?? []).filter(
-      (identity) => !inconsistentReferences.has(identity.reference),
-    );
-    core.references = core.references.filter((reference) => !inconsistentReferences.has(reference));
-  }
-  return { metadata, consistency };
+  return {
+    state,
+    metadata: [],
+    core: null,
+    maintenance: null,
+    discoveredMetadata,
+    bodyBytesRead: 0,
+  };
 }
 
 /** Schema 2 bootstrap Memory read (WP2/WP3 boundary): bounded SQL candidates plus the
@@ -182,7 +118,13 @@ function readManagedMemory(
       (reference) => reference === 'memory:profile' || identityReferences.has(reference),
     );
     const { metadata, consistency } = applyBodyConsistency(db, root, core, relevantRows);
-    const read = { metadata, core, maintenance: null, discoveredMetadata: total };
+    const read = {
+      metadata,
+      core,
+      maintenance: null,
+      discoveredMetadata: total,
+      bodyBytesRead: consistency.bytesRead,
+    };
     if (consistency.issues.length > 0) {
       reasons.push(
         `Memory invalid: ${consistency.inconsistentMemoryIds.length} document(s) failed DB/body consistency; drifted documents are not recommended`,
@@ -191,7 +133,9 @@ function readManagedMemory(
     }
     if (!consistency.complete) {
       reasons.push(
-        `Memory inconclusive: DB/body consistency budget exhausted: ${consistency.examined}/${consistency.total} examined; unexamined documents are not recommended`,
+        consistency.byteBudgetExhausted
+          ? `Memory inconclusive: DB/body consistency byte budget exhausted after ${consistency.bytesRead} bytes (${bootstrapMemoryBodyByteLimit} limit); unexamined documents are not recommended`
+          : `Memory inconclusive: DB/body consistency budget exhausted: ${consistency.examined}/${consistency.total} examined; unexamined documents are not recommended`,
       );
       return { state: 'inconclusive', ...read };
     }
@@ -239,15 +183,36 @@ export function readBootstrapMemory(
     reasons.push(
       'Memory unsupported-schema: legacy Markdown layout found, expected schemaVersion 2; old data is not read, migrated or deleted',
     );
-    return { state: 'invalid', metadata: [], core: null, maintenance: null, discoveredMetadata: 0 };
+    return {
+      state: 'invalid',
+      metadata: [],
+      core: null,
+      maintenance: null,
+      discoveredMetadata: 0,
+      bodyBytesRead: 0,
+    };
   }
   if (layout === 'occupied') {
     reasons.push('Memory partial: the root contains unmanaged content and no schema 2 database');
-    return { state: 'partial', metadata: [], core: null, maintenance: null, discoveredMetadata: 0 };
+    return {
+      state: 'partial',
+      metadata: [],
+      core: null,
+      maintenance: null,
+      discoveredMetadata: 0,
+      bodyBytesRead: 0,
+    };
   }
   const state = snapshot.memory.exists ? 'partial' : 'uninitialized';
   reasons.push(
     `Memory bootstrap skipped: project Memory is ${state === 'partial' ? 'only partially initialized' : 'not initialized'}`,
   );
-  return { state, metadata: [], core: null, maintenance: null, discoveredMetadata: 0 };
+  return {
+    state,
+    metadata: [],
+    core: null,
+    maintenance: null,
+    discoveredMetadata: 0,
+    bodyBytesRead: 0,
+  };
 }

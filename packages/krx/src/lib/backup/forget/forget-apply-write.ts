@@ -125,6 +125,9 @@ export function deleteRecord(
     if (existsSync(bodyAbs)) {
       const operationId = newOperationId();
       const stagingAbs = join(root, 'staging', `${operationId}.md`);
+      // The recorded body path comes from the database: contain it before a
+      // destructive rename so a tampered row can never move a file out of the root.
+      assertSafePath(root, bodyAbs);
       assertSafePath(root, stagingAbs);
       renameSync(bodyAbs, stagingAbs);
       fsyncDirectory(dirname(bodyAbs));

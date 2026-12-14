@@ -5,6 +5,7 @@ import {
   type MemoryDocumentStatus,
   parseBodyDocument,
 } from '../storage/memory-digest.js';
+import type { MemoryNamespace } from '../storage/memory-identity.js';
 import {
   type DocumentRow,
   type MemoryLinkInput,
@@ -32,9 +33,26 @@ export interface DocumentLifecycleResult {
   reasonCode: StorageWriteOutcome['reasonCode'];
 }
 
-export function requireRow(db: SqliteConnection, memoryId: string): DocumentRow {
+function requireRow(db: SqliteConnection, memoryId: string): DocumentRow {
   const row = readDocumentRow(db, memoryId);
   if (!row) throw new Error(`Unknown memory document: ${memoryId}`);
+  return row;
+}
+
+/**
+ * A scope is a containment boundary, not a row filter: `shared` resolves to the
+ * global root filtered to `global:shared`, so a lifecycle mutation must never
+ * reach a row outside the resolved namespace.
+ */
+export function requireScopedRow(
+  db: SqliteConnection,
+  memoryId: string,
+  namespace: MemoryNamespace,
+): DocumentRow {
+  const row = requireRow(db, memoryId);
+  if (row.namespace !== namespace) {
+    throw new Error(`Memory ${memoryId} is outside the resolved ${namespace} scope`);
+  }
   return row;
 }
 

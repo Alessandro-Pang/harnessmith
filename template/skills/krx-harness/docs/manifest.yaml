@@ -40,7 +40,7 @@ entries:
   change:
     kind: playbook
     path: playbooks/change.md
-    actionAliases: [change, implement, modify, refactor, build, fix, repair, add, create, optimize, 变更, 实现, 实施, 修改, 重构, 构建, 修复, 修正, 新增, 添加, 开发, 优化, 写个, 加个]
+    actionAliases: [change, implement, modify, refactor, build, fix, repair, add, create, optimize, 变更, 实现, 实施, 修改, 重构, 构建, 修复, 修正, 新增, 添加, 开发, 优化, 写个, 写一个, 加个, 加一个, 加上, 创建, 更新, 删除, 移除, 调整]
   diagnose:
     kind: playbook
     path: playbooks/diagnose.md
@@ -48,7 +48,7 @@ entries:
   review:
     kind: playbook
     path: playbooks/review.md
-    actionAliases: [review, audit, assess, inspect, check, risk, 评审, 审视, 审查, 审计, 评估, 检查, 风险]
+    actionAliases: [review, code review, audit, assess, inspect, check, risk, 评审, 审视, 审查, 审计, 评估, 检查, 风险]
   research-and-design:
     kind: playbook
     path: playbooks/research-and-design.md
@@ -60,11 +60,11 @@ entries:
   understand-and-map:
     kind: playbook
     path: playbooks/understand-and-map.md
-    actionAliases: [understand, explore, onboard, map, trace, explain, 了解, 探索, 梳理, 盘点, 追踪, 理解, 讲解]
+    actionAliases: [understand, explore, onboard, map, trace, explain, 了解, 探索, 梳理, 盘点, 追踪, 理解, 讲解, 解释]
   verify-and-accept:
     kind: playbook
     path: playbooks/verify-and-accept.md
-    actionAliases: [verify-result, validate-result, verify-acceptance, validate-acceptance, prove-claim, run-verification, verify, validate, prove, regression, regression tests, 验证, 验收, 核验, 证明, 复核]
+    actionAliases: [verify-result, validate-result, verify-acceptance, validate-acceptance, prove-claim, run-verification, verify, validate, prove, regression, regression tests, 验证, 验收, 核验, 证明, 复核, 回归测试]
   repository-map:
     kind: topic
     path: projects/repository-map.md

@@ -44,7 +44,7 @@ updated: 2026-11-29
 
 1. 能可靠判断动作时，显式 `intent` 只选唯一 playbook（`primaryPlaybook`）；自动推断出多个动作返回歧义，无法匹配返回 `unmatched`，不猜。
 2. `bootstrap` 的 `route.load` 已按 execution loop → primary playbook → `requiredTopics` → `topics` → `references/reasoning-modes.md`（仅当返回 `reasoningModes`）排序，按序读取；`rawQuery`/`matchedSignals` 用于审计。`omittedReasoningModes` 是超出模式预算的候选，不是未命中；需要时先缩小任务范围或显式重新路由。
-3. `requiredTopics` 与 `topics` 各自最多四个、互不占预算；manifest 无 priority，只按命中 alias 数量与条目顺序选择。`omittedTopics` 只是延迟候选，不是不存在；`omittedRequiredTopics` 非空时停止并报告缺失。
+3. `requiredTopics` 与 `topics` 各自最多四个、互不占预算；manifest 无 priority，只按命中 alias 数量与条目顺序选择。`omittedTopics` 只是延迟候选，不是不存在；`omittedRequiredTopics` 非空时停止并报告缺失（当前 manifest 只有 `long-running-tasks` 一个 required owner，该分支为保留位）。
 4. 更具体的 `AGENTS.md`、skill 或项目事实源优先；路由只决定发现，不授予权限。
 5. 检索先返回标题、元信息或命中段落，确认相关后才读全文；长期规则在本目录，单次证据在项目 Memory。
 6. 通用规范使用“标准术语 + 项目差异 + 一个正/反例 + 可执行验收”；字段状态机、路径和安全门禁只在 owner 文档或 CLI/schema 定义。

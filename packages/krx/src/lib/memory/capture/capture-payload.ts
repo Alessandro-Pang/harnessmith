@@ -20,6 +20,29 @@ function plainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
+/**
+ * Optional payload fields are type-checked, never coerced. A malformed value is a
+ * caller bug that must fail closed: silently dropping it would turn an intended
+ * `taskReadOnly: "true"` into `false` and enable writes on a read-only task.
+ */
+function optionalBoolean(record: Record<string, unknown>, key: string): boolean | undefined {
+  const value = record[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'boolean') {
+    throw new Error(`Memory capture payload ${key} must be a boolean`);
+  }
+  return value;
+}
+
+function optionalString(record: Record<string, unknown>, key: string): string | undefined {
+  const value = record[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new Error(`Memory capture payload ${key} must be a string`);
+  }
+  return value;
+}
+
 export function parseCapturePayload(path: string): CapturePipelineInput {
   const parsed: unknown = JSON.parse(
     readBoundedRegularFile(path, {
@@ -77,14 +100,19 @@ export function parseCapturePayload(path: string): CapturePipelineInput {
     }
     envelopes = record.envelopes.map((entry) => parseCaptureEnvelope(entry));
   }
+  const taskReadOnly = optionalBoolean(record, 'taskReadOnly');
+  const origin = optionalString(record, 'origin');
+  const authorized = optionalBoolean(record, 'authorized');
+  const source = optionalString(record, 'source');
+  const highValue = optionalBoolean(record, 'highValue');
   return {
     events,
     ...(envelopes === undefined ? {} : { envelopes }),
-    ...(typeof record.taskReadOnly === 'boolean' ? { taskReadOnly: record.taskReadOnly } : {}),
-    ...(typeof record.origin === 'string' ? { origin: record.origin } : {}),
-    ...(typeof record.authorized === 'boolean' ? { authorized: record.authorized } : {}),
-    ...(typeof record.source === 'string' ? { source: record.source } : {}),
-    ...(typeof record.highValue === 'boolean' ? { highValue: record.highValue } : {}),
+    ...(taskReadOnly === undefined ? {} : { taskReadOnly }),
+    ...(origin === undefined ? {} : { origin }),
+    ...(authorized === undefined ? {} : { authorized }),
+    ...(source === undefined ? {} : { source }),
+    ...(highValue === undefined ? {} : { highValue }),
   };
 }
 

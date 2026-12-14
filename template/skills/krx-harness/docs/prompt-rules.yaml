@@ -120,10 +120,10 @@ rules:
 
   - id: capture-status-taxonomy
     owner: project-agent-docs
-    principle: Capture results use created, updated, unchanged, proposed, blocked, or not-evaluated.
-    rationale: Maintenance-report statuses (none, inconclusive) are a different taxonomy and must not replace capture results.
-    action: Emit a capture status from the eligibility evaluator; keep maintenance reports on their own status list.
-    fallback: Leave the candidate proposed or blocked instead of inventing a maintenance status.
+    principle: Eligibility statuses (unchanged, proposed, blocked, not-evaluated) and capture outcomes (discovered, written, proposed, skipped, failed, unchanged) are separate taxonomies and neither replaces the other.
+    rationale: Maintenance-report statuses (none, inconclusive) are a third taxonomy; capture output never uses created/updated.
+    action: Report the eligibility status from evaluate-capture and the outcome from capture; keep maintenance reports on their own status list.
+    fallback: Leave the candidate proposed or failed instead of inventing a status from another taxonomy.
     guarantee: guided
     enforcedBy: agent
     boundary:
@@ -349,7 +349,7 @@ rules:
     owner: project-agent-docs
     principle: Supersede needs a live replacement and archive only moves closed unreferenced memory.
     rationale: Superseding with a proposed replacement leaves the replacement inactive, and archiving a superseded record while its replacement is active erases the inbound reference boundary.
-    action: Activate a proposed replacement before supersede; expect archive of the obsolete record to fail closed while the replacement is active or blocked, and never force it.
+    action: Activate a proposed replacement before supersede (the CLI now refuses a non-active replacement); expect archive of the obsolete record to fail closed while the replacement is active or blocked, and never force it by hand — only the typed curation apply path may archive an expired working record, and it still fails closed on live inbound references.
     fallback: Keep the obsolete record superseded and report the blocked archive instead of forcing or deleting it.
     guarantee: guided
     enforcedBy: agent

@@ -16,6 +16,7 @@ export function registerTaskAcceptanceCommand(
   })
     .option('--verifier <json>', 'pre-bind the mechanical verifier {kind,command,args,scopes}')
     .option('--description <text>', 'change the criterion description (invalidates old evidence)')
+    .option('--yes', 'acknowledge binding a non-executing file/diff verifier')
     .action(
       run((options: TaskCliOptions) => {
         assertRuntimeCanMutate(runtime);
@@ -23,6 +24,7 @@ export function registerTaskAcceptanceCommand(
         return updateAcceptance(
           {
             ...taskOptions,
+            acknowledgeVerifier: Boolean(options.yes),
             ...(status === undefined ? {} : { status: status as AcceptanceStatus }),
           },
           io,

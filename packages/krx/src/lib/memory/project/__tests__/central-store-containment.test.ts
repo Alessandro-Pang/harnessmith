@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, test } from 'vitest';
 import { harnessRuntime } from '../../../../__tests__/helpers/harness.js';
-import { initializeCentralStore } from '../central-store.js';
+import {
+  centralProjectMemoryRoot,
+  centralProjectRecordPath,
+  centralProjectTaskRoot,
+  initializeCentralStore,
+  projectMemoryStoreRoot,
+} from '../central-store.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -45,4 +51,24 @@ test('central store init still accepts a canonical separate store root', () => {
   const storeRoot = join(root, 'central-store');
   const runtime = harnessRuntime(root, { projectMemoryStore: storeRoot });
   expect(initializeCentralStore(runtime)).toMatchObject({ action: 'initialized', storeRoot });
+});
+
+test('a symlinked projects ancestor can never redirect a central path outside the store', () => {
+  const { root } = fixture();
+  const storeRoot = join(root, 'central-store');
+  const scoped = harnessRuntime(root, { projectMemoryStore: storeRoot });
+  initializeCentralStore(scoped);
+  const outside = join(root, 'outside');
+  mkdirSync(outside, { recursive: true });
+  symlinkSync(outside, join(storeRoot, 'projects'), 'dir');
+
+  for (const build of [
+    () => centralProjectMemoryRoot(scoped, 'prj_1'),
+    () => centralProjectTaskRoot(scoped, 'prj_1'),
+    () => centralProjectRecordPath(scoped, 'prj_1'),
+  ]) {
+    expect(build).toThrow(/symbolic link|Unsafe path/i);
+  }
+  expect(projectMemoryStoreRoot(scoped)).toBe(storeRoot);
+  expect(existsSync(join(outside, 'prj_1'))).toBe(false);
 });

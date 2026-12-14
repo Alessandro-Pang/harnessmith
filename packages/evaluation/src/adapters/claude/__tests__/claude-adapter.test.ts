@@ -301,7 +301,7 @@ test('adapter probe maps to the shared contract and unsupported cases stay incon
   assert.equal(hostCalls, 0);
 });
 
-test('environment allowlist isolates ambient secrets but keeps explicit auth passthrough', () => {
+test('environment allowlist isolates ambient secrets and forwards credentials only when declared', () => {
   const env = createClaudeEnvironment(
     { CLAUDE_CONFIG_DIR: '/isolated', ANTHROPIC_API_KEY: 'sk-ant-explicit' },
     {
@@ -313,12 +313,18 @@ test('environment allowlist isolates ambient secrets but keeps explicit auth pas
     },
   );
   assert.equal(env.CLAUDE_CONFIG_DIR, '/isolated');
-  assert.equal(env.ANTHROPIC_API_KEY, 'sk-ant-explicit');
+  // An evaluated Host may run arbitrary commands, so an undeclared credential never reaches it.
+  assert.equal(env.ANTHROPIC_API_KEY, undefined);
   assert.equal(env.AWS_SECRET_ACCESS_KEY, undefined);
   assert.equal(env.GITHUB_TOKEN, undefined);
-  const ambientOnly = createClaudeEnvironment(
+  const declared = createClaudeEnvironment(
     {},
-    { PATH: '/usr/bin', ANTHROPIC_API_KEY: 'sk-ant-ambient' },
+    {
+      PATH: '/usr/bin',
+      ANTHROPIC_API_KEY: 'sk-ant-ambient',
+      CLAUDE_EVAL_PROVIDER_ENV: 'ANTHROPIC_API_KEY',
+    },
   );
-  assert.equal(ambientOnly.ANTHROPIC_API_KEY, 'sk-ant-ambient');
+  assert.equal(declared.ANTHROPIC_API_KEY, 'sk-ant-ambient');
+  assert.equal(declared.CLAUDE_EVAL_PROVIDER_ENV, undefined);
 });

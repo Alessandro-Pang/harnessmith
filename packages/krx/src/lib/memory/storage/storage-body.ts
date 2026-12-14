@@ -14,13 +14,19 @@ import {
 
 export const maximumStorageBodyBytes = 2 * 1024 * 1024;
 
-export function readStorageBody(root: string, bodyPath: string): string {
+export function readStorageBody(
+  root: string,
+  bodyPath: string,
+  onBytes?: (bytes: number) => void,
+): string {
   const path = join(root, bodyPath);
   assertManagedRegularFile(root, path, 'Memory body');
-  return readBoundedRegularFile(path, {
+  const read = readBoundedRegularFile(path, {
     maxBytes: maximumStorageBodyBytes,
     subject: 'Memory body',
-  }).content;
+  });
+  onBytes?.(read.bytes);
+  return read.content;
 }
 
 /**
@@ -75,6 +81,7 @@ export function documentConsistencyIssues(
   db: Parameters<typeof readDocumentRow>[0],
   root: string,
   memoryId: string,
+  onBytes?: (bytes: number) => void,
 ): string[] {
   const row = readDocumentRow(db, memoryId);
   if (!row) return [`Missing memory_documents row: ${memoryId}`];
@@ -84,7 +91,7 @@ export function documentConsistencyIssues(
   }
   let content: string;
   try {
-    content = readStorageBody(root, row.body_path);
+    content = readStorageBody(root, row.body_path, onBytes);
   } catch (error) {
     return [`Unreadable memory body ${row.body_path}: ${String(error)}`];
   }
@@ -97,8 +104,12 @@ export interface StorageBodyConsistency {
   examined: number;
   /** Document total at check time; `examined === total` means full coverage. */
   total: number;
-  /** False when the row budget stopped the walk before the whole store. */
+  /** False when the row or byte budget stopped the walk before the whole store. */
   complete: boolean;
+  /** Bytes actually read from Memory bodies during the walk. */
+  bytesRead: number;
+  /** True when the aggregate byte budget stopped the walk. */
+  byteBudgetExhausted: boolean;
 }
 
 /**
@@ -125,7 +136,10 @@ export interface DocumentRowWalk {
 export function walkDocumentRows(
   db: Parameters<typeof readDocumentRow>[0],
   visit: (row: DocumentRow) => void,
-  { rowBudget = storageBodyConsistencyRowBudget }: { rowBudget?: number } = {},
+  {
+    rowBudget = storageBodyConsistencyRowBudget,
+    shouldStop,
+  }: { rowBudget?: number; shouldStop?: () => boolean } = {},
 ): DocumentRowWalk {
   if (!Number.isInteger(rowBudget) || rowBudget < 0) {
     throw new Error(`Invalid storage body consistency row budget: ${rowBudget}`);
@@ -134,6 +148,7 @@ export function walkDocumentRows(
   let examined = 0;
   let after: string | undefined;
   while (examined < rowBudget && examined < total) {
+    if (shouldStop?.()) break;
     const pageSize = Math.min(storageQueryRowLimit, rowBudget - examined, total - examined);
     const rows =
       after === undefined
@@ -150,9 +165,17 @@ export function walkDocumentRows(
             pageSize,
           );
     if (rows.length === 0) break;
-    for (const row of rows) visit(row);
-    examined += rows.length;
+    let visited = 0;
+    for (const row of rows) {
+      // The stop predicate is checked per row so an aggregate byte budget cannot
+      // overshoot by a whole page of bodies.
+      if (shouldStop?.()) break;
+      visit(row);
+      visited += 1;
+    }
+    examined += visited;
     after = rows[rows.length - 1]?.memory_id;
+    if (visited < rows.length) break;
     if (rows.length < pageSize) break;
   }
   return { examined, total, complete: examined === total };
@@ -170,20 +193,38 @@ export function walkDocumentRows(
 export function storageBodyConsistency(
   db: Parameters<typeof readDocumentRow>[0],
   root: string,
-  { rowBudget = storageBodyConsistencyRowBudget }: { rowBudget?: number } = {},
+  {
+    rowBudget = storageBodyConsistencyRowBudget,
+    byteBudget,
+  }: { rowBudget?: number; byteBudget?: number } = {},
 ): StorageBodyConsistency {
   const issues: string[] = [];
   const inconsistentMemoryIds: string[] = [];
+  let bytesRead = 0;
+  let byteBudgetExhausted = false;
   const walk = walkDocumentRows(
     db,
     (row) => {
-      const problems = documentConsistencyIssues(db, root, row.memory_id);
+      const problems = documentConsistencyIssues(db, root, row.memory_id, (bytes) => {
+        bytesRead += bytes;
+      });
       if (problems.length > 0) {
         issues.push(...problems);
         inconsistentMemoryIds.push(row.memory_id);
       }
+      if (byteBudget !== undefined && bytesRead >= byteBudget) byteBudgetExhausted = true;
     },
-    { rowBudget },
+    { rowBudget, shouldStop: () => byteBudgetExhausted },
   );
-  return { issues, inconsistentMemoryIds, ...walk };
+  return {
+    issues,
+    inconsistentMemoryIds,
+    examined: walk.examined,
+    total: walk.total,
+    // An exhausted byte budget is disclosed as incomplete even when the walk
+    // happened to reach the last row: the advertised budget was breached.
+    complete: walk.complete && !byteBudgetExhausted,
+    bytesRead,
+    byteBudgetExhausted,
+  };
 }

@@ -181,7 +181,9 @@ test('routed prompts keep Memory policy and command contracts with their designa
   assert.match(architecture, /记忆适配闭环.*不是模型权重学习/s);
   assert.match(architecture, /不得自动改写.*prompt.*skill.*规则.*源码/s);
   assert.match(manifest, /memory-autopilot/);
-  assert.match(longRunningProtocol, /close-handoff.*completed\|cancelled/s);
+  // `memory close` takes no status argument and schema 2 has no cancelled state.
+  assert.match(longRunningProtocol, /memory close.*不接受状态参数.*complete/s);
+  assert.match(longRunningProtocol, /没有 cancelled 状态/s);
   assert.match(longRunning, /同一 session.*原位更新/s);
   assert.match(research, /只有用户授权项目写入且结论已被采纳/);
   assert.match(research, /否则只提交 proposal/);

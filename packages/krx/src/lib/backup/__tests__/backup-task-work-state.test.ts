@@ -274,3 +274,43 @@ test('re-applying the same work-state restore is idempotent and leaves the Task 
   expect(second.status).toBe('complete');
   expect(existsSync(ledgerPath)).toBe(true);
 });
+
+test('a combined bundle replans after a completed restore without a journal identity error', () => {
+  const source = centralProjectFixture();
+  seedStorageFinding(source.centralRuntime, source.projectRoot);
+  seedActiveTask(source, 'combined-replay-task');
+  const bundleRoot = join(source.root, 'bundle');
+  exportProjectBackup({
+    runtime: source.centralRuntime,
+    projectRoot: source.projectRoot,
+    output: bundleRoot,
+  });
+
+  const target = freshTarget(source.root);
+  const proposal = planProjectBackupRestore({
+    runtime: target.runtime,
+    bundleRoot,
+    projectRoot: target.projectRoot,
+  });
+  expect(proposal.kind).toBe('records');
+  const applied = applyProjectBackupRestore({
+    runtime: target.runtime,
+    bundleRoot,
+    projectRoot: target.projectRoot,
+    proposalId: proposal.proposalId,
+    io: capturedIo(),
+  });
+  expect(applied.status).toBe('complete');
+
+  // Replay planning queries the completed transfer with a Task-root proposal; the
+  // journal must match on the Task root instead of comparing it with the Memory root.
+  const replan = planProjectBackupRestore({
+    runtime: target.runtime,
+    bundleRoot,
+    projectRoot: target.projectRoot,
+  });
+  const transfer = replan.resources.find(
+    (resource) => resource.path === 'transfer/combined-replay-task.json',
+  );
+  expect(transfer?.action).toBe('already-present');
+});

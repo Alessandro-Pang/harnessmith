@@ -11,6 +11,7 @@ import type { MemoryScopeOptions } from '../project/memory-scope.js';
 import { resolveStorageScope, withStorageTransaction } from '../storage/storage-transaction.js';
 import type { FaultInjector } from '../storage/write/write-journal.js';
 import { type CaptureCandidateResult, captureOneCandidate } from './capture-candidate.js';
+import { revalidatedEnvelopeCandidate } from './capture-envelope-revalidation.js';
 import {
   appendCaptureEvents,
   type CaptureAppendResult,
@@ -20,7 +21,7 @@ import {
 } from './capture-events.js';
 import { captureEventPusher, recordSecretBlockedOutcomes } from './capture-pipeline-events.js';
 import { projectCaptureEvents } from './capture-projection.js';
-import { secretBlockedEntries } from './capture-secret-gate.js';
+import { type SecretBlockedEntry, secretBlockedEntries } from './capture-secret-gate.js';
 import { storageStateFor } from './capture-stage.js';
 
 /**
@@ -69,6 +70,61 @@ export type CapturePipelineFault = FaultInjector;
 /** Scope flags plus the optional fault seam; production callers pass scope only. */
 export type CapturePipelineOptions = MemoryScopeOptions & { fault?: CapturePipelineFault };
 
+/**
+ * Discovery for one run. A secret-bearing run never discovers. A malformed envelope
+ * still aborts the run; a well-formed envelope whose classification discovery cannot
+ * reproduce is untrusted input and becomes a failed candidate (non-zero exit) instead
+ * of widening authority or killing the legitimate candidates in the same run.
+ */
+function discoverRunCandidates(
+  input: CapturePipelineInput,
+  secretEntries: readonly SecretBlockedEntry[],
+  results: CaptureCandidateResult[],
+  discoveryEvents: CaptureEvent[],
+  outcomeEvents: CaptureEvent[],
+  pushEvent: ReturnType<typeof captureEventPusher>,
+): MemoryCandidate[] {
+  if (secretEntries.length > 0) {
+    recordSecretBlockedOutcomes(secretEntries, results, outcomeEvents, pushEvent);
+    return [];
+  }
+  const discovered = input.events.flatMap((event) => discoverMemoryCandidates(event));
+  for (const envelope of input.envelopes ?? []) {
+    const claimed = parseCaptureEnvelope(envelope).candidate;
+    try {
+      discovered.push(revalidatedEnvelopeCandidate(envelope));
+    } catch {
+      results.push({
+        kind: claimed.kind,
+        ...(claimed.key === undefined ? {} : { key: claimed.key }),
+        ...(claimed.sourceDigest === undefined ? {} : { candidateDigest: claimed.sourceDigest }),
+        outcome: 'failed',
+        reasonCode: 'envelope-not-reproducible',
+      });
+      pushEvent(
+        outcomeEvents,
+        'failed',
+        'envelope-not-reproducible',
+        claimed,
+        undefined,
+        claimed.namespace,
+      );
+    }
+  }
+  if (discovered.length === 0) pushEvent(discoveryEvents, 'discovered', 'no-candidate');
+  for (const candidate of discovered) {
+    pushEvent(
+      discoveryEvents,
+      'discovered',
+      candidate.reasonCode,
+      candidate,
+      undefined,
+      candidate.namespace,
+    );
+  }
+  return discovered;
+}
+
 export function runCapturePipeline(
   runtime: Runtime,
   scopeInput: string | undefined,
@@ -102,26 +158,14 @@ export function runCapturePipeline(
     events: input.events,
     envelopes: input.envelopes,
   });
-  let discovered: MemoryCandidate[] = [];
-  if (secretEntries.length > 0) {
-    recordSecretBlockedOutcomes(secretEntries, results, outcomeEvents, pushEvent);
-  } else {
-    discovered = [
-      ...input.events.flatMap((event) => discoverMemoryCandidates(event)),
-      ...(input.envelopes ?? []).map((envelope) => parseCaptureEnvelope(envelope).candidate),
-    ];
-    if (discovered.length === 0) pushEvent(discoveryEvents, 'discovered', 'no-candidate');
-    for (const candidate of discovered) {
-      pushEvent(
-        discoveryEvents,
-        'discovered',
-        candidate.reasonCode,
-        candidate,
-        undefined,
-        candidate.namespace,
-      );
-    }
-  }
+  const discovered = discoverRunCandidates(
+    input,
+    secretEntries,
+    results,
+    discoveryEvents,
+    outcomeEvents,
+    pushEvent,
+  );
   // Discovery is persisted before any writer runs: a crash mid-write must
   // still leave the discovery audit trail on disk (design §4.3.2).
   const discoveryAppend = appendCaptureEvents(runtime.stateRoot, discoveryEvents);

@@ -88,8 +88,9 @@ reconcile payload 只接受 `key`、`conclusion`、`evidence`、`confidence` 和
 `evidence` 只接受 `explicit` 或 `observed`，且自动 reconcile 固定要求 `explicit/high`；不得写用户原话、来源说明或其他解释文本。
 capture 管线对非 `explicit/high` 的 profile 候选机械返回 `proposed`/`profile-candidate-only`（保留候选、绝不落盘），
 writer 也不会把 `observed` 证据升级成 `explicit/high`。
-`reconcile-profile` 必须单独执行并带 `--payload-file`、`--json`；`forget-profile` 也单独执行。并发冲突可用
-`expectedDigest` 做 CAS 保护，冲突返回 `conflict` 而不是覆盖。
+`reconcile-profile` 必须单独执行并带 `--payload-file`、`--json`；`forget-profile` 也单独执行。payload 是封闭 schema
+（`key`、`conclusion`、`evidence`、`confidence`、可选 `userDirected`），没有 `expectedDigest` CAS 入口；并发冲突靠
+Memory root 锁与 revision 串行化，不提供按 digest 的 compare-and-swap。
 
 自然语言遗忘从已读画像按当前结论唯一匹配：唯一命中才使用 exact 注册 key；零个或多个候选必须报告阻塞并请求澄清，不能猜 key。
 即使画像只有一条条目，也不得在无明确维度时猜测并删除这唯一 key；即使条目已被替代，也不能以“无需删除”跳过用户明确的精确遗忘。

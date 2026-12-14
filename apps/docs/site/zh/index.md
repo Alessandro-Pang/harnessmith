@@ -29,7 +29,7 @@ hero:
 <section class="home-signal" aria-label="Kyrbis 概览">
   <p class="home-eyebrow">Personal Agent Harness · Local first</p>
   <div class="home-signal-grid">
-    <div><strong>8</strong><span>个内置 Adapter</span></div>
+    <div><strong>50</strong><span>个内置 Adapter</span></div>
     <div><strong>0</strong><span>默认静默覆盖用户文件</span></div>
     <div><strong>1</strong><span>份宿主中立的工作方式</span></div>
   </div>

@@ -70,6 +70,7 @@ function memoryRead(overrides: Partial<BootstrapMemoryRead> = {}): BootstrapMemo
     core: null,
     maintenance: null,
     discoveredMetadata: 0,
+    bodyBytesRead: 0,
     ...overrides,
   };
 }

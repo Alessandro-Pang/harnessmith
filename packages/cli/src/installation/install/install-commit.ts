@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, renameSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, renameSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
 import { digestPath } from '@kyrbis/shared/filesystem/digest';
 import { assertSafePath, entryExists } from '@kyrbis/shared/filesystem/path';
+import { KyrbisError } from '../../shared/errors.js';
 import { removeExact, replaceManagedBlock, timestamp } from '../../shared/files.js';
 import { packageVersion } from '../../shared/package-metadata.js';
 import {
@@ -50,6 +51,16 @@ export function commitInstall(
     mkdirSync(dirname(output.destination), { recursive: true });
     assertSafeOutputPath(scope, output, output.destination);
     if (entryExists(output.destination)) {
+      // Only a regular file can be backed up and later restored: lifecycle
+      // snapshots reject every other entry, so replacing a directory or symlink
+      // would publish an installation the CLI can no longer unwind.
+      if (!lstatSync(output.destination).isFile()) {
+        throw new KyrbisError(
+          'SAFETY_CONFLICT',
+          `Refusing to replace a non-regular managed target: ${output.destination}`,
+          3,
+        );
+      }
       const stagedDigest = digestPath(output.staged);
       const sharedCommitted = output.peers?.length
         ? committedOutputs?.get(output.destination)

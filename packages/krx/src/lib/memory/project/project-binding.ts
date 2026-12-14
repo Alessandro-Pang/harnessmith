@@ -116,13 +116,22 @@ function requestedIdentity(
   };
 }
 
-export function ensureProjectBinding({
+export function ensureProjectBinding(options: EnsureProjectBindingOptions): ProjectBinding {
+  return ensureProjectBindingWithOwnership(options).binding;
+}
+
+/**
+ * Same locked ensure, plus the authoritative ownership answer: `created` is decided
+ * inside the registry lock, so a rollback can never remove a binding another
+ * process created between a caller's pre-read and this operation.
+ */
+export function ensureProjectBindingWithOwnership({
   stateRoot,
   projectRoot,
   remoteUrls,
   projectId: requestedProjectId,
   identityHint,
-}: EnsureProjectBindingOptions): ProjectBinding {
+}: EnsureProjectBindingOptions): { binding: ProjectBinding; created: boolean } {
   const project = canonicalPath(projectRoot);
   if (!statSync(project).isDirectory())
     throw new Error(`Project root is not a directory: ${project}`);
@@ -177,7 +186,7 @@ export function ensureProjectBinding({
       }
       if (!existing) records.push({ path: bindingPath(stateRoot, project), value: binding });
       writeRegistryRecords(stateRoot, records);
-      return binding;
+      return { binding, created: !existing };
     },
     [],
     { directoryMode: 0o700 },

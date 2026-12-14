@@ -54,7 +54,7 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
   （`shared-write` 只接受 `--global`）；`memory evaluate-capture`、`discover-candidates` 是不触盘的纯函数，两者都不接受。
 - `route`/`explain` 只读 manifest，不读取正文；报告区分 `rawQuery`、`normalizedQuery`、playbook、supporting
   topic、required topic 与 deferred reference。
-- required topic 与 supporting topic 各有最多四个的独立预算；required 超出时列入 `omittedRequiredTopics` 并返回非零，可选 topic 与 reference 的省略只表示延迟加载。
+- required topic 与 supporting topic 各有最多四个的独立预算；required 超出时列入 `omittedRequiredTopics` 并返回非零（当前 manifest 只有一个 required owner，该分支为保留位），可选 topic 与 reference 的省略只表示延迟加载。
 - 任何会写入托管状态的命令都必须经过 owning store/transaction、SafePath、锁、原子写和结果校验。
 
 ## 本地工具目录与 inventory
@@ -108,8 +108,8 @@ Memory 语义仍以 Core、playbook 和对应 owner 文档为准。
 自由文本先由宿主的非 shell 文件能力写入 task-scoped 绝对 JSON，再以 `--payload-file` 传入独立 CLI 进程。
 CLI 依次校验文件身份、schema、目标身份和领域条件；禁止把不可信文本放入 shell 参数、重定向或命令替换。
 
-input writer（经 `memory capture` 管线）的 JSON payload 必须使用 `sourceRefs`（复数命名）；不得使用 `sourceRef`。
-`source` 只接受 `chat`、`file`、`meeting`、`link`、`other`。
+经 `memory capture` 管线写入的记录必须使用 `sourceRefs`（复数命名）；不得使用 `sourceRef`。capture payload 的事件
+`source` 只接受 `chat`、`tool`；顶层 `source` 只是审计自报字段，不参与授权。
 
 `--consume-payload-file` 只有在领域命令成功且托管结果完成校验后才删除文件。读取成功、schema 通过或部分
 写入失败都不代表消费成功；失败时保留文件，重试按 owner 文档生成新 payload 路径。

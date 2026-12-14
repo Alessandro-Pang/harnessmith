@@ -221,7 +221,7 @@ export function assembleBootstrapReport(input: BootstrapAssembleInput): Bootstra
       outputBytes: 0,
       outputLines: 0,
       outputCompact: false,
-      memoryBodyBytesRead: 0,
+      memoryBodyBytesRead: memory.bodyBytesRead,
       memoryBodyByteLimit: bootstrapMemoryBodyByteLimit,
       taskLedgerBytesRead: tasks.ledgerBytesRead,
       taskLedgerByteLimit: bootstrapTaskLedgerByteLimit,

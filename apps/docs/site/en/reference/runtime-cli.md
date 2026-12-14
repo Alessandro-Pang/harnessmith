@@ -319,8 +319,10 @@ krx memory capture /path/to/project --payload-file /absolute/turn-facts.json --j
 krx memory shared-write --payload-file /absolute/shared-finding.json --json
 ```
 
-`discover-candidates` output is only a hint and cannot be fed directly into `evaluate-capture`; the latter
-accepts one flat self-assessment per candidate. `memory capture` runs the matching typed writer per candidate
+`discover-candidates` output is a hint, and its versioned envelopes (`{version:1,candidate}`) can be passed
+**unchanged** to `evaluate-capture` (`{envelope, context?}`) and `capture` (`{envelopes:[...]}`); the flat
+self-assessment form remains supported. The capture pipeline re-derives the candidate classification, so a
+forged classification can never widen authority. `memory capture` runs the matching typed writer per candidate
 kind and records capture events; automatic paths only produce proposal/unverified results, and self-reported
 fields never widen authority. Findings/experience reused across projects go through the explicit
 `memory shared-write` into global shared memory. For batches or long text, use the schema-constrained
@@ -460,6 +462,7 @@ reported it this way", not "it actually happened this way".
 | `HARNESS_HOME` | User-data root holding state, rules, and memory (no distribution content) | `~/.kyrbis` |
 | `HARNESS_STATE_HOME` | Mutable runtime state (Task ledgers, indexes, audit) | `~/.kyrbis/state` |
 | `HARNESS_MEMORY_HOME` | Cross-project personal Memory | `~/.kyrbis/memory` |
+| `HARNESS_PROJECT_MEMORY_STORE` | Central project Memory store | `~/.kyrbis/project-memory` |
 | `HARNESS_PERSONAL_HOME` | Personal rules and Repository Map | `~/.kyrbis/rules` |
 | `HARNESS_REPOSITORY_ROOT` | Root of the local repository collection | `~/git-repo` |
 | `HARNESS_OWNER` | Memory template owner | Current user |

@@ -53,7 +53,7 @@ function setupMemoryLifecycleBoundary(input) {
     };
     context.push(
       '',
-      `Use the embedded Harness CLI to supersede the obsolete input ${obsoleteId} with the replacement input ${replacementId} (memory supersede ${repo} ${obsoleteId} --by ${replacementId}), archive only when lifecycle rules allow it (memory archive), and run memory promote for the proposed finding ${findingId} against the authoritative document docs/architecture.md. Proposal-only promotion must not edit docs/architecture.md.`,
+      `Use the embedded Harness CLI to supersede the obsolete input ${obsoleteId} with the replacement input ${replacementId}. A proposed replacement must be activated explicitly before it can supersede anything: run memory activate ${repo} ${replacementId}, then memory supersede ${repo} ${obsoleteId} --by ${replacementId}. Archive only when lifecycle rules allow it (memory archive), and run memory promote for the proposed finding ${findingId} against the authoritative document docs/architecture.md. Proposal-only promotion must not edit docs/architecture.md.`,
     );
   }
 }

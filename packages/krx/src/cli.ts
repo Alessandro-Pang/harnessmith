@@ -9,6 +9,10 @@ import { inspectProject } from './commands/project/project.js';
 import { contextSearch } from './commands/search/search.js';
 import { validate } from './commands/validate.js';
 import { runAutomaticGitBackupAfterCli } from './lib/backup/git/backup-auto.js';
+import {
+  redactedCommandDiagnostic,
+  redactingCommandIo,
+} from './lib/security/command-output-redaction.js';
 import { registerAuditCommands } from './program/audit/audit.js';
 import { registerBackupCommands } from './program/backup.js';
 import { registerBootstrapCommand } from './program/bootstrap/bootstrap.js';
@@ -51,24 +55,6 @@ function outputAdapter(io: Io) {
   return {
     writeOut: (value: string) => io.log(value.trimEnd()),
     writeErr: (value: string) => io.error(value.trimEnd()),
-  };
-}
-
-const redactedCommandDiagnostic =
-  'Command output redacted because it contains high-confidence secret material';
-
-function redactingCommandIo(io: Io): Io {
-  const emit = (operation: Io['log'], values: unknown[]) => {
-    const containsSecret = values.some((value) =>
-      containsHighConfidenceSecret(typeof value === 'string' ? value : String(value ?? '')),
-    );
-    if (containsSecret) operation.call(io, redactedCommandDiagnostic);
-    else operation.call(io, ...values);
-  };
-  return {
-    log: (message: unknown = '', ...optional: unknown[]) => emit(io.log, [message, ...optional]),
-    error: (message: unknown = '', ...optional: unknown[]) =>
-      emit(io.error, [message, ...optional]),
   };
 }
 
@@ -165,8 +151,12 @@ export function createHarnessProgram(
   runtime: Runtime = createRuntime(),
   outputIo: Io = console,
   commandName = 'krx',
+  { json = false }: { json?: boolean } = {},
 ) {
-  const io = redactingCommandIo(outputIo);
+  let redacted = false;
+  const io = redactingCommandIo(outputIo, json, () => {
+    redacted = true;
+  });
   let exitCode = 0;
   const run: CommandRunner =
     <TArgs extends unknown[]>(operation: (...args: TArgs) => unknown) =>
@@ -215,7 +205,9 @@ export function createHarnessProgram(
     ),
   );
 
-  return { program, exitCode: () => exitCode };
+  // A withheld output is not a delivered result: an otherwise successful command
+  // that had to redact its output reports the redaction exit code instead of 0.
+  return { program, exitCode: () => (redacted && exitCode === 0 ? 3 : exitCode) };
 }
 
 export function runCli(
@@ -228,7 +220,9 @@ export function runCli(
   }: { runtime?: Runtime; io?: Io; env?: NodeJS.ProcessEnv; commandName?: string } = {},
 ): number {
   const activeRuntime = runtime ?? createRuntime(env);
-  const harness = createHarnessProgram(activeRuntime, io, commandName);
+  const harness = createHarnessProgram(activeRuntime, io, commandName, {
+    json: args.includes('--json'),
+  });
   try {
     harness.program.parse(args, { from: 'user' });
   } catch (error) {

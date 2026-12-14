@@ -14,9 +14,11 @@ owner: long-running-tasks
 
 交接快照通过 `memory capture-handoff <scope>` 写入 schema 2 Memory。每次必填 `session`、`title`、`objective`、
 `completed`、`next`、`reason`，均为非空 string；可选 `taskId`、`facts`、`decisions`、`verification`、`open`、
-`status`（active|blocked）、`scope`、`sourceRefs`。title/objective 未变也必须从当前 Handoff 原样带入；
-省略的可选字段保留旧值，不得顺手改写。`next` 优先取当前 `open`、active Task、plan/backlog 中首个仍有效的
-未完成项，并点名具体文件、命令或动作；已知 verifier 时一并写明。空泛或冲突的旧 `next` 必须替换。
+`status`（active|blocked）、`scope`、`sourceRefs`。原位更新会**用本次 payload 重建整份快照**：只有 `status`
+在省略时沿用上一代，其余省略的可选字段（`facts`、`decisions`、`verification`、`open`、`scope`、`sourceRefs`）
+会被丢弃，因此更新时必须把仍需保留的字段原样重发，不能依赖旧值。`next` 必须与所绑定 Task 的 `nextAction`
+逐字相等（改写即失败），未绑定 Task 时取当前 `open`、plan/backlog 中首个仍有效的未完成项，并点名具体文件、
+命令或动作；已知 verifier 时一并写明。空泛或冲突的旧 `next` 必须替换。
 
 旧协议在 open 全部 resolved 时要求布尔字段 `clearOpen: true`；schema 2 已移除该字段与 `clear` 数组。
 现在仅部分 resolved 时提交 replacement `open` 并明列剩余项，全部解决时显式提交空字符串，不能用 close 代替。
@@ -45,7 +47,9 @@ offer 只列出 identity/source/age/relevance，不消费正文；accept 原子�
 ## Replay proof
 
 Host 或评测器要求 replay 时，先用 `replay verify --payload-file <evidence> --json` 核验状态机。`new-mutation`
-只允许没有 previous payload 的新 identity；started/failed attempt 固定返回 `new-payload-required`。
+只允许没有 previous payload 的新 identity；started/failed attempt 固定返回 `new-payload-required`；上一次尝试已成功
+（`previousAttempt: succeeded`）或与上一 signal 同一 identity（`previousSignalId === signalId`）同样返回
+`new-payload-required`（reason code `new-mutation-reuses-identity`），绝不授权再次执行 mutation。
 
 `identical-replay` 必须同时满足 payload path 与 digest 相同、命令相同、目标 artifact 和 workspace 未变化、
 verifier exit 0，以及 candidate/workspace digest 与当前状态绑定。重复 signal 的 signal id 相同只改变 reason code，
@@ -65,7 +69,9 @@ not-measured，不得写成已验证。
 Task 只接受 schemaVersion 4 的结构化记录与证据，保存在中央 project store 的独立 `tasks/` 根；v3 及更早
 Task、旧证据和 legacy ledger 直接拒绝，不自动迁移。`task init` 的 `--accept` 可以是文本或
 `{description,verifier}` JSON；`task accept --verifier <json>` 预绑定机械 verifier `{kind,command,args,scopes}`。
-criterion/verifier/scope 变化会使旧证据失效并重置 pending。
+criterion/verifier/scope 变化会使旧证据失效并重置 pending。`file`/`diff` verifier 不执行任何检查（只证明产物或
+workspace 未变），绑定它们必须显式确认（`--yes`）；CLI 无法区分 agent 自创与 owner 绑定的 verifier，ledger 不是
+所有权边界，高风险 predicate 仍必须由用户或 CI/Host-owned verifier 固定。
 
 `task verify` 必须匹配预绑定 verifier；未预绑定或漂移命令不得通过。它证明调用方选择的 command/test 实际成功，
 或 file/diff 被机械读取并摘要，同时绑定记录时的 HEAD、workspace 和 scope freshness；它不理解自由文本 criterion，

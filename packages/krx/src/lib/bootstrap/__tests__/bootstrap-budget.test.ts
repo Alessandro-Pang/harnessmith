@@ -19,6 +19,7 @@ import {
 import { initTask } from '../../../commands/task/task.js';
 import type { ProjectSnapshot } from '../../../types.js';
 import { projectMemorySnapshot } from '../../memory/project/project-memory-snapshot.js';
+import { maximumStorageBodyBytes } from '../../memory/storage/storage-body.js';
 import { withStorageTransaction } from '../../memory/storage/storage-transaction.js';
 import { writeValidatedDocument } from '../../memory/storage/write/write-validated.js';
 import {
@@ -27,7 +28,7 @@ import {
   workspaceDigestByteLimit,
   workspaceDigestFileLimit,
 } from '../../workspace/project-snapshot.js';
-import { readBootstrapMemory } from '../bootstrap-memory.js';
+import { bootstrapMemoryBodyByteLimit, readBootstrapMemory } from '../bootstrap-memory.js';
 import {
   bootstrapBriefTaskLedgerLimit,
   bootstrapTaskLedgerByteLimit,
@@ -247,7 +248,7 @@ test('task guidance skips a checkout without a central binding and never reads c
   assert.ok(reasons.some((reason) => reason.includes('central project context is conflict')));
 });
 
-test('brief reports its output and computation budgets and reads zero Memory bodies', () => {
+test('brief reports its output and computation budgets and the Memory body bytes it read', () => {
   const fixture = storageFixture();
   withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ root, db, now }) => {
     for (let index = 0; index < 12; index += 1) {
@@ -266,7 +267,12 @@ test('brief reports its output and computation budgets and reads zero Memory bod
   assert.equal(report.scan.maxOutputLines, bootstrapBriefOutputLineLimit);
   assert.ok(report.scan.outputBytes <= bootstrapBriefOutputByteLimit);
   assert.ok(report.scan.outputLines <= bootstrapBriefOutputLineLimit);
-  assert.equal(report.scan.memoryBodyBytesRead, 0);
+  // The report discloses the bytes the consistency walk actually read; the
+  // advertised budget is enforced, never a hardcoded zero.
+  assert.ok(report.scan.memoryBodyBytesRead > 0);
+  assert.ok(
+    report.scan.memoryBodyBytesRead <= report.scan.memoryBodyByteLimit + maximumStorageBodyBytes,
+  );
   assert.equal(report.scan.memoryBodyByteLimit, 4 * 1024 * 1024);
   assert.equal(report.scan.maxMetadata, 256);
   assert.equal(report.scan.maxRecommendations, 8);
@@ -313,6 +319,36 @@ test('Memory computation budget caps SQL candidates and recommendations at scale
   assert.ok(report.memoryRecommendations.length <= 8);
   assert.ok(report.scan.outputBytes <= bootstrapBriefOutputByteLimit);
   assert.ok(report.scan.outputLines <= bootstrapBriefOutputLineLimit);
-  assert.equal(report.scan.memoryBodyBytesRead, 0);
+  assert.ok(report.scan.memoryBodyBytesRead > 0);
+  assert.ok(
+    report.scan.memoryBodyBytesRead <= report.scan.memoryBodyByteLimit + maximumStorageBodyBytes,
+  );
   assert.equal(report.truncated, true);
+});
+
+test('bootstrap stops reading Memory bodies at its byte budget and stays inconclusive', () => {
+  const fixture = storageFixture();
+  const bigBody = `# 结论\n\n${'x'.repeat(1_500_000)}\n`;
+  withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ root, db, now }) => {
+    for (let index = 0; index < 3; index += 1) {
+      writeValidatedDocument(
+        root,
+        db,
+        testDocument(fixture.namespace, { title: `Big ${index}` }, bigBody),
+        { now },
+      );
+    }
+  });
+
+  const reasons: string[] = [];
+  const snapshot = projectSnapshotWithBudget(fixture.projectRoot, {
+    runtime: fixture.runtime,
+    memorySnapshot: projectMemorySnapshot,
+  }).snapshot;
+  const memory = readBootstrapMemory(fixture.runtime, snapshot, reasons);
+
+  assert.equal(memory.state, 'inconclusive');
+  assert.ok(memory.bodyBytesRead > 0);
+  assert.ok(memory.bodyBytesRead <= bootstrapMemoryBodyByteLimit + maximumStorageBodyBytes);
+  assert.ok(reasons.some((reason) => /byte budget exhausted/u.test(reason)));
 });

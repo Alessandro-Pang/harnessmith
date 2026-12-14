@@ -49,7 +49,7 @@ Kyrbis 有两条 CLI，分工不同：外层 `kyrbis` 负责「装进去、装�
 
 两个容易误用的选项值得单独说明。`--yes` 只关闭交互、并在未指定宿主时选择 Codex；它不会自动接受文件冲突。`--force` 会接管 unmanaged 或已修改文件，使用前必须先审阅 dry-run/status 和备份目标，确认自己知道会覆盖什么。
 
-`--agent` 的取值是 48 个默认 Host ID（公开名与固定版本 `skills` 注册表 ID 一致，无别名）加显式 special 项 `claude-code`、`cursor`；`all` 只展开 48 个默认项，不包含 special。完整名单见 `capabilities --json` 与[宿主支持](/guide/hosts)。
+`--agent` 的取值是 48 个默认 Host ID（公开名与固定版本 `skills` 注册表 ID 一致，无别名）加显式 special 项 `claude-code`、`cursor`；`all` 只展开 48 个默认项，不包含 special。`capabilities --json` 只列出 48 个默认项及其能力（special 需显式 `--agent claude-code,cursor`），**不含路径**；解析后的实际路径以 `setup --dry-run --json` 为准。完整名单见[宿主支持](/guide/hosts)。
 
 ## 首次配置 `setup`
 
@@ -164,11 +164,11 @@ npx kyrbis uninstall --agent codex
 
 ## 自动化输出与退出码
 
-非交互调用应显式指定 `--agent`，需要稳定协议时使用 `--json`。JSON 失败输出为单条 stderr 对象，包含 `version`、`error.code`、`message` 与 `exitCode`。脚本可以稳定解析，不需要解析人类可读文本。
+非交互调用应显式指定 `--agent`，需要稳定协议时使用 `--json`。JSON 失败输出为单条 stderr 对象，形状为 `{version:1, ok:false, error:{code,message,exitCode}, unsupportedSchema?}`；`message` 与 `exitCode` 位于 `error` 之下。脚本可以稳定解析，不需要解析人类可读文本。注意 `status --json` 可能以非零退出并把状态文档写到 stdout，而**没有** stderr 错误对象。
 
 | Exit code | 含义 |
 | ---: | --- |
-| 1 | 未分类内部错误 |
+| 1 | 未分类内部错误；也包括 `status` 发现非 managed 状态、`setup` 验证失败、Host 提交后 skill 事务失败（部分完成） |
 | 2 | CLI 用法错误 |
 | 3 | 安全或完整性拒绝（含 adopt/import 阶段的冲突） |
 | 4 | operation lock 冲突 |

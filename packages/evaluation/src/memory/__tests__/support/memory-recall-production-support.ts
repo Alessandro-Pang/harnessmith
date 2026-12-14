@@ -9,7 +9,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunClaudeProcess } from '../../../adapters/claude/claude-transport.js';
 import {
@@ -37,6 +38,15 @@ import {
   compliantRecallReply,
   readMemoryScenario,
 } from './memory-catalog-pipeline.js';
+
+/**
+ * These chains exercise the calibrated path: the Memory recall review is
+ * advisory-only unless the run declares frozen judge calibration evidence.
+ */
+const calibrationDir = mkdtempSync(join(tmpdir(), 'kyrbis-judge-calibration-'));
+const calibrationReport = join(calibrationDir, 'judge-meta-report.json');
+writeFileSync(calibrationReport, '{"declared":true}\n');
+process.env.KYRBIS_JUDGE_META_REPORT = calibrationReport;
 
 export const harnessBin = join(repositoryRoot, 'bin', 'krx.mjs');
 export const profileListCommand = 'krx memory profile-list --json';

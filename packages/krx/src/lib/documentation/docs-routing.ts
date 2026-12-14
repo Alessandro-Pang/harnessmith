@@ -100,7 +100,10 @@ function selectPlaybook(
 } {
   const explicit = intent ? evidence.get(intent) : undefined;
   if (intent && !explicit) throw new Error(`Documentation intent has no playbook route: ${intent}`);
-  if (intent && explicit?.negated) {
+  // An explicit intent only conflicts when the request never asks for that action anywhere.
+  // A request that both asks for and negates the action ("评审…，不要降低评审精度") keeps the
+  // explicit intent; the negated mention is still reported in `intent.negatedActions`.
+  if (intent && explicit?.negated && !explicit.requested) {
     return {
       primary: null,
       ambiguity: [`intent-conflict:${intent}`],

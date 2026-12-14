@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, lstatSync } from 'node:fs';
 import { join } from 'node:path';
 import { readBoundedRegularFile } from '../../filesystem/bounded-file.js';
 import { documentBodyIssues } from '../../memory/storage/storage-body.js';
@@ -43,6 +43,18 @@ function scanRow(root: string, row: DocumentRow, state: ScanState): void {
   const path = join(root, row.body_path);
   if (!existsSync(path)) {
     state.deletionCandidates.push({ memoryId: row.memory_id, bodyPath: row.body_path });
+    return;
+  }
+  // The aggregate budget is enforced before the read, not after it: an over-budget
+  // body must never be loaded just to discover that it did not fit.
+  const remaining = state.limits.maxTotalBytes - state.stats.bytesRead;
+  if (remaining < 1 || lstatSync(path).size > remaining) {
+    state.inconclusive.push({ memoryId: row.memory_id, reasonCode: 'body-budget-exhausted' });
+    recordSearchSkip(state.discovery, {
+      source: 'memory',
+      path: row.body_path,
+      reason: 'max-total-bytes',
+    });
     return;
   }
   let read: ReturnType<typeof readBoundedRegularFile>;

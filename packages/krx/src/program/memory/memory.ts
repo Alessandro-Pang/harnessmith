@@ -91,9 +91,11 @@ function registerMemoryReportCommands(
     .option('--yes', 'confirm the selected typed curation actions')
     .option('--json', 'write a machine-readable curation report')
     .action(
-      run((scope: string, options: CurationCommandOptions) =>
-        memoryCuration(runtime, scope, options, io),
-      ),
+      run((scope: string, options: CurationCommandOptions) => {
+        const report = memoryCuration(runtime, scope, options, io);
+        // A failed or partial apply is not a successful batch: automation must see it.
+        return report.mode === 'applied' && report.status !== 'passed' ? 1 : 0;
+      }),
     );
   memory
     .command('relationships <scope>')

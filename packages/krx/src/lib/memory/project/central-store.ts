@@ -1,7 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { atomicWrite } from '@kyrbis/shared/filesystem/atomic-write';
-import { canonicalPath, isPathInside, sameCanonicalPath } from '@kyrbis/shared/filesystem/path';
+import {
+  assertSafePath,
+  canonicalPath,
+  isPathInside,
+  sameCanonicalPath,
+} from '@kyrbis/shared/filesystem/path';
 import projectRecordSchema from '../../../../../../template/skills/krx-harness/assets/schemas/project-record.schema.json' with {
   type: 'json',
 };
@@ -28,8 +33,20 @@ export function projectMemoryStoreRoot(runtime: Runtime): string {
   return runtime.projectMemoryStore ?? join(runtime.harnessHome, 'project-memory');
 }
 
+/**
+ * Every central-store path is containment-checked against the configured store
+ * root, so a symlinked `projects` ancestor can never redirect records, SQLite
+ * files or Memory bodies outside the store the runtime reports as bound.
+ */
+function centralPath(runtime: Runtime, ...segments: string[]): string {
+  const root = projectMemoryStoreRoot(runtime);
+  const target = join(root, ...segments);
+  assertSafePath(root, target);
+  return target;
+}
+
 function manifestPath(runtime: Runtime): string {
-  return join(projectMemoryStoreRoot(runtime), '.kyrbis-store.json');
+  return centralPath(runtime, '.kyrbis-store.json');
 }
 
 function validateManifest(value: unknown): CentralStoreManifest {
@@ -96,7 +113,7 @@ export function initializeCentralStore(runtime: Runtime) {
 }
 
 export function centralProjectMemoryRoot(runtime: Runtime, projectId: string): string {
-  return join(projectMemoryStoreRoot(runtime), 'projects', projectId, 'agent-docs');
+  return centralPath(runtime, 'projects', projectId, 'agent-docs');
 }
 
 /**
@@ -105,11 +122,11 @@ export function centralProjectMemoryRoot(runtime: Runtime, projectId: string): s
  * the managed SQLite layout and never inside the Memory DB.
  */
 export function centralProjectTaskRoot(runtime: Runtime, projectId: string): string {
-  return join(projectMemoryStoreRoot(runtime), 'projects', projectId, 'tasks');
+  return centralPath(runtime, 'projects', projectId, 'tasks');
 }
 
 export function centralProjectRecordPath(runtime: Runtime, projectId: string): string {
-  return join(projectMemoryStoreRoot(runtime), 'projects', projectId, 'project.json');
+  return centralPath(runtime, 'projects', projectId, 'project.json');
 }
 
 export interface CentralProjectRecord {

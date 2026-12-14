@@ -51,7 +51,7 @@ npx kyrbis setup --agent codex --dry-run
 npx kyrbis status --agent codex --json
 ```
 
-`setup --dry-run` 展示目标但不写入；`status` 检查所有权与完整性。根命令写法 `npx kyrbis --dry-run --agent codex` 等价于显式 `setup`；新文档统一使用显式的 `setup`，读者不必猜默认 action。受限环境里的失败只能说明本次检查 `inconclusive`，不能自动推出「安装损坏」——区分这两者，可以省掉很多误判。
+`setup --dry-run` 展示目标但不写入；`status` 检查所有权与完整性。根命令执行的是 `install`，因此 `npx kyrbis --dry-run --agent codex` 等价于 `install --dry-run`（逐 adapter 的安装计划），**不等价于** `setup --dry-run`——后者才包含共享计划、`willChange`/`willNotChange`、恢复路径与最小只读示例。新文档统一使用显式的 `setup`。受限环境里的失败只能说明本次检查 `inconclusive`，不能自动推出「安装损坏」——区分这两者，可以省掉很多误判。
 
 ## 恢复与卸载
 

@@ -90,7 +90,11 @@ test('install writes only managed PreCompact/SessionEnd receipt hooks and preser
   const command = String(sessionEnd?.hooks[0]?.command);
   assert.ok(command.includes('host signal . --stdin --json'));
   assert.ok(command.includes(runtimeEntry));
-  assert.ok(command.startsWith(`"${process.execPath}"`));
+  assert.ok(
+    command.startsWith(
+      process.platform === 'win32' ? `"${process.execPath}"` : `'${process.execPath}'`,
+    ),
+  );
   assert.ok(existsSync(paths.record));
   assert.ok(existsSync(paths.backup));
   assert.equal(readFileSync(paths.backup, 'utf8'), before);
@@ -174,9 +178,26 @@ test('unsafe or unreadable existing hooks fail closed without mutation', () => {
 
 test('the hook command is a deterministic receipt invocation with official timeout limits', () => {
   const command = codexHookCommand('/usr/local/bin/node', '/pkg/bin/krx.mjs');
-  assert.equal(command, '"/usr/local/bin/node" "/pkg/bin/krx.mjs" host signal . --stdin --json');
+  assert.equal(
+    command,
+    process.platform === 'win32'
+      ? '"/usr/local/bin/node" "/pkg/bin/krx.mjs" host signal . --stdin --json'
+      : "'/usr/local/bin/node' '/pkg/bin/krx.mjs' host signal . --stdin --json",
+  );
   assert.ok(codexSessionEndTimeoutSeconds <= 3);
   assert.ok(codexPreCompactTimeoutSeconds > 0);
+});
+
+test('a path containing shell substitution stays literal in the hook command', () => {
+  if (process.platform === 'win32') {
+    assert.throws(() => codexHookCommand('C:/$(calc)/node.exe', 'C:/pkg/krx.mjs'), /Unsafe/);
+    return;
+  }
+  const command = codexHookCommand('/tmp/$(touch /tmp/pwned)/node', '/pkg/`id`.mjs');
+  assert.equal(
+    command,
+    "'/tmp/$(touch /tmp/pwned)/node' '/pkg/`id`.mjs' host signal . --stdin --json",
+  );
 });
 
 test('kyrbis codex-hook wiring: install/restore/uninstall and dry-run through the CLI', async () => {

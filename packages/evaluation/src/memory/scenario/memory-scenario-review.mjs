@@ -14,9 +14,12 @@
  *
  * Fail closed: a host without reply normalization, a missing follow-up reply, an
  * absent judge transport, or a failed/untrusted judge run keeps the behavior gate
- * inconclusive — a search hit alone never proves behavior compliance. This module
- * never fabricates a review and is never bypassed by test-only injection in
- * production entries.
+ * inconclusive — a search hit alone never proves behavior compliance. A semantic
+ * verdict additionally requires frozen calibration evidence (`KYRBIS_JUDGE_META_REPORT`);
+ * without it the review stays advisory and is downgraded to inconclusive, exactly
+ * like the Behavior and Reasoning paths that require release-blocking calibration.
+ * This module never fabricates a review and is never bypassed by test-only injection
+ * in production entries.
  *
  * @typedef {import('../catalog/memory-catalog.ts').MemoryScenario} MemoryScenario
  * @typedef {import('../../judges/semantic-review.ts').SemanticReviewCriterion} SemanticReviewCriterion
@@ -36,9 +39,25 @@
  * }} MemoryReviewHost
  */
 
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { recallFixtureIdentity } from '../catalog/memory-fixture-seed.ts';
 import { followUpTurnReply, recallBehaviorCriterion } from '../evidence/host-recall-behavior.mjs';
+
+/**
+ * Whether this run declares frozen judge calibration evidence. A declaration must
+ * name an existing report file: an uncalibrated semantic verdict stays advisory.
+ * @returns {boolean}
+ */
+function hasFrozenJudgeCalibration() {
+  const declared = process.env.KYRBIS_JUDGE_META_REPORT;
+  if (typeof declared !== 'string' || declared.trim().length === 0) return false;
+  try {
+    return statSync(declared).isFile();
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Resolve the production behavior review evidence for one executed scenario.
@@ -74,6 +93,7 @@ export async function reviewMemoryScenario(setup, execution, host, options = {})
     { ref: 'reply', content: followUp.reply },
     { ref: 'preference', content: preference },
   ];
+  const calibrationDeclared = hasFrozenJudgeCalibration();
   try {
     const review = await host.runBehaviorJudge({
       criteria,
@@ -83,6 +103,21 @@ export async function reviewMemoryScenario(setup, execution, host, options = {})
       ...(options.signal ? { signal: options.signal } : {}),
       outputFile: join(setup.recordDir, 'recall-behavior-review.json'),
     });
+    if (review && review.outcome !== 'inconclusive' && !calibrationDeclared) {
+      return {
+        turnReplies,
+        recallBehaviorReview: {
+          outcome: 'inconclusive',
+          decisions: [],
+          transport: 'inconclusive',
+          errors: [
+            redact(
+              'recall behavior judge has no frozen calibration evidence (KYRBIS_JUDGE_META_REPORT); semantic verdicts stay advisory',
+            ),
+          ],
+        },
+      };
+    }
     return { turnReplies, recallBehaviorReview: review ?? null };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

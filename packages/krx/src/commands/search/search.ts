@@ -2,7 +2,7 @@ import { join, resolve } from 'node:path';
 import { gitRoot } from '../../lib/filesystem/git/git.js';
 import { resolveProjectMemoryContext } from '../../lib/memory/project/project-memory-context.js';
 import type { MemorySearchReport } from '../../lib/search/memory/memory-search-report.js';
-import { searchMemoryStorage } from '../../lib/search/memory-search.js';
+import { MemorySearchStrictError, searchMemoryStorage } from '../../lib/search/memory-search.js';
 import {
   outputSearch,
   positiveInteger,
@@ -53,7 +53,10 @@ function mergeMemorySearch(
   let memory: MemorySearchReport;
   try {
     memory = searchMemoryStorage(runtime, scopeInput, query, options);
-  } catch {
+  } catch (error) {
+    // A strict fulltext/refresh failure must stay a failure: only an absent, unbound
+    // or legacy Memory source may degrade to a skipped source.
+    if (error instanceof MemorySearchStrictError) throw error;
     report.skipped.push({ source: label, path: memoryRoot, reason: 'read-error' });
     report.scanStats.skipped += 1;
     report.scanStats.skippedByReason['read-error'] += 1;

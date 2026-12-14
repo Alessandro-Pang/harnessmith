@@ -467,3 +467,26 @@ test('uninstall preserves customized personal overlay', () => {
   execute(root, ['uninstall', '--agent', 'codex']);
   assert.match(readFileSync(personalRules, 'utf8'), /custom rule/);
 });
+
+test('refuses to replace a non-regular managed target even with --force', () => {
+  const root = mkdtempSync(join(tmpdir(), 'kyrbis-non-regular-'));
+  onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+  const codexHome = join(root, 'codex-home');
+  // A directory where the always-on instruction file belongs.
+  mkdirSync(join(codexHome, 'AGENTS.md'), { recursive: true });
+
+  const result = spawnSync(
+    process.execPath,
+    [cli, 'install', '--agent', 'codex', '--force', '--yes'],
+    { cwd: root, encoding: 'utf8', env: testEnv(root) },
+  );
+
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /non-regular/i);
+  // The unmanaged entry is untouched and no backup of it exists.
+  assert.equal(lstatSync(join(codexHome, 'AGENTS.md')).isDirectory(), true);
+  assert.equal(
+    readdirSync(codexHome).some((entry) => entry.startsWith('AGENTS.md.backup-')),
+    false,
+  );
+});

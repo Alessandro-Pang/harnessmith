@@ -56,7 +56,17 @@ export function sha256(content: string): string {
 }
 
 function quoteCommandPart(value: string): string {
-  return `"${value.replaceAll('"', '\\"')}"`;
+  if (process.platform === 'win32') {
+    // cmd.exe expands %VAR% and treats several characters specially; refuse a path
+    // that cannot be quoted safely instead of emitting an ambiguous command.
+    if (/[%!^&|<>"`]/u.test(value)) {
+      throw new KyrbisError('SAFETY_CONFLICT', `Unsafe Codex hook path: ${value}`, 3);
+    }
+    return `"${value}"`;
+  }
+  // POSIX single quotes suppress every expansion, including $(...) and backticks;
+  // double quotes would still let a hostile path execute a substitution.
+  return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
 /** Deterministic receipt command: absolute node + bundled Runtime, no PATH dependency. */

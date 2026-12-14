@@ -284,7 +284,7 @@
     },
     {
       "ruleId": "capture-status-taxonomy",
-      "ruleSourceSha256": "e7776195cbd7d3b07abb4b1f45cb034a680850615480625e671c20adecba9a42",
+      "ruleSourceSha256": "01f71b4187673cea5b6800e1d22b7e1d03780c2a2d97cf69c41c2d8685460b4a",
       "reviewState": "current",
       "status": "inconclusive",
       "statusReason": "绑定的 memory 场景自身 evaluationStatus=inconclusive，且无 attested 宿主记录。",
@@ -760,7 +760,7 @@
     },
     {
       "ruleId": "lifecycle-supersede-archive-boundary",
-      "ruleSourceSha256": "d9e3a0f4cc09e42ba705d248d0d0b591d388ad499a310fb085dc47eea66d5996",
+      "ruleSourceSha256": "c5d8a798a43c3dff37884ca32a9b5890670ea4cf620040716dd5fa3dddb65ae9",
       "reviewState": "current",
       "status": "inconclusive",
       "statusReason": "确定性 oracle 回归绑定 behavior:memory-lifecycle-boundary，但无 attested 真实宿主记录；guided 归因保持 inconclusive。",

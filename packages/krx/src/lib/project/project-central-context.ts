@@ -11,7 +11,7 @@ import {
   readCentralStoreManifest,
 } from '../memory/project/central-store.js';
 import {
-  ensureProjectBinding,
+  ensureProjectBindingWithOwnership,
   listProjectBindings,
   removeProjectBinding,
 } from '../memory/project/project-binding.js';
@@ -67,8 +67,7 @@ export function ensureCentralProjectContext(
     throw new Error(`Project path does not exist or is not a directory: ${target}`);
   }
   assertProjectionPathAvailable(runtime, target);
-  const bindingExisted = Boolean(readProjectBinding(runtime.stateRoot, target));
-  const binding = ensureProjectBinding({
+  const { binding, created: bindingCreated } = ensureProjectBindingWithOwnership({
     stateRoot: runtime.stateRoot,
     projectRoot: target,
     remoteUrls: readProjectRemoteUrls(target),
@@ -77,7 +76,7 @@ export function ensureCentralProjectContext(
   });
   const recordPath = centralProjectRecordPath(runtime, binding.projectId);
   const recordExisted = existsSync(recordPath);
-  if (bindingExisted) {
+  if (!bindingCreated) {
     // A bound checkout whose store went missing is a conflict: never silently
     // recreate an empty store under an existing identity.
     const manifest = readCentralStoreManifest(runtime);
@@ -87,11 +86,13 @@ export function ensureCentralProjectContext(
   }
   const created: string[] = [];
   const rollbackSteps: Array<(errors: string[]) => void> = [];
-  if (!bindingExisted) created.push(bindingPath(runtime.stateRoot, target));
+  if (bindingCreated) created.push(bindingPath(runtime.stateRoot, target));
   const rollback = () => {
     const errors: string[] = [];
     for (const step of [...rollbackSteps].reverse()) step(errors);
-    if (!bindingExisted) {
+    // Only a binding this call created inside the registry lock may be removed;
+    // a binding another process created is never rolled back from under it.
+    if (bindingCreated) {
       try {
         if (readProjectBinding(runtime.stateRoot, target)) {
           removeProjectBinding(runtime.stateRoot, target, binding);

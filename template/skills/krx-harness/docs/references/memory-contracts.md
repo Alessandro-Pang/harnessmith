@@ -46,10 +46,12 @@ owner: project-agent-docs
 ## Input payload
 
 输入模式必须显式选择（`mode: verbatim|summary`）：`verbatim` 只允许用户原始字节，`summary` 才能包含 Agent 的概括、补全或上下文拼接。
-标题可以概括，但不能用标题或摘要伪造用户原话。input writer 接受 `title`、`content` 或 `contentFile`、`source`、
-`mode`、`purpose`、`retention`，以及可选 `workstream`、`scope`、`sourceRefs`；`purpose` 只接受
+标题可以概括，但不能用标题或摘要伪造用户原话。**存储记录**的 input 契约字段是 `title`、`content`、`source`、`mode`、
+`purpose`、`retention`，以及可选 `workstream`、`scope`、`sourceRefs`；`purpose` 只接受
 `constraint|acceptance|source|risk-decision|explicit-retain`，`retention: workstream` 必须绑定稳定 workstream。
-当前用户消息的 source 固定为 `chat`。字段命名、文件消费和重试方式由 [CLI contracts](cli-contracts.md) 约束。
+这些是落盘记录的字段，不是 `memory capture` 的 CLI payload：capture 的 payload 只接受 `events`/`envelopes` 与
+`taskReadOnly`/`origin`/`authorized`/`source`/`highValue`（见 `memory capture --help`），事件 `source` 只接受
+`chat|tool`。字段命名、文件消费和重试方式由 [CLI contracts](cli-contracts.md) 约束。
 
 `memory capture` 的 discovery 把项目范围内的长期约束（`project-long-term-constraint`）固定映射为 typed `input`
 （`purpose: constraint`、`retention: durable`），writer 先落为 `proposed`，只有显式 activate 才转为 `active`（或 `blocked`）；
@@ -107,10 +109,16 @@ writer/proposal → check → event 固定为一条管线；自动路径只产�
 不能扩权。任一候选 failed（secret/storage/authorization 等）时命令以非零退出；proposed/skipped/no-candidate 保持
 显式 0。durable proposal 只有经显式 `memory activate <scope> <memoryId>` 才转为 active；自动路径不自行激活。
 
-资格结果使用 `unchanged`、`proposed`、`blocked`、`not-evaluated`；实际 writer 返回 `created`、`updated`、
-`unchanged`。每个结果带稳定 `reasonCode`：没有运行资格判断必须是 `not-evaluated`，缺少 writer 或未初始化的
-高价值候选是 `proposed`，冲突、敏感信息、来源缺失或校验失败是 `blocked`。完全重复才可 `unchanged`；新来源交给
-原 typed writer 合并。
+两套状态必须分清，不能互相冒充：
+
+- `memory evaluate-capture` 的**资格状态**是 `unchanged`、`proposed`、`blocked`、`not-evaluated`；没有运行资格判断
+  必须是 `not-evaluated`，缺少 writer 或未初始化的高价值候选是 `proposed`，冲突、敏感信息、来源缺失或校验失败
+  是 `blocked`。
+- `memory capture` 每个候选的**结果**（`outcome`，见 `assets/schemas/memory-capture-event.schema.json`）是
+  `discovered`、`written`、`proposed`、`skipped`、`failed`、`unchanged`；`created`/`updated` 只是底层
+  `StorageWriteOutcome.action`，不会出现在 capture 输出里。
+
+每个结果带稳定 `reasonCode`；完全重复才可 `unchanged`，新来源交给原 typed writer 合并。
 
 ## Source verification
 
@@ -152,6 +160,8 @@ bootstrap 的派生 Core 按 relevance 过滤：必须携带与当前召回上�
 召回结论核验后，陈旧/被反驳记录走 typed lifecycle：有替代记录时先确认替代已 active（proposed 替代必须先显式
 `memory activate <scope> <newId>`），再 `memory supersede <scope> <oldId> --by <newId>`；否则按生命周期 `memory close`/`memory archive`。
 archive 只转移 closed 且无活跃引用的记录：替代仍 active/blocked 时旧记录持有入站 `supersedes` 引用，archive 必须 fail closed，不得用 --force 绕过。
+唯一例外是 typed curation apply：`memory curate --apply` 会为**已过期**的 `working` 记录生成 archive 提案，并对 active/blocked 源记录使用内部 force；
+该 force 只绕过状态门，入站引用门仍然 fail closed。手工 `memory archive` 不得用 `--force` 绕过引用门。
 修复后运行 `memory check <scope> --indexed --json` 验证索引一致与派生 Core 可达。常规成功维护保持静默，不在 commentary/final 披露。
 
 ## Maintenance 与存储恢复

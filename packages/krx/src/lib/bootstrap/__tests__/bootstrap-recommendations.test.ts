@@ -26,6 +26,7 @@ test('bootstrap recommendations rank recovery context from the derived Core only
   // come exclusively from the derived Core (active/blocked), not maintenance lists.
   const memory: BootstrapMemoryRead = {
     state: 'valid',
+    bodyBytesRead: 0,
     metadata: [
       metadata('blocked', 'blocked', true),
       metadata('active', 'active'),
@@ -60,6 +61,7 @@ test('bootstrap recommendations rank recovery context from the derived Core only
 test('bootstrap recommendation limits report omitted candidates without changing ranking', () => {
   const memory: BootstrapMemoryRead = {
     state: 'valid',
+    bodyBytesRead: 0,
     metadata: Array.from({ length: 10 }, (_, index) => metadata(`active-${index}`, 'active')),
     core: {
       budget: {} as MemoryCoreBudgetReport,

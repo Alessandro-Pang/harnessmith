@@ -19,7 +19,11 @@ export function requireToolCapability(
   catalog: ToolCatalogData,
   capability: string,
 ): ToolCapability {
-  const match = catalog.capabilities[capability];
+  // Own properties only: `constructor`, `toString` and `__proto__` must produce the
+  // documented unknown-capability error instead of an inherited function.
+  const match = Object.hasOwn(catalog.capabilities, capability)
+    ? catalog.capabilities[capability]
+    : undefined;
   if (!match) {
     const legal = Object.keys(catalog.capabilities).sort().join(', ');
     throw new Error(`Unknown tool capability: ${capability}. Valid capabilities: ${legal}`);

@@ -52,6 +52,8 @@ export interface BackupRestoreProposal {
   sourceProjectId: string | null;
   targetProjectRoot: string | null;
   targetMemoryRoot: string;
+  /** Independent Task store root when the proposal carries Task resources. */
+  targetTaskRoot?: string | null;
   expiresOn: string;
   records: RestoreRecordProposal[];
   controls: SyncControlsProposal | null;
@@ -127,6 +129,9 @@ export function planProjectBackupRestoreDetailed({
   const proposal = recordPlan.proposal;
   proposal.resources = workStatePlan.proposal.resources;
   proposal.conflicts = [...proposal.conflicts, ...workStatePlan.proposal.conflicts];
+  // A combined proposal targets two roots; the journal must be able to verify a
+  // Task-root replay against it without mistaking the Memory root for the Task root.
+  proposal.targetTaskRoot = taskRoot;
   proposal.proposalId = sha256Text(canonicalJsonString({ ...proposal, proposalId: '' }));
   return {
     ...recordPlan,

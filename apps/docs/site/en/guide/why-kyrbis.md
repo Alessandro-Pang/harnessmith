@@ -106,10 +106,11 @@ After installing, the same scene looks like this:
 Tool documentation should also state clearly what was given up. These three points are the result of
 deliberate choices:
 
-- **No cloud sync.** Local-first buys offline availability and a privacy boundary; the cost is that moving
-  between devices relies on manual migration via `export` / `import`. This choice also means there is no
-  account system. Your data stays entirely on your machine — there is no server side that could leak or lose
-  it.
+- **No cloud sync by default.** Local-first buys offline availability and a privacy boundary; the cost is that
+  moving between devices relies on manual migration via `export` / `import`, or on a per-project one-way Git
+  backup and selective sync of durable Memory that you explicitly enable. There is no account system and no
+  cloud control plane; the backup remote is yours to choose, and active Tasks, live convergence and automatic
+  merging are out of scope.
 - **No enforcement.** Markdown rules only guide behavior; real enforcement lives in code, schemas, tests, and
   the host's permission system. The cost is that "writing a rule" never equals "the rule will necessarily be
   obeyed". Rules are guidance for people and agents, not physical barriers. Real safety comes from layered

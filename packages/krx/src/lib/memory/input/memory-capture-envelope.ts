@@ -1,4 +1,4 @@
-import { containsHighConfidenceSecret } from '@kyrbis/shared/security/high-confidence-secret';
+import { containsHighConfidenceSecretInValue } from '../../security/secret-hygiene.js';
 import { sha256Text } from '../storage/canonical-json.js';
 import type { MemoryCandidate } from './memory-candidate-discovery.js';
 import {
@@ -81,7 +81,6 @@ export function deriveEligibilityInput(
     existingMatch: 'none' | 'same' | 'source-update';
   },
 ): CaptureEligibilityInput {
-  const details = candidate.details;
   return {
     evaluation: 'complete',
     candidateKind:
@@ -114,15 +113,9 @@ export function deriveEligibilityInput(
       candidate.kind === 'experience'
         ? 'verified'
         : 'missing',
-    containsSecret: containsHighConfidenceSecret(
-      [
-        candidate.text,
-        details?.rationale ?? '',
-        details?.application ?? '',
-        ...(details?.evidence ?? []),
-        ...(details?.sourceRefs ?? []),
-      ].join('\n'),
-    ),
+    // The whole candidate is scanned: key, workstream and every structured field
+    // reach the writer, so a secret in any of them must fail eligibility.
+    containsSecret: containsHighConfidenceSecretInValue(candidate),
     sensitiveData: 'none',
     cheaplyRecoverable: false,
     oneShotAuthorization: false,

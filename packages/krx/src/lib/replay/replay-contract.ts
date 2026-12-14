@@ -187,6 +187,15 @@ export function evaluateReplayContract(input: ReplayContractInput): ReplayContra
     if (!input.commandExact) {
       return report('inconclusive', 'new-payload-required', 'new-mutation-command-inexact', checks);
     }
+    // A new mutation is authorized only for a genuinely new identity: an attempt
+    // that already succeeded, or a repeat of the same signal, must never be
+    // re-executed without identical-replay proof or a new payload.
+    if (
+      input.previousAttempt === 'succeeded' ||
+      (input.previousSignalId !== undefined && input.previousSignalId === input.signalId)
+    ) {
+      return report('inconclusive', 'new-payload-required', 'new-mutation-reuses-identity', checks);
+    }
     return report('ready', 'execute', 'new-mutation-ready', {
       ...checks,
       payloadIdentity: true,

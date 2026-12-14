@@ -12,6 +12,7 @@ const memoryWrites = new Set([
   'supersede',
   'archive',
   'close',
+  'activate',
 ]);
 const confirmedMemoryWrites = new Set(['curate']);
 
@@ -28,7 +29,12 @@ export function automaticBackupProject(args: string[], cwd = process.cwd()): str
   if (domain === 'init' && action === 'project') return scope ?? cwd;
   if (domain !== 'memory') return undefined;
   if (memoryWrites.has(action) || (confirmedMemoryWrites.has(action) && args.includes('--yes'))) {
-    return !scope || scope === 'global' ? undefined : scope;
+    // The unified `--project <path>` flag form is equivalent to the positional scope;
+    // `shared-write` is global-only and never triggers a project backup.
+    if (scope === undefined || scope.startsWith('--')) {
+      return action === 'shared-write' ? undefined : option(args, '--project');
+    }
+    return scope === 'global' ? undefined : scope;
   }
   return undefined;
 }

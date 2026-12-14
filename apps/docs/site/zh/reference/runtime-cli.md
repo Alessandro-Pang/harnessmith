@@ -216,7 +216,7 @@ krx memory capture /path/to/project --payload-file /absolute/turn-facts.json --j
 krx memory shared-write --payload-file /absolute/shared-finding.json --json
 ```
 
-`discover-candidates` 的候选只是线索，不能直接当作 `evaluate-capture` 的输入；后者接受单个候选的扁平自评。`memory capture` 按候选类型执行对应 typed writer 并记录捕获事件；自动路径只产生 proposal/unverified，自报字段不能扩权。跨项目复用的 finding/experience 用显式 `memory shared-write` 写入 global shared。需要批量或包含长文本时，使用受 schema 限制的 `--payload-file`；不要把未经处理的用户输入拼接进 shell 命令。这些命令不会改变正式文档、规则或源码。
+`discover-candidates` 的候选只是线索；它们随附的版本化 envelope（`{version:1,candidate}`）可以**原样**传给 `evaluate-capture`（`{envelope, context?}`）和 `capture`（`{envelopes:[...]}`），扁平自评形式仍然兼容。capture 管线会重新派生候选分类，伪造的分类无法扩权。`memory capture` 按候选类型执行对应 typed writer 并记录捕获事件；自动路径只产生 proposal/unverified，自报字段不能扩权。跨项目复用的 finding/experience 用显式 `memory shared-write` 写入 global shared。需要批量或包含长文本时，使用受 schema 限制的 `--payload-file`；不要把未经处理的用户输入拼接进 shell 命令。这些命令不会改变正式文档、规则或源码。
 
 ### Memory Autopilot 的窄写入口
 
@@ -309,6 +309,7 @@ krx audit archive --before 2026-08-01
 | `HARNESS_HOME` | 用户数据根目录，存放 state、rules 与 memory（不含分发内容） | `~/.kyrbis` |
 | `HARNESS_STATE_HOME` | 可变运行状态（Task ledger、索引、audit） | `~/.kyrbis/state` |
 | `HARNESS_MEMORY_HOME` | 跨项目个人 Memory | `~/.kyrbis/memory` |
+| `HARNESS_PROJECT_MEMORY_STORE` | 中央项目 Memory store | `~/.kyrbis/project-memory` |
 | `HARNESS_PERSONAL_HOME` | 个人规则与 Repository Map | `~/.kyrbis/rules` |
 | `HARNESS_REPOSITORY_ROOT` | 本地仓库集合根 | `~/git-repo` |
 | `HARNESS_OWNER` | Memory 模板 owner | 当前用户 |

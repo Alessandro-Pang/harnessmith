@@ -29,7 +29,15 @@ export function bindVerifier(
   criterion = 'criterion-1',
 ) {
   return updateAcceptance(
-    { project, id, criterion, verifier: JSON.stringify(verifier) },
+    {
+      project,
+      id,
+      criterion,
+      verifier: JSON.stringify(verifier),
+      // Test fixtures bind verifiers deliberately; a non-executing file/diff
+      // verifier is an acknowledged act here just as it is on the CLI.
+      acknowledgeVerifier: true,
+    },
     capturedIo(),
     runtime,
   );

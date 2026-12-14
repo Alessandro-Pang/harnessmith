@@ -148,9 +148,12 @@ test('operating model separates target mutability from managed sidecar eligibili
   assert.match(operatingModel, /任务是否只读.*不决定.*Memory 资格/s);
   assert.match(operatingModel, /没有匹配.*typed.*proposal.*不得.*直接.*Markdown/s);
   assert.match(projectMemory, /negative eligibility.*价值.*来源.*typed writer.*授权.*安全/s);
+  // Eligibility statuses and capture outcomes are separate taxonomies; capture never
+  // emits created/updated.
+  assert.match(projectMemory, /资格状态.*unchanged.*proposed.*blocked.*not-evaluated/s);
   assert.match(
     projectMemory,
-    /created.*updated.*unchanged.*proposed.*blocked.*not-evaluated.*reasonCode/s,
+    /outcome.*discovered.*written.*proposed.*skipped.*failed.*unchanged.*reasonCode/s,
   );
   assert.match(projectMemory, /not-evaluated.*不得.*unchanged/s);
 });

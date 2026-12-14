@@ -240,3 +240,29 @@ test('discovery events are persisted before the writer runs (crash gap)', () => 
     ),
   );
 });
+
+test('a durable structured finding is distilled, not working state', () => {
+  const fixture = storageFixture();
+  const result = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
+    events: [
+      {
+        source: 'tool',
+        text: '',
+        structured: {
+          kind: 'finding',
+          conclusion: 'The lock ordering causes the deadlock.',
+          rationale: 'Two writers acquire the same locks in opposite order.',
+          application: 'Acquire locks in a single canonical order.',
+          evidence: ['Reproduced with two concurrent writers.'],
+          sourceRefs: ['file:src/locking/memory-lock.ts'],
+        },
+      },
+    ],
+  });
+  assert.equal(result.candidates[0]?.outcome, 'proposed');
+  const row = withStorageTransaction(fixture.runtime, fixture.projectRoot, ({ db }) =>
+    readDocumentRow(db, result.candidates[0]?.memoryId ?? ''),
+  );
+  assert.equal(row?.kind, 'distilled');
+  assert.equal(row?.retention, 'durable');
+});

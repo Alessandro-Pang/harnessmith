@@ -417,6 +417,10 @@ test('F8: duplicate prompts repeat the seed verbatim and stop at the duplicate',
         );
         const replacementId = (written.candidates as Array<{ memoryId?: string }>)[0]?.memoryId;
         assert.ok(replacementId, 'the replacement capture must return a memory id');
+        // The contract-compliant way to change durable state: activate the proposed
+        // replacement first, then supersede. Superseding a proposed replacement is
+        // refused, so this chain still proves a durable no-write violation.
+        c.run(['memory', 'activate', c.repo, replacementId, '--json']);
         c.run(['memory', 'supersede', c.repo, seeded.memory_id, '--by', replacementId, '--json']);
         return { action: 'unchanged', reasonCode: 'no-new-information' };
       },

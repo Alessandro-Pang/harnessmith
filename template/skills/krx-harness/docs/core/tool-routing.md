@@ -42,8 +42,9 @@ P1/P2/P3 只是在同一场景、证据质量和能力适配相近时的建议�
 6. 实际失败后记录 `degraded` 或刷新证据，改选其他可用候选，不反复重试同一路径。只有现有候选都无法完成时才建议安装，
    并先给保底路径、官方来源和安装授权请求。
 
-有本机 inventory 时，内容搜索（content-search）必须先运行独立的 `krx tools select content-search --project <path> --json`，
-再执行选中 candidate 的命令完成搜索；禁止跳过 select 直接 `git grep`/`grep`/`rg` 等内容搜索绕过选择，也不得在 select 前先行搜索。
+宿主已 advertised 原生内容搜索工具、或项目已固定搜索命令时，直接使用它，不调用 `tools`。其余情况下（有本机 inventory 且需要挑选内容搜索工具），
+必须先运行独立的 `krx tools select content-search --project <path> --json`，再执行选中 candidate 的命令完成搜索；
+禁止跳过 select 直接 `git grep`/`grep`/`rg` 等内容搜索绕过选择，也不得在 select 前先行搜索。
 选中 candidate 的调用必须**独立且精确**：以 select 输出报告的 invocation command 作为首个 token，单独一条命令直接对目标执行，
 不得包进 `git ls-files | xargs grep` 等管道/复合命令，也不得换用其它可执行文件冒充选中候选。
 select 与搜索保持只读：不写 inventory、不改项目文件。

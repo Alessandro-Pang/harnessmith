@@ -14,7 +14,10 @@ import { resolveProjectMemoryContext } from '../../lib/memory/project/project-me
 import { canonicalJsonString } from '../../lib/memory/storage/canonical-json.js';
 import { resolveStorageScope } from '../../lib/memory/storage/storage-transaction.js';
 import { evaluateSignalReplay, type SignalReplayReport } from '../../lib/replay/signal-replay.js';
-import { assertNoHighConfidenceSecretInValue } from '../../lib/security/secret-hygiene.js';
+import {
+  assertNoHighConfidenceSecret,
+  assertNoHighConfidenceSecretInValue,
+} from '../../lib/security/secret-hygiene.js';
 import { boundCentralTaskRoot } from '../../lib/task/task-root.js';
 import { readTask } from '../../lib/task/task-store.js';
 import type { Io, Runtime } from '../../types.js';
@@ -58,6 +61,9 @@ function defaultCommandExact(): string {
 
 function resolveSignalInput(options: HostSignalCommandOptions): HostSignalInput {
   const commandExact = options.commandExact ?? defaultCommandExact();
+  // The receipt contract never carries secrets: the CLI option and the default argv
+  // are scanned before any payload or receipt write.
+  assertNoHighConfidenceSecret([commandExact], 'Host signal command');
   if (options.stdin !== undefined) {
     if (options.payloadFile) {
       throw new Error('Host signal accepts either --stdin or --payload-file, not both');

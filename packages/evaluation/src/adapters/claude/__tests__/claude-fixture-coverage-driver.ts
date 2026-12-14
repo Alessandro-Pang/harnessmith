@@ -118,7 +118,11 @@ try {
     return { fixture, calls };
   };
 
-  const apiKey = stubInit({ ANTHROPIC_API_KEY: 'sk-ant-test', PATH: '/usr/bin' });
+  const apiKey = stubInit({
+    ANTHROPIC_API_KEY: 'sk-ant-test',
+    PATH: '/usr/bin',
+    CLAUDE_EVAL_PROVIDER_ENV: 'ANTHROPIC_API_KEY',
+  });
   assert.equal(apiKey.fixture.authMode, 'api-key');
   assert.equal(apiKey.fixture.env?.ANTHROPIC_API_KEY, 'sk-ant-test');
   assert.equal(apiKey.calls.length, 4);

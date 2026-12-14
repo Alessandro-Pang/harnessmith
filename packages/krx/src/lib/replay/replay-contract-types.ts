@@ -52,6 +52,7 @@ export interface ReplayContractReport {
   reasonCode:
     | 'new-mutation-ready'
     | 'new-mutation-reuses-payload'
+    | 'new-mutation-reuses-identity'
     | 'new-mutation-command-inexact'
     | 'failed-attempt-frozen'
     | 'incomplete-attempt-frozen'

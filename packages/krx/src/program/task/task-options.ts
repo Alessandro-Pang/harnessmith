@@ -21,6 +21,7 @@ export interface TaskCliOptions {
   blockedBy?: string[];
   verifier?: string;
   description?: string;
+  yes?: boolean;
 }
 
 export function collect(value: string, previous: string[] = []): string[] {

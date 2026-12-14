@@ -13,6 +13,7 @@ import {
 } from '../../lib/memory/finding/memory-promotion-contract.js';
 import { readStorageBody } from '../../lib/memory/storage/check/storage-check.js';
 import { parseBodyDocument } from '../../lib/memory/storage/memory-digest.js';
+import { documentConsistencyIssues } from '../../lib/memory/storage/storage-body.js';
 import { readDocumentRow, readDocumentSources } from '../../lib/memory/storage/storage-rows.js';
 import {
   resolveStorageScope,
@@ -66,6 +67,13 @@ function readPromotionDocument(
   return withStorageRead(runtime, input, (db) => {
     const row = readDocumentRow(db, memoryId);
     if (!row) throw new Error(`Unknown memory document: ${memoryId}`);
+    // A promotion proposal must describe the record that is actually on disk:
+    // body identity or digest drift fails closed instead of proposing tampered
+    // evidence with a fresh-looking verification state.
+    const drift = documentConsistencyIssues(db, scope.root, memoryId);
+    if (drift.length > 0) {
+      throw new Error(`Memory promotion source is inconsistent: ${drift.join('; ')}`);
+    }
     const parsed = parseBodyDocument(
       readStorageBody(scope.root, row.body_path),
       'Memory promotion source',

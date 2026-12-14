@@ -60,7 +60,9 @@ overwritten.
 
 `--agent` accepts the 48 default host IDs (public names equal the pinned `skills` registry IDs, no aliases) plus
 the explicit specials `claude-code` and `cursor`; `all` expands to the 48 defaults only and never includes the
-specials. The full list comes from `capabilities --json` and [Host support](/en/guide/hosts).
+specials. `capabilities --json` lists the 48 defaults (add `--agent claude-code,cursor` for the specials) and
+reports capabilities only; resolved per-host paths come from `setup --dry-run --json`. See
+[Host support](/en/guide/hosts).
 
 ## First-time configuration: `setup`
 
@@ -85,8 +87,9 @@ partial: committed Host files are neither reported as rolled back nor presented 
 embedded Runtime passed; model behavior, tool permissions, authentication, or runtime events in a real Host are
 not covered. First Value states in the report use the unified vocabulary `installed`, `healthy`,
 `host-configured`, `host-verified`: setup can locally prove the first two, while the last two remain
-`inconclusive` without real Host evidence. As the next step, run `diagnostics --agent <agent> --json`, then
-perform the first read-only controlled task from the documentation; see the
+`inconclusive` without real Host evidence. Follow the machine-readable `firstValue.nextAction` in the report
+(`RUN_CONTROLLED_HOST_TASK` when healthy, `INSPECT_STATUS` otherwise); `diagnostics --agent <agent> --json` is the
+next step of the status projection. Then perform the first read-only controlled task from the documentation; see the
 [First Value Loop](/en/guide/first-value-loop) for the complete journey.
 
 ## Safe takeover with `adopt`
@@ -121,8 +124,8 @@ npx kyrbis status --agent codex --explain --json
 ```
 
 The explain output includes `observedState`, `reasonCode`, and action `code`, listing install records, managed
-outputs, and backup evidence item by item. A breaking release can change the JSON contract; consumers should target
-the documented schema 4 output.
+outputs, and backup evidence item by item. The explanation envelope is `version: 1` and reads `schemaVersion: 4`
+install records; a breaking release can change the JSON contract, so consumers should target the documented output.
 
 Local state can be determined as `managed`, `modified`, `unmanaged`, `partial`, or `missing`; `unsupported`
 means there is no Adapter contract, and the command stops before path resolution. Each file's checksum is compared
@@ -227,12 +230,13 @@ npx kyrbis uninstall --agent codex
 ## Automation output and exit codes
 
 Non-interactive calls should specify `--agent` explicitly and use `--json` when a stable protocol is needed.
-JSON failure output is a single stderr object containing `version`, `error.code`, `message`, and `exitCode`.
-Scripts can parse it stably without parsing human-readable text.
+JSON failure output is a single stderr object shaped `{version:1, ok:false, error:{code,message,exitCode}, unsupportedSchema?}`;
+`message` and `exitCode` live under `error`. Scripts can parse it stably without parsing human-readable text. Note
+that `status --json` can exit non-zero while printing its status document on stdout and **no** stderr error object.
 
 | Exit code | Meaning |
 | ---: | --- |
-| 1 | Unclassified internal error |
+| 1 | Unclassified internal error, and also: `status` found a non-managed state, `setup` verification failed, or a skill transaction failed after the Host commit (partial completion) |
 | 2 | CLI usage error |
 | 3 | Security or integrity denial (including conflicts during the adopt/import phases) |
 | 4 | Operation lock conflict |

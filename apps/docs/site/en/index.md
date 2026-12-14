@@ -30,7 +30,7 @@ hero:
 <section class="home-signal" aria-label="Kyrbis overview">
   <p class="home-eyebrow">Personal Agent Harness · Local first</p>
   <div class="home-signal-grid">
-    <div><strong>8</strong><span>built-in adapters</span></div>
+    <div><strong>50</strong><span>built-in adapters</span></div>
     <div><strong>0</strong><span>silent overwrites of your files by default</span></div>
     <div><strong>1</strong><span>host-neutral working style</span></div>
   </div>

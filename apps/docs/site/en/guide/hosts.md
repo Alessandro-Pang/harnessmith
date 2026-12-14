@@ -90,8 +90,10 @@ the task-routed guidance, and `assets/` contains the templates and schemas. The 
 copy; the global `krx` command is the only public Runtime entry and executes the same-version `dist/krx.mjs`
 at the npm package root. Installing and uninstalling the skill is delegated entirely to the version-pinned production
 dependency `skills@1.7.6`: the installer renders the in-package template and calls `skills add`, and calls `skills remove`
-on uninstall. The canonical copy and any host links are owned by `skills`. Codex, OpenCode, Kimi Code CLI, Zed, and Pi scan
-`~/.agents/skills/` natively, DeepSeek also discovers skills through this shared root, and they share the canonical copy there, `~/.agents/skills/krx-harness`; Claude Code's skill
+on uninstall. The canonical copy and any host links are owned by `skills`: it writes the canonical copy to
+`~/.agents/skills/krx-harness` and links it into each host's own global skills directory. The shared root belongs to
+cline, codex, fx, kimi-code-cli, pi, warp and zed (DeepSeek reaches it through `pi`); OpenCode's skill lives at
+`~/.config/opencode/skills/krx-harness`; Claude Code's skill
 lives at `~/.claude/skills/krx-harness`, managed by `skills`; Cursor is project-scoped, with its skill at
 `<project>/.agents/skills/krx-harness`. Cursor's `.cursor/rules/krx-harness.mdc` is still rendered by Kyrbis,
 because MDC frontmatter must be generated per host. The practical consequence: every host shares one npm package version,

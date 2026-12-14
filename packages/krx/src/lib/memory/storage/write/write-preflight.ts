@@ -5,7 +5,7 @@ import memoryRecordSchema from '../../../../../../../template/skills/krx-harness
   type: 'json',
 };
 import { compileJsonSchema } from '../../../schema/assert-json-schema.js';
-import { assertNoHighConfidenceSecret } from '../../../security/secret-hygiene.js';
+import { assertNoHighConfidenceSecretInValue } from '../../../security/secret-hygiene.js';
 import type { SqliteConnection } from '../driver/contracts.js';
 import { assertMetadataIdentity, type MemoryDocumentMetadata } from '../memory-digest.js';
 import { bodyPathMatchesIdentity, documentBodyPath } from '../memory-identity.js';
@@ -111,10 +111,10 @@ export function assertWritePreflight(
   assertDisclosurePolicy(metadata.namespace, metadata.disclosure, input.writer ?? 'project', {
     explicitDenyPolicy: input.explicitDenyPolicy ?? false,
   });
-  assertNoHighConfidenceSecret(
-    [metadata.title, metadata.summary, input.body, ...metadata.sourceRefs],
-    'Memory write',
-  );
+  // Deep scan of the whole portable record, not a field allowlist: relevance paths,
+  // workstreams, sessions, sourceProject and factClass are persisted and exported just
+  // like the title and body, so a credential in any of them must fail closed.
+  assertNoHighConfidenceSecretInValue({ metadata, body: input.body }, 'Memory write');
   if (metadata.sourceRefs.length > maximumDocumentSourceRefs) {
     throw new StorageFailureError(
       'storage-inconsistent',

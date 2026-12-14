@@ -106,6 +106,17 @@ function scanReport(
   };
 }
 
+/**
+ * A strict (`--mode fulltext` or `--refresh-index`) index failure. Callers must not
+ * downgrade it to a skipped source: the documented contract is a hard failure.
+ */
+export class MemorySearchStrictError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'MemorySearchStrictError';
+  }
+}
+
 function executeMemorySearch(context: SearchContext): MemorySearchReport {
   const { runtime, root, rows, cacheKey, options, mode } = context;
   if (mode === 'scan') {
@@ -144,9 +155,10 @@ function executeMemorySearch(context: SearchContext): MemorySearchReport {
         ? error
         : new SearchIndexUnavailable('corrupt', 'Memory search index query failed');
     if (mode === 'fulltext' || options.refreshIndex) {
-      throw new Error(`Memory search index is ${unavailable.status}; rerun with --refresh-index`, {
-        cause: unavailable,
-      });
+      throw new MemorySearchStrictError(
+        `Memory search index is ${unavailable.status}; rerun with --refresh-index`,
+        { cause: unavailable },
+      );
     }
     return withProfileMatches(
       context,

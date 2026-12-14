@@ -9,7 +9,11 @@ import {
 } from '../../lib/task/task-model.js';
 import { outputTask } from '../../lib/task/task-output.js';
 import { projectRoot, readTask, withTaskLock, writeTask } from '../../lib/task/task-store.js';
-import { parseVerifier, verifiersEqual } from '../../lib/task/task-verifier.js';
+import {
+  assertVerifierBindingAcknowledged,
+  parseVerifier,
+  verifiersEqual,
+} from '../../lib/task/task-verifier.js';
 import type { Io, Runtime, TaskRecord } from '../../types.js';
 import { assertTaskIdentity, writableTaskContext } from './task-context.js';
 
@@ -22,6 +26,7 @@ export function updateAcceptance(
     evidence = [],
     verifier,
     description,
+    acknowledgeVerifier = false,
     json = false,
   }: AcceptanceOptions = {},
   io: Io = console,
@@ -81,6 +86,7 @@ export function updateAcceptance(
           throw new Error('Acceptance verifier must be valid JSON');
         }
         const nextVerifier = parseVerifier(parsed);
+        assertVerifierBindingAcknowledged(nextVerifier, acknowledgeVerifier);
         if (!verifiersEqual(nextVerifier, target.verifier)) {
           target.verifier = nextVerifier;
           invalidated = true;

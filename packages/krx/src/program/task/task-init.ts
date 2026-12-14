@@ -31,6 +31,7 @@ export function registerTaskInitCommand(
         .default([] as string[]),
     )
     .option('--next <text>', 'next action', '')
+    .option('--yes', 'acknowledge binding a non-executing file/diff verifier')
     .option('--json', 'write machine-readable JSON')
     .action(
       run((options: TaskCliOptions) => {
@@ -39,6 +40,7 @@ export function registerTaskInitCommand(
           runtime,
           {
             ...options,
+            acknowledgeVerifier: Boolean(options.yes),
             ...(options.next === undefined ? {} : { nextAction: options.next }),
             ...(options.accept === undefined ? {} : { acceptance: options.accept }),
             blockedBy: options.blockedBy ?? [],

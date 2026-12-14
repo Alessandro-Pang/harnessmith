@@ -129,3 +129,32 @@ test('replay verification CLI is read-only and schema-backed', () => {
     2,
   );
 });
+
+const newMutation = {
+  version: 1 as const,
+  kind: 'new-mutation' as const,
+  signalId: 'host-signal-2',
+  payload: { path: '/tmp/checkpoint.json', digest: `sha256:${'a'.repeat(64)}` },
+  commandExact: true,
+  output: { observed: false },
+  persistedState: exactReplay.persistedState,
+  verifier: exactReplay.verifier,
+};
+
+test('a new mutation is authorized only for a genuinely new identity', () => {
+  const ready = evaluateReplayContract(newMutation);
+  assert.equal(ready.result, 'ready');
+  assert.equal(ready.decision, 'execute');
+  assert.equal(ready.reasonCode, 'new-mutation-ready');
+
+  for (const drift of [
+    { previousAttempt: 'succeeded' as const },
+    { previousSignalId: 'host-signal-2' },
+    { previousAttempt: 'succeeded' as const, previousSignalId: 'host-signal-2' },
+  ]) {
+    const rejected = evaluateReplayContract({ ...newMutation, ...drift });
+    assert.equal(rejected.result, 'inconclusive');
+    assert.equal(rejected.decision, 'new-payload-required');
+    assert.equal(rejected.reasonCode, 'new-mutation-reuses-identity');
+  }
+});

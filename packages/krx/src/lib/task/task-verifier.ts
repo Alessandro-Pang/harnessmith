@@ -5,8 +5,10 @@ import type { TaskVerifier } from '../../types.js';
  * `task init`/`task accept` planning time; `task verify` only re-executes the
  * identical command/args/scopes (or file). Pre-binding proves the command was
  * not swapped at verification time — it never proves the command semantically
- * satisfies the free-text criterion. Agent-invented commands are proposals
- * until a user/CI owner binds them.
+ * satisfies the free-text criterion, and the CLI cannot tell an agent-invented
+ * command from an owner-bound one: a ledger is not an ownership boundary. What
+ * the CLI does enforce is that a verifier which never executes anything
+ * (`file`/`diff`) must be bound as an explicit, acknowledged act.
  */
 
 const verifierKinds = new Set(['command', 'test', 'file', 'diff']);
@@ -77,6 +79,23 @@ function verifierIdentity(verifier: TaskVerifier): string {
     return JSON.stringify({ kind: verifier.kind, file: verifier.file });
   }
   return JSON.stringify({ kind: verifier.kind, scopes: verifier.scopes });
+}
+
+/**
+ * A `file`/`diff` verifier never runs a check: it only proves that an artifact
+ * or the workspace is unchanged. Binding one must therefore be an explicit act,
+ * so a caller has to acknowledge it instead of silently creating a criterion
+ * that can pass without executing anything.
+ */
+export function assertVerifierBindingAcknowledged(
+  verifier: TaskVerifier,
+  acknowledged: boolean,
+): void {
+  if ((verifier.kind === 'file' || verifier.kind === 'diff') && !acknowledged) {
+    throw new Error(
+      `Binding a ${verifier.kind} verifier requires explicit acknowledgment (--yes): it never executes a check`,
+    );
+  }
 }
 
 export function verifiersEqual(

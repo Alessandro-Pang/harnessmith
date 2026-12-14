@@ -190,3 +190,31 @@ test('judge run CLI fails closed on an empty model identity', async () => {
     dir.cleanup();
   }
 });
+
+test('the codex judge records the release-blocking medium parameters; opencode stays unknown', async () => {
+  const dir = root();
+  const { runner } = fixedRunner('passed');
+  const codexOutput = join(dir.path, 'codex-verdicts.json');
+  const codex = await runJudgeRunCli(
+    { model, outputPath: codexOutput, judge: 'codex' },
+    { runner },
+  );
+  assert.equal(codex.exitCode, 0);
+  const codexArtifact = JSON.parse(readFileSync(codexOutput, 'utf8')) as {
+    binding: { parameters: Record<string, unknown> };
+  };
+  assert.deepEqual(codexArtifact.binding.parameters, { reasoningEffort: 'medium' });
+
+  const openCodeOutput = join(dir.path, 'opencode-verdicts.json');
+  const openCode = await runJudgeRunCli(
+    { model, outputPath: openCodeOutput, judge: 'opencode' },
+    { runner },
+  );
+  assert.equal(openCode.exitCode, 0);
+  const openCodeArtifact = JSON.parse(readFileSync(openCodeOutput, 'utf8')) as {
+    binding: { parameters: Record<string, unknown> };
+  };
+  assert.deepEqual(openCodeArtifact.binding.parameters, { reasoningEffort: 'unknown' });
+
+  dir.cleanup();
+});

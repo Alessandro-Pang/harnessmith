@@ -125,8 +125,8 @@ function cleanupTerminal(
 function terminalRolledBack(root: string, operation: StorageOperationRow): StorageRecoveryOutcome {
   const operationId = operation.operation_id;
   const bodyAbs = join(root, operation.body_path);
+  let current: string | undefined;
   if (existsSync(bodyAbs)) {
-    let current: string;
     try {
       current = readStorageBody(root, operation.body_path);
     } catch {
@@ -135,6 +135,20 @@ function terminalRolledBack(root: string, operation: StorageOperationRow): Stora
     if (sha256Text(current) === operation.body_file_digest) {
       return blocked(operationId, operation.phase);
     }
+  }
+  // An update rollback is only terminal when the body still holds the recorded
+  // pre-image. Any other content means the pre-image is the last copy of the
+  // original, so nothing may be removed.
+  if (operation.preimage_existed === 1) {
+    if (!operation.preimage_path || current === undefined)
+      return blocked(operationId, operation.phase);
+    let preimage: string;
+    try {
+      preimage = readStorageBody(root, operation.preimage_path);
+    } catch {
+      return blocked(operationId, operation.phase);
+    }
+    if (sha256Text(current) !== sha256Text(preimage)) return blocked(operationId, operation.phase);
   }
   removeOperationFile(root, operation.staging_path, operation.body_file_digest);
   if (operation.preimage_path) removeOperationFile(root, operation.preimage_path);

@@ -33,6 +33,8 @@ test('an empty store is a complete check with zero examined rows', () => {
     examined: 0,
     total: 0,
     complete: true,
+    bytesRead: 0,
+    byteBudgetExhausted: false,
   });
 });
 

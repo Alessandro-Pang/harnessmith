@@ -151,11 +151,23 @@ test('CLI output boundary redacts secret-bearing successful reports', () => {
   );
   const secretRuntime = { ...runtime, harnessRoot };
 
-  assert.equal(runCli(['version', '--json'], { runtime: secretRuntime, io }), 0);
+  // A withheld output is machine-readable in --json mode and never reports success.
+  assert.equal(runCli(['version', '--json'], { runtime: secretRuntime, io }), 3);
   assert.deepEqual(io.errors, []);
   assert.equal(io.logs.length, 1);
-  assert.match(elementAt(io.logs, 0), /output redacted.*secret material/i);
+  const report = JSON.parse(elementAt(io.logs, 0)) as {
+    ok: boolean;
+    error: { code: string; message: string };
+  };
+  assert.equal(report.ok, false);
+  assert.equal(report.error.code, 'OUTPUT_REDACTED');
+  assert.match(report.error.message, /output redacted.*secret material/i);
   assert.doesNotMatch(elementAt(io.logs, 0), new RegExp(secret));
+
+  const humanIo = capturedIo();
+  assert.equal(runCli(['version'], { runtime: secretRuntime, io: humanIo }), 3);
+  assert.match(elementAt(humanIo.logs, 0), /output redacted.*secret material/i);
+  assert.doesNotMatch(elementAt(humanIo.logs, 0), new RegExp(secret));
 });
 
 test('task request fields reject secrets before validation can echo them', () => {

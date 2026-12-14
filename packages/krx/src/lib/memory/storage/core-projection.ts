@@ -178,7 +178,7 @@ export function renderCoreText(entries: readonly CoreEntryRow[]): string {
 }
 
 /** Active documents missing from the derived Core (reachability contract). */
-const coreUnreachableWhere = `status = 'active'
+const coreUnreachableWhere = `status IN ('active', 'blocked')
   AND memory_id NOT IN (SELECT memory_id FROM core_entries WHERE memory_id IS NOT NULL)`;
 const staleCoreWhere = `entry_kind = 'document'
   AND memory_id NOT IN (

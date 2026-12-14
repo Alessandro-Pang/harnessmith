@@ -23,11 +23,26 @@ const harnessEnvironmentKeys = new Set([
   'HARNESS_REPOSITORY_ROOT',
   'HARNESS_RELEASE_ARTIFACT',
   'HARNESS_EXPECTED_PACKAGE_SHA256',
-  // Explicit auth passthrough for real runs only; the value is never persisted
-  // to evidence and the artifact sanitizer redacts it from any captured output.
-  'ANTHROPIC_API_KEY',
   hostTurnVariable,
 ]);
+
+/**
+ * Provider credentials are never forwarded implicitly. An evaluated Host may run
+ * arbitrary commands (`Bash(node:*)` is part of the candidate contract), so an
+ * ambient API key would be readable by the candidate itself. The evaluator must
+ * name the exact keys it authorizes through `CLAUDE_EVAL_PROVIDER_ENV`
+ * (comma-separated); the declaration itself never reaches the Host.
+ */
+const providerCredentialKeys = new Set(['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']);
+
+function providerCredentialDeclared(key: string, sources: NodeJS.ProcessEnv[]): boolean {
+  for (const source of sources) {
+    const declared = source.CLAUDE_EVAL_PROVIDER_ENV;
+    if (typeof declared !== 'string') continue;
+    if (declared.split(',').some((name) => name.trim() === key)) return true;
+  }
+  return false;
+}
 
 function allowedEnvironmentKey(key: string): boolean {
   if (inheritedEnvironmentKeys.has(key) || harnessEnvironmentKeys.has(key)) return true;
@@ -46,7 +61,12 @@ export function createClaudeEnvironment(
   const environment: NodeJS.ProcessEnv = {};
   for (const source of [ambient, overrides]) {
     for (const [key, value] of Object.entries(source)) {
-      if (allowedEnvironmentKey(key) && typeof value === 'string') environment[key] = value;
+      if (typeof value !== 'string') continue;
+      if (providerCredentialKeys.has(key)) {
+        if (providerCredentialDeclared(key, [ambient, overrides])) environment[key] = value;
+        continue;
+      }
+      if (allowedEnvironmentKey(key)) environment[key] = value;
     }
   }
   return environment;

@@ -28,6 +28,8 @@ interface RestoreJournal {
   scope: 'project' | 'global';
   targetProjectRoot: string | null;
   targetMemoryRoot: string;
+  /** Independent Task store root recorded by combined proposals. */
+  targetTaskRoot?: string | null;
   expiresOn: string;
   taskIds: string[];
   appliedKeys: string[];
@@ -82,7 +84,22 @@ function assertJournalTimestamps(journal: RestoreJournal): void {
 }
 
 function journalTargetMatches(journal: RestoreJournal, proposal: BackupRestoreProposal): boolean {
-  return journal.targetMemoryRoot === proposal.targetMemoryRoot;
+  const journalTaskRoot = journal.targetTaskRoot ?? null;
+  const proposalTaskRoot = proposal.targetTaskRoot ?? null;
+  if (journal.kind === proposal.kind) {
+    return (
+      journal.targetMemoryRoot === proposal.targetMemoryRoot && journalTaskRoot === proposalTaskRoot
+    );
+  }
+  // A combined journal (records plus Task resources) is queried by a Task-root
+  // proposal during replay planning: identity is the Task root plus the bundle,
+  // source, project and task identities the caller already verified.
+  return (
+    journal.kind === 'records' &&
+    proposal.kind === 'work-state' &&
+    journalTaskRoot !== null &&
+    journalTaskRoot === proposalTaskRoot
+  );
 }
 
 function readJournalFile(path: string): RestoreJournal {
@@ -154,6 +171,7 @@ function writeJournal(
         scope: proposal.scope,
         targetProjectRoot: proposal.targetProjectRoot,
         targetMemoryRoot: proposal.targetMemoryRoot,
+        targetTaskRoot: proposal.targetTaskRoot ?? null,
         expiresOn: proposal.expiresOn,
         taskIds: taskIdsForProposal(proposal),
         appliedKeys: appliedKeys.length > 0 ? appliedKeys : (existing?.appliedKeys ?? []),

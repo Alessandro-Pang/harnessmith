@@ -4,6 +4,8 @@ import type { CaptureEligibilityInput } from '../input/memory-capture-eligibilit
 import { deriveEligibilityInput } from '../input/memory-capture-envelope.js';
 import { readProfileEntries, readProfileEntry } from '../profile/profile-store.js';
 import type { MemoryScopeOptions } from '../project/memory-scope.js';
+import { CliUsageError, parseMemoryScope } from '../project/memory-scope.js';
+import { resolveProjectMemoryContext } from '../project/project-memory-context.js';
 import {
   bodySemanticDigest,
   conclusionSemanticDigest,
@@ -49,8 +51,20 @@ export function candidateTarget(
   let scope: CandidateScope;
   try {
     scope = resolveStorageScope(runtime, scopeInput, scopeOptions);
-  } catch {
-    scope = undefined;
+  } catch (error) {
+    // Only a genuinely unbound project stays a benign proposal. A conflict (occupied
+    // `.agent-docs`, stale binding, projection mismatch) or a usage error must never be
+    // reported as an uninitialized proposal: the candidate fails closed instead.
+    if (error instanceof CliUsageError) throw error;
+    const parsed = parseMemoryScope(scopeInput, scopeOptions, 'krx memory');
+    if (
+      parsed.kind === 'project' &&
+      resolveProjectMemoryContext(runtime, parsed.path).resolution === 'unbound'
+    ) {
+      scope = undefined;
+    } else {
+      throw error;
+    }
   }
   const targetRoot = candidate.kind === 'profile' ? runtime.memoryHome : scope?.root;
   const targetLayout = targetRoot === undefined ? 'absent' : detectStorageLayout(targetRoot);

@@ -31,7 +31,7 @@ metadata:
 
 | 路径 | 内容 | 何时读取 |
 | --- | --- | --- |
-| 全局 `krx` | 与 skill 同包（npm 包 `kyrbis`）、同版本的自包含 Runtime 入口 | bootstrap、route、search、task、memory、tools、health、validate |
+| 全局 `krx` | 与 skill 同包（npm 包 `kyrbis`）随包发布的自包含 Runtime 入口；`krx --version` 报告 Runtime harnessVersion，npm 包版本由 `kyrbis --version` 报告 | bootstrap、route、search、task、memory、tools、health、validate |
 | `docs/README.md` | 快速路由表、目录职责和加载层级 | 需要人工挑选文档，或核对路由结果时 |
 | `docs/core/` | 跨任务稳定原则：operating model、execution loop、tool routing、safety、Git、长任务 | 路由返回 `topics` 命中时 |
 | `docs/playbooks/` | 七类任务动作的执行流程 | 路由返回 `primaryPlaybook` 时 |
@@ -51,7 +51,7 @@ metadata:
 2. 先读 `primaryPlaybook` 与 `docs/core/execution-loop.md`，再加载全部由路由返回的 `requiredTopics` 和 `topics`（各自最多四个）；
    `references` 最多两个，`reasoningModes` 最多两个。报告含 `reasoningModes` 时读取
    `docs/references/reasoning-modes.md` 对应章节并按步骤执行。
-3. `omittedRequiredTopics` 非空即停止并报告；`omittedTopics` 只是延迟候选；`unmatched` 或歧义时停止并提问。
+3. `omittedRequiredTopics` 非空即停止并报告（当前 manifest 只有一个 required owner，因此该分支是保留位）；`omittedTopics` 只是延迟候选；`unmatched` 或歧义时停止并提问。
    references 仅按 owner 按需加载。
 4. 本地 Harness Memory/画像控制不是宿主产品设置：此范围不加载产品文档、其他 skill 或 web，其余按路由结果加载。
 5. 初始路由后出现 sidecar 候选（记忆/交接/画像）时，先动态加载对应 owner：`docs/standards/project-agent-docs.md`、

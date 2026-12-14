@@ -146,6 +146,7 @@ const harness = createClaudeEnvironment({
   HARNESS_RELEASE_ARTIFACT: '/a.tgz',
   HARNESS_EXPECTED_PACKAGE_SHA256: '0'.repeat(64),
   ANTHROPIC_API_KEY: 'sk-ant-explicit',
+  CLAUDE_EVAL_PROVIDER_ENV: 'ANTHROPIC_API_KEY',
   HARNESS_EVAL_FIXTURE: 'ok',
   HARNESS_TEST_MODE: 'ok',
   HARNESS_EVAL_SECRET_TOKEN: 'leak',

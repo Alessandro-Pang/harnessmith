@@ -26,6 +26,7 @@ import {
   withTaskLock,
   writeTaskWithProgress,
 } from '../../lib/task/task-store.js';
+import { assertVerifierBindingAcknowledged } from '../../lib/task/task-verifier.js';
 import { projectSnapshot } from '../../lib/workspace/project-snapshot.js';
 import type { Io, Runtime, TaskRecord, TaskSummary } from '../../types.js';
 import { taskMemoryRoot } from './task-context.js';
@@ -43,6 +44,7 @@ export function initTask(
     nextAction = '',
     blockedBy = [],
     json = false,
+    acknowledgeVerifier = false,
   }: InitTaskOptions = {},
   io: Io = console,
 ): TaskRecord {
@@ -63,6 +65,9 @@ export function initTask(
   const criteria = acceptance.map((entry) => parseAcceptanceInput(entry));
   if (criteria.some(({ description }) => !description))
     throw new Error('Acceptance criteria must not be empty');
+  for (const { verifier } of criteria) {
+    if (verifier) assertVerifierBindingAcknowledged(verifier, acknowledgeVerifier);
+  }
   const root = projectRoot(project);
   // Ensure the central binding/store/record and the managed schema 2 Memory
   // root, then initialize the independent Task store beside it. Task ledgers

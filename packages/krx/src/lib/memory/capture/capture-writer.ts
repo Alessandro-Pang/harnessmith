@@ -164,7 +164,14 @@ export function writeCandidateRecord(
                 : candidate.kind === 'experience'
                   ? 'experience'
                   : 'input',
-            kind: candidate.kind === 'input' ? 'input' : 'working',
+            // Retention decides the lifecycle kind: a durable finding/experience is
+            // distilled knowledge, a workstream-scoped one stays working state.
+            kind:
+              candidate.kind === 'input'
+                ? 'input'
+                : candidate.retention === 'durable'
+                  ? 'distilled'
+                  : 'working',
             status: isProposal ? 'proposed' : 'active',
             title: candidate.text.slice(0, 80),
             summary: candidate.text.slice(0, 200),

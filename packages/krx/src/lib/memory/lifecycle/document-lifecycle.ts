@@ -14,7 +14,7 @@ import { withStorageTransaction } from '../storage/storage-transaction.js';
 import {
   commitLifecycleTransition,
   type DocumentLifecycleResult,
-  requireRow,
+  requireScopedRow,
 } from './document-lifecycle-shared.js';
 
 export type { DocumentLifecycleResult } from './document-lifecycle-shared.js';
@@ -58,12 +58,9 @@ export function supersedeDocument(
     'Memory supersession request',
   );
   if (memoryId === replacementId) throw new Error('Memory cannot supersede itself');
-  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now }) => {
-    const source = requireRow(db, memoryId);
-    requireRow(db, replacementId);
-    if (source.namespace !== readDocumentRow(db, replacementId)?.namespace) {
-      throw new Error('Memory supersession requires the same namespace');
-    }
+  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now, scope }) => {
+    const source = requireScopedRow(db, memoryId, scope.namespace);
+    const replacement = requireScopedRow(db, replacementId, scope.namespace);
     const reverseLink: MemoryLinkInput = { relation: 'supersedes', targetMemoryId: memoryId };
     const existingSupersededBy = readDocumentLinks(db, memoryId).find(
       (link) => link.relation === 'superseded-by',
@@ -84,6 +81,14 @@ export function supersedeDocument(
       };
     }
     assertSupersessionAcyclic(db, memoryId, replacementId);
+    // The replacement must already be the current knowledge: a proposed, complete,
+    // superseded, blocked or archived replacement would retire the source with
+    // nothing active left to recall.
+    if (replacement.status !== 'active') {
+      throw new Error(
+        `Memory supersession requires an active replacement: ${replacementId} is ${replacement.status}`,
+      );
+    }
     const links = [
       ...readDocumentLinks(db, memoryId).filter((link) => link.relation !== 'superseded-by'),
       { relation: 'superseded-by', targetMemoryId: replacementId } satisfies MemoryLinkInput,
@@ -116,8 +121,8 @@ export function archiveDocument(
 ): DocumentLifecycleResult {
   assertRuntimeCanMutate(runtime);
   assertNoHighConfidenceSecret([scopeInput, memoryId], 'Memory archive request');
-  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now }) => {
-    const row = requireRow(db, memoryId);
+  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now, scope }) => {
+    const row = requireScopedRow(db, memoryId, scope.namespace);
     const status = row.status as MemoryDocumentStatus;
     if (status === 'archived') throw new Error(`Memory is already archived: ${memoryId}`);
     if (['active', 'blocked'].includes(status) && !force) {
@@ -160,8 +165,8 @@ export function closeDocument(
 ): DocumentLifecycleResult {
   assertRuntimeCanMutate(runtime);
   assertNoHighConfidenceSecret([scopeInput, memoryId], 'Memory close request');
-  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now }) => {
-    const row = requireRow(db, memoryId);
+  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now, scope }) => {
+    const row = requireScopedRow(db, memoryId, scope.namespace);
     const status = row.status as MemoryDocumentStatus;
     if (status === 'complete') {
       throw new Error(`Memory is already complete: ${memoryId}`);
@@ -197,8 +202,8 @@ export function activateDocument(
 ): DocumentLifecycleResult {
   assertRuntimeCanMutate(runtime);
   assertNoHighConfidenceSecret([scopeInput, memoryId], 'Memory activation request');
-  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now }) => {
-    const row = requireRow(db, memoryId);
+  const result = withStorageTransaction(runtime, scopeInput, ({ root, db, now, scope }) => {
+    const row = requireScopedRow(db, memoryId, scope.namespace);
     const status = row.status as MemoryDocumentStatus;
     if (status !== 'proposed') {
       throw new Error(`Memory with status ${status} cannot be activated: ${memoryId}`);

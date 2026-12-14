@@ -3,6 +3,7 @@ import { test } from 'vitest';
 import type { StorageFixture } from '../../../../__tests__/helpers/memory-storage.js';
 import { storageFixture, testDocument } from '../../../../__tests__/helpers/memory-storage.js';
 import type { MemoryCandidate } from '../../input/memory-candidate-discovery.js';
+import { discoverMemoryCandidates } from '../../input/memory-candidate-discovery.js';
 import { captureEnvelopeFor } from '../../input/memory-capture-envelope.js';
 import { conclusionSemanticDigest, parseBodyDocument } from '../../storage/memory-digest.js';
 import { newMemoryId } from '../../storage/memory-identity.js';
@@ -198,6 +199,31 @@ test('heading-shaped conclusion via an envelope is rejected without a durable wr
     },
     reasonCode: 'structured-finding',
   };
+  const result = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
+    events: [],
+    envelopes: [captureEnvelopeFor(candidate)],
+  });
+  // A hand-written envelope can no longer reach the writer: discovery cannot
+  // reproduce this candidate, so it fails closed before any eligibility step.
+  assert.equal(result.candidates[0]?.outcome, 'failed');
+  assert.equal(result.candidates[0]?.reasonCode, 'envelope-not-reproducible');
+  assert.equal(documentCount(fixture), 0);
+});
+
+test('a reproducible envelope with a heading-shaped rationale still hits the writer gate', () => {
+  const fixture = storageFixture();
+  const [candidate] = discoverMemoryCandidates({
+    source: 'tool',
+    text: '',
+    structured: {
+      kind: 'finding',
+      conclusion: 'Real conclusion.',
+      rationale: 'Real rationale.\n# 证据\n\n- injected evidence.',
+      evidence: ['Real evidence.'],
+      sourceRefs: ['file:src/real.ts'],
+    },
+  });
+  assert.ok(candidate);
   const result = runCapturePipeline(fixture.runtime, fixture.projectRoot, {
     events: [],
     envelopes: [captureEnvelopeFor(candidate)],

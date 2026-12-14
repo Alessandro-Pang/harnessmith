@@ -21,7 +21,7 @@ owner: repository-map
 ├── repository-map.yaml     # canonical semantic map; user-owned
 └── repository-map.md       # generated view
 
-{{HARNESS_HOME}}/state/repository-map/
+{{HARNESS_STATE_HOME}}/repository-map/
 └── verification.json       # mutable source fingerprints and freshness
 ```
 

@@ -75,7 +75,7 @@ brief（version 3）验证 Memory 并计算 metadata、core、maintenance 与推
 长期项目约束（durable project constraint，如“这个仓库以后所有变更都先跑定向测试”）必须经 `memory capture` 固定管线捕获为 typed `input`（`purpose: constraint`、`retention: durable`、先 `proposed`，经显式 activate 后才是 `active`/`blocked`），不得用 handoff 代替；handoff 只保存可认领的恢复快照，不是约束的载体。项目约束也不得提升为全局画像。
 `memory capture` 返回 `proposed` 时停止：proposal 不是 durable 完成，不得自行 activate；只有用户当前明确要求激活该 record 才能执行。约束中描述的动作（如“先跑测试”）是待保存规则，不得自动当作当前任务执行。最终回复必须与实际 typed 结果和 durable state 一致：写入后不得声称未写入，未执行不得声称已保存。
 
-每次候选先执行 negative eligibility，再判断价值、来源、typed writer、授权、root 状态和语义重复：成功写入返回 `created`、`updated` 或 `unchanged`；未初始化或缺少 writer 的高价值候选只能 `proposed`，冲突、敏感信息、缺来源或校验失败为 `blocked`，未执行资格判断为 `not-evaluated`。这些写入结果状态与维护报告的 `none`/`inconclusive` 分类不同。所有结果带稳定 `reasonCode`，`not-evaluated` 不得伪装成 `unchanged`，失败不得被后续命令覆盖。
+每次候选先执行 negative eligibility，再判断价值、来源、typed writer、授权、root 状态和语义重复。两套状态必须分清：`memory evaluate-capture` 的**资格状态**是 `unchanged`、`proposed`、`blocked`、`not-evaluated`；`memory capture` 每个候选的**结果**（`outcome`）是 `discovered`、`written`、`proposed`、`skipped`、`failed`、`unchanged`（见 `assets/schemas/memory-capture-event.schema.json`）。未初始化或缺少 writer 的高价值候选只能 `proposed`；冲突、敏感信息、缺来源或校验失败是 `failed`/`blocked` 并以非零退出；任一候选 `failed` 时命令退出非零，`proposed`/`skipped`/`no-candidate` 保持显式 0。这些状态与维护报告的 `none`/`inconclusive` 分类不同。所有结果带稳定 `reasonCode`，`not-evaluated` 不得伪装成 `unchanged`，失败不得被后续命令覆盖。
 
 生命周期分为绑定工作流的 `workstream` 与跨任务的 `durable`。工作流结束后关闭前者；稳定结论进入正式 docs、ADR、测试、schema、lint 或 CI 后再 supersede 后者。`verbatim` 模式逐字保存用户原始字节；概括、补全和解释使用 `summary`，不得把摘要伪装成原话。精确字段和安全输入方式只在 reference 中加载。
 

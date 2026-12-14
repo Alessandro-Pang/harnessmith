@@ -24,6 +24,8 @@ export interface InitTaskOptions extends TaskBaseOptions {
   acceptance?: string[];
   nextAction?: string;
   blockedBy?: string[];
+  /** Explicit acknowledgment for binding a non-executing (`file`/`diff`) verifier. */
+  acknowledgeVerifier?: boolean;
 }
 
 export interface CheckpointOptions extends TaskBaseOptions {
@@ -35,6 +37,8 @@ export interface CheckpointOptions extends TaskBaseOptions {
 
 export interface AcceptanceOptions extends TaskBaseOptions {
   criterion?: string;
+  /** Explicit acknowledgment for binding a non-executing (`file`/`diff`) verifier. */
+  acknowledgeVerifier?: boolean;
   status?: AcceptanceStatus;
   evidence?: string[];
   /** Pre-bind (or re-bind) the mechanical verifier as canonical JSON. */
